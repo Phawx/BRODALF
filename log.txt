@@ -1,0 +1,1347 @@
+
+########## L
+$ brodalf-cli drive C:\Users\Public\work\L\family.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\L\family.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\L\family.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\L\family.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\L\family.brodalf Red Blue
+Red: 240 copied (1.4 MB), 0 already there, 0 failed
+Blue: 240 copied (1.4 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 240 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\L\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\L\family.brodalf Z:\ --wiped Red --yes
+set up Z:\ again as "Red"; its 240 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\L\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\L\family.brodalf C:\Users\Public\work\L\Documents --root Documents
+"Blue" is plugged in at Y:\
+restoring into C:\Users\Public\work\L\Documents (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\L\family.brodalf C:\Users\Public\work\L\Pictures --root Pictures
+"Blue" is plugged in at Y:\
+restoring into C:\Users\Public\work\L\Pictures (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\work\L\family.brodalf
+  scanning C:\Users\Public\work\L\Documents
+  scanning C:\Users\Public\work\L\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot L-open-0
+shot L-open-1
+*** Red is plugged in
+shot L-plugged-0
+--- L-plugged 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring in what this drive knows'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   pressed Bring in
+shot L-plugged-1
+--- L-plugged 1:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring them up to date'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'They are right as they are'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot L-plugged-2
+shot L-plugged-3
+=== main window: L after plugging in
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (72)...'
+  id=125 Button enabled=True 'Bring them up to date...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\L\\Documents'
+  id=131 Static enabled=True '11 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '4:46:08 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:46:08 AM   1 backup drive is plugged in.\r\n4:46:08 AM   Blue is plugged in.\r\n4:46:08 AM   Scanning C:\\Users\\Public\\work\\L\\Documents\r\n4:46:08 AM   Scanning C:\\Users\\Public\\work\\L\\Pictures\r\n4:46:08 AM   Scan
+shot L-up-0
+--- L-up 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring them up to date'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'They are right as they are'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   pressed Bring them
+shot L-up-1
+shot L-up-2
+=== main window: L at the end
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (72)...'
+  id=125 Button enabled=True 'Back up to Blue'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\L\\Documents'
+  id=131 Static enabled=True '11 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '4:46:08 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:46:08 AM   1 backup drive is plugged in.\r\n4:46:08 AM   Blue is plugged in.\r\n4:46:08 AM   Scanning C:\\Users\\Public\\work\\L\\Documents\r\n4:46:08 AM   Scanning C:\\Users\\Public\\work\\L\\Pictures\r\n4:46:08 AM   Scan
+shot L-warnings
+RESULT L: as the lost PC had them: 288 of 288
+$ brodalf-cli need C:\Users\Public\work\L\family.brodalf
+72 of 288 files (304 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 72 files (304 KB), 869 MB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\work\L\family.brodalf "Blue"
+which files: brodalf-cli at-risk C:\Users\Public\work\L\family.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\L\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\L\family.brodalf Red --scan --accept-changes
+  scanning C:\Users\Public\work\L\Documents
+  scanning C:\Users\Public\work\L\Pictures
+scanned 288 files in 23 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [####################] 100%  288 of 288 files, 1.7 MB of 1.7 MB, on "Red"
+backup 2: [++++++++++++++++....]  82%  216 of 288 files, 1.4 MB of 1.7 MB, on "Blue"; 216 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\L\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\L\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+RESULT L: files on Red changed since: []
+
+########## L-fat
+$ brodalf-cli drive C:\Users\Public\work\L-fat\family.brodalf X:\ Red --new --encrypt --hide-names
+set up X:\ as "Red", encrypted, with file and folder names hidden
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\L-fat\family.brodalf X:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\Users\Public\work\L-fat\family.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\L-fat\family.brodalf W:\ Blue --new
+set up W:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\L-fat\family.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\L-fat\family.brodalf Red Blue
+Red: 240 copied (1.4 MB), 0 already there, 0 failed
+Blue: 240 copied (1.4 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 240 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\L-fat\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\L-fat\family.brodalf X:\ --wiped Red --yes
+set up X:\ again as "Red"; its 240 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\L-fat\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\L-fat\family.brodalf C:\Users\Public\work\L-fat\Documents --root Documents
+"Blue" is plugged in at W:\
+restoring into C:\Users\Public\work\L-fat\Documents (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\L-fat\family.brodalf C:\Users\Public\work\L-fat\Pictures --root Pictures
+"Blue" is plugged in at W:\
+restoring into C:\Users\Public\work\L-fat\Pictures (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\work\L-fat\family.brodalf
+  scanning C:\Users\Public\work\L-fat\Documents
+  scanning C:\Users\Public\work\L-fat\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot L-fat-open-0
+shot L-fat-open-1
+*** Red is plugged in
+shot L-fat-plugged-0
+--- L-fat-plugged 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring in what this drive knows'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   pressed Bring in
+shot L-fat-plugged-1
+--- L-fat-plugged 1:
+[#32770] 'Enter the passphrase'
+  id=1010 Static enabled=True 'This database is encrypted. Enter its passphrase to bring in what the drive knows. There is no recovery key: only the passphrase opens the encrypted copies.'
+  id=1011 Edit enabled=True ''
+  id=1110 Button enabled=True 'Show'
+  id=1111 Static enabled=True ''
+  id=1 Button enabled=True 'OK'
+  id=2 Button enabled=True 'Cancel'
+shot L-fat-plugged-2
+--- L-fat-plugged 2:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Check it now'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot L-fat-plugged-3
+--- L-fat-plugged 3:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring them up to date'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'They are right as they are'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot L-fat-plugged-4
+shot L-fat-plugged-5
+=== main window: L-fat after plugging in
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (72)...'
+  id=125 Button enabled=True 'Bring them up to date...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\L-fat\\Documents'
+  id=131 Static enabled=True '11 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True "4:47:22 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:47:22 AM   1 backup drive is plugged in.\r\n4:47:22 AM   Blue is plugged in.\r\n4:47:22 AM   Scanning C:\\Users\\Public\\work\\L-fat\\Documents\r\n4:47:22 AM   Scanning C:\\Users\\Public\\work\\L-fat\\Pictures\r\n4:47:22 A
+shot L-fat-up-0
+--- L-fat-up 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring them up to date'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'They are right as they are'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   pressed Bring them
+shot L-fat-up-1
+shot L-fat-up-2
+=== main window: L-fat at the end
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (72)...'
+  id=125 Button enabled=True 'Back up to Blue'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\L-fat\\Documents'
+  id=131 Static enabled=True '11 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True "4:47:22 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:47:22 AM   1 backup drive is plugged in.\r\n4:47:22 AM   Blue is plugged in.\r\n4:47:22 AM   Scanning C:\\Users\\Public\\work\\L-fat\\Documents\r\n4:47:22 AM   Scanning C:\\Users\\Public\\work\\L-fat\\Pictures\r\n4:47:22 A
+shot L-fat-warnings
+RESULT L-fat: as the lost PC had them: 288 of 288
+$ brodalf-cli need C:\Users\Public\work\L-fat\family.brodalf
+72 of 288 files (304 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 72 files (304 KB), 869 MB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\work\L-fat\family.brodalf "Blue"
+which files: brodalf-cli at-risk C:\Users\Public\work\L-fat\family.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\L-fat\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\L-fat\family.brodalf Red --scan --accept-changes
+  scanning C:\Users\Public\work\L-fat\Documents
+  scanning C:\Users\Public\work\L-fat\Pictures
+scanned 288 files in 23 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [####################] 100%  288 of 288 files, 1.7 MB of 1.7 MB, on "Red"
+backup 2: [++++++++++++++++....]  82%  216 of 288 files, 1.4 MB of 1.7 MB, on "Blue"; 216 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\L-fat\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\L-fat\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+RESULT L-fat: files on Red changed since: []
+
+########## ransom
+$ brodalf-cli drive C:\Users\Public\work\ransom\family.brodalf V:\ Red --new
+set up V:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\ransom\family.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\ransom\family.brodalf U:\ Blue --new
+set up U:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\ransom\family.brodalf U:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\ransom\family.brodalf Red Blue
+Red: 240 copied (1.4 MB), 0 already there, 0 failed
+Blue: 240 copied (1.4 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 240 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\ransom\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\ransom\family.brodalf V:\ --wiped Red --yes
+set up V:\ again as "Red"; its 240 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\ransom\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\ransom\family.brodalf C:\Users\Public\work\ransom\Documents --root Documents
+"Blue" is plugged in at U:\
+restoring into C:\Users\Public\work\ransom\Documents (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\ransom\family.brodalf C:\Users\Public\work\ransom\Pictures --root Pictures
+"Blue" is plugged in at U:\
+restoring into C:\Users\Public\work\ransom\Pictures (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\work\ransom\family.brodalf
+  scanning C:\Users\Public\work\ransom\Documents
+  scanning C:\Users\Public\work\ransom\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot ransom-open-0
+shot ransom-open-1
+*** Red is plugged in
+shot ransom-plugged-0
+--- ransom-plugged 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Unplug the backup drives'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'This PC is clean, or it was not ransomware...'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True '&Close'
+   closed
+shot ransom-plugged-1
+shot ransom-plugged-2
+=== main window: ransom after plugging in
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (240)...'
+  id=125 Button enabled=True 'Unplug the backup drives'
+  id=132 Button enabled=True 'This PC is clean...'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\ransom\\Documents'
+  id=131 Static enabled=True '10 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '4:48:43 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:48:43 AM   1 backup drive is plugged in.\r\n4:48:43 AM   Blue is plugged in.\r\n4:48:43 AM   Scanning C:\\Users\\Public\\work\\ransom\\Documents\r\n4:48:44 AM   Scanning C:\\Users\\Public\\work\\ransom\\Pictures\r\n4:48:44
+shot ransom-warnings
+RESULT ransom: as the lost PC had them: 216 of 288
+$ brodalf-cli need C:\Users\Public\work\ransom\family.brodalf
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:48): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\ransom\family.brodalf Red
+note: drive "Red" looks hit by ransomware: other files or contents are where its copies were. Its
+copies do not count, and nothing is written to it. Unplug it now, and plug in none of your other
+backup drives until this PC is clean. Then plug it in and check it; the copies that are whole count
+again, and the next backup writes the others again:
+  brodalf-cli check C:\Users\Public\work\ransom\family.brodalf V:\
+240 of 240 files (1.4 MB) have fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:\Users\Public\work\ransom\family.brodalf <drive folder> <name>
+(brodalf-cli drives C:\Users\Public\work\ransom\family.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\Users\Public\work\ransom\family.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\ransom\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:48): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\ransom\family.brodalf Red
+  damaged on drive: Documents/f0/n0.dat
+  damaged on drive: Documents/f0/n10.dat
+  damaged on drive: Documents/f0/n100.dat
+  damaged on drive: Documents/f0/n110.dat
+  damaged on drive: Documents/f0/n20.dat
+  damaged on drive: Documents/f0/n30.dat
+  damaged on drive: Documents/f0/n40.dat
+  damaged on drive: Documents/f0/n50.dat
+  damaged on drive: Documents/f0/n60.dat
+  damaged on drive: Documents/f0/n70.dat
+  damaged on drive: Documents/f0/n80.dat
+  damaged on drive: Documents/f0/n90.dat
+  damaged on drive: Documents/f1/n1.dat
+  damaged on drive: Documents/f1/n101.dat
+  damaged on drive: Documents/f1/n11.dat
+  damaged on drive: Documents/f1/n111.dat
+  damaged on drive: Documents/f1/n21.dat
+  damaged on drive: Documents/f1/n31.dat
+  damaged on drive: Documents/f1/n41.dat
+  damaged on drive: Documents/f1/n51.dat
+  damaged on drive: Documents/f1/n61.dat
+  damaged on drive: Documents/f1/n71.dat
+  damaged on drive: Documents/f1/n81.dat
+  damaged on drive: Documents/f1/n91.dat
+  damaged on drive: Documents/f2/n102.dat
+  damaged on drive: Documents/f2/n112.dat
+  damaged on drive: Documents/f2/n12.dat
+  damaged on drive: Documents/f2/n2.dat
+  damaged on drive: Documents/f2/n22.dat
+  damaged on drive: Documents/f2/n32.dat
+  damaged on drive: Documents/f2/n42.dat
+  damaged on drive: Documents/f2/n52.dat
+  damaged on drive: Documents/f2/n62.dat
+  damaged on drive: Documents/f2/n72.dat
+  damaged on drive: Documents/f2/n82.dat
+  damaged on drive: Documents/f2/n92.dat
+  damaged on drive: Documents/f3/n103.dat
+  damaged on drive: Documents/f3/n113.dat
+  damaged on drive: Documents/f3/n13.dat
+  damaged on drive: Documents/f3/n23.dat
+  damaged on drive: Documents/f3/n3.dat
+  damaged on drive: Documents/f3/n33.dat
+  damaged on drive: Documents/f3/n43.dat
+  damaged on drive: Documents/f3/n53.dat
+  damaged on drive: Documents/f3/n63.dat
+  damaged on drive: Documents/f3/n73.dat
+  damaged on drive: Documents/f3/n83.dat
+  damaged on drive: Documents/f3/n93.dat
+  damaged on drive: Documents/f4/n104.dat
+  damaged on drive: Documents/f4/n114.dat
+  damaged on drive: Documents/f4/n14.dat
+  damaged on drive: Documents/f4/n24.dat
+  damaged on drive: Documents/f4/n34.dat
+  damaged on drive: Documents/f4/n4.dat
+  damaged on drive: Documents/f4/n44.dat
+  damaged on drive: Documents/f4/n54.dat
+  damaged on drive: Documents/f4/n64.dat
+  damaged on drive: Documents/f4/n74.dat
+  damaged on drive: Documents/f4/n84.dat
+  damaged on drive: Documents/f4/n94.dat
+  damaged on drive: Documents/f5/n105.dat
+  damaged on drive: Documents/f5/n115.dat
+  damaged on drive: Documents/f5/n15.dat
+  damaged on drive: Documents/f5/n25.dat
+  damaged on drive: Documents/f5/n35.dat
+  damaged on drive: Documents/f5/n45.dat
+  damaged on drive: Documents/f5/n5.dat
+  damaged on drive: Documents/f5/n55.dat
+  damaged on drive: Documents/f5/n65.dat
+  damaged on drive: Documents/f5/n75.dat
+  damaged on drive: Documents/f5/n85.dat
+  damaged on drive: Documents/f5/n95.dat
+  damaged on drive: Documents/f6/n106.dat
+  damaged on drive: Documents/f6/n116.dat
+  damaged on drive: Documents/f6/n16.dat
+  damaged on drive: Documents/f6/n26.dat
+  damaged on drive: Documents/f6/n36.dat
+  damaged on drive: Documents/f6/n46.dat
+  damaged on drive: Documents/f6/n56.dat
+  damaged on drive: Documents/f6/n6.dat
+  damaged on drive: Documents/f6/n66.dat
+  damaged on drive: Documents/f6/n76.dat
+  damaged on drive: Documents/f6/n86.dat
+  damaged on drive: Documents/f6/n96.dat
+  damaged on drive: Documents/f7/n107.dat
+  damaged on drive: Documents/f7/n117.dat
+  damaged on drive: Documents/f7/n17.dat
+  damaged on drive: Documents/f7/n27.dat
+  damaged on drive: Documents/f7/n37.dat
+  damaged on drive: Documents/f7/n47.dat
+  damaged on drive: Documents/f7/n57.dat
+  damaged on drive: Documents/f7/n67.dat
+  damaged on drive: Documents/f7/n7.dat
+  damaged on drive: Documents/f7/n77.dat
+  damaged on drive: Documents/f7/n87.dat
+  damaged on drive: Documents/f7/n97.dat
+  damaged on drive: Documents/f8/n108.dat
+  damaged on drive: Documents/f8/n118.dat
+  damaged on drive: Documents/f8/n18.dat
+  damaged on drive: Documents/f8/n28.dat
+  damaged on drive: Documents/f8/n38.dat
+  damaged on drive: Documents/f8/n48.dat
+  damaged on drive: Documents/f8/n58.dat
+  damaged on drive: Documents/f8/n68.dat
+  damaged on drive: Documents/f8/n78.dat
+  damaged on drive: Documents/f8/n8.dat
+  damaged on drive: Documents/f8/n88.dat
+  damaged on drive: Documents/f8/n98.dat
+  damaged on drive: Documents/f9/n109.dat
+  damaged on drive: Documents/f9/n119.dat
+  damaged on drive: Documents/f9/n19.dat
+  damaged on drive: Documents/f9/n29.dat
+  damaged on drive: Documents/f9/n39.dat
+  damaged on drive: Documents/f9/n49.dat
+  damaged on drive: Documents/f9/n59.dat
+  damaged on drive: Documents/f9/n69.dat
+  damaged on drive: Documents/f9/n79.dat
+  damaged on drive: Documents/f9/n89.dat
+  damaged on drive: Documents/f9/n9.dat
+  damaged on drive: Documents/f9/n99.dat
+  damaged on drive: Pictures/f0/n0.dat
+  damaged on drive: Pictures/f0/n10.dat
+  damaged on drive: Pictures/f0/n100.dat
+  damaged on drive: Pictures/f0/n110.dat
+  damaged on drive: Pictures/f0/n20.dat
+  damaged on drive: Pictures/f0/n30.dat
+  damaged on drive: Pictures/f0/n40.dat
+  damaged on drive: Pictures/f0/n50.dat
+  damaged on drive: Pictures/f0/n60.dat
+  damaged on drive: Pictures/f0/n70.dat
+  damaged on drive: Pictures/f0/n80.dat
+  damaged on drive: Pictures/f0/n90.dat
+  damaged on drive: Pictures/f1/n1.dat
+  damaged on drive: Pictures/f1/n101.dat
+  damaged on drive: Pictures/f1/n11.dat
+  damaged on drive: Pictures/f1/n111.dat
+  damaged on drive: Pictures/f1/n21.dat
+  damaged on drive: Pictures/f1/n31.dat
+  damaged on drive: Pictures/f1/n41.dat
+  damaged on drive: Pictures/f1/n51.dat
+  damaged on drive: Pictures/f1/n61.dat
+  damaged on drive: Pictures/f1/n71.dat
+  damaged on drive: Pictures/f1/n81.dat
+  damaged on drive: Pictures/f1/n91.dat
+  damaged on drive: Pictures/f2/n102.dat
+  damaged on drive: Pictures/f2/n112.dat
+  damaged on drive: Pictures/f2/n12.dat
+  damaged on drive: Pictures/f2/n2.dat
+  damaged on drive: Pictures/f2/n22.dat
+  damaged on drive: Pictures/f2/n32.dat
+  damaged on drive: Pictures/f2/n42.dat
+  damaged on drive: Pictures/f2/n52.dat
+  damaged on drive: Pictures/f2/n62.dat
+  damaged on drive: Pictures/f2/n72.dat
+  damaged on drive: Pictures/f2/n82.dat
+  damaged on drive: Pictures/f2/n92.dat
+  damaged on drive: Pictures/f3/n103.dat
+  damaged on drive: Pictures/f3/n113.dat
+  damaged on drive: Pictures/f3/n13.dat
+  damaged on drive: Pictures/f3/n23.dat
+  damaged on drive: Pictures/f3/n3.dat
+  damaged on drive: Pictures/f3/n33.dat
+  damaged on drive: Pictures/f3/n43.dat
+  damaged on drive: Pictures/f3/n53.dat
+  damaged on drive: Pictures/f3/n63.dat
+  damaged on drive: Pictures/f3/n73.dat
+  damaged on drive: Pictures/f3/n83.dat
+  damaged on drive: Pictures/f3/n93.dat
+  damaged on drive: Pictures/f4/n104.dat
+  damaged on drive: Pictures/f4/n114.dat
+  damaged on drive: Pictures/f4/n14.dat
+  damaged on drive: Pictures/f4/n24.dat
+  damaged on drive: Pictures/f4/n34.dat
+  damaged on drive: Pictures/f4/n4.dat
+  damaged on drive: Pictures/f4/n44.dat
+  damaged on drive: Pictures/f4/n54.dat
+  damaged on drive: Pictures/f4/n64.dat
+  damaged on drive: Pictures/f4/n74.dat
+  damaged on drive: Pictures/f4/n84.dat
+  damaged on drive: Pictures/f4/n94.dat
+  damaged on drive: Pictures/f5/n105.dat
+  damaged on drive: Pictures/f5/n115.dat
+  damaged on drive: Pictures/f5/n15.dat
+  damaged on drive: Pictures/f5/n25.dat
+  damaged on drive: Pictures/f5/n35.dat
+  damaged on drive: Pictures/f5/n45.dat
+  damaged on drive: Pictures/f5/n5.dat
+  damaged on drive: Pictures/f5/n55.dat
+  damaged on drive: Pictures/f5/n65.dat
+  damaged on drive: Pictures/f5/n75.dat
+  damaged on drive: Pictures/f5/n85.dat
+  damaged on drive: Pictures/f5/n95.dat
+  damaged on drive: Pictures/f6/n106.dat
+  damaged on drive: Pictures/f6/n116.dat
+  damaged on drive: Pictures/f6/n16.dat
+  damaged on drive: Pictures/f6/n26.dat
+  damaged on drive: Pictures/f6/n36.dat
+  damaged on drive: Pictures/f6/n46.dat
+  damaged on drive: Pictures/f6/n56.dat
+  damaged on drive: Pictures/f6/n6.dat
+  damaged on drive: Pictures/f6/n66.dat
+  damaged on drive: Pictures/f6/n76.dat
+  damaged on drive: Pictures/f6/n86.dat
+  damaged on drive: Pictures/f6/n96.dat
+  damaged on drive: Pictures/f7/n107.dat
+  damaged on drive: Pictures/f7/n117.dat
+  damaged on drive: Pictures/f7/n17.dat
+  damaged on drive: Pictures/f7/n27.dat
+  damaged on drive: Pictures/f7/n37.dat
+  damaged on drive: Pictures/f7/n47.dat
+  damaged on drive: Pictures/f7/n57.dat
+  damaged on drive: Pictures/f7/n67.dat
+  damaged on drive: Pictures/f7/n7.dat
+  damaged on drive: Pictures/f7/n77.dat
+  damaged on drive: Pictures/f7/n87.dat
+  damaged on drive: Pictures/f7/n97.dat
+  damaged on drive: Pictures/f8/n108.dat
+  damaged on drive: Pictures/f8/n118.dat
+  damaged on drive: Pictures/f8/n18.dat
+  damaged on drive: Pictures/f8/n28.dat
+  damaged on drive: Pictures/f8/n38.dat
+  damaged on drive: Pictures/f8/n48.dat
+  damaged on drive: Pictures/f8/n58.dat
+  damaged on drive: Pictures/f8/n68.dat
+  damaged on drive: Pictures/f8/n78.dat
+  damaged on drive: Pictures/f8/n8.dat
+  damaged on drive: Pictures/f8/n88.dat
+  damaged on drive: Pictures/f8/n98.dat
+  damaged on drive: Pictures/f9/n109.dat
+  damaged on drive: Pictures/f9/n119.dat
+  damaged on drive: Pictures/f9/n19.dat
+  damaged on drive: Pictures/f9/n29.dat
+  damaged on drive: Pictures/f9/n39.dat
+  damaged on drive: Pictures/f9/n49.dat
+  damaged on drive: Pictures/f9/n59.dat
+  damaged on drive: Pictures/f9/n69.dat
+  damaged on drive: Pictures/f9/n79.dat
+  damaged on drive: Pictures/f9/n89.dat
+  damaged on drive: Pictures/f9/n9.dat
+  damaged on drive: Pictures/f9/n99.dat
+check: 240 copies: 0 read back ok, 240 damaged, 0 missing
+those copies no longer count; the next backup to this drive writes them again, if there is room on it
+[exit 2]
+
+$ brodalf-cli backup C:\Users\Public\work\ransom\family.brodalf Red --scan --accept-changes
+  "Red" looks hit by ransomware: at least 288 of its 288 copies are gone, cut short, encrypted or replaced by other files. A disk that is failing can look like that too
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:48): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\ransom\family.brodalf Red
+note: drive "Red" looks hit by ransomware: other files or contents are where its copies were. Its
+copies do not count, and nothing is written to it. Unplug it now, and plug in none of your other
+backup drives until this PC is clean. Then plug it in and check it; the copies that are whole count
+again, and the next backup writes the others again:
+  brodalf-cli check C:\Users\Public\work\ransom\family.brodalf V:\
+  scanning C:\Users\Public\work\ransom\Documents
+  scanning C:\Users\Public\work\ransom\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: "Red" looks hit by ransomware: nothing is written to it until every copy on it was checked, so nothing is backed up to it
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\ransom\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:48): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\ransom\family.brodalf Red
+  damaged on drive: Documents/f0/n0.dat
+  damaged on drive: Documents/f0/n10.dat
+  damaged on drive: Documents/f0/n100.dat
+  damaged on drive: Documents/f0/n110.dat
+  damaged on drive: Documents/f0/n20.dat
+  damaged on drive: Documents/f0/n30.dat
+  damaged on drive: Documents/f0/n40.dat
+  damaged on drive: Documents/f0/n50.dat
+  damaged on drive: Documents/f0/n60.dat
+  damaged on drive: Documents/f0/n70.dat
+  damaged on drive: Documents/f0/n80.dat
+  damaged on drive: Documents/f0/n90.dat
+  damaged on drive: Documents/f1/n1.dat
+  damaged on drive: Documents/f1/n101.dat
+  damaged on drive: Documents/f1/n11.dat
+  damaged on drive: Documents/f1/n111.dat
+  damaged on drive: Documents/f1/n21.dat
+  damaged on drive: Documents/f1/n31.dat
+  damaged on drive: Documents/f1/n41.dat
+  damaged on drive: Documents/f1/n51.dat
+  damaged on drive: Documents/f1/n61.dat
+  damaged on drive: Documents/f1/n71.dat
+  damaged on drive: Documents/f1/n81.dat
+  damaged on drive: Documents/f1/n91.dat
+  damaged on drive: Documents/f2/n102.dat
+  damaged on drive: Documents/f2/n112.dat
+  damaged on drive: Documents/f2/n12.dat
+  damaged on drive: Documents/f2/n2.dat
+  damaged on drive: Documents/f2/n22.dat
+  damaged on drive: Documents/f2/n32.dat
+  damaged on drive: Documents/f2/n42.dat
+  damaged on drive: Documents/f2/n52.dat
+  damaged on drive: Documents/f2/n62.dat
+  damaged on drive: Documents/f2/n72.dat
+  damaged on drive: Documents/f2/n82.dat
+  damaged on drive: Documents/f2/n92.dat
+  damaged on drive: Documents/f3/n103.dat
+  damaged on drive: Documents/f3/n113.dat
+  damaged on drive: Documents/f3/n13.dat
+  damaged on drive: Documents/f3/n23.dat
+  damaged on drive: Documents/f3/n3.dat
+  damaged on drive: Documents/f3/n33.dat
+  damaged on drive: Documents/f3/n43.dat
+  damaged on drive: Documents/f3/n53.dat
+  damaged on drive: Documents/f3/n63.dat
+  damaged on drive: Documents/f3/n73.dat
+  damaged on drive: Documents/f3/n83.dat
+  damaged on drive: Documents/f3/n93.dat
+  damaged on drive: Documents/f4/n104.dat
+  damaged on drive: Documents/f4/n114.dat
+  damaged on drive: Documents/f4/n14.dat
+  damaged on drive: Documents/f4/n24.dat
+  damaged on drive: Documents/f4/n34.dat
+  damaged on drive: Documents/f4/n4.dat
+  damaged on drive: Documents/f4/n44.dat
+  damaged on drive: Documents/f4/n54.dat
+  damaged on drive: Documents/f4/n64.dat
+  damaged on drive: Documents/f4/n74.dat
+  damaged on drive: Documents/f4/n84.dat
+  damaged on drive: Documents/f4/n94.dat
+  damaged on drive: Documents/f5/n105.dat
+  damaged on drive: Documents/f5/n115.dat
+  damaged on drive: Documents/f5/n15.dat
+  damaged on drive: Documents/f5/n25.dat
+  damaged on drive: Documents/f5/n35.dat
+  damaged on drive: Documents/f5/n45.dat
+  damaged on drive: Documents/f5/n5.dat
+  damaged on drive: Documents/f5/n55.dat
+  damaged on drive: Documents/f5/n65.dat
+  damaged on drive: Documents/f5/n75.dat
+  damaged on drive: Documents/f5/n85.dat
+  damaged on drive: Documents/f5/n95.dat
+  damaged on drive: Documents/f6/n106.dat
+  damaged on drive: Documents/f6/n116.dat
+  damaged on drive: Documents/f6/n16.dat
+  damaged on drive: Documents/f6/n26.dat
+  damaged on drive: Documents/f6/n36.dat
+  damaged on drive: Documents/f6/n46.dat
+  damaged on drive: Documents/f6/n56.dat
+  damaged on drive: Documents/f6/n6.dat
+  damaged on drive: Documents/f6/n66.dat
+  damaged on drive: Documents/f6/n76.dat
+  damaged on drive: Documents/f6/n86.dat
+  damaged on drive: Documents/f6/n96.dat
+  damaged on drive: Documents/f7/n107.dat
+  damaged on drive: Documents/f7/n117.dat
+  damaged on drive: Documents/f7/n17.dat
+  damaged on drive: Documents/f7/n27.dat
+  damaged on drive: Documents/f7/n37.dat
+  damaged on drive: Documents/f7/n47.dat
+  damaged on drive: Documents/f7/n57.dat
+  damaged on drive: Documents/f7/n67.dat
+  damaged on drive: Documents/f7/n7.dat
+  damaged on drive: Documents/f7/n77.dat
+  damaged on drive: Documents/f7/n87.dat
+  damaged on drive: Documents/f7/n97.dat
+  damaged on drive: Documents/f8/n108.dat
+  damaged on drive: Documents/f8/n118.dat
+  damaged on drive: Documents/f8/n18.dat
+  damaged on drive: Documents/f8/n28.dat
+  damaged on drive: Documents/f8/n38.dat
+  damaged on drive: Documents/f8/n48.dat
+  damaged on drive: Documents/f8/n58.dat
+  damaged on drive: Documents/f8/n68.dat
+  damaged on drive: Documents/f8/n78.dat
+  damaged on drive: Documents/f8/n8.dat
+  damaged on drive: Documents/f8/n88.dat
+  damaged on drive: Documents/f8/n98.dat
+  damaged on drive: Documents/f9/n109.dat
+  damaged on drive: Documents/f9/n119.dat
+  damaged on drive: Documents/f9/n19.dat
+  damaged on drive: Documents/f9/n29.dat
+  damaged on drive: Documents/f9/n39.dat
+  damaged on drive: Documents/f9/n49.dat
+  damaged on drive: Documents/f9/n59.dat
+  damaged on drive: Documents/f9/n69.dat
+  damaged on drive: Documents/f9/n79.dat
+  damaged on drive: Documents/f9/n89.dat
+  damaged on drive: Documents/f9/n9.dat
+  damaged on drive: Documents/f9/n99.dat
+  damaged on drive: Pictures/f0/n0.dat
+  damaged on drive: Pictures/f0/n10.dat
+  damaged on drive: Pictures/f0/n100.dat
+  damaged on drive: Pictures/f0/n110.dat
+  damaged on drive: Pictures/f0/n20.dat
+  damaged on drive: Pictures/f0/n30.dat
+  damaged on drive: Pictures/f0/n40.dat
+  damaged on drive: Pictures/f0/n50.dat
+  damaged on drive: Pictures/f0/n60.dat
+  damaged on drive: Pictures/f0/n70.dat
+  damaged on drive: Pictures/f0/n80.dat
+  damaged on drive: Pictures/f0/n90.dat
+  damaged on drive: Pictures/f1/n1.dat
+  damaged on drive: Pictures/f1/n101.dat
+  damaged on drive: Pictures/f1/n11.dat
+  damaged on drive: Pictures/f1/n111.dat
+  damaged on drive: Pictures/f1/n21.dat
+  damaged on drive: Pictures/f1/n31.dat
+  damaged on drive: Pictures/f1/n41.dat
+  damaged on drive: Pictures/f1/n51.dat
+  damaged on drive: Pictures/f1/n61.dat
+  damaged on drive: Pictures/f1/n71.dat
+  damaged on drive: Pictures/f1/n81.dat
+  damaged on drive: Pictures/f1/n91.dat
+  damaged on drive: Pictures/f2/n102.dat
+  damaged on drive: Pictures/f2/n112.dat
+  damaged on drive: Pictures/f2/n12.dat
+  damaged on drive: Pictures/f2/n2.dat
+  damaged on drive: Pictures/f2/n22.dat
+  damaged on drive: Pictures/f2/n32.dat
+  damaged on drive: Pictures/f2/n42.dat
+  damaged on drive: Pictures/f2/n52.dat
+  damaged on drive: Pictures/f2/n62.dat
+  damaged on drive: Pictures/f2/n72.dat
+  damaged on drive: Pictures/f2/n82.dat
+  damaged on drive: Pictures/f2/n92.dat
+  damaged on drive: Pictures/f3/n103.dat
+  damaged on drive: Pictures/f3/n113.dat
+  damaged on drive: Pictures/f3/n13.dat
+  damaged on drive: Pictures/f3/n23.dat
+  damaged on drive: Pictures/f3/n3.dat
+  damaged on drive: Pictures/f3/n33.dat
+  damaged on drive: Pictures/f3/n43.dat
+  damaged on drive: Pictures/f3/n53.dat
+  damaged on drive: Pictures/f3/n63.dat
+  damaged on drive: Pictures/f3/n73.dat
+  damaged on drive: Pictures/f3/n83.dat
+  damaged on drive: Pictures/f3/n93.dat
+  damaged on drive: Pictures/f4/n104.dat
+  damaged on drive: Pictures/f4/n114.dat
+  damaged on drive: Pictures/f4/n14.dat
+  damaged on drive: Pictures/f4/n24.dat
+  damaged on drive: Pictures/f4/n34.dat
+  damaged on drive: Pictures/f4/n4.dat
+  damaged on drive: Pictures/f4/n44.dat
+  damaged on drive: Pictures/f4/n54.dat
+  damaged on drive: Pictures/f4/n64.dat
+  damaged on drive: Pictures/f4/n74.dat
+  damaged on drive: Pictures/f4/n84.dat
+  damaged on drive: Pictures/f4/n94.dat
+  damaged on drive: Pictures/f5/n105.dat
+  damaged on drive: Pictures/f5/n115.dat
+  damaged on drive: Pictures/f5/n15.dat
+  damaged on drive: Pictures/f5/n25.dat
+  damaged on drive: Pictures/f5/n35.dat
+  damaged on drive: Pictures/f5/n45.dat
+  damaged on drive: Pictures/f5/n5.dat
+  damaged on drive: Pictures/f5/n55.dat
+  damaged on drive: Pictures/f5/n65.dat
+  damaged on drive: Pictures/f5/n75.dat
+  damaged on drive: Pictures/f5/n85.dat
+  damaged on drive: Pictures/f5/n95.dat
+  damaged on drive: Pictures/f6/n106.dat
+  damaged on drive: Pictures/f6/n116.dat
+  damaged on drive: Pictures/f6/n16.dat
+  damaged on drive: Pictures/f6/n26.dat
+  damaged on drive: Pictures/f6/n36.dat
+  damaged on drive: Pictures/f6/n46.dat
+  damaged on drive: Pictures/f6/n56.dat
+  damaged on drive: Pictures/f6/n6.dat
+  damaged on drive: Pictures/f6/n66.dat
+  damaged on drive: Pictures/f6/n76.dat
+  damaged on drive: Pictures/f6/n86.dat
+  damaged on drive: Pictures/f6/n96.dat
+  damaged on drive: Pictures/f7/n107.dat
+  damaged on drive: Pictures/f7/n117.dat
+  damaged on drive: Pictures/f7/n17.dat
+  damaged on drive: Pictures/f7/n27.dat
+  damaged on drive: Pictures/f7/n37.dat
+  damaged on drive: Pictures/f7/n47.dat
+  damaged on drive: Pictures/f7/n57.dat
+  damaged on drive: Pictures/f7/n67.dat
+  damaged on drive: Pictures/f7/n7.dat
+  damaged on drive: Pictures/f7/n77.dat
+  damaged on drive: Pictures/f7/n87.dat
+  damaged on drive: Pictures/f7/n97.dat
+  damaged on drive: Pictures/f8/n108.dat
+  damaged on drive: Pictures/f8/n118.dat
+  damaged on drive: Pictures/f8/n18.dat
+  damaged on drive: Pictures/f8/n28.dat
+  damaged on drive: Pictures/f8/n38.dat
+  damaged on drive: Pictures/f8/n48.dat
+  damaged on drive: Pictures/f8/n58.dat
+  damaged on drive: Pictures/f8/n68.dat
+  damaged on drive: Pictures/f8/n78.dat
+  damaged on drive: Pictures/f8/n8.dat
+  damaged on drive: Pictures/f8/n88.dat
+  damaged on drive: Pictures/f8/n98.dat
+  damaged on drive: Pictures/f9/n109.dat
+  damaged on drive: Pictures/f9/n119.dat
+  damaged on drive: Pictures/f9/n19.dat
+  damaged on drive: Pictures/f9/n29.dat
+  damaged on drive: Pictures/f9/n39.dat
+  damaged on drive: Pictures/f9/n49.dat
+  damaged on drive: Pictures/f9/n59.dat
+  damaged on drive: Pictures/f9/n69.dat
+  damaged on drive: Pictures/f9/n79.dat
+  damaged on drive: Pictures/f9/n89.dat
+  damaged on drive: Pictures/f9/n9.dat
+  damaged on drive: Pictures/f9/n99.dat
+check: 240 copies: 0 read back ok, 240 damaged, 0 missing
+those copies no longer count; the next backup to this drive writes them again, if there is room on it
+[exit 2]
+
+RESULT ransom: files on Red changed since: []
+
+########## nodb
+$ brodalf-cli drive C:\Users\Public\work\nodb\family.brodalf T:\ Red --new
+set up T:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\nodb\family.brodalf T:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\nodb\family.brodalf S:\ Blue --new
+set up S:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\nodb\family.brodalf S:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\nodb\family.brodalf Red Blue
+Red: 240 copied (1.4 MB), 0 already there, 0 failed
+Blue: 240 copied (1.4 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 240 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\nodb\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\nodb\family.brodalf T:\ --wiped Red --yes
+set up T:\ again as "Red"; its 240 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\nodb\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\nodb\family.brodalf C:\Users\Public\work\nodb\Documents --root Documents
+"Blue" is plugged in at S:\
+restoring into C:\Users\Public\work\nodb\Documents (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\nodb\family.brodalf C:\Users\Public\work\nodb\Pictures --root Pictures
+"Blue" is plugged in at S:\
+restoring into C:\Users\Public\work\nodb\Pictures (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\work\nodb\family.brodalf
+  scanning C:\Users\Public\work\nodb\Documents
+  scanning C:\Users\Public\work\nodb\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot nodb-open-0
+shot nodb-open-1
+*** Red is plugged in
+shot nodb-plugged-0
+--- nodb-plugged 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring in what this drive knows'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot nodb-plugged-1
+--- nodb-plugged 1:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Check it now'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Make the disk at T:\\ a drive of its own'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot nodb-plugged-2
+shot nodb-plugged-3
+=== main window: nodb after plugging in
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (240)...'
+  id=125 Button enabled=True 'Check every copy'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=160 Button enabled=True '1 warning: show it'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\nodb\\Documents'
+  id=131 Static enabled=True '10 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '4:49:40 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:49:40 AM   1 backup drive is plugged in.\r\n4:49:40 AM   Blue is plugged in.\r\n4:49:40 AM   Scanning C:\\Users\\Public\\work\\nodb\\Documents\r\n4:49:40 AM   Scanning C:\\Users\\Public\\work\\nodb\\Pictures\r\n4:49:40 AM 
+shot nodb-warnings
+RESULT nodb: as the lost PC had them: 216 of 288
+$ brodalf-cli need C:\Users\Public\work\nodb\family.brodalf
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:49): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\nodb\family.brodalf Red
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\Users\Public\work\nodb\family.brodalf T:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\Users\Public\work\nodb\family.brodalf T:\ <another name> --new
+240 of 240 files (1.4 MB) have fewer than 2 copies in 2 places
+"Red" would help 240 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\Users\Public\work\nodb\family.brodalf "Red"
+which files: brodalf-cli at-risk C:\Users\Public\work\nodb\family.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\nodb\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:49): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\nodb\family.brodalf Red
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\Users\Public\work\nodb\family.brodalf T:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\Users\Public\work\nodb\family.brodalf T:\ <another name> --new
+  not as this database knows it, so newer or damaged: Documents/f0/n0.dat
+  not as this database knows it, so newer or damaged: Documents/f0/n10.dat
+  not as this database knows it, so newer or damaged: Documents/f0/n20.dat
+  not as this database knows it, so newer or damaged: Documents/f1/n1.dat
+  not as this database knows it, so newer or damaged: Documents/f1/n11.dat
+  not as this database knows it, so newer or damaged: Documents/f1/n21.dat
+  not as this database knows it, so newer or damaged: Documents/f2/n12.dat
+  not as this database knows it, so newer or damaged: Documents/f2/n2.dat
+  not as this database knows it, so newer or damaged: Documents/f2/n22.dat
+  not as this database knows it, so newer or damaged: Documents/f3/n13.dat
+  not as this database knows it, so newer or damaged: Documents/f3/n23.dat
+  not as this database knows it, so newer or damaged: Documents/f3/n3.dat
+  not as this database knows it, so newer or damaged: Documents/f4/n14.dat
+  not as this database knows it, so newer or damaged: Documents/f4/n4.dat
+  not as this database knows it, so newer or damaged: Documents/f5/n15.dat
+  not as this database knows it, so newer or damaged: Documents/f5/n5.dat
+  not as this database knows it, so newer or damaged: Documents/f6/n16.dat
+  not as this database knows it, so newer or damaged: Documents/f6/n6.dat
+  not as this database knows it, so newer or damaged: Documents/f7/n17.dat
+  not as this database knows it, so newer or damaged: Documents/f7/n7.dat
+  not as this database knows it, so newer or damaged: Documents/f8/n18.dat
+  not as this database knows it, so newer or damaged: Documents/f8/n8.dat
+  not as this database knows it, so newer or damaged: Documents/f9/n19.dat
+  not as this database knows it, so newer or damaged: Documents/f9/n9.dat
+  which of them are newer cannot be told: a copy of the database there, which knew, cannot be read
+  every copy on the drive was checked, so what it holds is known: its copies count again
+  the newest copy of the database on the drive (revision 11) is damaged: the next backup puts a new one there
+check: 240 copies: 216 read back ok, 0 damaged, 0 missing, 24 newer or damaged
+[exit 2]
+
+$ brodalf-cli backup C:\Users\Public\work\nodb\family.brodalf Red --scan --accept-changes
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:49): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\nodb\family.brodalf Red
+  scanning C:\Users\Public\work\nodb\Documents
+  scanning C:\Users\Public\work\nodb\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 24 copied (36 KB), 0 already there, 0 failed
+24 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [###################+] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 24 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\nodb\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\nodb\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:49): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\nodb\family.brodalf Red
+check: 240 copies: 240 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+RESULT nodb: files on Red changed since: []
+
+########## locked
+$ brodalf-cli drive C:\Users\Public\work\locked\family.brodalf R:\ Red --new --encrypt
+set up R:\ as "Red", encrypted
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\locked\family.brodalf R:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\Users\Public\work\locked\family.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\locked\family.brodalf Q:\ Blue --new
+set up Q:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\work\locked\family.brodalf Q:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\locked\family.brodalf Red Blue
+Red: 240 copied (1.4 MB), 0 already there, 0 failed
+Blue: 240 copied (1.4 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 240 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\locked\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\work\locked\family.brodalf R:\ --wiped Red --yes
+set up R:\ again as "Red"; its 240 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\locked\family.brodalf Red
+check: 288 copies: 288 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\locked\family.brodalf C:\Users\Public\work\locked\Documents --root Documents
+"Blue" is plugged in at Q:\
+restoring into C:\Users\Public\work\locked\Documents (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\work\locked\family.brodalf C:\Users\Public\work\locked\Pictures --root Pictures
+"Blue" is plugged in at Q:\
+restoring into C:\Users\Public\work\locked\Pictures (the files go straight in, in their folders)
+restore: 120 restored (723 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\work\locked\family.brodalf
+  scanning C:\Users\Public\work\locked\Documents
+  scanning C:\Users\Public\work\locked\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot locked-open-0
+shot locked-open-1
+*** Red is plugged in
+shot locked-plugged-0
+--- locked-plugged 0:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Bring in what this drive knows'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot locked-plugged-1
+--- locked-plugged 1:
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Check it now'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Make the disk at R:\\ a drive of its own'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   closed
+shot locked-plugged-2
+shot locked-plugged-3
+=== main window: locked after plugging in
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (240)...'
+  id=125 Button enabled=True 'Check every copy'
+  id=160 Button enabled=True '1 warning: show it'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\Users\\Public\\work\\locked\\Documents'
+  id=131 Static enabled=True '10 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '4:50:45 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n4:50:45 AM   1 backup drive is plugged in.\r\n4:50:46 AM   Blue is plugged in.\r\n4:50:46 AM   Scanning C:\\Users\\Public\\work\\locked\\Documents\r\n4:50:46 AM   Scanning C:\\Users\\Public\\work\\locked\\Pictures\r\n4:50:46
+shot locked-warnings
+RESULT locked: as the lost PC had them: 216 of 288
+$ brodalf-cli need C:\Users\Public\work\locked\family.brodalf
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:50): it knows backups that this one does not.
+This one does not know the last backup of 72 files there (48 new, 24 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\locked\family.brodalf Red
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\Users\Public\work\locked\family.brodalf R:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\Users\Public\work\locked\family.brodalf R:\ <another name> --new
+240 of 240 files (1.4 MB) have fewer than 2 copies in 2 places
+"Red" would help 240 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\Users\Public\work\locked\family.brodalf "Red"
+which files: brodalf-cli at-risk C:\Users\Public\work\locked\family.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\Users\Public\work\locked\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:50): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\locked\family.brodalf Red
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\Users\Public\work\locked\family.brodalf R:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\Users\Public\work\locked\family.brodalf R:\ <another name> --new
+  not damaged, BRODALF has backed up other contents there since: Documents/f0/n0.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f0/n10.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f0/n20.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f1/n1.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f1/n11.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f1/n21.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f2/n12.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f2/n2.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f2/n22.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f3/n13.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f3/n23.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f3/n3.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f4/n14.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f4/n4.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f5/n15.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f5/n5.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f6/n16.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f6/n6.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f7/n17.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f7/n7.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f8/n18.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f8/n8.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f9/n19.dat.bdenc
+  not damaged, BRODALF has backed up other contents there since: Documents/f9/n9.dat.bdenc
+  every copy on the drive was checked, so what it holds is known: its copies count again
+check: 240 copies: 216 read back ok, 0 damaged, 0 missing, 24 replaced since by another backup
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\work\locked\family.brodalf Red --scan --accept-changes
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:50): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\locked\family.brodalf Red
+  scanning C:\Users\Public\work\locked\Documents
+  scanning C:\Users\Public\work\locked\Pictures
+scanned 240 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  a file this database does not know is at Documents/f0/n0.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f0/n10.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f0/n20.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f1/n1.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f1/n11.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f1/n21.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f2/n12.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f2/n2.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f2/n22.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f3/n13.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f3/n23.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f3/n3.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f4/n14.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f4/n4.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f5/n15.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f5/n5.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f6/n16.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f6/n6.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f7/n17.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f7/n7.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f8/n18.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f8/n8.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f9/n19.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+  a file this database does not know is at Documents/f9/n9.dat.bdenc (left by a backup cut short, or not BRODALF's); it is left alone
+backup: 24 copied (36 KB), 0 already there, 0 failed
+24 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [###################+] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Red"; 24 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  240 of 240 files, 1.4 MB of 1.4 MB, on "Blue"; 240 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\work\locked\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli check C:\Users\Public\work\locked\family.brodalf Red
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 04:50): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\Users\Public\work\locked\family.brodalf Red
+check: 240 copies: 240 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+RESULT locked: files on Red changed since: []

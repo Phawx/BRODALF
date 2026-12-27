@@ -36,6 +36,7 @@ WHAT = ""
 def run(*args, **kw):
     before = pc_files() if os.path.isdir(p("Docs")) else None
     code, out = lab.run(*args, **kw)
+    check(code >= 0 or "cut_after" in kw, "%s: %s left the database wrong" % (WHAT, args[0]), out)
     if before is not None and args[0] not in ("catch-up", "restore"):
         check(pc_files() == before, "%s: %s changed the PC" % (WHAT, args[0]), out)
     return code, out
@@ -102,6 +103,7 @@ def begin(what, kind, backed_up, drives=2):
     global WHAT
     WHAT = "%s, %s%s" % (what, kind, ", backed up before" if backed_up else "")
     story(WHAT.replace(", ", "-").replace(" ", "_"), drives)
+    lab.ENV["BRODALF_AUDIT"] = "1"
     w, h = new_bytes(), new_bytes()
     if backed_up:
         put(F, new_bytes())

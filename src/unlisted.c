@@ -738,7 +738,7 @@ typedef struct { int64_t from, version, root, behind_ms; int state; bd_read_at a
 
 static int thens_read(bd_catalog *cat, const char *schema, int64_t node, then **out, size_t *count)
 {
-    char sql[600];
+    char sql[1000];
     sqlite3_stmt *q;
     then *v = NULL;
     size_t n = 0, cap = 0;
@@ -1449,9 +1449,9 @@ static int entry_version(finder *f, entry *e)
         if (sqlite3_step(q) == SQLITE_DONE) id = sqlite3_last_insert_rowid(f->cat->db);
         ended(f, q);
         if (f->broken || !id) return -1;
-        f->out->newer++;
         e->version = id;
         if (e->seen) return entry_order(f, e, id);
+        f->out->newer++;
     }
     /* As a backup writes it. The history: of the open database its triggers
      * write it; one that is taken in has none. */

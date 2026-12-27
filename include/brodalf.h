@@ -249,7 +249,7 @@ typedef struct {
     int64_t named;                  /* of them, those that had a temp name still and got their own */
     int64_t unread;                 /* of them, those told by place, size and date alone: not read back yet. The last ones
                                        written are read, up to 128 MiB of them */
-    int64_t newer;                  /* of them, contents the database did not know: files edited after the scan, which the backup read again */
+    int64_t newer;                  /* of them, last contents the database did not know: files edited after the scan, which the backup read again */
     int64_t apart;                  /* such contents that go in with what the drive's copy of the database knows (bd_take_in) */
     int64_t unknown, unknown_bytes; /* match no version the database knows */
     int64_t locked;                 /* not told: encrypted, and the passphrase was not given */

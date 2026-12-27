@@ -13,7 +13,8 @@ def sha(p):
     return h.hexdigest()
 def tree(top):
     r={}
-    for d,_,n in os.walk(top):
+    for d,ds,n in os.walk(top):
+        if "System Volume Information" in ds: ds.remove("System Volume Information")
         for x in n:
             p=os.path.join(d,x); r[os.path.relpath(p,top).replace("\\","/")]=sha(p)
     return r
@@ -41,3 +42,23 @@ def held(what,pc,*drives):
     have=set()
     for d in drives: have|=set(shas(d))
     no=[k for k,v in tree(pc).items() if v not in have]; print(f"HELD {what}: {len(no)} files of the PC not on those drives {no[:8]}",flush=True)
+
+def used(root): return shutil.disk_usage(root).used
+def when(p,root,mb,t=60):
+    """wait till the drive got mb more than now"""
+    u=used(root); e=time.time()+t
+    while time.time()<e and p.poll() is None:
+        if used(root)-u>=mb<<20: return True
+        time.sleep(.01)
+    print("(ended before the cut)"); return False
+def kill(p): print("** killed"); p.kill()
+def edit(pc,rnd,n,tag,mb=0):
+    fs=sorted(tree(pc))
+    for i in range(n):
+        f=rnd.choice(fs); p=pc/f
+        if not p.exists(): continue
+        k=rnd.random()
+        if k<.6: p.write_bytes((tag+str(i)).encode()+rnd.randbytes(rnd.randrange(3000) if "docs" in f or not mb else mb<<20))
+        elif k<.7: p.unlink()
+        elif k<.9: p.rename(p.with_name("ren-%s-%d-%s"%(tag,i,p.name)))
+        else: p.with_name("new-%s-%d.txt"%(tag,i)).write_bytes(tag.encode()+rnd.randbytes(5000))

@@ -1,60 +1,39 @@
 from story import *
 PW={"BRODALF_NEW_PASSPHRASE":"correct horse","BRODALF_PASSPHRASE":"correct horse"}
-def run(kind,fs1,fs2):
-    os.environ.pop("BRODALF_PASSPHRASE",None)
-    rnd=random.Random(kind); top=W/kind; pc=top/"pc"; make(pc,200,20,12,rnd); db=top/"my.brodalf"
-    enc=[] if kind=="plain" else ["--encrypt"]+(["--hide-names"] if kind=="hidden" else [])
+def run(kind,fs1,fs2,seed):
+    os.environ.pop("BRODALF_PASSPHRASE",None); os.environ.pop("BRODALF_NEW_PASSPHRASE",None)
+    rnd=random.Random(seed); top=W/kind; pc=top/"pc"; make(pc,1500,30,25,rnd); db=top/"my.brodalf"
+    enc=[] if kind.startswith("plain") else ["--encrypt"]+(["--hide-names"] if "hid" in kind else [])
     if enc: os.environ.update(PW)
-    red=Drive("Red"+kind[:3],fs=fs1,mb=900); blue=Drive("Blue"+kind[:3],fs=fs2,mb=900)
-    cli("new",db,pc/"docs",pc/"pics"); cli("scan",db)
-    if enc: cli("passphrase",db)
-    cli("drive",db,red.root,"Red",*enc)
-    p=bg("backup",db,red.root); time.sleep(1.0); red.unplug(); done(p)
-    cli("need",db); red.plug(); cli("status",db); cli("need",db)
-    # rename + delete + edit in between
-    os.rename(pc/"pics/p3.jpg",pc/"pics/holiday.jpg"); lost1=sha(pc/"pics/p4.jpg"); (pc/"docs/f1/n21.txt").write_text("edited"); os.remove(pc/"docs/f0/n3.txt")
-    p=bg("backup",db,red.root,"--scan"); time.sleep(1.2); subprocess.run(["taskkill","/F","/PID",str(p.pid)]); done(p)
-    cli("status",db); cli("backup",db,red.root,"--scan"); cli("check",db,red.root); cli("leftovers",db,red.root)
+    red=Drive("Red",fs=fs1,mb=8000); blue=Drive("Blue",fs=fs2,mb=8000)
+    cli("new",db,pc/"docs",pc/"pics",quiet=True); cli("scan",db,quiet=True)
+    if enc: cli("passphrase",db,quiet=True)
+    cli("drive",db,red.root,"Red",*enc,quiet=True)
+    p=bg("backup",db,red.root); when(p,red.root,rnd.randrange(3,200)); red.unplug(); done(p)
+    cli("need",db); cli("status",db); red.plug(); cli("status",db)
+    edit(pc,rnd,60,"a",25)
+    p=bg("backup",db,red.root,"--scan"); when(p,red.root,rnd.randrange(20,200)); kill(p); done(p)
+    if not enc: print("tmp on Red:",[k for k in tree(red.root) if k.endswith("tmp")][:5])
+    cli("leftovers",db,red.root,"--remove","--yes")
+    cli("status",db); r=cli("backup",db,red.root,"--scan"); cli("check",db,red.root); cli("need",db)
     if not enc: held("after red",pc,red.root)
-    cli("drive",db,blue.root,"Blue",*enc)
-    cli("backup",db,blue.root)
-    # work, backup cut twice on red
-    for i in range(5,9): (pc/f"pics/p{i}.jpg").write_bytes(rnd.randbytes(12<<20))
-    for i in range(100,140): (pc/f"docs/f{i//20}/n{i}.txt").write_bytes(b"week2 %d"%i)
-    p=bg("backup",db,red.root,"--scan"); time.sleep(.9); red.unplug(); done(p); red.plug()
-    p=bg("backup",db,red.root,"--scan"); time.sleep(.6); subprocess.run(["taskkill","/F","/PID",str(p.pid)]); done(p)
-    if not enc: held("after two cuts",pc,red.root,blue.root)
+    cli("drive",db,blue.root,"Blue",*enc,quiet=True); cli("backup",db,blue.root); cli("need",db)
+    if not enc: held("after blue",pc,blue.root)
+    # two cuts in a row, with work in between, some of it while the backup runs
+    edit(pc,rnd,120,"b",25)
+    p=bg("backup",db,red.root,"--scan"); when(p,red.root,rnd.randrange(10,120)); edit(pc,rnd,60,"c",25); time.sleep(.2); red.unplug(); done(p); red.plug()
+    edit(pc,rnd,60,"d",25)
+    p=bg("backup",db,red.root,"--scan"); when(p,red.root,rnd.randrange(10,120)); edit(pc,rnd,30,"e",25); kill(p); done(p)
     want=tree(pc); inred=set(shas(red.root))
-    # the PC is gone: recover from the older drive first
-    shutil.move(str(pc),str(top/"oldpc")); shutil.move(str(db),str(top/"old.brodalf")); red.unplug()
-    n=top/"new.brodalf"
-    cli("recover",blue.root,n); cli("status",n); cli("restore",n,top/"r1"); 
-    red.plug(); cli("status",n); cli("need",n); cli("take-in",n,red.root); cli("status",n); cli("restore",n,top/"r2")
-    got={}
-    for t in ("r2",):
-        if (top/t).exists(): got=tree(top/t); compare(kind+" "+t,want,got)
-    if not enc: print("of those different or missing, whole on Red:",[k for k in want if got.get(k)!=want[k] and want[k] in inred])
-    cli("check",n,red.root); cli("check",n,blue.root)
-    red.delete(); blue.delete()
-step("plain",run,"plain","ntfs","exfat"); step("hidden",run,"hidden","exfat","ntfs")
-def small():
-    rnd=random.Random(5); top=W/"small"; pc=top/"pc"; make(pc,100,12,12,rnd); db=top/"s.brodalf"
-    s=Drive("Tiny",fs="fat32",mb=120); cli("new",db,pc/"docs",pc/"pics"); cli("scan",db); cli("drive",db,s.root,"Tiny"); cli("backup",db,s.root); cli("need",db); cli("status",db)
-    # something else fills it, then work goes on
-    free=shutil.disk_usage(s.root).free; (Path(s.root)/"movie.bin").write_bytes(b"x"*max(0,free-200000))
-    for i in range(30): (pc/f"docs/f{i//20}/n{i}.txt").write_bytes(rnd.randbytes(20000))
-    cli("backup",db,s.root,"--scan"); cli("need",db); cli("status",db); cli("check",db,s.root)
-    os.remove(Path(s.root)/"movie.bin"); cli("backup",db,s.root,"--scan"); cli("at-risk",db); held("tiny",pc,s.root); s.delete()
-step("small",small)
-def win():
-    rnd=random.Random(6); top=W/"win"; pc=top/"pc"; make(pc,100,20,20,rnd); db=top/"w.brodalf"
-    r=Drive("WinRed",fs="ntfs",mb=900); cli("new",db,pc/"docs",pc/"pics"); cli("scan",db); cli("drive",db,r.root,"WinRed")
-    a=App(db,wait=6); a.shot("w1"); print(a.menus()); print(a.texts())
-    for b in ("Back up",):
-        step("press",a.button,b); time.sleep(1.2); a.shot("w2-running"); r.unplug(); time.sleep(3); a.shot("w3-unplugged"); 
-        for d in a.dialogs(): print(a.texts(d))
-        print(a.texts())
-    r.plug(); time.sleep(4); a.shot("w4-plugged"); print(a.texts()); 
-    for d in a.dialogs(): print(a.texts(d))
-    a.p.kill(); cli("status",db); r.delete()
-step("win",win)
+    shutil.move(str(pc),str(top/"oldpc")); shutil.move(str(db),str(top/"old.brodalf"))
+    order=[blue,red] if rnd.random()<.6 else [red,blue]; order[1].unplug(); n=top/"new.brodalf"
+    print("ORDER",[d.label for d in order]); cli("recover",order[0].root,n); cli("restore",n,top/"r1"); compare(kind+" r1 (one drive)",want,tree(top/"r1"))
+    order[1].plug(); cli("need",n); cli("take-in",n,order[1].root); cli("take-in",n,order[0].root); cli("restore",n,top/"r2"); got=tree(top/"r2"); compare(kind+" r2",want,got)
+    if not enc: print("OF THOSE, WHOLE ON RED:",[k for k in want if got.get(k)!=want[k] and want[k] in inred][:20])
+    # live on at the new PC: in place
+    cli("root-move",n,"docs",top/"r2/docs"); cli("root-move",n,"pics",top/"r2/pics"); cli("scan",n); cli("catch-up",n); now=tree(top/"r2"); compare("catch-up kept all",got,now)
+    cli("backup",n,"--plugged","--scan"); cli("need",n); cli("check",n,red.root); cli("check",n,blue.root)
+    if not enc: held("red",top/"r2",red.root); held("blue",top/"r2",blue.root)
+    red.delete(); blue.delete(); shutil.rmtree(top,ignore_errors=True)
+import sys as S
+for i,(k,a,b) in enumerate([("plain1","exfat","ntfs"),("hid1","ntfs","exfat"),("plain2","ntfs","fat32"),("enc1","fat32","ntfs"),("plain3","exfat","exfat")]): step(k,run,k,a,b,i+50)

@@ -2106,9 +2106,8 @@ static int say_few(bd_catalog *cat, int64_t source_id, const char *rel, int plan
  * changed since, and that change did not, is in it as it was then too. */
 static void say_own_as_then(bd_catalog *cat, int64_t source_id, const char *rel, int64_t before_ms)
 {
-    int64_t hit = 0, own = 0;
-    if (bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_HIT, NULL, NULL, &hit) != BD_OK || !hit ||
-        bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_OWN, NULL, NULL, &own) != BD_OK || !own) return;
+    int64_t own = 0;
+    if (bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_OWN, NULL, NULL, &own) != BD_OK || !own) return;
     if (g_json) {
         j_int("files_of_yours_newer", own);
         return;
@@ -9020,7 +9019,7 @@ static void say_as_now(const bd_restore_hit *h)
 {
     const char *it = h->as_now == 1 ? "it" : "them";
     printf("NOTE: %s rewritten in that change, or in a smaller one in the week before, and backed up like that. A\n"
-           "restore of the folders as they are now brings %s back like that too, not as before the change; --changed does.\n",
+           "restore of the folders as they are now brings %s back like that too, not as before the change; those below do.\n",
            count_of(h->as_now, "file was", "files were"), it);
 }
 
@@ -9036,14 +9035,18 @@ static int say_restore_hit(bd_catalog *cat, int64_t source_id, const char *rel, 
                "hold %s as before.\n", count_of(n, "file was", "files were"), n == 1 ? "it" : "them");
         if (h.as_now) say_as_now(&h);
         printf("To get back the files of that change alone, each as it was before:\n"
-               "  brodalf-cli restore %s <folder to restore to> --changed\n", CATT("<database>"));
+               "  brodalf-cli restore %s <folder to restore to> --changed\n"
+               "or every file, with those as they were before:\n"
+               "  brodalf-cli restore %s <folder to restore to> --before-change\n", CATT("<database>"), CATT("<database>"));
         return h.as_now > 0;
     }
     printf(CATF("%s gone from %s since the last backup, in a change of many files at once: that is what\n"
                 "ransomware encrypting files looks like. If it was that, unplug your backup drives now, and restore\n"
                 "only once this PC is clean. Your drives hold %s. A restore of the folders as they are\n"
                 "now leaves %s out: get %s back as %s with\n"
-                "  brodalf-cli restore <database> <folder to restore to> --changed\n"),
+                "  brodalf-cli restore <database> <folder to restore to> --changed\n"
+                "or, with every other file as it was last,\n"
+                "  brodalf-cli restore <database> <folder to restore to> --before-change\n"),
            count_of(h.gone, "file is", "files are"), h.gone == 1 ? "its folder" : "their folders", h.gone == 1 ? "it" : "them",
            h.gone == 1 ? "it" : "them", h.gone == 1 ? "it" : "them", h.gone == 1 ? "it was" : "they were");
     if (h.as_now) say_as_now(&h);

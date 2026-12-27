@@ -1190,9 +1190,10 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
     if (s == BD_OK) from = t.job + 1;
     if (s == BD_OK && bd_change_jobs(cat, 1) < 0) s = bd_fail_db(cat, what);
     int64_t own = bd_own_begin(cat);
-    if (s == BD_OK && bd_change_pick(cat, since_ms) < 0) s = bd_fail_db(cat, what);
+    int any = s == BD_OK ? bd_change_pick(cat, since_ms) : 0;
+    if (any < 0) s = bd_fail_db(cat, what);
     sqlite3_stmt *q = NULL;
-    if (s == BD_OK) {
+    if (s == BD_OK && any) {
         sql = kind == BD_CHANGE_OWN
                   ? bd_sprintf("%snodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY 2, 3", cols, joins)
                   : bd_sprintf("%s" BD_CHANGE_FROM "%s AND %s ORDER BY 2, 3", cols, joins,
@@ -1200,7 +1201,7 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
                                                      : "n.deleted=0 AND ch.how IN (" BD_STR(CHANGE_UNSURE) "," BD_STR(CHANGE_KEPT) ") AND ch.ev IN (SELECT ev FROM temp.change_pick)");
         if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) s = bd_fail_db(cat, what);
     }
-    if (s == BD_OK) {
+    if (s == BD_OK && any) {
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
         if (kind == BD_CHANGE_OWN) sqlite3_bind_int64(q, 3, from);

@@ -1582,7 +1582,10 @@ static void change_undone(bd_catalog *cat, int64_t files, int64_t left, int64_t 
 bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_log_fn log, void *log_ctx)
 {
     int64_t n = 0, left = 0, unsure = 0;
-    if (before_ms <= 0 || !(bd_behind_unknown(cat, source_id) & BD_UNKNOWN_SCAN)) return BD_OK;
+    /* Also where the folder is still to be made. */
+    char key[48], v[32];
+    snprintf(key, sizeof(key), KEY "%lld", (long long)source_id);
+    if (before_ms <= 0 || !bd_setting_get(cat, key, v, sizeof(v))) return BD_OK;
     if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n, &left, &unsure) != 0) return bd_fail_db(cat, "take the files as they were before the change");
     change_undone(cat, n, left, unsure, log, log_ctx);
     return BD_OK;

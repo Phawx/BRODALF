@@ -1492,7 +1492,7 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
  * date (before_ms 0), or of a root that nothing is known of yet, for each change
  * that began at before_ms or later. All in one transaction, as an edit: the
  * history keeps what was. */
-static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, int64_t before_ms, int64_t *files)
+static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, int64_t before_ms, int64_t *files, int64_t *left)
 {
     /* undo_job: the jobs of the changes asked about. v: the last version the
      * file had that did not come with one of them, rather one that a drive has. */
@@ -1515,7 +1515,8 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "   EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id)"
         "  FROM nodes n JOIN versions cv ON cv.id=n.current_version_id"
         "  WHERE n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " SCOPE
-        "   AND CASE WHEN n.deleted THEN EXISTS(SELECT 1 FROM temp.undo_job uj WHERE uj.job=n.since AND uj.src IN (0,n.source_id))"
+        "   AND CASE WHEN n.deleted THEN EXISTS(SELECT 1 FROM temp.undo_job uj WHERE uj.src IN (0,n.source_id) AND uj.job="
+        "     COALESCE((SELECT MAX(gp.to_job) FROM past gp WHERE gp.node_id=n.id AND gp.state&" BD_STR(BD_PAST_DELETED) "=0),n.since))"
         "    ELSE " EV_OF("cv", "n") " AND (" BD_SQL_BEHIND("n") " OR EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id)) END AND ?3=?3",
         /* Still here, and gone there by the change alone: with a later version
          * from before that, which was never here. */
@@ -1546,7 +1547,7 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
 #undef KEPT
 #undef SCOPE
     int any = bd_change_jobs(cat);
-    *files = 0;
+    *files = *left = 0;
     if (any <= 0) return any;
     int64_t waits = one(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM alarms WHERE accepted_job IS NULL),0) WHERE ?1=0", 0);
     int own = bd_txn_begin(cat);
@@ -1567,17 +1568,25 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
     }
     if (!rc && waits && one(cat, "SELECT COUNT(*) FROM alarms WHERE accepted_job IS NULL AND ?1=0", 0) == 0) rc = bd_alarms_changed(cat, waits);
     if (!rc) *files = one(cat, "SELECT COUNT(*) FROM temp.undo WHERE v IS NOT NULL AND ?1=0", 0);
+    if (!rc) *left = one(cat, "SELECT COUNT(*) FROM temp.undo WHERE v IS NULL AND ?1=0", 0);
     bd_edit_end(cat);
     return bd_txn_end(cat, own, !rc) != 0 || rc ? -1 : 0;
 }
 
-bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, int64_t *files)
+static void change_undone(int64_t files, int64_t left, bd_log_fn log, void *log_ctx)
 {
-    int64_t n = 0;
-    if (files) *files = 0;
+    if (files) bd_logf(log, log_ctx, files == 1 ? "%lld file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)files);
+    if (left)
+        bd_logf(log, log_ctx, left == 1 ? "%lld file that was new with that change is left out; it is listed with the deleted files" : "%lld files that were new with that change are left out; they are listed with the deleted files",
+                (long long)left);
+}
+
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_log_fn log, void *log_ctx)
+{
+    int64_t n = 0, left = 0;
     if (before_ms <= 0 || !(bd_behind_unknown(cat, source_id) & BD_UNKNOWN_SCAN)) return BD_OK;
-    if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n) != 0) return bd_fail_db(cat, "take the files as they were before the change");
-    if (files) *files = n;
+    if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n, &left) != 0) return bd_fail_db(cat, "take the files as they were before the change");
+    change_undone(n, left, log, log_ctx);
     return BD_OK;
 }
 
@@ -1611,9 +1620,9 @@ bd_status bd_catch_up_ex(bd_catalog *cat, int64_t source_id, bd_change_way chang
     memset(&behind, 0, sizeof(behind));
     behind.behind_only = 1;
     bd_marked_retry(cat, source_id, &behind, log, log_ctx);
-    int64_t undone = 0;
-    if (change == BD_CHANGE_UNDO && change_undo(cat, source_id, "", 0, &undone) != 0) return bd_fail_db(cat, "take the files as they were before the change");
-    if (undone) bd_logf(log, log_ctx, undone == 1 ? "%lld file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)undone);
+    int64_t undone = 0, left = 0;
+    if (change == BD_CHANGE_UNDO && change_undo(cat, source_id, "", 0, &undone, &left) != 0) return bd_fail_db(cat, "take the files as they were before the change");
+    change_undone(undone, left, log, log_ctx);
     if (leave_find(cat, source_id, &stats->files_in_change) != 0) return bd_fail_db(cat, "look for a change of many files at once");
     if (change == BD_CHANGE_TAKE) {
         stats->files_in_change = 0;

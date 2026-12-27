@@ -646,8 +646,8 @@ int bd_change_jobs(bd_catalog *cat);
  * them, into the folder of root source_id itself (rel_prefix of it), of which no
  * scan has said yet how it stands: the database takes them as they were then
  * too (BD_CHANGE_UNDO), or the next scan would call them older than they were
- * backed up last. *files: how many. */
-bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, int64_t *files);
+ * backed up last. Says how many. */
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_log_fn log, void *log_ctx);
 
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */
 

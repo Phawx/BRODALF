@@ -9641,9 +9641,7 @@ static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const c
         }
         sqlite3_finalize(q);
         if (!more) break;
-        int64_t n = 0;
-        if (to && bd_source_at(cat, to) == last && (s = bd_behind_before(cat, last, prefix, before_ms, &n)) == BD_OK && n)
-            bd_logf(log, log_ctx, n == 1 ? "%lld file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)n);
+        if (to && bd_source_at(cat, to) == last) s = bd_behind_before(cat, last, prefix, before_ms, log, log_ctx);
         free(to);
     }
     return s;

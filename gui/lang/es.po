@@ -2380,6 +2380,18 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls file that was new with that change is left out. It is listed with the deleted files."
+msgstr ""
+"Se omite %ls archivo que era nuevo con ese cambio. Figura entre los archivos eliminados."
+
+#, c-format
+msgid ""
+"%ls files that were new with that change are left out. They are listed with the deleted files."
+msgstr ""
+"Se omiten %ls archivos que eran nuevos con ese cambio. Figuran entre los archivos eliminados."
+
+#, c-format
+msgid ""
 "%ls file was not restored: it came with the change of many files at once, so it was never backed up."
 msgstr ""
 "No se restauró %ls archivo: llegó con el cambio de muchos archivos a la vez, así que nunca se copió."

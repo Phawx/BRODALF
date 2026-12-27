@@ -199,7 +199,15 @@ def story(seed):
         expect("the change is told of (%d encrypted files on the drives)" % len(bad), told)
         left = [p for p in now if now[p] in bad]
         expect("no encrypted file is on the new PC: %s" % left[:5], not left)
-        gone = [p for p, b in hit.items() if now.get(p) != b and b in pc.held and now.get(p) not in pc.past.get(p, [])]
+        # Under the name of its folder since, or as it was earlier: the way
+        # back can begin before an earlier edit of the person's own.
+        there, ever = set(now.values()), {b for v in pc.past.values() for b in v}
+        gone = [p for p, b in hit.items() if b in pc.held and b not in there and now.get(p) not in ever]
+        # A new one that looks like nothing known, from the scan at which the
+        # way back begins, may be of the change: it is said and listed.
+        if gone and "new with that change" in "".join(pc.log):
+            listed = pc.run("deleted", pc.db)
+            gone = [p for p in gone if not (p.endswith(".bin") and "Docs/%s (" % p in listed)]
         expect("each file hit is as before: %s" % gone[:5], not gone)
     for p, b in now.items():
         expect("%s holds nothing from nowhere" % p, b in lost or b in bad or any(b in v for v in pc.past.values()))

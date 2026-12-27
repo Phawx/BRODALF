@@ -27398,7 +27398,9 @@ static void ask_behind(void)
                                   L"yours is not changed.");
     }
     bt[k].nButtonID = 4301;
-    bt[k++].pszButtonText = n ? T(L"They are right as they are\nThe scan then counts them as changed or deleted since their last backup.")
+    bt[k++].pszButtonText = n && b.no_copy == n
+                                ? TN(n, L"It is gone\nThe scan then counts it as deleted.", L"They are gone\nThe scan then counts them as deleted.")
+                            : n ? T(L"They are right as they are\nThe scan then counts them as changed or deleted since their last backup.")
                               : T(L"They are right as they are here\nThey are not named again. The versions from the other place stay on your drives.");
     bt[k].nButtonID = 4302;
     bt[k++].pszButtonText = n ? T(L"Not now\nBackups leave them out until then. The top of the window says so.") : T(L"Not now\nThe top of the window says so until then.");

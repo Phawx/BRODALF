@@ -480,8 +480,13 @@ static void test_and_the_pc(void)
     disk(at(in("Files")), "New|PC-SERIAL-2|" TB "|PCPC-0002|blk:259:4|gpt:new/" TB);
     cat = again(cat);
     bd_scan_stats ss;
+    /* Not taken for theirs until the person says so: another disk may be
+     * where they were. */
     OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(places(cat) == 1 && of(cat, a).uncounted == 0);
+    CHECK(ss.roots_other_disk == 1 && places(cat) == 0 && of(cat, a).uncounted == 1);
+    OK(bd_source_relocate(cat, 1, at(in("Files"))), cat);
+    OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.roots_other_disk == 0 && places(cat) == 1 && of(cat, a).uncounted == 0);
     whole(cat);
     bd_catalog_close(cat);
 }

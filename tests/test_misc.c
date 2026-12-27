@@ -779,7 +779,7 @@ static int count_damaged_conflict(void *ctx, const bd_conflict_info *c)
 static void test_bitrot_kept(void)
 {
     begin("bitrot");
-    bd_test_no_change_time = 1; /* bit rot leaves the change time as it was */
+    bd_test_no_change_time = 2; /* bit rot leaves the change time as it was */
     write_file(at("src/a.txt"), "alpha alpha");
     write_file(at("src/b.txt"), "beta beta");
     age_file(at("src/a.txt"));
@@ -870,7 +870,7 @@ static void test_bitrot_kept(void)
 static void test_bitrot_renamed(void)
 {
     begin("bitrot-renamed");
-    bd_test_no_change_time = 1;
+    bd_test_no_change_time = 2;
     write_file(at("src/docs/thesis.txt"), "a good thesis, written with care");
     write_file(at("src/docs/notes.txt"), "notes to go with it");
     age_file(at("src/docs/thesis.txt"));

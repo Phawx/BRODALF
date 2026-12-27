@@ -636,9 +636,9 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path);
 /* 1 when the root's folder is there, but on another disk than the root's
  * (BD_ROOT_OTHER_DISK). */
 int bd_source_other_disk(bd_catalog *cat, int64_t source_id);
-/* 1 when the root is not at its path (not there, or another disk is), and its
- * own disk is plugged in at another one, or a folder it was in before is back
- * (bd_source_old_place): a scan would find it, or something to ask. */
+/* 1 when the root is not at its path (not there, or another disk is) and its
+ * own disk is plugged in at another one, where a scan finds it; 2 when a
+ * folder it was in before is back (bd_source_old_place); else 0. */
 int bd_source_come_back(bd_catalog *cat, int64_t source_id);
 /* Whether the drive (or extra place) is at its last place now: its ID file
  * reads there, or the disk there is its own. And whether the disk at a

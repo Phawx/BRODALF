@@ -60,7 +60,7 @@ static bd_scan_stats scan(bd_catalog *cat, int bitrot)
 int main(void)
 {
     if (!mkdtemp(base) || mkdir(at("docs"), 0755) != 0) return 2;
-    bd_test_no_change_time = 1; /* it does not move */
+    bd_test_no_change_time = 2; /* it does not move */
     put("docs/a.dat", 'a');
     struct stat sa;
     if (stat(at("docs/a.dat"), &sa) != 0) return 2;

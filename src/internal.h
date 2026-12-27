@@ -1617,7 +1617,8 @@ int bd_setting_del(bd_catalog *cat, const char *key);
  * unseen, as bit rot does. */
 extern int bd_test_no_change_time;
 #define bd_change_time_as(ns) (!bd_test_no_change_time ? (ns) : bd_test_no_change_time == 1 ? 0 : 1)
-/* Tests: read again at each scan of such a disk, in bytes (scan.c TURN_LEAST). */
+/* Tests: read again at each scan of such a disk, in bytes (scan.c TURN_LEAST);
+ * below 0, nothing. */
 extern int64_t bd_test_turn_least;
 /* Stands for a disk's journal: where it is now, and the one file it has
  * since any earlier place (platform.h). */

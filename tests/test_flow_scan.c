@@ -246,7 +246,9 @@ static void test_change_time(void)
     CHECK(ss.files_changed == 1);
 
     /* Where no change time is known (a FAT drive), one kept from before says
-     * nothing either: read once. From then on only a container is. */
+     * nothing either: read once. From then on files are read again in
+     * turns, these few at every scan: a change that keeps the date is found,
+     * and said; with no turns, only the container is read. */
     bd_test_no_change_time = 1;
     rewrite_keeping_time(at("ct/Src/vault.hc"), "Secret");
     FILE *f = bd_fopen(at("ct/Src/other.txt"), "r+b"); /* not of just now */
@@ -255,12 +257,17 @@ static void test_change_time(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.files_changed == 1 && ss.bytes_hashed == all);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.files_changed == 0 && ss.bytes_hashed == (int64_t)strlen("secret contents, version one"));
+    CHECK(ss.files_changed == 0 && ss.bytes_hashed == all && ss.files_by_date == 0);
+    bd_test_turn_least = -1;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 0 && ss.bytes_hashed == (int64_t)strlen("secret contents, version one") && ss.files_by_date == 1);
+    bd_test_turn_least = 0;
     rewrite_keeping_time(at("ct/Src/other.txt"), "Other");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.files_changed == 0);
+    CHECK(ss.files_changed == 1 && ss.files_same_date == 1);
+    rewrite_keeping_time(at("ct/Src/other.txt"), "oTher");
     REQUIRE_OK(bd_scan_ex(cat, &so, &ss, quiet, NULL), cat);
-    CHECK(ss.files_damaged == 1);
+    CHECK(ss.files_changed == 1 && ss.files_same_date == 1 && ss.files_damaged == 0);
     bd_test_no_change_time = 0;
     bd_catalog_close(cat);
 }
@@ -327,7 +334,7 @@ static void test_root_moved_only_when_sure(void)
 
     /* The real folder is back: said, every scan, until the user chooses. */
     CHECK(bd_rename_noreplace(away, at("mv/home/alex/Docs")) == 0);
-    lc.want = "is there again and holds its files";
+    lc.want = "was in another folder before, and that is plugged in or there again";
     lc.n = 0;
     REQUIRE_OK(bd_scan(cat, &ss, count_log, &lc), cat);
     CHECK(ss.roots_back == 1 && lc.n == 1);

@@ -2031,7 +2031,7 @@ typedef struct {
     char **recased;
     size_t n_recased, cap_recased;
     sqlite3_stmt *note_same_date;
-    sqlite3_stmt *is_damaged, *other_kind, *other_kind_fold, *note_kind;
+    sqlite3_stmt *other_kind, *other_kind_fold, *note_kind;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     /* This root's files the last scans could not read, by id (nodes.unread):
      * a file read now, or found as it was, is taken off. */
@@ -2477,17 +2477,6 @@ done:
     return rc;
 }
 
-/* 1 if the file is one of those a scan for damage found (damaged_files). */
-static int listed_damaged(scan_ctx *c, int64_t node_id)
-{
-    if (!c->have_damaged) return 0;
-    sqlite3_reset(c->is_damaged);
-    sqlite3_bind_int64(c->is_damaged, 1, node_id);
-    int is = sqlite3_step(c->is_damaged) == SQLITE_ROW;
-    sqlite3_reset(c->is_damaged);
-    return is;
-}
-
 /* A file whose size and times were those on record when the walk met it,
  * and whose contents are not: 1 if a program is changing it, so that this
  * is no damage. Its size or times moved since, or a program has it open to
@@ -2498,7 +2487,7 @@ static int still_changing(const hash_job *j)
     bd_stat_t st;
     if (bd_stat(j->full, &st) != 0 || !st.is_file || st.size != j->size || st.mtime_ns != j->mtime_ns) return 1;
     if (j->ctime_ns) {
-        int64_t now = st.ctime_ns ? st.ctime_ns : bd_change_time(j->full); /* on Windows bd_stat does not give it */
+        int64_t now = bd_change_time_as(st.ctime_ns ? st.ctime_ns : bd_change_time(j->full)); /* on Windows bd_stat does not give it */
         if (now && now != j->ctime_ns) return 1;
     }
     return bd_open_to_write_elsewhere(j->full) == 1;
@@ -2827,7 +2816,10 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     }
 
     /* As it was: nothing to write but when it was read (racy_mark). */
-    if (j->item && !j->was_deleted && strcmp(j->hash, j->expect) == 0) goto done;
+    if (j->item && !j->was_deleted && strcmp(j->hash, j->expect) == 0) {
+        forget_damage(c, j->node_id);
+        goto done;
+    }
 
     int created = 0;
     int64_t version_id = ensure_version(c, j->node_id, j->hash, j->hashed, j->mtime_ns, &created);
@@ -4182,7 +4174,7 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
          * file is never read here. */
         const unread_row *waits = had->flags & BD_KNOWN_UNREAD ? unread_find(c, node_id) : NULL;
         int read_now = !st->online_only && (ctime_moved || (waits && waits->why >= BD_UNREAD_OLDER_NO));
-        if (!read_now && !ctime_ns && !st->online_only && !online && !listed_damaged(c, node_id)) {
+        if (!read_now && !ctime_ns && !st->online_only && !online) {
             turn = (c->bitrot || (had->flags & BD_KNOWN_TURN) || is_container(c->root, rel, st->size)) &&
                    hash_on_record(c, had->version_id, on_record);
             if (!turn) c->stats->files_by_date++;
@@ -4190,11 +4182,7 @@ static int scan_item(scan_ctx *c, const char *rel, const char *skey, const bd_st
         }
         if (!read_now) {
             if ((had->flags & BD_KNOWN_UNREAD) && unread_clear(c, node_id) != 0) { free(key); return 1; }
-            /* One found damaged: where no change time is known, putting the
-             * right contents back with the old date leaves no other sign, so
-             * it is read again each time (they are few). */
-            int again = c->bitrot || (!ctime_ns && listed_damaged(c, node_id));
-            if (!again || st->online_only || !hash_on_record(c, had->version_id, on_record)) {
+            if (!c->bitrot || st->online_only || !hash_on_record(c, had->version_id, on_record)) {
                 if (was_deleted) count_back(c, was_deleted); /* back where it once was, as it was */
                 free(key);
                 return 0;
@@ -4349,6 +4337,7 @@ static int turns_plan(scan_ctx *c)
         if (sqlite3_step(q) == SQLITE_ROW) last = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
+    if (bd_test_turn_least < 0) return 0;
     turn_of *v = malloc((k->n + 1) * sizeof(*v));
     int64_t *newest = calloc(k->n_f + 1, sizeof(*newest)); /* by folder: when a file in it was changed last */
     if (!v || !newest) {
@@ -6085,7 +6074,6 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                           " THEN found_ms ELSE excluded.found_ms END,"
                           " version_id=excluded.version_id, found_hash=excluded.found_hash"},
         {&c.clear_damaged, "DELETE FROM damaged_files WHERE node_id=?"},
-        {&c.is_damaged, "SELECT 1 FROM damaged_files WHERE node_id=?"},
         {&c.note_online, "UPDATE nodes SET cloud=?2 WHERE id=?1"},
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.note_same_date, "INSERT OR IGNORE INTO temp.same_date(node_id, version_id) VALUES(?,?)"},

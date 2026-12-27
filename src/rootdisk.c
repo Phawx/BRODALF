@@ -581,8 +581,8 @@ int bd_source_come_back(bd_catalog *cat, int64_t source_id)
     int back = 0;
     int there = bd_stat(path, &st) == 0 && st.is_dir && bd_root_disk_at(cat, source_id, path) != BD_ROOT_DISK_OTHER;
     char *p = there ? bd_source_old_place(cat, source_id, &back) : bd_root_own_place(cat, source_id, path);
-    int yes = p && (!there || back);
+    int found = !p || (there && !back) ? 0 : there ? 2 : 1;
     free(p);
     free(path);
-    return yes;
+    return found;
 }

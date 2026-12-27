@@ -135,13 +135,13 @@ shutil.copytree(c.at("Old"), c.at("New"))
 os.rename(c.at("Old"), c.at("gone"))
 c.docs = c.at("New/Docs")
 c.run("root-move", c.db, "Docs", c.docs)
-c.env["BRODALF_TEST_NO_CTIME"] = "1"
+c.env.update(BRODALF_TEST_NO_CTIME="1", BRODALF_TEST_TURN="-1")
 c.scan("copied to FAT", read=ALL, changed=1)
 c.scan("scanned again", read=VAULT, changed=0)
 
 # An older version is here, with the size and date of the last one: it stays
 # so at every scan until it is brought up to date.
-for name, env in (("older", {}), ("older-fat", {"BRODALF_TEST_NO_CTIME": "1"})):
+for name, env in (("older", {}), ("older-fat", {"BRODALF_TEST_NO_CTIME": "1", "BRODALF_TEST_TURN": "-1"})):
     c = Case(name, vault="vault.bin" if env else "vault.hc")
     c.env.update(env)
     shutil.copytree(c.docs, c.at("image"))
@@ -189,15 +189,15 @@ c.backup()
 c.restored("kept")
 
 # A disk with no change times: containers and virtual disks are read at each
-# scan, whatever the case of their name; other files are not.
+# scan, whatever the case of their name; other files in turns (none here).
 for vault in ("vault.hc", "Old PC.VHDX", "x.Img"):
-    c = Case("fat-" + vault, vault=vault, BRODALF_TEST_NO_CTIME="1")
+    c = Case("fat-" + vault, vault=vault, BRODALF_TEST_NO_CTIME="1", BRODALF_TEST_TURN="-1")
     c.scan("scanned again", read=VAULT, changed=0)
     c.use_vault()
     c.scan("used", read=VAULT, changed=1)
     c.backup()
     c.restored("used")
-c = Case("fat-other", vault="film.mp4", BRODALF_TEST_NO_CTIME="1")
+c = Case("fat-other", vault="film.mp4", BRODALF_TEST_NO_CTIME="1", BRODALF_TEST_TURN="-1")
 c.scan("scanned again", read=0, changed=0)
 
 # A backup with nothing to copy says what is known, not more.

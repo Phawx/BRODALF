@@ -4692,6 +4692,29 @@ static int collect_left(void *ctx, const bd_root_left_out *r)
 
 static bd_catalog *g_by_date_cat; /* for by_date_cb */
 
+/* Files on disks that keep no change times (exFAT, FAT32) that the last scan
+ * of their backup root did not read again. */
+static int by_date_cb(void *ctx, const bd_source_info *s)
+{
+    int64_t n = 0;
+    if (s->active && bd_source_by_date(g_by_date_cat, s->source_id, &n)) *(int64_t *)ctx += n;
+    return 0;
+}
+
+static void say_by_date(bd_catalog *cat, int64_t n, FILE *out)
+{
+    if (n < 0) {
+        n = 0;
+        g_by_date_cat = cat;
+        bd_list_source_rows(cat, by_date_cb, &n);
+    }
+    if (n <= 0) return;
+    fprintf(out, "%s on a disk that does not note when a file is changed (exFAT, FAT32) %s only compared by size and date: a\n"
+                 "change that keeps both is found when BRODALF reads the file again. Each scan reads some of them, and every file\n"
+                 "within about a month; scan --bitrot reads them all now\n",
+            count_of(n, "file", "files"), n == 1 ? "was" : "were");
+}
+
 static bd_root_out_why left_why(int64_t source_id)
 {
     for (int i = 0; i < g_left.n; i++)
@@ -11326,29 +11349,6 @@ static int first_same_date(void *ctx, const bd_same_date_info *f)
 {
     snprintf(ctx, 1400, "%s %s", sh_word(f->source_name), sh_word(f->rel_path));
     return 1;
-}
-
-/* Files on disks that keep no change times (exFAT, FAT32) that the last scan
- * of their backup root did not read again. */
-static int by_date_cb(void *ctx, const bd_source_info *s)
-{
-    int64_t n = 0;
-    if (s->active && bd_source_by_date(g_by_date_cat, s->source_id, &n)) *(int64_t *)ctx += n;
-    return 0;
-}
-
-static void say_by_date(bd_catalog *cat, int64_t n, FILE *out)
-{
-    if (n < 0) {
-        n = 0;
-        g_by_date_cat = cat;
-        bd_list_source_rows(cat, by_date_cb, &n);
-    }
-    if (n <= 0) return;
-    fprintf(out, "%s on a disk that does not note when a file is changed (exFAT, FAT32) %s only compared by size and date: a\n"
-                 "change that keeps both is found when BRODALF reads the file again. Each scan reads some of them, and every file\n"
-                 "within about a month; scan --bitrot reads them all now\n",
-            count_of(n, "file", "files"), n == 1 ? "was" : "were");
 }
 
 /* scan: record what is in the backup roots, and say what it found. With

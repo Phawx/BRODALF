@@ -38,7 +38,7 @@ def setup():
     (D/"mail").mkdir(); (D/"mail"/"outlook.pst").write_bytes(random.randbytes(3_000_000))
     (D/"locked").mkdir(); (D/"locked"/"secret.txt").write_text("v1")
     lp="\\\\?\\"+str(D)+"\\"+"\\".join(["a long folder name number %02d of this deep tree"%i for i in range(8)]); os.makedirs(lp); open(lp+"\\deep file.txt","w").write("deep")
-    for n in ("trailing dot.","trailing space ","nul.txt","Ünïcödé 😀.txt","e\u0301.txt","\u00e9.txt"): open("\\\\?\\"+str(D)+"\\"+n,"w").write("odd "+n)
+    for n in ("trailing dot.","trailing space ","nul.txt","Ünïcödé 😀.txt","e\u0301.txt","\u00e9.txt"): open("\\\\?\\"+str(D)+"\\"+n,"w",encoding="utf8").write("odd "+n)
     open(str(D/"with stream.txt")+":notes","w").write("in the stream"); 
     ro=D/"read only hidden.txt"; ro.write_text("ro"); ps(f"attrib +r +h '{ro}'")
     S['pics']=Drive("Pics",fs="exfat",mb=1100); S['pr']=Path(S['pics'].root)/"Photos"

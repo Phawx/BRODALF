@@ -692,9 +692,11 @@ drive stay as they are.
 
 "Many" means a quarter or more of the files whose copies on that drive
 were up to date, counted over all your backup roots together and over
-each root on its own, and only once there are at least 50 such files: a
-root of fewer than 50 files never trips it on its own, however many of
-them change. A drive that holds fewer than 50 of your files, such as a
+each root on its own, and only once there are at least 50 such files. Of 10 to
+49 files it takes nine in ten that changed, nine in ten of which look
+encrypted now: their beginnings were text or of a known type of file and are
+neither any more, or are noise. So editing, tagging or tidying a small
+collection trips nothing, and fewer than 10 files never do. A drive that holds fewer than 50 of your files, such as a
 new one, is counted over every drive instead. A file counts as changed
 when its contents changed (by its checksum, not its date) or it is gone
 from its folder. Only files found gone since the last backup to that drive
@@ -1328,6 +1330,17 @@ there in the week before that date were gone by then, and offers the date before
 went: that may have been you, or the first few files of an attack. Files that were
 moved, or whose contents are there under another name, are not among them.
 
+A database recovered from a drive, or that brought in what a drive knows, looks
+once through the backups of the last five weeks for files that were rewritten or
+replaced a few at a time and look encrypted since: 10 or more in one scan, or in
+several scans of a week. They were never warned about, as each time they were too
+few. BRODALF says how many there were and since when before the first restore, and
+offers the files as they were before. A restore of what was backed up last that
+holds such files says so in its result, with **Restore them as they were...**, and
+ends with 2 on the command line. If it was you, say so there, and it is
+not asked again. A scan that hit fewer than 3 files is not seen by this, nor
+are fewer than 10 in all.
+
 On the command line `restore --before` gives every file as the last scan or
 backup before a date found it: under the name it had then, with its contents
 and date then, files deleted since included. What no backup ever copied as
@@ -1391,6 +1404,17 @@ brought, BRODALF names the file and says that it is an older version, and
 `catch-up` ends with 2, as a restore does. A file that no drive has in any version
 is named as never backed up, for as long as it is not there, until you say that it is gone.
 Neither is ever taken for one that you deleted.
+
+When many files changed at once on the other PC, or before the PC was lost, bringing in
+what the drive knows brings that in too, whichever drive came first. Then nothing of that
+change is brought by itself: the files here stay, and BRODALF first says how many changed
+and when. **Take the files as they were before...** (`catch-up --before-change`) is the first choice:
+good files stay, and those that are missing or older come as they were last before
+the change. What was new with it and looks like no known file is left out, and listed with the
+deleted files. Only if the change was yours, **I made that change: bring the files as it
+left them** (`catch-up --accept-changes`) brings them. A plain `catch-up` brings only the
+files that the change did not touch, and ends with 2 while others wait. A restore `--before`
+such a change, back where the files were, settles it in the same way.
 
 If the files are right as they are, say so there (`catch-up --keep`). The same goes for a
 backup root you point at another folder.
@@ -1583,6 +1607,7 @@ brodalf-cli skip    family.brodalf --root Pictures --add "Exports/"   # leave a 
 brodalf-cli root-move family.brodalf Pictures "D:\Pictures"           # the root is somewhere else now
 brodalf-cli take-in family.brodalf E:\                 # bring in the backups that another copy of this database on E: knows
 brodalf-cli catch-up family.brodalf                   # after that or a recovery: files here that are older than their last backup
+brodalf-cli catch-up family.brodalf --before-change   # ... as they were before many files changed at once there
 brodalf-cli restore-plan family.brodalf --root Pictures --dest D:\restored   # which drives, in which order
 brodalf-cli restore family.brodalf D:\restored --deleted --drive E:\    # deleted files, as last seen
 brodalf-cli option  family.brodalf reserve_mb 1024    # keep 1 GB free on every drive
@@ -1689,7 +1714,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

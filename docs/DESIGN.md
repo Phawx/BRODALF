@@ -89,7 +89,9 @@ while no backup ever copied its contents now, so neither a drive kept away
 from home nor copies that are lost or damaged since trip it; a quarter or
 more of at least 50, over all the backup roots together or over any one
 root on its own, is `mass_change`, and the GUI then asks before backing up,
-with a list of the changed files (`bd_list_changed`). A deleted file counts
+with a list of the changed files (`bd_list_changed`). Of 10 to 49 files, nine in ten
+have to have changed or be gone, and as many have to look encrypted now
+(`small_hit`, by [what contents look like](#what-contents-look-like)). A deleted file counts
 when the job that found it gone (`nodes.since`) came after the last backup
 to that drive that went through (`media.through_job`; a refused, stopped or
 cut one did not) and after the user last accepted a change
@@ -481,6 +483,51 @@ before it restores everything, a root or a folder; `changed`, `restore`,
 `restore-plan` and `backup --accept-changes` print the command. Such a
 restore is kept to continue like any other, as its date says which files it
 is of (`restore_pending`).
+
+### What contents look like
+
+`src/looks.c` tells from the first 4096 bytes of a file, as they are read for its
+checksum, what they look like, and `versions.looks` keeps it: text, a known type
+(by its first bytes), something else with a structure, or noise, as
+encrypted contents are; compressed ones of an unknown type look so too. No file
+is read for it alone. A version *turned* when it was text or
+of a known type and is neither, or had a structure and is noise. An editor, a tagger,
+a converter or a checkout turns none. Where both were noise it cannot be told; then
+it takes a twentieth of all files as well.
+
+### Changes at once that nobody was asked about
+
+`alarms.how` says where a row comes from: this database asked
+(`BD_ALARM_HERE`), it was in the copy that was recovered or taken in
+(`BD_ALARM_BROUGHT`), or it was found by looking back (`BD_ALARM_LOOKED_BACK`).
+`alarms.deletions` is 0 where accepting it settles no deletion of this database.
+
+- A take-in brings the other side's alarms (`alarms_take`), with their jobs and roots
+  as they are numbered here; one that both have is one row.
+- After a recovery and after each take-in `bd_changes_look_back` goes through the
+  jobs of the last 35 days (`waves_find`). A job is a burst when 10 files turned in
+  it, in place or as new files where others went (`<name>.<more>`, or as many in the same folder);
+  or when jobs with 3 or more each add up to 10 within a week. It writes a row for each.
+- A backup refused for a mass change writes nothing to the drive, not even that it
+  was refused. The program that encrypts may still run, the advice is to unplug at
+  once, and the drive's newest database copy is to be from before. What it would
+  say is found by looking back.
+
+`bd_change_jobs` puts the jobs of all these into `temp.change_job`, and `src/behind.c`
+holds what waits to be brought up to date against it. A file is *of the change* when its last version, or its
+deletion, came with one of those jobs; a new file that is text or of a known
+type is not, as it is the person's. `bd_catch_up` leaves those as they are
+here (`temp.behind_leave`) and brings the rest. `bd_catch_up_ex` takes the person's word: with
+`BD_CHANGE_UNDO` each such file gets, as of an `edit` job, the last version it had that
+did not come with the change, one that a drive has if there is one (`change_undo`), and
+is then brought like any other that is older here or missing; one that has none counts as deleted and
+seen, and the log says how many. With `BD_CHANGE_TAKE` they are brought as they are, and the change
+is accepted (`bd_mass_past_mine`). The history keeps both states. A
+`restore --before` into the folder of a root of which nothing is known yet does the
+same first (`bd_behind_before`), or the next scan would call the good files older than their last backup.
+
+`tests/r9_x3_changes.py` has a story for each of these, and ordinary work that is to raise nothing;
+`tests/r9_x3_stories.py` goes through random lives of a PC with and without an attack.
 
 ## History
 
@@ -2036,6 +2083,9 @@ their place), contents by checksum.
   so. A file that is not here at all is as it is there: its name, its contents,
   or deleted. So is every file of a root whose folder no scan went through yet
   (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.
+- Its alarms come along, or a change of many files there would be news of the ordinary
+  kind here ([changes at once](#changes-at-once-that-nobody-was-asked-about)). A file not
+  here that is deleted there is so from the job that deleted it, with the version it had last.
 - Files get their places last, all at once (`places_give`), as one may get the
   name that another leaves. Where a file on this PC has a name that another file
   has now, or belongs in another root, its row goes to the new place, as not here; the file under

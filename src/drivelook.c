@@ -1047,7 +1047,7 @@ int64_t bd_looked_through(bd_catalog *cat, int64_t media_id)
     return looked_through(cat, media_id, NULL);
 }
 
-void bd_looked_through_set(bd_catalog *cat, int64_t media_id, int64_t when_ms, int64_t took_ms)
+static void looked_through_set(bd_catalog *cat, int64_t media_id, int64_t when_ms, int64_t took_ms)
 {
     char key[48], v[64];
     int64_t was = 0, before = cat->changes;
@@ -1056,6 +1056,33 @@ void bd_looked_through_set(bd_catalog *cat, int64_t media_id, int64_t when_ms, i
     snprintf(v, sizeof(v), "%lld %lld", (long long)when_ms, (long long)(took_ms < 0 ? was : took_ms));
     bd_setting_set(cat, key, v);
     bd_catalog_noted(cat, before); /* a reading: nothing that needs a save of its own */
+}
+
+int bd_looked_since_plugged(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int looked = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT looked FROM temp.connected WHERE media_id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) looked = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    return looked;
+}
+
+/* All of them were looked for, from when_ms on. */
+static void looked_now(bd_catalog *cat, int64_t media_id, int64_t when_ms, int64_t took_ms)
+{
+    sqlite3_stmt *u;
+    looked_through_set(cat, media_id, when_ms, took_ms);
+    if (sqlite3_prepare_v2(cat->db, "UPDATE temp.connected SET looked=1 WHERE media_id=?", -1, &u, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(u, 1, media_id);
+    sqlite3_step(u);
+    sqlite3_finalize(u);
+}
+
+void bd_looked_by_check(bd_catalog *cat, int64_t media_id, int64_t when_ms)
+{
+    looked_now(cat, media_id, when_ms, -1);
 }
 
 static int64_t copies_listed(bd_catalog *cat, int64_t media_id)
@@ -1113,7 +1140,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     if (dir && !doubt && !unnamed && !(quick && (cat->look_at_backup || took > most))) {
         bd_drive_list_make(cat, dir, quick ? most : 0, quick ? 0 : copies_listed(cat, media_id), k.heed, &files);
         /* It is that slow: not again before a backup listed all of it. */
-        if (quick && !files.done && !files.stopped) bd_looked_through_set(cat, media_id, last, most + 1);
+        if (quick && !files.done && !files.stopped) looked_through_set(cat, media_id, last, most + 1);
         if (files.stopped || (files.n_closed && !bd_media_present(cat, media_id))) goto done;
     }
     if (files.done) {
@@ -1138,7 +1165,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     }
     int off = hit || k.f.gone || k.f.longer || k.f.shorter || k.f.wrong || k.f.unreadable || k.f.replaced || k.f.untold || due;
     if ((!hit && doubt) || !off) {
-        if (!doubt && whole && !k.unseen) bd_looked_through_set(cat, media_id, began, files.took_ms);
+        if (!doubt && whole && !k.unseen) looked_now(cat, media_id, began, files.took_ms);
         if (!doubt && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
         goto say_unseen;
     }
@@ -1164,7 +1191,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     int erred = bd_drive_stands(cat, media_id, BD_STAND_READ_ERRORS); /* said before */
     int64_t dropped = bd_copy_marks_apply(cat, &marks);
     if (dropped == 0 && whole && !unnamed) bd_look_due_set(cat, media_id, 0);
-    if (dropped == 0 && whole && !unnamed && !doubt && !hit && files.done && !k.unseen) bd_looked_through_set(cat, media_id, began, files.took_ms);
+    if (dropped == 0 && whole && !unnamed && !doubt && !hit && files.done && !k.unseen) looked_now(cat, media_id, began, files.took_ms);
     if (dropped == 0 && hit && (unnamed || bd_media_present(cat, media_id))) bd_drive_stand(cat, media_id, BD_STAND_HIT, 0);
     else hit = 0;
     if (save) bd_exec(cat, "RELEASE look");

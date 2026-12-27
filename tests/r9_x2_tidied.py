@@ -206,6 +206,9 @@ def slow_drive():
         whole(pc, pc.red)
     if found == 4:
         raise Wrong("the drive was looked through each time it was plugged in, however long that took")
+    # Also when the last look was a moment ago: it may have been elsewhere since.
+    has(pc.run("need", pc.db, env=dict(ahead, BRODALF_TEST_LOOK_MS="1"), want=(0, 2)), "copies are counted as each drive was when last looked through", '"Red" 20')
+    lacks(pc.run("need", pc.db, env={"BRODALF_TEST_CLOCK": ahead["BRODALF_TEST_CLOCK"], "BRODALF_TEST_LOOK_MS": "60000"}, want=(0, 2)), '"Red" 20')
 
 
 def renamed():

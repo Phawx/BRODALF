@@ -6818,7 +6818,7 @@ static int looked_cb(void *ctx, const bd_media_info *m)
     looked_drive *d = &l->v[l->n++];
     snprintf(d->label, sizeof(d->label), "%s", m->label);
     d->ms = m->looked_ms;
-    d->old = bd_is_old(d->ms, m->connected ? SCAN_NOW_MS : (int64_t)24 * 3600 * 1000);
+    d->old = m->connected ? !m->looked_since_plugged : bd_is_old(d->ms, (int64_t)24 * 3600 * 1000);
     l->old += d->old;
     return 0;
 }
@@ -6844,8 +6844,8 @@ static int64_t looked_longest_ago(bd_catalog *cat)
 }
 
 /* What is said of copies is as each drive was when it was last looked
- * through: as of when, unless that was just now, or today for one that is not
- * plugged in. */
+ * through: as of when, unless this command did it, or it was today and the
+ * drive is not plugged in. */
 static void say_looked_when(bd_catalog *cat)
 {
     enum { NAMED = 3 };

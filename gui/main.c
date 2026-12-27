@@ -11423,6 +11423,7 @@ typedef struct {
     int64_t lost_ms, oldest_check_ms, oldest_unread_ms, bytes_held, reserve_bytes;
     int64_t copies_unread; /* good copies never read back since they were written */
     int64_t looked_ms;     /* when every copy on it was last looked for (bd_media_info.looked_ms) */
+    int looked_since;      /* since it was plugged in */
     char lost_why[16];
     int check_due;
     int secondary;       /* an extra place for starred files */
@@ -11516,6 +11517,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->oldest_unread_ms = m->oldest_unread_ms;
     d->copies_unread = m->copies_unread;
     d->looked_ms = m->looked_ms;
+    d->looked_since = m->looked_since_plugged;
     d->check_due = m->check_due;
     d->secondary = m->secondary;
     d->limit_bytes = m->limit_bytes;
@@ -32402,9 +32404,13 @@ static int roots_unread_now(void)
     return f->n_missing + (f->has_risk ? (int)f->risk.roots_not_scanned : 0) + (f->away_files > 0 ? f->away_roots : 0) + (f->us.folders > 0);
 }
 
-/* It is plugged in, and nobody looked whether its copies are there for a
- * while: what was deleted on it since is not known. */
-static int look_is_old(const drive_snap *d) { return d->connected && d->copies > 0 && scan_is_old(d->looked_ms); }
+/* It is plugged in, and nobody looked whether all its copies are there since
+ * (its folders take long to list), or for a while: what was deleted on it is
+ * not known. */
+static int look_is_old(const drive_snap *d)
+{
+    return d->connected && d->copies > 0 && (!d->looked_since || scan_is_old(d->looked_ms));
+}
 
 /* "Up to date", and as of when: the last scan, or the last look for the
  * drive's copies, whichever was first. Its time of day, or its date when that

@@ -3181,8 +3181,10 @@ typedef struct {
     /* When every copy on it was last looked for by name and size: at each
      * backup to it, at each check of every copy, and as it is plugged in when
      * its folders take no time to list. What was deleted there by hand since
-     * still counts. 0: never. */
+     * still counts. 0: never. looked_since_plugged: that was since it was
+     * plugged in now, or since this database was opened with it. */
     int64_t looked_ms;
+    int looked_since_plugged;
 } bd_media_info;
 
 /* Read make, model, serial and SMART data for the disk holding root. 0 on

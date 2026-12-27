@@ -388,10 +388,11 @@ void bd_media_look_copies(bd_catalog *cat, int64_t media_id, const char *root, b
 void bd_media_look_backup(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
 void bd_media_look_connected(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
 /* When every copy on the drive was last looked for by name and size (0:
- * never), and that it was; took_ms: how long its folders took to list, -1 not
- * known. */
+ * never); whether that was since it was plugged in now; and that a check which
+ * began at when_ms did it. */
 int64_t bd_looked_through(bd_catalog *cat, int64_t media_id);
-void bd_looked_through_set(bd_catalog *cat, int64_t media_id, int64_t when_ms, int64_t took_ms);
+int bd_looked_since_plugged(bd_catalog *cat, int64_t media_id);
+void bd_looked_by_check(bd_catalog *cat, int64_t media_id, int64_t when_ms);
 /* The same quick look at any disk, which changes nothing; what it comes to:
  * replaced as ransomware does; none of them left. */
 void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out);

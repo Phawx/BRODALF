@@ -3484,7 +3484,7 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     if (replaced) say_replaced(cat, media_id, stats, log, log_ctx);
     if (!stats->skipped) {
         bd_look_due_set(cat, media_id, 0);
-        bd_looked_through_set(cat, media_id, began, -1);
+        bd_looked_by_check(cat, media_id, began);
     }
     /* Every copy on the disk plugged in now was read: what it holds is
      * known, so a drive whose ID turned up on another disk counts again,

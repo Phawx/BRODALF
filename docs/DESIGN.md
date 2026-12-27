@@ -1016,8 +1016,9 @@ When every copy was last looked for, and how long the listing took, is kept in
 the setting `looked:<drive>` (`bd_looked_through`), as a reading that needs no
 save of its own; a check of every copy sets it too. It is
 `bd_media_info.looked_ms`, and what the window and the command line say of
-copies names it once it is old: an hour for a drive plugged in in the window, a
-minute there on the command line, a day for one that is away.
+copies names it once it is old: for a drive plugged in, when that was not since
+it was (`looked_since_plugged`, a column of `temp.connected`) or, in the window,
+an hour ago; for one that is away, a day ago.
 
 The drive may know better than the open database what is on it: it was
 emptied and filled again, and the database was then recovered from another

@@ -52,6 +52,8 @@ typedef struct {
     int64_t job; /* this one */
     int may; /* a drive was not gone through yet for files that no list names: a version with no copy may be there (unlisted.c) */
     bd_take_in_stats *st;
+    bd_log_fn log;
+    void *log_ctx;
     struct moving *moves; /* files that get another place, all at the end (places_give) */
     size_t n_moves, cap_moves;
     sqlite3_stmt *q[40];
@@ -1491,6 +1493,21 @@ static int reads_known(taking *k, int theirs, story *s, const story *other)
     return 0;
 }
 
+/* What the file held last there never got a copy: counted, and named. older:
+ * an older version of it did. */
+static void never_backed(taking *k, const was *now, int older)
+{
+    enum { NAMED = 50 };
+    char sql[96];
+    if (++k->st->never_backed > NAMED) return;
+    sqlite3_stmt *q;
+    snprintf(sql, sizeof(sql), "SELECT name FROM main.sources WHERE id=%lld", (long long)now->root);
+    if (sqlite3_prepare_v2(k->cat->db, sql, -1, &q, NULL) != SQLITE_OK) return;
+    const char *root = sqlite3_step(q) == SQLITE_ROW ? (const char *)sqlite3_column_text(q, 0) : NULL;
+    bd_logf(k->log, k->log_ctx, older ? "%s/%s: what it held last there was never backed up; the drives have an older version of it" : "%s/%s was never backed up there: no drive has it", root ? root : "?", now->rel);
+    sqlite3_finalize(q);
+}
+
 static bd_status file_take(taking *k, int64_t id, int is_dir)
 {
     bd_catalog *cat = k->cat;
@@ -1517,12 +1534,14 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     was now = t.v[t.n - 1]; /* as they have it, in numbers of theirs */
     if (!node && !is_dir) {
         /* A file never backed up is only on the other PC, once each drive was
-         * gone through. */
+         * gone through. In a folder that nobody looked into here yet it is a
+         * file of the lost PC, as it is in a database recovered from that copy:
+         * a restore, or the scan, says that nothing brings it. */
         if (versions_take(k, id, 0, &v, &nv, &added) != 0) goto fail;
         int copied = 0;
         for (size_t i = 0; i < nv; i++) copied |= v[i].copied;
-        if (!copied && !k->may) {
-            if (there(&now)) k->st->never_backed++;
+        if (!copied && !k->may && !(there(&now) && root_unknown(k, now.root))) {
+            if (there(&now)) never_backed(k, &now, 0);
             goto map;
         }
         free(v);
@@ -1547,7 +1566,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         want = NULL;
         for (size_t i = 0; i < nv; i++)
             if (v[i].ok && (!want || v[i].seq > want->seq)) want = &v[i];
-        if (last->fresh && !last->copied && there(&now)) k->st->never_backed++;
+        if (last->fresh && !last->copied && there(&now)) never_backed(k, &now, want != NULL);
     }
     /* What the person there has not settled yet is no change of theirs: a file
      * deleted or renamed on this PC, say, that is there as it was. */
@@ -1558,7 +1577,6 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (unsettled & (1 << BD_PARTED_NAME)) t_did.moved = 0;
     if ((unsettled & (1 << BD_PARTED_DELETED)) && (!t_did.from || !last || t_did.from == last->id)) t_did.changed = 0;
     int t_moved = t_did.alike && t_did.moved;
-    int t_changed = there(&now) && want && t_did.changed && t_did.from != want->id;
     int t_gone = (now.state & BD_PAST_DELETED) && !(now.state & BD_PAST_LEFT_OUT) && t_did.changed;
 
     /* In numbers of here. */
@@ -1574,10 +1592,10 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     char sql[1200];
     if (how == HOW_NEW) {
         if (story_join(&m, &t, &all) != 0) goto fail;
-        int alive = is_dir ? there(&now) : there(&now) && want != NULL;
         int64_t root_active;
         snprintf(sql, sizeof(sql), "SELECT active FROM main.sources WHERE id=%lld", (long long)now.root);
         root_active = root_unknown(k, now.root) ? 2 : one(cat, sql);
+        int alive = there(&now) && (is_dir || want || (last && root_active == 2));
         int64_t parent = folder_for(k, now.root, now.rel, alive && (!is_dir || root_active == 2), k->job, &bad), other = alive ? node_at(k, now.root, now.rel, !is_dir) : 0;
         if (bad) goto fail;
         int blocked = alive && (parent < 0 || (other && live(k, other)));
@@ -1585,7 +1603,9 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         /* A folder is here once a file in it waits to be brought here. */
         if (blocked || (!alive && there(&now)) || (is_dir && root_active != 2)) end.state = BD_PAST_DELETED;
         else if (alive && !is_dir) {
-            end.version = want->mine;
+            /* Its last one, though no drive may have that: what is brought here
+             * in its place is then named as an older one. */
+            end.version = (last ? last : want)->mine;
             end.state = 0;
         }
         int left = (end.state & BD_PAST_LEFT_OUT) != 0, gone = (end.state & BD_PAST_DELETED) != 0 || left;
@@ -1600,7 +1620,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         if (left) end.state |= BD_PAST_DELETED;
         if (bd_exec(cat, sql) != 0 || (held ? place_later(k, node, NULL, &now, &all, &end, 0, 0, 0) : story_ends(k, &all, &end) != 0 || story_write(k, node, &all) != 0)) goto fail;
         if (blocked && !is_dir && want && parted_set(k, node, BD_PARTED_CONTENTS, want->mine, NULL) != 0) goto fail;
-        if (blocked && !is_dir) k->st->both++;
+        if (blocked && !is_dir && want) k->st->both++;
         if (!is_dir) k->st->files++;
         if (missing) k->st->missing++;
         goto map;
@@ -1618,6 +1638,10 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     /* No scan found it in its folder on this PC, or that it is not: its row
      * only says how it was backed up last, and does so again. */
     int unknown = how != HOW_BESIDE && !behind && root_unknown(k, here.root) && !job_looked(k, here.root, here.job);
+    /* What the file is to be here: as for a new one, the last they had. But in
+     * a folder looked into, only when a drive has a later one than is here. */
+    const their_version *to = last && (unknown || (want && want->mine != here.version)) ? last : want;
+    int t_changed = there(&now) && to && t_did.changed && t_did.from != (unknown || !want ? to : want)->id;
     int not_here = unknown || (how != HOW_BESIDE && (unread == BD_UNREAD_MISSING_NO || !there(&here)));
     /* It gets the place it has there; with a file on this PC that is so only
      * where another file has its name now, there or here, or it is in
@@ -1660,14 +1684,14 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (here.state & BD_PAST_LEFT_OUT) {
         /* What a skip list leaves out here is not asked about. */
         moves = renamed = 0;
-    } else if (t_changed && want->mine != here.version) {
+    } else if (t_changed && to->mine != here.version) {
         const their_version *same = NULL; /* what is here, as one of theirs */
         for (size_t i = 0; i < nv; i++)
             if (v[i].mine == here.version) same = &v[i];
         /* Changed here too: to what they had meanwhile, and went on from; or
          * from what they have now, which this one knew before; or apart. */
-        if (how != HOW_BESIDE && (!m_changed || (there(&here) && same && same->fresh && same->was_here && same->id != want->id))) older = 1;
-        else if (!want->was_here) both = 1;
+        if (how != HOW_BESIDE && (!m_changed || (there(&here) && same && same->fresh && same->was_here && same->id != to->id))) older = 1;
+        else if (want && want->mine != here.version && !want->was_here) both = 1;
     } else if (t_changed && !there(&here) && !m_changed) {
         older = 1; /* there again on the other PC */
     }
@@ -1675,7 +1699,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (older && !there(&here) && !moves) {
         int64_t parent = folder_for(k, here.root, here.rel, 1, k->job, &bad), other = node_at(k, here.root, here.rel, 1);
         if (bad) goto fail;
-        if (parent < 0 || (other && live(k, other))) older = 0, both = 1;
+        if (parent < 0 || (other && live(k, other))) older = 0, both = want != NULL;
     }
     int gone = how != HOW_BESIDE && t_gone && !m_changed && there(&here);
     /* The first scan here found it before anything was known of it: what they
@@ -1683,9 +1707,9 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     for (size_t i = 0; how == HOW_PLACE && t_gone && m.n == 1 && there(&here) && !unread && i < nv; i++) gone |= v[i].copied && v[i].mine == here.version;
     if (gone && (not_here || moves)) end.state = BD_PAST_DELETED;
     if (older) {
-        end.version = want->mine;
+        end.version = to->mine;
         end.state = 0;
-        snprintf(sql, sizeof(sql), "SELECT mtime_ns FROM main.versions WHERE id=%lld", (long long)want->mine);
+        snprintf(sql, sizeof(sql), "SELECT mtime_ns FROM main.versions WHERE id=%lld", (long long)to->mine);
         end.mtime = one(cat, sql);
         end.btime = now.btime;
         if (parted_drop(k, node, v, nv) != 0) goto fail;
@@ -2075,6 +2099,7 @@ static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key
     if (media) {
         bd_status s = bd_unlisted_find(cat, "theirs", media, dir, key, &u);
         stats->unlisted = u.taken;
+        stats->unlisted_unread = u.unread;
         stats->reread = u.newer;
         if (u.named == 1) bd_logf(log, log_ctx, "1 whole copy on the drive that still had the temp name of a backup cut off has its own name now");
         else if (u.named) bd_logf(log, log_ctx, "%lld whole copies on the drive that still had the temp names of a backup cut off have their own names now", (long long)u.named);
@@ -2103,6 +2128,8 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     memset(&l, 0, sizeof(l));
     k.cat = cat;
     k.st = stats;
+    k.log = log;
+    k.log_ctx = log_ctx;
     bd_cancel_reset(cat);
     if (cat->jobs_open || !sqlite3_get_autocommit(cat->db)) return bd_fail(cat, BD_ERR_LOCKED, "wait until the job that runs is done");
     bd_status s = bd_catalog_can_write(cat);
@@ -2282,6 +2309,7 @@ bd_status bd_take_in_drive(bd_catalog *cat, int64_t media_id, const char *secret
         all->drives += st.drives;
         all->roots += st.roots;
         all->unlisted += st.unlisted;
+        all->unlisted_unread += st.unlisted_unread;
         all->never_backed += st.never_backed;
     }
     free(lost.path);

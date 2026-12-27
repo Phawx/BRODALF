@@ -2003,12 +2003,31 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls is not here, and no drive has a good copy of its last version any more, so it counts as deleted."
+"No drive has a good copy of the last version of %ls, so the older one that is here is taken as it is."
 msgstr ""
 
 #, c-format
 msgid ""
-"No drive has a good copy of the last version of %ls any more, so what is here is taken as it is."
+"%ls was left as it is, because what the drives have of it is older than what is here."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: what it held last there was never backed up. The drives have an older version of it."
+msgstr ""
+
+#, c-format
+msgid "%ls was never backed up there, so no drive has it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls file of them was not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have it read back."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls files of them were not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have them read back."
 msgstr ""
 
 #, c-format
@@ -3905,9 +3924,15 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld whole file on the drive was not in its list, as a backup to it was cut off: it is known now too."
+" %lld whole file on the drive was not in its list, as after a backup that was cut off: it is known now too."
 msgid_plural ""
-" %lld whole files on the drive were not in its list, as a backup to it was cut off: they are known now too."
+" %lld whole files on the drive were not in its list, as after a backup that was cut off: they are known now too."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid " %lld of them was not read yet: have the drive check it."
+msgid_plural " %lld of them were not read yet: have the drive check them."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3945,6 +3970,14 @@ msgstr ""
 #, c-format
 msgid " %lld file was brought up to date."
 msgid_plural " %lld files were brought up to date."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file is here now as an older version, as no drive has its last contents; the log names it."
+msgid_plural ""
+" %lld files are here now as older versions, as no drive has their last contents; the log names them."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11676,12 +11709,24 @@ msgstr ""
 #, c-format
 msgid ""
 "\n"
+"    %.120ls (the one from %ls)"
+msgstr ""
+
+#, c-format
+msgid ""
+"\n"
 "    %.120ls (there: %.60ls)"
 msgstr ""
 
 msgid ""
 "A drive that is plugged in may have files that are missing here, but their names on it are hidden. Enter the passphrase to look for them."
 msgstr ""
+
+#, c-format
+msgid "%lld file is not here, and no drive has it"
+msgid_plural "%lld files are not here, and no drive has them"
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid "%lld file on this PC is not brought up to date yet"
@@ -11749,13 +11794,17 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"\n"
-"\n"
-"No drive has the last version of %lld of them, but the restore brings an older one: run it again."
+"No drive has the last contents of %lld of them. It comes back as an older version:"
 msgid_plural ""
-"\n"
-"\n"
-"No drive has the last versions of %lld of them, but the restore brings older ones: run it again."
+"No drive has the last contents of %lld of them. They come back as older versions:"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"No drive has %lld file in any version, so nothing brings it back. If you have it elsewhere, put it where it was:"
+msgid_plural ""
+"No drive has %lld files in any version, so nothing brings them back. If you have them elsewhere, put them where they were:"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -13678,6 +13727,23 @@ msgstr ""
 msgid "Continue the restore..."
 msgstr ""
 
+msgid ""
+"This database knows it, and nothing brings it back. If you have it elsewhere, put it where it was. If it is gone, say so."
+msgid_plural ""
+"This database knows them, and nothing brings them back. If you have them elsewhere, put them where they were. If they are gone, say so."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Show it..."
+msgid_plural "Show them..."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Older than their last backup: %lld. Not here: %lld. Of these, no drive has the last contents of %lld. Bring the files up to date before you back up."
+msgstr ""
+
 #, c-format
 msgid ""
 "Older than their last backup: %lld. Not here: %lld. Your drives have the last versions. Bring the files up to date before you back up."
@@ -15488,6 +15554,10 @@ msgid ""
 "Files backed up later may be on the drive although this database does not list them, and a restore does not bring them back. The copy that did not open is in %ls."
 msgstr ""
 
+msgid ""
+"They may be newer than what this database knows. First bring in what the drive knows; no restore brings them back until then."
+msgstr ""
+
 msgid "No restore brings them back: look at them before you wipe the drive."
 msgstr ""
 
@@ -15528,9 +15598,17 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld whole file on the drive was not in that copy's list, as a backup to it was cut off. It counts as backed up."
+"%lld whole file on the drive was not in that copy's list, as after a backup that was cut off. It counts as backed up."
 msgid_plural ""
-"%lld whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up."
+"%lld whole files on the drive were not in that copy's list, as after a backup that was cut off. They count as backed up."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld file of them was not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have it read back."
+msgid_plural ""
+"%lld files of them were not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have them read back."
 msgstr[0] ""
 msgstr[1] ""
 

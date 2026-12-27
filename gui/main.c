@@ -5547,10 +5547,17 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the copy of the database cannot be read", N_(L"The copy of the database cannot be read.")},
     {"%p is where a folder must go, and was never backed up: left as it is", N_(L"%ls is where a folder must go, and was never backed up, so it was left as it is.")},
     {"%p changed since it was scanned: left as it is", N_(L"%ls changed since it was scanned, so it was left as it is.")},
-    {"%p is not here, and no drive has a good copy of its last version any more: it counts as deleted",
-     N_(L"%ls is not here, and no drive has a good copy of its last version any more, so it counts as deleted.")},
-    {"no drive has a good copy of the last version of %p any more: what is here is taken as it is",
-     N_(L"No drive has a good copy of the last version of %ls any more, so what is here is taken as it is.")},
+    {"no drive has a good copy of the last version of %p: the older one that is here is taken as it is",
+     N_(L"No drive has a good copy of the last version of %ls, so the older one that is here is taken as it is.")},
+    {"%p is left as it is: what the drives have of it is older than what is here",
+     N_(L"%ls was left as it is, because what the drives have of it is older than what is here.")},
+    {"%p: what it held last there was never backed up; the drives have an older version of it",
+     N_(L"%ls: what it held last there was never backed up. The drives have an older version of it.")},
+    {"%p was never backed up there: no drive has it", N_(L"%ls was never backed up there, so no drive has it.")},
+    {"%n file of them was not read yet, and a drive can lose what it was sent last when the power goes: read it back (verify --unread) to be sure",
+     N_(L"%ls file of them was not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have it read back.")},
+    {"%n files of them were not read yet, and a drive can lose what it was sent last when the power goes: read them back (verify --unread) to be sure",
+     N_(L"%ls files of them were not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have them read back.")},
     {"%p was called %p when it was backed up last, and keeps its earlier name: %e",
      N_(L"%ls was called %ls when it was backed up last, and keeps its earlier name: %ls.")},
     {"nothing was put beside %p: %p is a link", N_(L"Nothing was put beside %ls, because %ls is a link.")},
@@ -7788,8 +7795,13 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
         n = wcslen(out);
     }
     if (got->unlisted) {
-        swprintf(out + n, cap - n, TN(got->unlisted, L" %lld whole file on the drive was not in its list, as a backup to it was cut off: it is known now too.",
-                                      L" %lld whole files on the drive were not in its list, as a backup to it was cut off: they are known now too."), (long long)got->unlisted);
+        swprintf(out + n, cap - n, TN(got->unlisted, L" %lld whole file on the drive was not in its list, as after a backup that was cut off: it is known now too.",
+                                      L" %lld whole files on the drive were not in its list, as after a backup that was cut off: they are known now too."), (long long)got->unlisted);
+        n = wcslen(out);
+    }
+    if (got->unlisted_unread) {
+        swprintf(out + n, cap - n, TN(got->unlisted_unread, L" %lld of them was not read yet: have the drive check it.", L" %lld of them were not read yet: have the drive check them."),
+                 (long long)got->unlisted_unread);
         n = wcslen(out);
     }
     if (got->never_backed) {
@@ -7875,8 +7887,12 @@ static DWORD WINAPI worker(LPVOID arg)
             wmemcpy(j->summary, took, took_len);
             j->summary[took_len] = L' ';
         }
-        if (j->catch_up == 1 && (cu.files_done || !cu.files_renamed))
+        if (j->catch_up == 1 && (cu.files_done || (!cu.files_renamed && !cu.files_older)))
             say(j, TN(cu.files_done, L" %lld file was brought up to date.", L" %lld files were brought up to date."), (long long)cu.files_done);
+        if (cu.files_older)
+            say(j, TN(cu.files_older, L" %lld file is here now as an older version, as no drive has its last contents; the log names it.",
+                      L" %lld files are here now as older versions, as no drive has their last contents; the log names them."),
+                (long long)cu.files_older);
         if (cu.files_renamed)
             say(j, TN(cu.files_renamed, L" %lld file has its last name now.", L" %lld files have their last names now."), (long long)cu.files_renamed);
         if (j->catch_up == 3)
@@ -27191,6 +27207,41 @@ static void recovered_words(wchar_t *out, size_t cap)
 
 typedef struct { wchar_t names[400]; int64_t files; } behind_away;
 
+/* The first files behind here whose last contents no drive has: those that an
+ * older version is there of (none 0), or nothing. */
+typedef struct { int none, n; wchar_t names[1100]; } behind_names;
+
+static int behind_names_cb(void *ctx, const bd_behind_info *f)
+{
+    behind_names *p = ctx;
+    if (f->last == BD_LAST_THERE) return 1; /* these come after them */
+    if (f->may_be_there || (f->last != BD_LAST_OLDER) != p->none || (p->none && f->why != BD_UNREAD_MISSING)) return 0;
+    if (p->n++ >= 5) return 0;
+    wchar_t *src = widen(f->source_name), *rel = widen(f->rel_path), file[1200], when[64];
+    root_path(src, rel, file, 1200);
+    size_t len = wcslen(p->names);
+    if (p->none) swprintf(p->names + len, COUNT_OF(p->names) - len, L"\n    %.150ls", file);
+    else {
+        format_time_ms(f->mtime_ns / 1000000, when, 64);
+        swprintf(p->names + len, COUNT_OF(p->names) - len, T(L"\n    %.120ls (the one from %ls)"), file, when);
+    }
+    p->names[COUNT_OF(p->names) - 1] = 0;
+    free(src);
+    free(rel);
+    return 0;
+}
+
+static void behind_add(wchar_t *text, size_t cap, int none, const wchar_t *what)
+{
+    static behind_names p;
+    memset(&p, 0, sizeof(p));
+    p.none = none;
+    bd_list_behind(g_cat, 0, behind_names_cb, &p);
+    size_t len = wcslen(text);
+    swprintf(text + len, cap - len, L"\n\n%ls%ls%ls", what, p.names, p.n > 5 ? L"\n    ..." : L"");
+    text[cap - 1] = 0;
+}
+
 /* The drives that have the last versions of files that are behind here and
  * are not plugged in. */
 static int behind_away_cb(void *ctx, const bd_behind_info *f)
@@ -27263,7 +27314,8 @@ static void ask_behind(void)
     text[0] = 0;
     if (n) {
         bd_list_behind(g_cat, 0, behind_away_cb, &a);
-        swprintf(title, 300, TN(n, L"%lld file on this PC is not brought up to date yet", L"%lld files on this PC are not brought up to date yet"), (long long)n);
+        if (b.no_copy == n) swprintf(title, 300, TN(n, L"%lld file is not here, and no drive has it", L"%lld files are not here, and no drive has them"), (long long)n);
+        else swprintf(title, 300, TN(n, L"%lld file on this PC is not brought up to date yet", L"%lld files on this PC are not brought up to date yet"), (long long)n);
     } else {
         swprintf(title, 300, TN(parted, L"%lld file was changed, renamed or deleted in two places", L"%lld files were changed, renamed or deleted in two places"), (long long)parted);
     }
@@ -27271,11 +27323,12 @@ static void ask_behind(void)
         swprintf(part, 600, TN(b.older, L"%lld file is an older version than its last backup.\n", L"%lld files are older versions than their last backup.\n"), (long long)b.older);
         wcscat(text, part);
     }
-    if (b.missing) {
-        swprintf(part, 600, TN(b.missing, L"%lld backed-up file is not here.\n", L"%lld backed-up files are not here.\n"), (long long)b.missing);
+    if (b.missing > b.no_copy) {
+        int64_t m = b.missing - b.no_copy;
+        swprintf(part, 600, TN(m, L"%lld backed-up file is not here.\n", L"%lld backed-up files are not here.\n"), (long long)m);
         wcscat(text, part);
     }
-    if (n) {
+    if (n > b.no_copy) {
         swprintf(part, 600, L"\n%ls", T(L"They were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, "
                                         L"or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you."));
         wcscat(text, part);
@@ -27299,10 +27352,19 @@ static void ask_behind(void)
         wcscat(text, part);
         free(w);
     }
-    if (b.only_older) {
-        swprintf(part, 600, TN(b.only_older, L"\n\nNo drive has the last version of %lld of them, but the restore brings an older one: run it again.",
-                               L"\n\nNo drive has the last versions of %lld of them, but the restore brings older ones: run it again."), (long long)b.only_older);
-        wcscat(text, part);
+    if (b.only_older && !b.unlisted) {
+        swprintf(part, 600, TN(b.only_older, L"No drive has the last contents of %lld of them. It comes back as an older version:",
+                               L"No drive has the last contents of %lld of them. They come back as older versions:"), (long long)b.only_older);
+        behind_add(text, COUNT_OF(text), 0, part);
+    }
+    if (b.no_copy) {
+        swprintf(part, 600, TN(b.no_copy, L"No drive has %lld file in any version, so nothing brings it back. If you have it elsewhere, put it where it was:",
+                               L"No drive has %lld files in any version, so nothing brings them back. If you have them elsewhere, put them where they were:"), (long long)b.no_copy);
+        if (text[0]) behind_add(text, COUNT_OF(text), 1, part);
+        else {
+            behind_add(text, COUNT_OF(text), 1, part);
+            wmemmove(text, text + 2, wcslen(text) - 1); /* nothing is above it */
+        }
     }
     if (b.both) {
         swprintf(part, 600, TN(b.both, L"%lld file was changed here and in another place too. Yours stays; the other version is kept on your drives:",
@@ -32867,11 +32929,24 @@ static void header_refresh(void)
         int64_t left = f->us.files_older_here + f->us.files_missing_here;
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
-        swprintf(g_verdict, 400, TN(left, L"%lld file on this PC is not brought up to date yet", L"%lld files on this PC are not brought up to date yet"), (long long)left);
-        swprintf(g_verdict_sub, 600,
-                 T(L"Older than their last backup: %lld. Not here: %lld. Your drives have the last versions. Bring the files up to date before you back up."),
-                 (long long)f->us.files_older_here, (long long)f->us.files_missing_here);
-        swprintf(btn, 200, L"%ls", T(L"Bring them up to date..."));
+        const bd_behind *b = &f->parted; /* counted with them */
+        if (b->no_copy && b->no_copy == left) {
+            swprintf(g_verdict, 400, TN(left, L"%lld file is not here, and no drive has it", L"%lld files are not here, and no drive has them"), (long long)left);
+            swprintf(g_verdict_sub, 600, L"%ls", TN(left, L"This database knows it, and nothing brings it back. If you have it elsewhere, put it where it was. If it is gone, say so.",
+                                                    L"This database knows them, and nothing brings them back. If you have them elsewhere, put them where they were. If they are gone, say so."));
+            swprintf(btn, 200, L"%ls", TN(left, L"Show it...", L"Show them..."));
+        } else {
+            swprintf(g_verdict, 400, TN(left, L"%lld file on this PC is not brought up to date yet", L"%lld files on this PC are not brought up to date yet"), (long long)left);
+            if (b->no_copy + b->only_older)
+                swprintf(g_verdict_sub, 600,
+                         T(L"Older than their last backup: %lld. Not here: %lld. Of these, no drive has the last contents of %lld. Bring the files up to date before you back up."),
+                         (long long)f->us.files_older_here, (long long)f->us.files_missing_here, (long long)(b->no_copy + b->only_older));
+            else
+                swprintf(g_verdict_sub, 600,
+                         T(L"Older than their last backup: %lld. Not here: %lld. Your drives have the last versions. Bring the files up to date before you back up."),
+                         (long long)f->us.files_older_here, (long long)f->us.files_missing_here);
+            swprintf(btn, 200, L"%ls", T(L"Bring them up to date..."));
+        }
         g_next_kind = NEXT_BEHIND;
     } else if (f->risk.roots_not_scanned > 0 && only_unread) {
         /* A root that never finished a scan has files the catalog does
@@ -40186,7 +40261,13 @@ static int64_t unlisted_words(wchar_t *out, size_t cap)
             if (*p == '/') *p = '\\';
         wchar_t *folder = widen(u.folder), *one = widen(u.example);
         if (!len) { /* first, as the row may cut the end off */
-            swprintf(out, cap, L"%ls ", T(L"No restore brings them back: look at them before you wipe the drive."));
+            /* What tells of a backup this database does not know is the copy of
+             * the database that does. */
+            bd_drive_catalog dc;
+            int knows = bd_media_catalog_compare(g_cat, u.media_id, &dc) == BD_OK && dc.path && (dc.other_copy || dc.newer);
+            free(dc.path);
+            swprintf(out, cap, L"%ls ", knows ? T(L"They may be newer than what this database knows. First bring in what the drive knows; no restore brings them back until then.")
+                                              : T(L"No restore brings them back: look at them before you wipe the drive."));
             out[cap - 1] = 0;
             len = wcslen(out);
         }
@@ -40465,10 +40546,16 @@ static int recover_copy(const char *path, int exact)
         bd_recover_unlisted(&more);
         if (more.taken) {
             wchar_t line[400];
-            swprintf(line, 400, TN(more.taken, L"%lld whole file on the drive was not in that copy's list, as a backup to it was cut off. It counts as backed up.",
-                                   L"%lld whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up."),
+            swprintf(line, 400, TN(more.taken, L"%lld whole file on the drive was not in that copy's list, as after a backup that was cut off. It counts as backed up.",
+                                   L"%lld whole files on the drive were not in that copy's list, as after a backup that was cut off. They count as backed up."),
                      (long long)more.taken);
             log_append(line);
+            if (more.unread) {
+                swprintf(line, 400, TN(more.unread, L"%lld file of them was not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have it read back.",
+                                       L"%lld files of them were not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have them read back."),
+                         (long long)more.unread);
+                log_append(line);
+            }
             if (more.newer) {
                 swprintf(line, 400, TN(more.newer, L"%lld of them was edited after the scan before that backup: the drive has it newer than that copy knew.",
                                        L"%lld of them were edited after the scan before that backup: the drive has them newer than that copy knew."),

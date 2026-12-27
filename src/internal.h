@@ -565,6 +565,17 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE_OWN("ov.id") \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
+/* SQL: a drive plugged in now has that version of node n, in a copy of its own
+ * or, of what the file holds now, in one of another file (temp.same_now; for
+ * n whose id is node, whose current version is current, and whose version to
+ * restore is vid). own, alike: more that is asked of a copy bc of the drive
+ * bm, and of so (temp.same_on). */
+#define BD_SQL_BRINGS_FROM(vid, current, own, alike)                                                     \
+    "(EXISTS(SELECT 1 FROM copies bc JOIN temp.connected bk ON bk.media_id=bc.media_id JOIN media bm ON bm.id=bc.media_id" \
+    "  WHERE bc.version_id=" vid " AND bc.state='ok'" own ")"                                            \
+    " OR (" vid "=" current " AND EXISTS(SELECT 1 FROM temp.same_now sn JOIN versions bv ON bv.id=sn.version_id"  \
+    "  JOIN temp.same_on so ON so.hash=bv.hash AND so.size=bv.size JOIN temp.connected bk ON bk.media_id=so.media_id" \
+    "  JOIN media bm ON bm.id=so.media_id WHERE sn.version_id=" vid alike ")))"
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \
@@ -1324,6 +1335,10 @@ int bd_restored_there(bd_catalog *cat, int64_t node_id, int64_t version_id, cons
  * read whole just now and is right. *store: the drive read last, kept for the
  * next call; the caller closes it. */
 int bd_read_back_somewhere(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, struct bd_store **store);
+/* temp.same_now and temp.same_on (backup.c), for as long as they are held:
+ * bd_same_hold 0, or -1, and bd_same_let_go either way. */
+int bd_same_hold(bd_catalog *cat);
+void bd_same_let_go(bd_catalog *cat);
 /* What a restore found or put where it goes is forgotten. */
 void bd_restore_checked_clear(bd_catalog *cat);
 /* The first folder from root down to path that is a link, or NULL. */

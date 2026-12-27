@@ -5677,7 +5677,7 @@ static int then_fill(bd_catalog *cat, const bd_restore_opts *opts);
 static int restore_mode(const bd_restore_opts *opts);
 static int64_t restore_before(const bd_restore_opts *opts);
 
-static int same_hold(bd_catalog *cat)
+int bd_same_hold(bd_catalog *cat)
 {
     bd_db_lock(cat);
     int rc = cat->same_holds ? 0 : same_now_fill(cat);
@@ -5686,7 +5686,7 @@ static int same_hold(bd_catalog *cat)
     return rc;
 }
 
-static void same_let_go(bd_catalog *cat)
+void bd_same_let_go(bd_catalog *cat)
 {
     bd_db_lock(cat);
     if (!--cat->same_holds) same_now_clear(cat);
@@ -5706,7 +5706,7 @@ static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_res
     static const bd_restore_opts plain;
     memset(t, 0, sizeof(*t));
     if (!opts) opts = &plain;
-    int rc = runs < 0 ? 0 : same_hold(cat);
+    int rc = runs < 0 ? 0 : bd_same_hold(cat);
     t->held = 1;
     t->alike = runs >= 0;
     runs = runs > 0;
@@ -5725,7 +5725,7 @@ static int restore_tables_begin(bd_catalog *cat, restore_tables *t, const bd_res
 static int restore_tables_alike(bd_catalog *cat, restore_tables *t)
 {
     t->alike = 1;
-    return same_hold(cat);
+    return bd_same_hold(cat);
 }
 
 /* What is restored is not everything, but prefix, or what opts picks: noted
@@ -5789,7 +5789,7 @@ static void restore_tables_end(bd_catalog *cat, restore_tables *t)
         snprintf(del, sizeof(del), "DELETE FROM temp.restore_pick WHERE who=%lld", (long long)t->who);
         bd_exec(cat, del);
     }
-    if (t->alike) same_let_go(cat);
+    if (t->alike) bd_same_let_go(cat);
     memset(t, 0, sizeof(*t));
 }
 
@@ -5945,7 +5945,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * before it too (GONE_COMES_BACK). ?7 (before_ms > 0): every file and
  * folder there after the job of that date (then_fill), one never backed up
  * included; ?4 is looked at only when it is 3. 4 (behind_only): files that are behind
- * here, whose last version is on a drive plugged in. */
+ * here, when a drive plugged in has the version that a restore brings: the
+ * last one, or where no drive has that, the last one that a drive has. */
 /* With ?4=3 and ?7: of those, the files gone since or that hold something
  * else now, without those that changed again after the change of many files
  * that this undoes (then_later_fill). */
@@ -5957,8 +5958,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
     "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok'))"                      \
     "  OR (n.deleted=0 AND " FROM_EARLIER_BURST("n") "))"                                                  \
-    "  WHEN ?4=4 THEN n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND EXISTS(SELECT 1 FROM copies bc" \
-    "   JOIN temp.connected bk ON bk.media_id=bc.media_id WHERE bc.version_id=n.current_version_id AND bc.state='ok')" \
+    "  WHEN ?4=4 THEN n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND "                         \
+    BD_SQL_BRINGS_FROM(BD_SQL_RESTORE_VERSION("n"), "n.current_version_id", "", "")                          \
     "  WHEN ?4=2 THEN 1 WHEN ?4<>0 THEN n.deleted<>0 ELSE n.deleted=0 END)"                                  \
     " AND (?7>0 OR n.deleted=0 OR (n.is_dir=0 AND n.left_out=0) OR EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id" \
     "  WHERE av.node_id=n.id AND ac.state='ok'))"                                                           \
@@ -9641,7 +9642,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     /* What is said of it, and of a file in its way, goes by whether a good
      * copy of it is here. */
     if (held && !one_row(cat, "SELECT 1 WHERE " GOOD_HERE("?1"), version_id)) marked_version(cat, version_id, run.began_ms);
-    if (held && same_hold(cat) != 0) s = bd_fail_db(cat, "prepare restore");
+    if (held && bd_same_hold(cat) != 0) s = bd_fail_db(cat, "prepare restore");
     if (s != BD_OK) goto done;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.hash, v.size, CASE WHEN v.id=n.current_version_id AND n.deleted=0 THEN n.mtime_ns ELSE v.mtime_ns END,"
@@ -9697,7 +9698,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     else if (r == 1) s = bd_fail_cancelled(cat);
     free(dest);
 done:
-    if (held) same_let_go(cat);
+    if (held) bd_same_let_go(cat);
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
     return s;

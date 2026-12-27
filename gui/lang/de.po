@@ -2321,15 +2321,37 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls is not here, and no drive has a good copy of its last version any more, so it counts as deleted."
+"No drive has a good copy of the last version of %ls, so the older one that is here is taken as it is."
 msgstr ""
-"%ls ist nicht hier, und kein Laufwerk hat noch eine intakte Kopie der letzten Version. Die Datei zählt daher als gelöscht."
+"Kein Laufwerk hat eine intakte Kopie der letzten Version von %ls. Die ältere, die hier ist, wird daher genommen, wie sie ist."
 
 #, c-format
 msgid ""
-"No drive has a good copy of the last version of %ls any more, so what is here is taken as it is."
+"%ls was left as it is, because what the drives have of it is older than what is here."
 msgstr ""
-"Kein Laufwerk hat noch eine intakte Kopie der letzten Version von %ls. Was hier ist, wird daher genommen, wie es ist."
+"%ls wurde so gelassen, weil die Laufwerke davon nur etwas Älteres haben, als hier ist."
+
+#, c-format
+msgid ""
+"%ls: what it held last there was never backed up. The drives have an older version of it."
+msgstr ""
+"%ls: Der letzte Inhalt dort wurde nie gesichert. Die Laufwerke haben eine ältere Version davon."
+
+#, c-format
+msgid "%ls was never backed up there, so no drive has it."
+msgstr "%ls wurde dort nie gesichert, daher hat kein Laufwerk diese Datei."
+
+#, c-format
+msgid ""
+"%ls file of them was not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have it read back."
+msgstr ""
+"%ls Datei davon wurde noch nicht gelesen, und ein Laufwerk kann bei einem Stromausfall verlieren, was zuletzt geschrieben wurde. Klicken Sie zur Sicherheit auf „Laufwerk prüfen...“ und lassen Sie sie zurücklesen."
+
+#, c-format
+msgid ""
+"%ls files of them were not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have them read back."
+msgstr ""
+"%ls Dateien davon wurden noch nicht gelesen, und ein Laufwerk kann bei einem Stromausfall verlieren, was zuletzt geschrieben wurde. Klicken Sie zur Sicherheit auf „Laufwerk prüfen...“ und lassen Sie sie zurücklesen."
 
 #, c-format
 msgid ""
@@ -4499,13 +4521,20 @@ msgstr[1] " %lld weitere Quellordner sind aufgeführt."
 
 #, c-format
 msgid ""
-" %lld whole file on the drive was not in its list, as a backup to it was cut off: it is known now too."
+" %lld whole file on the drive was not in its list, as after a backup that was cut off: it is known now too."
 msgid_plural ""
-" %lld whole files on the drive were not in its list, as a backup to it was cut off: they are known now too."
+" %lld whole files on the drive were not in its list, as after a backup that was cut off: they are known now too."
 msgstr[0] ""
-" %lld vollständige Datei auf dem Laufwerk stand nicht in seiner Liste, weil eine Sicherung darauf abgebrochen wurde: Sie ist jetzt auch bekannt."
+" %lld vollständige Datei auf dem Laufwerk stand nicht in seiner Liste, wie nach einer abgebrochenen Sicherung: Sie ist jetzt auch bekannt."
 msgstr[1] ""
-" %lld vollständige Dateien auf dem Laufwerk standen nicht in seiner Liste, weil eine Sicherung darauf abgebrochen wurde: Sie sind jetzt auch bekannt."
+" %lld vollständige Dateien auf dem Laufwerk standen nicht in seiner Liste, wie nach einer abgebrochenen Sicherung: Sie sind jetzt auch bekannt."
+
+#, c-format
+msgid " %lld of them was not read yet: have the drive check it."
+msgid_plural " %lld of them were not read yet: have the drive check them."
+msgstr[0] " %lld davon wurde noch nicht gelesen: Lassen Sie das Laufwerk prüfen."
+msgstr[1] ""
+" %lld davon wurden noch nicht gelesen: Lassen Sie das Laufwerk prüfen."
 
 #, c-format
 msgid ""
@@ -4549,6 +4578,16 @@ msgid " %lld file was brought up to date."
 msgid_plural " %lld files were brought up to date."
 msgstr[0] " %lld Datei wurde auf den neuesten Stand gebracht."
 msgstr[1] " %lld Dateien wurden auf den neuesten Stand gebracht."
+
+#, c-format
+msgid ""
+" %lld file is here now as an older version, as no drive has its last contents; the log names it."
+msgid_plural ""
+" %lld files are here now as older versions, as no drive has their last contents; the log names them."
+msgstr[0] ""
+" %lld Datei ist jetzt als ältere Version hier, weil kein Laufwerk ihren letzten Inhalt hat; das Protokoll nennt sie."
+msgstr[1] ""
+" %lld Dateien sind jetzt als ältere Versionen hier, weil kein Laufwerk ihren letzten Inhalt hat; das Protokoll nennt sie."
 
 #, c-format
 msgid " %lld file has its last name now."
@@ -13620,6 +13659,14 @@ msgstr "Sichern Sie, um Ihre Laufwerke auf den neuesten Stand zu bringen."
 #, c-format
 msgid ""
 "\n"
+"    %.120ls (the one from %ls)"
+msgstr ""
+"\n"
+"    %.120ls (die vom %ls)"
+
+#, c-format
+msgid ""
+"\n"
 "    %.120ls (there: %.60ls)"
 msgstr ""
 "\n"
@@ -13629,6 +13676,12 @@ msgid ""
 "A drive that is plugged in may have files that are missing here, but their names on it are hidden. Enter the passphrase to look for them."
 msgstr ""
 "Auf einem angeschlossenen Laufwerk können Dateien liegen, die hier fehlen, aber ihre Namen sind dort verborgen. Geben Sie die Passphrase ein, um nach ihnen zu suchen."
+
+#, c-format
+msgid "%lld file is not here, and no drive has it"
+msgid_plural "%lld files are not here, and no drive has them"
+msgstr[0] "%lld Datei ist nicht hier, und kein Laufwerk hat sie"
+msgstr[1] "%lld Dateien sind nicht hier, und kein Laufwerk hat sie"
 
 #, c-format
 msgid "%lld file on this PC is not brought up to date yet"
@@ -13715,21 +13768,23 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"\n"
-"\n"
-"No drive has the last version of %lld of them, but the restore brings an older one: run it again."
+"No drive has the last contents of %lld of them. It comes back as an older version:"
 msgid_plural ""
-"\n"
-"\n"
-"No drive has the last versions of %lld of them, but the restore brings older ones: run it again."
+"No drive has the last contents of %lld of them. They come back as older versions:"
 msgstr[0] ""
-"\n"
-"\n"
-"Kein Laufwerk hat die letzte Version von %lld davon, aber die Wiederherstellung bringt eine ältere: Führen Sie sie noch einmal aus."
+"Kein Laufwerk hat den letzten Inhalt von %lld davon. Sie kommt als ältere Version zurück:"
 msgstr[1] ""
-"\n"
-"\n"
-"Kein Laufwerk hat die letzten Versionen von %lld davon, aber die Wiederherstellung bringt ältere: Führen Sie sie noch einmal aus."
+"Kein Laufwerk hat den letzten Inhalt von %lld davon. Sie kommen als ältere Versionen zurück:"
+
+#, c-format
+msgid ""
+"No drive has %lld file in any version, so nothing brings it back. If you have it elsewhere, put it where it was:"
+msgid_plural ""
+"No drive has %lld files in any version, so nothing brings them back. If you have them elsewhere, put them where they were:"
+msgstr[0] ""
+"%lld Datei ist auf keinem Laufwerk, in keiner Version: Nichts bringt sie zurück. Haben Sie sie anderswo, legen Sie sie dorthin, wo sie war:"
+msgstr[1] ""
+"%lld Dateien sind auf keinem Laufwerk, in keiner Version: Nichts bringt sie zurück. Haben Sie sie anderswo, legen Sie sie dorthin, wo sie waren:"
 
 #, c-format
 msgid ""
@@ -15949,6 +16004,26 @@ msgstr ""
 msgid "Continue the restore..."
 msgstr "Wiederherstellung fortsetzen..."
 
+msgid ""
+"This database knows it, and nothing brings it back. If you have it elsewhere, put it where it was. If it is gone, say so."
+msgid_plural ""
+"This database knows them, and nothing brings them back. If you have them elsewhere, put them where they were. If they are gone, say so."
+msgstr[0] ""
+"Diese Datenbank kennt sie, und nichts bringt sie zurück. Haben Sie sie anderswo, legen Sie sie dorthin, wo sie war. Ist sie weg, sagen Sie es hier."
+msgstr[1] ""
+"Diese Datenbank kennt sie, und nichts bringt sie zurück. Haben Sie sie anderswo, legen Sie sie dorthin, wo sie waren. Sind sie weg, sagen Sie es hier."
+
+msgid "Show it..."
+msgid_plural "Show them..."
+msgstr[0] "Anzeigen..."
+msgstr[1] "Anzeigen..."
+
+#, c-format
+msgid ""
+"Older than their last backup: %lld. Not here: %lld. Of these, no drive has the last contents of %lld. Bring the files up to date before you back up."
+msgstr ""
+"Älter als ihre letzte Sicherung: %lld. Nicht hier: %lld. Davon ist der letzte Inhalt auf keinem Laufwerk: %lld. Bringen Sie die Dateien auf den neuesten Stand, bevor Sie sichern."
+
 #, c-format
 msgid ""
 "Older than their last backup: %lld. Not here: %lld. Your drives have the last versions. Bring the files up to date before you back up."
@@ -18015,6 +18090,11 @@ msgid ""
 msgstr ""
 "Später gesicherte Dateien können auf dem Laufwerk sein, obwohl diese Datenbank sie nicht aufführt, und eine Wiederherstellung bringt sie nicht zurück. Die Kopie, die sich nicht öffnen ließ, liegt in %ls."
 
+msgid ""
+"They may be newer than what this database knows. First bring in what the drive knows; no restore brings them back until then."
+msgstr ""
+"Sie können neuer sein als das, was diese Datenbank kennt. Übernehmen Sie zuerst, was das Laufwerk weiß; bis dahin bringt keine Wiederherstellung sie zurück."
+
 msgid "No restore brings them back: look at them before you wipe the drive."
 msgstr ""
 "Keine Wiederherstellung bringt sie zurück: Sehen Sie sie an, bevor Sie das Laufwerk löschen."
@@ -18061,13 +18141,23 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%lld whole file on the drive was not in that copy's list, as a backup to it was cut off. It counts as backed up."
+"%lld whole file on the drive was not in that copy's list, as after a backup that was cut off. It counts as backed up."
 msgid_plural ""
-"%lld whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up."
+"%lld whole files on the drive were not in that copy's list, as after a backup that was cut off. They count as backed up."
 msgstr[0] ""
-"%lld vollständige Datei auf dem Laufwerk stand nicht in der Liste dieser Kopie, weil eine Sicherung darauf abgebrochen wurde. Sie gilt als gesichert."
+"%lld vollständige Datei auf dem Laufwerk stand nicht in der Liste dieser Kopie, wie nach einer abgebrochenen Sicherung. Sie gilt als gesichert."
 msgstr[1] ""
-"%lld vollständige Dateien auf dem Laufwerk standen nicht in der Liste dieser Kopie, weil eine Sicherung darauf abgebrochen wurde. Sie gelten als gesichert."
+"%lld vollständige Dateien auf dem Laufwerk standen nicht in der Liste dieser Kopie, wie nach einer abgebrochenen Sicherung. Sie gelten als gesichert."
+
+#, c-format
+msgid ""
+"%lld file of them was not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have it read back."
+msgid_plural ""
+"%lld files of them were not read yet, and a drive can lose what it was sent last when the power goes. To be sure, press Check drive... and have them read back."
+msgstr[0] ""
+"%lld Datei davon wurde noch nicht gelesen, und ein Laufwerk kann bei einem Stromausfall verlieren, was zuletzt geschrieben wurde. Klicken Sie zur Sicherheit auf „Laufwerk prüfen...“ und lassen Sie sie zurücklesen."
+msgstr[1] ""
+"%lld Dateien davon wurden noch nicht gelesen, und ein Laufwerk kann bei einem Stromausfall verlieren, was zuletzt geschrieben wurde. Klicken Sie zur Sicherheit auf „Laufwerk prüfen...“ und lassen Sie sie zurücklesen."
 
 #, c-format
 msgid ""

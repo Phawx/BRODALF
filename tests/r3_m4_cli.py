@@ -387,7 +387,12 @@ if want("never-backed"):
     os.rename(r, r + "2")
     disk(r + "2", "never2")
     expect(0, "never: root-move", "root-move", db, "R", r + "2")
-    expect(0, "never: scan 2", "scan", db, no_out=["not brought up to date", "catch-up"], out="1 deleted")
+    # Gone in a folder that nobody looked into yet, and on no drive: whether it was
+    # deleted, BRODALF cannot know, so it is named until the person says so.
+    expect(0, "never: scan 2", "scan", db, no_out="not brought up to date", any_=["0 deleted", "R/d1: not here, and it was never backed up", "say that it is gone:"])
+    expect(2, "never: need", "need", db, any_="R/d1: not here, and it was never backed up")
+    expect(0, "never: gone", "catch-up", db, "--keep")
+    expect(0, "never: scan 3", "scan", db, no_out="catch-up", out="1 deleted")
 
 if want("rotten"):
     # The last version is on no drive any more.
@@ -404,7 +409,7 @@ if want("rotten"):
     expect(2, "rotten: check", "check", db2, "Red")
     expect(0, "rotten: target", "target", db2, "1")
     expect(None, "rotten: need", "need", db2, out="no drive has a good copy of the last version of it: the next scan takes it as it is here", no_out="bring")
-    expect(0, "rotten: scan", "scan", db2, any_="no drive has a good copy of the last version of R/f000.txt any more", no_out="not brought up to date")
+    expect(0, "rotten: scan", "scan", db2, any_="no drive has a good copy of the last version of R/f000.txt: the older one that is here is taken as it is", no_out="not brought up to date")
     expect(0, "rotten: backup", "backup", db2, ds["Red"])
     expect(0, "rotten: need 2", "need", db2)
 

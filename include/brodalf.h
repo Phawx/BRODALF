@@ -247,6 +247,8 @@ typedef struct {
     int64_t media_id;
     int64_t taken, taken_bytes;     /* recorded as copies now */
     int64_t named;                  /* of them, those that had a temp name still and got their own */
+    int64_t unread;                 /* of them, those told by place, size and date alone: not read back yet. The last ones
+                                       written are read, up to 128 MiB of them */
     int64_t newer;                  /* of them, contents the database did not know: files edited after the scan, which the backup read again */
     int64_t apart;                  /* such contents that go in with what the drive's copy of the database knows (bd_take_in) */
     int64_t unknown, unknown_bytes; /* match no version the database knows */
@@ -1845,22 +1847,35 @@ typedef enum {
  * bd_catch_up or by hand, or are said to be right as they are. */
 typedef struct {
     int64_t older, missing;
-    int64_t ready;        /* of both, those whose last version is on a drive plugged in now */
+    int64_t ready;        /* of both, those that a drive plugged in brings: their last version, or where no drive has
+                             that, the last one that a drive has (older_ready) */
     int64_t ready_bytes;
     int64_t need_passphrase; /* of those ready, the ones only on encrypted copies, while the passphrase was not given */
-    int64_t lost;         /* of both, those whose last version no drive has: the next scan takes them as they are */
-    int64_t only_older;   /* ... but a restore into the root was asked for them and brings an older version: not in lost */
-    int64_t unlisted;     /* no drive is known to have their last version, and one not gone through yet may (bd_unlisted_drives): not in lost */
+    int64_t older_ready;
+    int64_t lost;         /* of older, those that no drive has in a later version: the next scan takes them as they are */
+    int64_t no_copy;      /* of missing, those that no drive has in any version: they wait until the person says that they
+                             are gone (bd_behind_keep), or puts them there */
+    int64_t only_older;   /* of both, those whose last version no drive has, but an older one */
+    int64_t unlisted;     /* of both, those whose last version no drive is known to have, and one not gone through yet may
+                             (bd_unlisted_drives): in neither lost nor no_copy */
     /* bd_list_parted: they stand as they are here, and backups take them. */
     int64_t both, both_ready; /* changed here and elsewhere; those whose other version is on a drive plugged in now */
     int64_t both_need_passphrase; /* of those ready, as need_passphrase */
     int64_t renamed, deleted;
 } bd_behind;
+typedef enum {
+    BD_LAST_THERE = 0, /* a drive has the file's last version */
+    BD_LAST_OLDER,     /* none has that, but an older one: what is brought */
+    BD_LAST_NEVER,     /* none has any version of it, or a later one than is here: it was never backed up */
+    BD_LAST_LOST       /* ... any more: there were copies */
+} bd_behind_last;
 typedef struct {
     int64_t node_id, source_id;
     const char *source_name, *rel_path;
     bd_unread_why why;    /* BD_UNREAD_OLDER or BD_UNREAD_MISSING */
-    int64_t size, mtime_ns; /* of the last version */
+    bd_behind_last last;
+    int may_be_there;     /* not known to be on a drive, and one not gone through yet may have the last version */
+    int64_t size, mtime_ns; /* of the version that is brought */
     int version_no;
     int ready;            /* a drive plugged in has it */
     const char *drives;   /* the drives that have it, "a, b" */
@@ -1876,7 +1891,8 @@ bd_status bd_behind_begin(bd_catalog *cat);
  * BD_UNKNOWN_AWAY its folder is not there. Of several roots, either or both. */
 enum { BD_UNKNOWN_SCAN = 1, BD_UNKNOWN_AWAY = 2 };
 int bd_behind_unknown(bd_catalog *cat, int64_t source_id);
-/* source_id 0: every root still backed up. fn returning non-zero stops. */
+/* source_id 0: every root still backed up. fn returning non-zero stops. Those
+ * whose last version no drive has come first. */
 bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out);
 bd_status bd_list_behind(bd_catalog *cat, int64_t source_id, bd_behind_fn fn, void *ctx);
 
@@ -1905,6 +1921,7 @@ bd_status bd_list_parted(bd_catalog *cat, int64_t source_id, bd_parted_fn fn, vo
 
 typedef struct {
     int64_t files_done;    /* they are as they were backed up last now */
+    int64_t files_older;   /* no drive has their last version: they are here as the last one that a drive has (the log names each) */
     int64_t files_kept;    /* of them, those whose older version stays beside as "<name>.brodalf-older": no drive holds
                               it, or it could not be removed (the log says which) */
     int64_t files_offline; /* on drives not plugged in */
@@ -2146,6 +2163,7 @@ typedef struct {
     int64_t both;            /* changed there and here */
     int64_t renamed, deleted; /* renamed or moved there, deleted there; here they are as they were */
     int64_t unlisted;        /* whole files found on the drive that the copy did not list, as a backup was cut off: among copies */
+    int64_t unlisted_unread; /* of them, those not read back yet (bd_unlisted.unread) */
     int64_t reread;          /* of them, contents no copy of the database knew: files edited after the scan, which the backup read again */
     int64_t media_id;        /* the drive it was on; 0 none */
     int look_again;          /* some there match nothing that it knew */

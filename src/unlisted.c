@@ -901,7 +901,7 @@ static int entry_sized(const finder *f, int64_t size)
 static void entries_places(finder *f)
 {
     sqlite3_stmt *q;
-    if (!f->n_e || ask(f, &q, "SELECT c.path_on_media, c.stored_size, c.stored_mtime_ns FROM @versions v JOIN @copies c ON c.version_id=v.id AND c.media_id=?2 AND c.state<>'missing' WHERE v.node_id=?1") != 0) return;
+    if (!f->n_e || ask(f, &q, "SELECT c.path_on_media, c.stored_size, c.stored_mtime_ns FROM @versions v CROSS JOIN @copies c WHERE v.node_id=?1 AND c.version_id=v.id AND c.media_id=?2 AND c.state<>'missing'") != 0) return;
     for (size_t i = 0; i < f->n_e && !f->broken; i++) {
         const entry *e = &f->e[i];
         int again = !e->node;

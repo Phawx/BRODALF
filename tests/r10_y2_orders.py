@@ -12,8 +12,8 @@ take-in, on drives that are plain, encrypted, and with hidden names. After the
 backup that says so, every file is on the drive byte for byte, and no command
 but catch-up changes a file on the PC.
 
-r10_y2_orders.py <brodalf-cli-hw> <empty work folder>   (Linux: it uses
-libkill_at_rename.so, from beside the program)
+r10_y2_orders.py <brodalf-cli-hw> <empty work folder> [--all]   (Linux: it uses
+libkill_at_rename.so and libr10_y2_shut.so, from beside the program)
 """
 import json
 import os
@@ -25,6 +25,7 @@ import r7_u1_cut as lab  # noqa: E402  (the same drives, PC and cuts)
 
 from r7_u1_cut import KINDS, check, new_bytes, p, pc_files, put, start, story, tree  # noqa: E402
 
+SHUT = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "libr10_y2_shut.so")
 lab.HALVE = False
 lab.CUT_ENV = {"KILL_AT_RENAME": "*/BRODALF/", "KILL_AT_RENAME_NOT": "-r0"}
 DB = "a.brodalf"
@@ -397,14 +398,46 @@ def left_out():
     check(tree("all").get(F) == h, "%s: it comes back as the backup read it" % WHAT, out)
 
 
+def not_read():
+    """A scan after it that could not read the file, or list its folder, says
+    nothing of what it holds."""
+    for what in ("file", "folder"):
+        w, h = begin("%s shut" % what, "plain", 1)
+        name = "Docs/a shut one/report.txt"
+        put(name, w)
+        run("scan", DB)
+        put(name, h)
+        cut()
+        x = new_bytes()
+        put(name, x)
+        code, out = run("scan", DB, env={"LD_PRELOAD": SHUT, "SHUT": "a shut one" + ("/report.txt" if what == "file" else "")})
+        check(code == 2, "%s: the scan says so" % WHAT, out)
+        run("backup", DB, p("d0"))
+        gives = [n for n, v in versions(name).items() if v["restore_gives"]]
+        check(len(gives) == 1 and bytes_of(name, gives[0]) == h, "%s: a restore gives what was read last" % WHAT, str(versions(name)))
+        code, out = run("need", DB, "--json")
+        n = json.loads(out[out.index("{"):])
+        check(n["files_could_not_read" if what == "file" else "folders_could_not_read"] == 1, "%s: need still says so" % WHAT, out)
+        run("scan", DB)
+        backup()
+        holds(name, x, [h])
+        safe()
+
+
 def main():
     os.makedirs(lab.WORK, exist_ok=True)
-    for kind in KINDS:
+    # All of it with a drive that anyone can read; the ones that need the
+    # passphrase take many times as long.
+    for kind in KINDS if "--all" in sys.argv else ("plain",):
         for backed_up in (0, 1):
             goes_on(kind, backed_up, 0)
         goes_on(kind, 0, 5)
         drives(kind)
         lost(kind)
+    if "--all" not in sys.argv:
+        goes_on("hide", 0, 0)
+        lost("enc")
+    not_read()
     moved_root()
     left_out()
     if lab.failures:

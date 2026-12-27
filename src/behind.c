@@ -682,7 +682,7 @@ static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *ou
 {
     static const char what[] = "look for a change of many files at once";
     sqlite3_stmt *q;
-    int any = bd_change_jobs(cat, 1);
+    int any = bd_change_jobs(cat);
     if (any <= 0) return any ? bd_fail_db(cat, what) : BD_OK;
     int alike = behind_alike(cat, source_id);
     if (alike < 0 || sqlite3_prepare_v2(cat->db, BEHIND_WITH " SELECT COALESCE(SUM(w.unread=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*), COALESCE(SUM(" READY "),0),"
@@ -779,7 +779,7 @@ bd_status bd_list_parted(bd_catalog *cat, int64_t source_id, bd_parted_fn fn, vo
 {
     int64_t reads = cat->reads_failed;
     sqlite3_stmt *q;
-    if (known_here(cat) != 0 || bd_change_jobs(cat, 1) < 0 || sqlite3_prepare_v2(cat->db, "SELECT n.id, n.source_id, s.name, n.rel_path, n.deleted, d.kind, COALESCE(d.rel_path,''), COALESCE(d.version_id,0), COALESCE(v.version_no,0),"
+    if (known_here(cat) != 0 || bd_change_jobs(cat) < 0 || sqlite3_prepare_v2(cat->db, "SELECT n.id, n.source_id, s.name, n.rel_path, n.deleted, d.kind, COALESCE(d.rel_path,''), COALESCE(d.version_id,0), COALESCE(v.version_no,0),"
                                     " COALESCE(v.mtime_ns,0), COALESCE(v.size,0), " PARTED_READY ", COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0),"
                                     " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c JOIN media m ON m.id=c.media_id"
                                     "  WHERE c.version_id=d.version_id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label)),"
@@ -815,7 +815,7 @@ bd_status bd_list_behind(bd_catalog *cat, int64_t source_id, bd_behind_fn fn, vo
 {
     int64_t reads = cat->reads_failed;
     sqlite3_stmt *q;
-    int alike = known_here(cat) != 0 || bd_change_jobs(cat, 1) < 0 ? -1 : behind_alike(cat, source_id);
+    int alike = known_here(cat) != 0 || bd_change_jobs(cat) < 0 ? -1 : behind_alike(cat, source_id);
     /* First those whose last version no drive has: what is to be known of them
      * is not that they come back. */
     if (alike < 0 || sqlite3_prepare_v2(cat->db, BEHIND_WITH " SELECT w.id, w.source_id, w.root, w.rel_path, w.unread, v.size, CASE WHEN w.br=w.last THEN w.mtime_ns ELSE v.mtime_ns END, v.version_no, " READY ","
@@ -1535,7 +1535,7 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
 #undef FROM_PICKED
 #undef SCOPE
     *files = *left = *unsure = 0;
-    int any = before_ms > 0 ? bd_change_pick(cat, before_ms) : bd_change_jobs(cat, 1);
+    int any = before_ms > 0 ? bd_change_pick(cat, before_ms) : bd_change_jobs(cat);
     if (any <= 0) return any;
     if (before_ms <= 0 && bd_exec(cat, "DELETE FROM temp.change_pick") != 0) return -1;
     int64_t waits = one(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM alarms WHERE accepted_job IS NULL),0) WHERE ?1=0", 0);
@@ -1563,31 +1563,41 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
     return bd_txn_end(cat, own, !rc) != 0 || rc ? -1 : 0;
 }
 
-static void change_undone(bd_catalog *cat, int64_t files, int64_t left, int64_t unsure, bd_log_fn log, void *log_ctx)
+/* named: each file, not only how many. */
+static void change_undone(bd_catalog *cat, int64_t files, int64_t left, int64_t unsure, int named, bd_log_fn log, void *log_ctx)
 {
-    if (files) bd_logf(log, log_ctx, files == 1 ? "%lld file is taken as it was before many files changed" : "%lld files are taken as they were before many files changed", (long long)files);
+    if (files && !named) bd_logf(log, log_ctx, files == 1 ? "%lld file is taken as it was before many files changed" : "%lld files are taken as they were before many files changed", (long long)files);
     if (left)
         bd_logf(log, log_ctx, left == 1 ? "%lld file that was new with that change is left out; it is listed with the deleted files" : "%lld files that were new with that change are left out; they are listed with the deleted files",
                 (long long)left);
     /* Those of which it cannot be told are named, each: a newer one may be good. */
     sqlite3_stmt *q;
-    if (!unsure || !log || sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, u.v IS NULL FROM temp.undo u JOIN nodes n ON n.id=u.id JOIN sources s ON s.id=n.source_id WHERE u.unsure ORDER BY 1", -1, &q, NULL) != SQLITE_OK) return;
-    while (bd_row(cat, q))
-        bd_logf(log, log_ctx, sqlite3_column_int(q, 1) ? "%s: whether that change left it cannot be told from its contents: it came with it, and is left out; the drives keep it (deleted lists it)"
-                                                       : "%s: whether that change hit it cannot be told from its contents: taken as it was before; the drives keep the newer one too (versions lists it)",
-                (const char *)sqlite3_column_text(q, 0));
+    if ((!unsure && !named) || !log ||
+        sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, CASE WHEN u.v IS NULL THEN 1 WHEN u.unsure THEN 0 ELSE 2 END FROM temp.undo u JOIN nodes n ON n.id=u.id JOIN sources s ON s.id=n.source_id"
+                                    " WHERE u.unsure OR (?1 AND u.v IS NOT NULL) ORDER BY 1", -1, &q, NULL) != SQLITE_OK) return;
+    static const char *const say[] = {
+        "%s: whether that change hit it cannot be told from its contents: taken as it was before; the drives keep the newer one too (versions lists it)",
+        "%s: whether that change left it cannot be told from its contents: it came with it, and is left out; the drives keep it (deleted lists it)",
+        "%s: taken as it was before the change of many files; what that left is kept (versions lists it)"};
+    sqlite3_bind_int(q, 1, named);
+    while (bd_row(cat, q)) bd_logf(log, log_ctx, say[sqlite3_column_int(q, 1)], (const char *)sqlite3_column_text(q, 0));
     sqlite3_finalize(q);
 }
 
-bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_log_fn log, void *log_ctx)
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, int64_t *files, int64_t *unsure, bd_log_fn log, void *log_ctx)
 {
-    int64_t n = 0, left = 0, unsure = 0;
+    int64_t n = 0, left = 0, not_sure = 0;
     /* Also where the folder is still to be made. */
     char key[48], v[32];
     snprintf(key, sizeof(key), KEY "%lld", (long long)source_id);
     if (before_ms <= 0 || !bd_setting_get(cat, key, v, sizeof(v))) return BD_OK;
-    if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n, &left, &unsure) != 0) return bd_fail_db(cat, "take the files as they were before the change");
-    change_undone(cat, n, left, unsure, log, log_ctx);
+    if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n, &left, &not_sure) != 0) return bd_fail_db(cat, "take the files as they were before the change");
+    change_undone(cat, n, left, not_sure, files != NULL, log, log_ctx);
+    if (files) {
+        const int64_t back = one(cat, "SELECT COUNT(*) FROM temp.undo WHERE unsure AND v IS NOT NULL AND ?1=0", 0);
+        *files += n - back;
+        *unsure += back;
+    }
     return BD_OK;
 }
 
@@ -1596,7 +1606,7 @@ static int leave_find(bd_catalog *cat, int64_t source_id, int64_t *n)
 {
     *n = 0;
     if (bd_exec(cat, "DELETE FROM temp.behind_leave") != 0) return -1;
-    int any = known_here(cat) != 0 ? -1 : bd_change_jobs(cat, 1);
+    int any = known_here(cat) != 0 ? -1 : bd_change_jobs(cat);
     if (any <= 0) return any;
     int alike = behind_alike(cat, source_id);
     int rc = alike < 0 ? -1 : run1(cat, "INSERT INTO temp.behind_leave(node_id) " BEHIND_WITH " SELECT w.id" BEHIND_ROWS " WHERE " BD_SQL_OF_CHANGE("v"), source_id, 0);
@@ -1623,7 +1633,7 @@ bd_status bd_catch_up_ex(bd_catalog *cat, int64_t source_id, bd_change_way chang
     bd_marked_retry(cat, source_id, &behind, log, log_ctx);
     int64_t undone = 0, left = 0, unsure = 0;
     if (change == BD_CHANGE_UNDO && change_undo(cat, source_id, "", 0, &undone, &left, &unsure) != 0) return bd_fail_db(cat, "take the files as they were before the change");
-    change_undone(cat, undone, left, unsure, log, log_ctx);
+    change_undone(cat, undone, left, unsure, 1, log, log_ctx);
     stats->files_unsure = unsure;
     if (leave_find(cat, source_id, &stats->files_in_change) != 0) return bd_fail_db(cat, "look for a change of many files at once");
     if (change == BD_CHANGE_TAKE) {

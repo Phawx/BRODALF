@@ -83,7 +83,7 @@ struct bd_catalog {
     /* The files of an earlier burst (bd_list_earlier_burst), as they were
      * when changes was burst_at - 1 (0: not looked for). */
     int64_t change_jobs_at; /* so for temp.change_ver (bd_change_jobs) */
-    int change_jobs, change_few;
+    int change_jobs;
     int64_t burst_at, *burst;
     size_t burst_n;
     bd_restore_opts restore_opts;
@@ -664,8 +664,8 @@ int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no long
  * them. In the caller's transaction. 0, or -1. */
 int bd_changes_look_back(bd_catalog *cat);
 /* What the changes of many files at once hit, file by file (changes.c), those that
- * were backed up and those that wait for the person's word; few: also files that
- * look encrypted and are too few for a change:
+ * were backed up and those that wait for the person's word, and files that look
+ * encrypted and are too few for a change:
  *  temp.change_ver: versions that came with one: id, node_id, job, ev (which
  *    change; 0 the one that waits), how (CHANGE_*);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
@@ -676,13 +676,11 @@ int bd_changes_look_back(bd_catalog *cat);
 #define CHANGE_UNSURE 2 /* noise before too, or unknown: whether the change left it so cannot be told; taken with it */
 #define CHANGE_KEPT 3   /* the same, but none that turned was found by that scan: no part of it, and named */
 #define CHANGE_ALL 4    /* of a change that did not encrypt, which is all that its scans found */
-int bd_change_jobs(bd_catalog *cat, int few);
+int bd_change_jobs(bd_catalog *cat);
 /* Which of them a restore or a catch-up undoes, into temp.change_pick(ev, from_job):
  * those that go on at since_ms or later, what came with them from then on. 1 there
- * are any, 0, or -1. bd_change_since: the since_ms of the one to speak of first (one that
- * waits, else the newest there is), 0 none. */
+ * are any, 0, or -1. */
 int bd_change_pick(bd_catalog *cat, int64_t since_ms);
-int64_t bd_change_since(bd_catalog *cat);
 /* SQL: version v came with a change; with one that encrypted, or that was picked. */
 #define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
 #define BD_SQL_HIT(v)                                                                                       \
@@ -712,8 +710,9 @@ int64_t bd_change_since(bd_catalog *cat);
  * them, into the folder of root source_id itself (rel_prefix of it), of which no
  * scan has said yet how it stands: the database takes them as they were then
  * too (BD_CHANGE_UNDO), or the next scan would call them older than they were
- * backed up last. Says how many. */
-bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_log_fn log, void *log_ctx);
+ * backed up last. Says how many, or, with files and unsure (that cannot be told
+ * of), which: those get that many more. */
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, int64_t *files, int64_t *unsure, bd_log_fn log, void *log_ctx);
 
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */
 

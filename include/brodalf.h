@@ -2203,14 +2203,20 @@ bd_status bd_mass_past_mine(bd_catalog *cat);
  * have encrypted them. *n: 1 when source_id and rel_prefix have any (the oldest
  * such, few set, before_ms the date before the first), else 0. */
 bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int *n);
+/* The before_ms of the change that a restore undoes where it is not said which
+ * (bd_restore_opts.before_change): the one that waits, else the newest of the files
+ * that look encrypted, or of a change that encrypted, else the newest there is. 0:
+ * none, -1 that fails. */
+int64_t bd_change_since(bd_catalog *cat);
 /* The files of source_id and rel_prefix (0, "" or NULL: all) that a change of many
  * at once left so (HIT: they are encrypted, or went, or all that it changed where it
- * did not encrypt), of which that cannot be told (UNSURE), and the person's own
+ * did not encrypt), of which that cannot be told (UNSURE; KEPT: those of them that a
+ * restore as before the change gives in their newest version), and the person's own
  * changed since it began (OWN). since_ms: bd_mass_past.before_ms, for that change and
  * those after it, or 0, for the one that waits or the newest. By name: version_on_drive
  * is the last from before it, version_now what is there, changed_ms when the scan began
  * that found it. fn may be NULL; *count (may be NULL) gets how many. */
-typedef enum { BD_CHANGE_HIT = 1, BD_CHANGE_UNSURE, BD_CHANGE_OWN } bd_change_file;
+typedef enum { BD_CHANGE_HIT = 1, BD_CHANGE_UNSURE, BD_CHANGE_OWN, BD_CHANGE_KEPT } bd_change_file;
 bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel_prefix, bd_change_file kind, bd_changed_fn fn, void *ctx, int64_t *count);
 /* Files deleted from their folder earlier that a restore of the changed
  * files (bd_restore_opts.changed_only) brings back too, though they no

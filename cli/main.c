@@ -2022,11 +2022,11 @@ static void say_change_names(FILE *to, bd_catalog *cat, int64_t since_ms, int64_
 
 /* The command that brings the files that a change of many hit back as they were
  * before it, and all else as it was last; and what it does with the files that
- * the change did not hit, or of which that cannot be told. newest: it is the
- * change that the command takes by itself. */
-static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const char *rel, const bd_mass_past *p, int newest)
+ * the change did not hit, or of which that cannot be told. */
+static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const char *rel, const bd_mass_past *p)
 {
     char when[32];
+    const int newest = bd_change_since(cat) == p->before_ms;
     before_words(p->before_ms, when, sizeof(when));
     if (newest) fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before-change\n", CATT("<database>"));
     else fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n", CATT("<database>"), when);
@@ -2073,7 +2073,7 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
                count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", it);
         printf("If you did not make that change, this brings those files back as they\n"
                "were before it, and every other file as it was last; nothing is overwritten:\n");
-        say_way_back(stdout, cat, source_id, rel, &p[i], !i);
+        say_way_back(stdout, cat, source_id, rel, &p[i]);
     }
     return n;
 }
@@ -2100,7 +2100,7 @@ static int say_few(bd_catalog *cat, int64_t source_id, const char *rel, int plan
     printf("If you encrypted %s yourself, all is well, and this says so no more:  brodalf-cli catch-up %s --accept-changes\n"
            "If not, it can be ransomware: this brings %s back as before, and every other file as it was last:\n", p.files_back == 1 ? "it" : "them", CATT("<database>"),
            p.files_back == 1 ? "it" : "them");
-    say_way_back(stdout, cat, source_id, rel, &p, 1);
+    say_way_back(stdout, cat, source_id, rel, &p);
     return 1;
 }
 
@@ -3359,6 +3359,7 @@ static void print_when(const char *what, int64_t ms)
 }
 
 static int g_taking_in; /* the take-in command, which is what the next note tells of */
+static int g_lacks_newer; /* a drive plugged in holds newer versions that the open database does not know */
 
 /* A copy of the database on the drive knows what the open one does not: it
  * was used on another PC, or the open one is an older copy (recovered from a
@@ -3386,7 +3387,8 @@ static void note_drive_database(bd_catalog *cat, int64_t id)
                                     : "note: drive \"%s\" has a copy of this database that was used apart from this one, on another PC or before\n"
                                       "this one was recovered (written %s): it knows backups that this one does not.\n",
                 label_of(cat, id), written);
-        if (bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.cut && la.new_files + la.newer_files)
+        if (bd_catalog_copy_lacks(cat, dc.path, &la) == BD_OK && la.new_files + la.newer_files) g_lacks_newer = 1;
+        if (la.cut && la.new_files + la.newer_files)
             fprintf(msg_out(), "A backup to it was cut off: up to %s on it may be newer than what this one knows (%lld new, %lld\n"
                                "changed since). They are not counted here until they are brought in.\n", count_of(la.new_files + la.newer_files, "file", "files"),
                     (long long)la.new_files, (long long)la.newer_files);
@@ -9175,12 +9177,13 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%s as before it too, though it cannot be told whether it hit %s (each is named above): look at %s, and get the newest\n"
                "version with restore-version if that is the good one\n",
                count_of(rs->files_unsure, "file is", "files are"), rs->files_unsure == 1 ? "it" : "them", rs->files_unsure == 1 ? "it" : "them");
-    int64_t own = 0, unsure = 0;
+    int64_t own = 0, kept = 0;
     bd_list_change_files(cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
-    bd_list_change_files(cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_UNSURE, NULL, NULL, &unsure);
+    bd_list_change_files(cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
     if (g_json) {
         j_int("files_of_yours_newest", ro->before_change ? own : 0);
         j_int("files_of_yours_left_out", ro->before_change ? 0 : own);
+        j_int("files_newest_not_sure", kept);
         return;
     }
     if (own) {
@@ -9192,10 +9195,13 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
                    count_of(own, "file that was", "files that were"));
         say_change_names(stdout, cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_OWN);
     }
-    unsure -= rs->files_unsure;
-    if (unsure > 0 && ro->before_change) {
-        printf("%s in the newest version, though it cannot be told whether that change left %s so", count_of(unsure, "file is", "files are"), unsure == 1 ? "it" : "them");
-        say_change_names(stdout, cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_UNSURE);
+    if (kept) {
+        if (ro->before_change)
+            printf("%s in the newest version, though it cannot be told whether that change left %s so", count_of(kept, "file is", "files are"), kept == 1 ? "it" : "them");
+        else
+            printf("not in it: %s, as it cannot be told whether that change left %s so: look at %s where %s", count_of(kept, "file", "files"), kept == 1 ? "it" : "them", kept == 1 ? "it" : "them",
+                   kept == 1 ? "it is" : "they are");
+        say_change_names(stdout, cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_KEPT);
     }
 }
 
@@ -12413,7 +12419,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 fprintf(msg_out(), "backing up the change, as you said. Should you find you did not mean\n"
                                    "the change, this brings back the files it hit as they were before it, and all others as they\n"
                                    "were last, from the drives that hold those versions:\n");
-                say_way_back(msg_out(), cat, 0, NULL, &mp, 1);
+                say_way_back(msg_out(), cat, 0, NULL, &mp);
             }
         }
     } else {
@@ -13336,6 +13342,7 @@ static int run(int argc, char **argv)
             J_END();
         } else if (!all && !lacked) {
             puts(away ? "nothing else to bring up to date: a backup root's folder is not here, or not with its files (roots says which).\nRestore it from the drives, or say where it is with root-move"
+                      : g_lacks_newer ? "every file here is as this database knows it last, or changed since: the drive named above holds newer\nversions that it does not know. Bring those in first (above), then catch up again"
                       : "every file here is up to date with its last backup, or changed since");
         } else if (keep) {
             if (n)
@@ -16280,7 +16287,7 @@ static int run(int argc, char **argv)
          * 0.25.0, 43). */
         int nothing = !one && !rs.files_restored && !rs.files_already_there && !restore_left(&rs);
         if (nothing) g_rs_nothing = nothing_why(cat, source_id, rel, &ro, g_before_text);
-        g_rs_few = plain && !past && !nothing;
+        g_rs_few = plain && !nothing;
         print_restore_stats(cat, &rs);
         const int few = g_rs_few > 1;
         if (ro.changed_only && say_held_not_in(cat)) problems = 1; /* said before it ran too */
@@ -16293,7 +16300,7 @@ static int run(int argc, char **argv)
                    "them as they were before it, into another folder\n");
         else if (!past && !g_json && !one && !ro.before_ms && !ro.before_change && !ro.deleted_only && (nothing || !ro.changed_only)) say_mass_past(cat, source_id, rel);
         if (plain && mass_past_unasked(cat, source_id, rel)) problems = 1;
-        if (plain && !past && !nothing && few) problems = 1;
+        if (few) problems = 1;
         if (nothing && before_any_scan(cat, source_id, &ro)) problems = 1;
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
@@ -16361,9 +16368,7 @@ static int run(int argc, char **argv)
             j_int("files_no_good_copy", counts.files_no_good_copy);
             j_int("files_older_version", counts.files_older);
             if (s == BD_OK) say_not_followed(cat, source_id, rel, &ro, 1);
-            bd_mass_past mp;
-            int nm = 0;
-            if (s == BD_OK && total && !ro.before_ms && !ro.before_change && !ro.deleted_only && !ro.changed_only && bd_list_mass_past(cat, source_id, rel, &mp, 1, &nm) == BD_OK && !nm)
+            if (s == BD_OK && total && !ro.before_ms && !ro.before_change && !ro.deleted_only && !ro.changed_only)
                 few = say_few(cat, source_id, rel, 1);
             if (s == BD_OK && !total && !counts.files_checked)
                 j_str("nothing_to_restore", nothing_why(cat, source_id, rel, &ro, g_before_text));
@@ -16414,8 +16419,10 @@ static int run(int argc, char **argv)
             say_not_followed(cat, source_id, rel, &ro, 1);
             if (!total && !counts.files_checked)
                 printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
-            if (!ro.before_ms && !ro.before_change && !ro.deleted_only && (!total || !ro.changed_only) && !say_mass_past(cat, source_id, rel) && total && !ro.changed_only)
-                few = say_few(cat, source_id, rel, 1);
+            if (!ro.before_ms && !ro.before_change && !ro.deleted_only && (!total || !ro.changed_only)) {
+                say_mass_past(cat, source_id, rel);
+                if (total && !ro.changed_only) few = say_few(cat, source_id, rel, 1);
+            }
             if (g_rs_before) say_own_as_then(cat, source_id, rel, g_rs_before);
             /* As the restore will say it (critique 0.25.0, 42). */
             if (counts.files_older)

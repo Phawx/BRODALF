@@ -305,6 +305,10 @@ def files_story(seed):
     pc.bad = hits
     for p in [p for p in pc.past if p.endswith(".locked")]:
         pc.past.pop(p)
+
+    def seen(files):  # encrypted ones there of which that can be told
+        return len([p for p, b in files.items() if b in bad and not p.replace(".locked", "").endswith(NOISY)])
+
     here = refused and r.random() < .6
     if here:
         got, said = pc.restored("--before-change")
@@ -325,26 +329,31 @@ def files_story(seed):
     if alone:
         pc.away(other)
     said = pc.run("recover", pc.at[one], pc.db)
+    behind = not alone and "newer copy of the database" in said
+    if behind and r.random() < .5:  # as the output says
+        said += pc.run("take-in", pc.db, other)
+        behind = False
     pc.told = bool(SAYS.search(said))
     how = r.choice(("change", "change", "date", "plain"))
     date = BEFORE.search(said)
     if how == "plain" or not (date or "--before-change" in said):
         out, words = pc.restored()
-        expect("a restore that brings encrypted files is no plain success", pc.code == 2 or not bad & set(out.values()) or pc.yes or hits < 3)
+        expect("a restore that brings encrypted files is no plain success", pc.code == 2 or pc.yes or seen(out) < 3)
         said += words
         pc.told |= "NOTE: " in words
         if "--before-change" not in words:
             how = "none"
     more = {"change": ("--before-change",), "plain": ("--before-change",), "date": ("--before", date[1] if date else ""), "none": ()}[how if how != "date" or date else "change" if "--before-change" in said else "none"]
     said += pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
-    if alone:
-        pc.back(other)
+    if alone or behind:
+        if alone:
+            pc.back(other)
         said += pc.run("take-in", pc.db, other)
     said += pc.run("scan", pc.db, ok=(0, 2)) + pc.run("catch-up", pc.db, ok=(0, 2))
     if "catch-up %s --before-change" % pc.db in said:
         said += pc.run("catch-up", pc.db, "--before-change", ok=(0, 2))
     said += pc.run("scan", pc.db, ok=(0, 2)) + pc.run("catch-up", pc.db, ok=(0, 2))
-    if hits < 3 and not more:  # one or two files: said by nobody
+    if seen(tree(pc.docs)) < 3 and not more:  # one or two files: said by nobody
         bad = set()
         good = {p: b for p, b in good.items() if tree(pc.docs).get(p) == b}
     newest("in the end (%s)" % how, pc, good, tree(pc.docs), said, bad)

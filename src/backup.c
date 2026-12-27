@@ -6016,7 +6016,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
 #define RESTORE_WHERE                                                                                       \
     " (CASE WHEN ?7>0 THEN " THEN_THERE                                                                    \
     "  WHEN ?4=3 THEN n.is_dir=0 AND n.id NOT IN (SELECT node_id FROM temp.restore_own) AND (" GONE_COMES_BACK("n") " OR " DELETED_IN_HELD_CHANGE("n") \
-    "  OR (n.deleted=0 AND n.id IN (SELECT node_id FROM temp.restore_back WHERE take))"                       \
+    "  OR n.id IN (SELECT node_id FROM temp.restore_back WHERE take)"                                         \
     "  OR (n.deleted=0 AND NOT "                                                                        \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
     "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok'))"                      \
@@ -6256,10 +6256,12 @@ static void then_path_take(const char *then, char **root_name, char **rel)
 static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *by_scans)
 {
     static const char WAITS[] =
-        "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "deleted=0 AND ev IS 0 AND v IS NOT NULL FROM ("
-        "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN ch.id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BD_SQL_BEFORE_CHANGE("n") " END AS v,"
-        "  " BACK_LAST " AS last, CASE WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " END AS at_ms"
-        " FROM (SELECT DISTINCT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")) c CROSS JOIN nodes n ON n.id=c.node_id"
+        "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "(deleted=0 AND ev IS 0 OR went) AND v IS NOT NULL FROM ("
+        "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, w.node_id IS NOT NULL AS went, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN ch.id IS NULL AND w.node_id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BD_SQL_BEFORE_CHANGE("n") " END AS v,"
+        "  " BACK_LAST " AS last, CASE WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " WHEN w.job<e.core THEN " BD_SQL_JOB_MS("w.job") " END AS at_ms"
+        " FROM (SELECT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") UNION SELECT node_id FROM temp.change_went WHERE ev=0 AND paired) c CROSS JOIN nodes n ON n.id=c.node_id"
+        /* Gone, and <name>.<more> or the like in its place, whatever the person said of files deleted then. */
+        "  LEFT JOIN temp.change_went w ON w.node_id=n.id AND w.ev=0 AND w.paired AND n.deleted AND n.left_out=0 AND w.job=" BD_SQL_WENT_AT("n")
         "  LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") LEFT JOIN temp.change_ev e ON e.ev=0"
         "  WHERE n.is_dir=0)";
     static const char OWN[] =
@@ -6274,7 +6276,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
     if (bd_exec(cat, "DELETE FROM temp.restore_back; DELETE FROM temp.restore_own") != 0) return -1;
     if (mode != 3 && mode < 5) return 0;
     if (mode == 3) {
-        if ((rc = bd_change_jobs(cat, 1)) <= 0) return rc;
+        if ((rc = bd_change_jobs(cat)) <= 0) return rc;
         *by_scans = !one_row(cat, "SELECT 1 FROM temp.change_ev WHERE ev=0 AND encrypts AND ?1", 1);
         rc = bd_exec(cat, "DELETE FROM temp.change_pick") != 0 || bd_exec(cat, WAITS) != 0 || bd_exec(cat, OWN) != 0;
     } else {
@@ -9226,7 +9228,7 @@ static int restore_waits_note(bd_catalog *cat, const restore_tables *t, int64_t 
 /* As they were before a change of many files, and into the root itself on a PC
  * that a scan said nothing of yet: the database takes them so too, or the next
  * scan would hold the good files against what the change left (bd_behind_before). */
-static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const char *prefix, int flat, const char *dest_root, int64_t before_ms, bd_log_fn log, void *log_ctx)
+static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const char *prefix, int flat, const char *dest_root, int64_t before_ms, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_status s = BD_OK;
     int64_t last = 0;
@@ -9243,7 +9245,7 @@ static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const c
         }
         sqlite3_finalize(q);
         if (!more) break;
-        if (to && bd_source_at(cat, to) == last) s = bd_behind_before(cat, last, prefix, before_ms, log, log_ctx);
+        if (to && bd_source_at(cat, to) == last) s = bd_behind_before(cat, last, prefix, before_ms, stats ? &stats->files_as_before : NULL, stats ? &stats->files_unsure : NULL, log, log_ctx);
         free(to);
     }
     return s;
@@ -9289,7 +9291,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         }
         opts = &since;
     }
-    if ((run.then || (mode == 5 && opts->before_ms > 0)) && !cat->read_only && (s = restore_before_here(cat, source_id, prefix, flat, dest_root, opts->before_ms, log, log_ctx)) != BD_OK) goto done;
+    if ((run.then || (mode == 5 && opts->before_ms > 0)) && !cat->read_only && (s = restore_before_here(cat, source_id, prefix, flat, dest_root, opts->before_ms, mode == 5 ? stats : NULL, log, log_ctx)) != BD_OK) goto done;
     marked_retry(cat, source_id, prefix, opts, 0, NULL, log, log_ctx);
     if (restore_tables_begin(cat, &tables, opts, 1) != 0 || !(in = restore_tables_pick(cat, &tables, source_id, prefix, opts))) {
         s = bd_fail_db(cat, "prepare restore");
@@ -9559,7 +9561,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   gone || full || unread ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
-    if (mode == 6 && !cat->read_only && restore_before_here(cat, source_id, prefix, flat, dest_root, opts->before_ms, log, log_ctx) != BD_OK)
+    if (mode == 6 && !cat->read_only && restore_before_here(cat, source_id, prefix, flat, dest_root, opts->before_ms, NULL, log, log_ctx) != BD_OK)
         bd_logf(log, log_ctx, "%s", bd_catalog_error(cat));
     if (here) bd_waits_settle(cat); /* fails: the next scan does it */
     /* Nothing is left to do there: what was found need not be known again. */

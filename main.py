@@ -40,7 +40,7 @@ def bigfile(n,cut):
     P=pc/"docs/project.psd"; P.write_bytes(rnd.randbytes(150<<20)); first=sha(P)
     r=Drive(f"Red{n}",fs="ntfs" if n%2 else "exfat",mb=4000); cli("new",db,pc/"docs",quiet=True); cli("scan",db,quiet=True); cli("target",db,1,quiet=True); cli("drive",db,r.root,"Red",quiet=True); cli("backup",db,r.root)
     time.sleep(1); P.write_bytes(b"".join(rnd.randbytes(100<<20) for _ in range(9))); second=sha(P)
-    p=bg("backup",db,r.root,"--scan"); when(p,r.root,150)
+    p=bg("backup",db,r.root,"--scan"); when(p,r.root,40)
     if cut=="unplug": r.unplug(); done(p); r.plug()
     else: kill(p); done(p)
     on=tree(r.root); print("on the drive: the first project.psd",first in on.values(),", the last one",second in on.values(), [k.split("/",2)[2] for k in on if "project" in k])
@@ -55,4 +55,4 @@ def bigfile(n,cut):
         window_recover(top,"w-big","x")
     shutil.rmtree(pc)   # control: the folder is not there at all on the new PC
     k=top/"control.brodalf"; cli("recover",r.root,k); cli("restore",k,top/"out2"); got=tree(top/"out2"); print("CONTROL project.psd:",{None:"NOT THERE",first:"the first version",second:"the last"}.get(got.get("project.psd"),"other")); r.delete(); shutil.rmtree(top,ignore_errors=True)
-step("big1",bigfile,1,"kill"); step("big2",bigfile,2,"unplug")
+step("big1",bigfile,1,"kill"); step("big4",bigfile,4,"kill"); step("big5",bigfile,5,"unplug")

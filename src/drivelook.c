@@ -712,13 +712,12 @@ static void say_look(const looker *k, const char *label, int hit, int news, bd_l
                 label, gone + sized + wrong, (long long)k->f.looked);
         return;
     }
-    if (k->f.untold)
-        bd_logf(log, log_ctx, k->f.untold == 1 ? "1 copy on \"%s\" is not as this database knows it, and whether it is damaged or newer cannot be told%s: it does not count, and "
-                                                 "nothing there is moved or written over"
-                                               : "some copies on \"%s\" are not as this database knows them, and whether they are damaged or newer cannot be told%s: they do not "
-                                                 "count, and nothing there is moved or written over", label,
-                bd_drive_says_unread(k->says) & BD_SAYS_LOCKED ? ", as the copy of the database on it needs its passphrase"
-                                                              : ", as the copy of the database on it cannot be read");
+    if (k->f.untold && (bd_drive_says_unread(k->says) & BD_SAYS_LOCKED))
+        bd_logf(log, log_ctx, "copies on \"%s\" are not as this database knows them: they may be newer or damaged, which the copy of the database on the drive tells once "
+                              "its passphrase is given. Until then they do not count, and nothing there is moved or written over", label);
+    else if (k->f.untold)
+        bd_logf(log, log_ctx, "copies on \"%s\" are not as this database knows them: they may be newer or damaged, which cannot be told, as the copy of the database "
+                              "on the drive cannot be read. They do not count, and nothing there is moved or written over", label);
     if (gone == 1)
         bd_logf(log, log_ctx, "1 copy on \"%s\" is gone: it no longer counts; the next backup to it copies that file again if you still "
                               "have it", label);

@@ -4848,6 +4848,24 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n backup root(s) could not be found; nothing in them was marked deleted", NULL, CL_ROOTS_MISSING},
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
+    {"not damaged, BRODALF has backed up other contents there since: %p", N_(L"Not damaged, BRODALF has backed up other contents there since: %ls")},
+    {"not as this database knows it, so newer or damaged: %p", N_(L"Not as this database knows it, so newer or damaged: %ls")},
+    {"which of them are newer, a copy of the database there tells once its passphrase is given",
+     N_(L"Which of them are newer, the copy of the database on the drive tells once its passphrase is given.")},
+    {"which of them are newer cannot be told: a copy of the database there, which knew, cannot be read",
+     N_(L"Which of them are newer cannot be told: the copy of the database on the drive, which knew, cannot be read.")},
+    {"1 copy that this database lists on \"%s\" is not there any more: the drive was used with another copy of this database since. That is no damage",
+     N_(L"1 copy that this database lists on %ls is not there any more: the drive was used with another copy of this database since. That is no damage."), 0},
+    {"%n copies that this database lists on \"%s\" are not there any more: the drive was used with another copy of this database since. That is no damage",
+     N_(L"%ls copies that this database lists on %ls are not there any more: the drive was used with another copy of this database since. That is no damage."), 0},
+    {"copies on \"%s\" are not as this database knows them: they may be newer or damaged, which the copy of the database on the drive tells once "
+     "its passphrase is given. Until then they do not count, and nothing there is moved or written over",
+     N_(L"Copies on %ls are not as this database knows them. They may be newer or damaged: the copy of the database on the drive tells, once its "
+        L"passphrase is given. Until then they do not count, and nothing there is moved or written over."), 0},
+    {"copies on \"%s\" are not as this database knows them: they may be newer or damaged, which cannot be told, as the copy of the database "
+     "on the drive cannot be read. They do not count, and nothing there is moved or written over",
+     N_(L"Copies on %ls are not as this database knows them. They may be newer or damaged: that cannot be told, as the copy of the database on the "
+        L"drive cannot be read. They do not count, and nothing there is moved or written over."), 0},
     {"missing on the extra place: %p", N_(L"Missing on the extra place: %ls")},
     {"damaged on the extra place: %p", N_(L"Damaged on the extra place: %ls")},
     {"could not be read from the drive: %p", N_(L"Could not be read from the drive: %ls")},
@@ -7582,6 +7600,21 @@ static void say_unreadable(job *j, const bd_check_stats *cs)
                   L" BRODALF has no permission to read them, or another program has them open: they do not count until a check can read them."));
 }
 
+/* Copies that are not as this database has them, and are not called damaged. */
+static void say_not_ours(job *j, const bd_check_stats *cs)
+{
+    if (cs->replaced)
+        say(j, TN(cs->replaced, L" %lld copy that this database knew there was replaced since by a backup with another copy of this database. That is no damage.",
+                  L" %lld copies that this database knew there were replaced since by a backup with another copy of this database. That is no damage."),
+            (long long)cs->replaced);
+    if (cs->untold)
+        say(j, TN(cs->untold, L" %lld copy is not as this database knows it. It may be newer or damaged, which only the copy of the database on the drive knows, and that cannot be opened. "
+                              L"It does not count.",
+                  L" %lld copies are not as this database knows them. They may be newer or damaged, which only the copy of the database on the drive knows, and that cannot be opened. "
+                  L"They do not count."),
+            (long long)cs->untold);
+}
+
 /* "%lld good, %lld damaged, %lld missing", each count with its own
  * singular or plural (in Spanish the words agree with each count; fix check
  * 0.24.0, U81). Kept until the next call. */
@@ -8322,14 +8355,15 @@ static DWORD WINAPI worker(LPVOID arg)
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
-        j->n_problems = j->n_tell = cs.bad + cs.missing + cs.unreadable;
+        j->n_problems = j->n_tell = cs.bad + cs.missing + cs.unreadable + cs.untold;
+        say_not_ours(j, &cs);
         say_unreadable(j, &cs);
         if (!j->just_written && s == BD_OK) {
             /* Found by an earlier check, not read again now (critique 0.26.0, 33). */
             bd_media_status ms;
             memset(&ms, 0, sizeof(ms));
             bd_media_status_light(g_cat, j->media_id, &ms);
-            int64_t before = ms.copies_bad - ms.copies_wiped - cs.bad - cs.missing;
+            int64_t before = ms.copies_bad - ms.copies_wiped - cs.bad - cs.missing - cs.untold;
             if (before > 0) {
                 say(j, TN(before, L" %lld copy found damaged or missing by an earlier check was not read again now.",
                           L" %lld copies found damaged or missing by an earlier check were not read again now."),
@@ -8382,7 +8416,8 @@ static DWORD WINAPI worker(LPVOID arg)
                 (long long)cs.leftovers, size);
         }
         j->leftovers = cs.leftovers;
-        j->n_problems = j->n_tell = cs.bad + cs.missing + cs.unreadable;
+        j->n_problems = j->n_tell = cs.bad + cs.missing + cs.unreadable + cs.untold;
+        say_not_ours(j, &cs);
         say_unreadable(j, &cs);
         {
             /* Good copies on a drive marked lost still do not count

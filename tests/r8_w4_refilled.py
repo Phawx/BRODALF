@@ -399,7 +399,7 @@ def db_damaged(pc, where=0.5):
     before = pc.on_red()
     but = ("is damaged", "are damaged")  # said of the copy of the database, or that it cannot be told
     out = pc.run("need", pc.db, but=but)
-    says(out, "cannot be told", "the copy of the database on it cannot be read")
+    says(out, "may be newer or damaged, which cannot be told")
     pc.run("take-in", pc.db, pc.red, ok=None, but=but)
     pc.run("need", pc.db, but=but)
     out = pc.run("check", pc.db, pc.red, but=but)

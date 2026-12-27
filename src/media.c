@@ -4134,13 +4134,11 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             if (why == BD_SAYS_OTHER || why == BD_SAYS_GONE) {
                 stats->replaced++;
                 what = BD_COPY_NOT_ITS_PLACE;
-                if (why == BD_SAYS_OTHER) bd_logf(log, log_ctx, place ? "not damaged: other contents that BRODALF backed up are at its place on the extra place: %s"
-                                                                      : "not damaged: other contents that BRODALF backed up are at its place on the drive: %s", shown);
+                if (why == BD_SAYS_OTHER) bd_logf(log, log_ctx, "not damaged, BRODALF has backed up other contents there since: %s", shown);
             } else if (why != BD_SAYS_NOTHING) {
                 stats->untold++;
                 what = BD_COPY_MISSING;
-                bd_logf(log, log_ctx, place ? "not as this database knows it, and whether it is newer or damaged cannot be told, on the extra place: %s"
-                                            : "not as this database knows it, and whether it is newer or damaged cannot be told, on the drive: %s", shown);
+                bd_logf(log, log_ctx, "not as this database knows it, so newer or damaged: %s", shown);
             } else if (old_accepted(cat, copy_id)) stats->accepted++;
             else if (what >= BD_COPY_UNREADABLE) {
                 stats->unreadable++;
@@ -4200,8 +4198,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
      * unread for want of the passphrase, so not "done" (full pass 0.23.0,
      * U100). */
     if (s == BD_OK && stats->untold)
-        bd_logf(log, log_ctx, unread & BD_SAYS_LOCKED ? "a copy of the database on the drive, which may know what those are, needs its passphrase"
-                                                      : "a copy of the database on the drive, which may have known what those are, cannot be read");
+        bd_logf(log, log_ctx, unread & BD_SAYS_LOCKED ? "which of them are newer, a copy of the database there tells once its passphrase is given"
+                                                      : "which of them are newer cannot be told: a copy of the database there, which knew, cannot be read");
     /* The other contents may be a version whose copy no list had. */
     if (s == BD_OK && stats->replaced) bd_unlisted_look(cat, media_id, log, log_ctx);
     /* Copies it did not read are looked for by name at least. */

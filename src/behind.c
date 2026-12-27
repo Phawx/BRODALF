@@ -335,7 +335,7 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
     "(v.id<>pv.id AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0 AND (NOT " LOOKED("n.source_id", "v.first_job") " OR (v.size>0 AND " HAD_HERE("n", "v") ")))"
 /* Node n is as it was before the scans of the folder (b) again. */
 #define TAKE_BACK                                                                                           \
-    " deleted=0, left_out=0, current_version_id=b.version_id, mtime_ns=b.mtime_ns, btime_ns=b.btime_ns, since=b.from_job"
+    " " BD_SQL_IS_THERE ", current_version_id=b.version_id, mtime_ns=b.mtime_ns, btime_ns=b.btime_ns, since=b.from_job"
 
 /* temp.look_base: each file and folder that is, since a scan of its folder not
  * judged yet, otherwise than it was before the first of them (from_job on, so;

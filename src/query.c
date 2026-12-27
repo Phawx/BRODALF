@@ -241,7 +241,149 @@ struct bd_tree {
     bd_facts *facts;
     sqlite3_stmt *q;
     bd_sums *sums; /* as facts were */
+    /* What a line of the skip lists left out at the last scan
+     * (left_out_items), by the folder it is in; read once. */
+    struct left_item { char *dir, *name, *rel; int is_dir; } *left;
+    size_t n_left;
+    int left_read;
 };
+
+/* ---- what is left out --------------------------------------------------- */
+
+/* A folder that a skip rule leaves out is not looked into, so the database has
+ * a row of it only from before the rule began, if any: the scan keeps which
+ * there are. They are shown where they are, as left out. */
+static int cmp_left(const void *a, const void *b)
+{
+    const struct left_item *x = a, *y = b;
+    int d = strcmp(x->dir, y->dir);
+    return d ? d : strcmp(x->name, y->name);
+}
+
+static void left_read(bd_tree *t)
+{
+    sqlite3_stmt *q;
+    size_t cap = 0;
+    t->left_read = 1;
+    if (sqlite3_prepare_v2(t->cat->db, "SELECT rel_path, is_dir FROM left_out_items WHERE source_id=?1 AND rel_path IS NOT NULL", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, t->source_id);
+    while (bd_row(t->cat, q)) {
+        const char *rel = (const char *)sqlite3_column_text(q, 0);
+        if (t->n_left == cap) {
+            size_t c = cap ? cap * 2 : 16;
+            struct left_item *more = realloc(t->left, c * sizeof(*more));
+            if (!more) break;
+            t->left = more;
+            cap = c;
+        }
+        struct left_item *x = &t->left[t->n_left];
+        x->dir = bd_rel_dirname(rel);
+        x->name = bd_strdup(bd_rel_basename(rel));
+        x->rel = bd_strdup(rel);
+        x->is_dir = sqlite3_column_int(q, 1);
+        t->n_left++;
+        if (!x->dir || !x->name || !x->rel) {
+            t->n_left--;
+            free(x->dir);
+            free(x->name);
+            free(x->rel);
+            break;
+        }
+    }
+    sqlite3_finalize(q);
+    if (t->n_left) qsort(t->left, t->n_left, sizeof(*t->left), cmp_left);
+}
+
+/* The first of them in folder dir. */
+static size_t left_first(const bd_tree *t, const char *dir)
+{
+    size_t lo = 0, hi = t->n_left;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (strcmp(t->left[mid].dir, dir) < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+static int same_place(const char *a, const char *b)
+{
+    if (strcmp(a, b) == 0) return 1;
+    if (strlen(a) != strlen(b)) return 0;
+    char *x = bd_path_key(a), *y = bd_path_key(b); /* where names ignore case */
+    int same = x && y && strcmp(x, y) == 0;
+    free(x);
+    free(y);
+    return same;
+}
+
+/* No row of the database: below 0, and the same each time. */
+static int64_t left_id(const char *rel)
+{
+    char key[33];
+    bd_text_key(rel, key);
+    key[15] = '\0';
+    return -(int64_t)strtoull(key, NULL, 16) - 1;
+}
+
+/* Those in the folder parent_node_id, in out. */
+static bd_status left_in(bd_tree *t, int64_t parent_node_id, bd_tree_list *out, size_t cap)
+{
+    sqlite3_stmt *q;
+    char *dir = NULL;
+    if (!t->left_read) left_read(t);
+    if (!t->n_left) return BD_OK;
+    if (!parent_node_id) {
+        dir = bd_strdup("");
+    } else if (sqlite3_prepare_v2(t->cat->db, "SELECT rel_path FROM nodes WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, parent_node_id);
+        if (sqlite3_step(q) == SQLITE_ROW) dir = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    if (!dir) return BD_OK;
+    for (size_t i = left_first(t, dir), had = out->n; i < t->n_left && strcmp(t->left[i].dir, dir) == 0; i++) {
+        const struct left_item *x = &t->left[i];
+        size_t at = 0; /* its row from before */
+        while (at < had && (!out->v[at].is_dir != !x->is_dir || !same_place(out->v[at].rel_path, x->rel))) at++;
+        if (at < had) {
+            if (out->v[at].state == BD_STATE_DELETED) out->v[at].left_out = 1;
+            continue;
+        }
+        if (out->n == cap) {
+            cap = cap ? cap * 2 : 32;
+            bd_node_info *p = realloc(out->v, cap * sizeof(*p));
+            if (!p) {
+                free(dir);
+                return bd_fail(t->cat, BD_ERR_NOMEM, "out of memory");
+            }
+            out->v = p;
+        }
+        bd_node_info *n = &out->v[out->n++];
+        memset(n, 0, sizeof(*n));
+        n->node_id = left_id(x->rel);
+        n->source_id = t->source_id;
+        n->is_dir = x->is_dir;
+        n->name = bd_strdup(x->name);
+        n->rel_path = bd_strdup(x->rel);
+        n->state = BD_STATE_DELETED;
+        n->left_out = 1;
+        n->data_bytes = -1;
+        n->copies_on = bd_strdup("");
+        n->copies_on_plugged = bd_strdup("");
+        n->older_on = bd_strdup("");
+    }
+    free(dir);
+    return BD_OK;
+}
+
+/* As the rows come: folders first, each by name. */
+static int cmp_node(const void *a, const void *b)
+{
+    const bd_node_info *x = a, *y = b;
+    if (!x->is_dir != !y->is_dir) return x->is_dir ? -1 : 1;
+    int d = sqlite3_stricmp(x->name ? x->name : "", y->name ? y->name : "");
+    return d ? d : x->node_id < y->node_id ? -1 : x->node_id > y->node_id;
+}
 
 static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tree **out)
 {
@@ -281,6 +423,12 @@ bd_status bd_tree_open(bd_catalog *cat, int64_t source_id, bd_tree **out)
 void bd_tree_close(bd_tree *t)
 {
     if (!t) return;
+    for (size_t i = 0; i < t->n_left; i++) {
+        free(t->left[i].dir);
+        free(t->left[i].name);
+        free(t->left[i].rel);
+    }
+    free(t->left);
     sqlite3_finalize(t->q);
     bd_sums_free(t->sums);
     bd_facts_done(t->cat, t->facts);
@@ -375,7 +523,7 @@ static void fill_folder(bd_tree *t, bd_node_info *n, int deleted)
     n->older_on = bd_strdup("");
 }
 
-static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out)
+static bd_status tree_rows(bd_tree *t, int64_t parent_node_id, bd_tree_list *out, size_t *had)
 {
     size_t cap = 0;
     int folders = 0;
@@ -404,7 +552,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
             bd_node_info *p = realloc(out->v, c * sizeof(*p));
             if (!p) { s = bd_fail(t->cat, BD_ERR_NOMEM, "out of memory"); break; }
             out->v = p;
-            cap = c;
+            *had = cap = c;
         }
         bd_node_info *n = &out->v[out->n++];
         memset(n, 0, sizeof(*n));
@@ -467,6 +615,22 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
     for (size_t i = 0; i < out->n; i++)
         if (out->v[i].is_dir) fill_folder(t, &out->v[i], out->v[i].state == BD_STATE_DELETED);
     return BD_OK;
+}
+
+static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out)
+{
+    size_t cap = 0;
+    bd_status s = tree_rows(t, parent_node_id, out, &cap);
+    size_t n = out->n;
+    if (s == BD_OK) s = left_in(t, parent_node_id, out, cap);
+    if (s == BD_OK && out->n > n) qsort(out->v, out->n, sizeof(*out->v), cmp_node);
+    /* A folder that holds none but those has something in it to show too. */
+    for (size_t i = 0; s == BD_OK && t->subfolders && t->n_left && i < out->n; i++) {
+        bd_node_info *f = &out->v[i];
+        if (!f->is_dir || f->subfolders || f->node_id < 0) continue;
+        for (size_t k = left_first(t, f->rel_path); k < t->n_left && strcmp(t->left[k].dir, f->rel_path) == 0; k++) f->subfolders += t->left[k].is_dir;
+    }
+    return s;
 }
 
 bd_status bd_tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out)

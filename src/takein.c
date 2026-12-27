@@ -618,8 +618,6 @@ static was *story_add(story *s, const was *w)
     return x;
 }
 
-#define STATE_SQL "((deleted<>0)+2*(left_out<>0)+4*(unread BETWEEN 1 AND 4)+8*(cloud=1)+16*(cloud>1))"
-
 /* All of node id's rows, in the numbers of its own database. */
 static int story_read(taking *k, int theirs, int64_t id, story *s)
 {
@@ -627,8 +625,8 @@ static int story_read(taking *k, int theirs, int64_t id, story *s)
                              : st(k, Q_M_PAST, "SELECT from_job, state, version_id, mtime_ns, btime_ns, source_id, rel_path FROM main.past WHERE node_id=?1 ORDER BY from_job");
     if (!q) return -1;
     for (int now = 0; now < 2; now++) {
-        if (now) q = theirs ? st(k, Q_T_NODE, "SELECT since, " STATE_SQL ", current_version_id, mtime_ns, btime_ns, source_id, rel_path FROM theirs.nodes WHERE id=?1")
-                            : st(k, Q_M_NODE, "SELECT since, " STATE_SQL ", current_version_id, mtime_ns, btime_ns, source_id, rel_path FROM main.nodes WHERE id=?1");
+        if (now) q = theirs ? st(k, Q_T_NODE, "SELECT since, " BD_SQL_STATE("") ", current_version_id, mtime_ns, btime_ns, source_id, rel_path FROM theirs.nodes WHERE id=?1")
+                            : st(k, Q_M_NODE, "SELECT since, " BD_SQL_STATE("") ", current_version_id, mtime_ns, btime_ns, source_id, rel_path FROM main.nodes WHERE id=?1");
         if (!q) return -1;
         sqlite3_bind_int64(q, 1, id);
         int rc;
@@ -1167,7 +1165,7 @@ static int64_t folder_for(taking *k, int64_t root, const char *rel, int alive, i
         } else if (alive && !live(k, id)) {
             story s = {0};
             char sql[128];
-            snprintf(sql, sizeof(sql), "UPDATE main.nodes SET deleted=0, deleted_ack=0, left_out=0 WHERE id=%lld", (long long)id);
+            snprintf(sql, sizeof(sql), "UPDATE main.nodes SET " BD_SQL_IS_THERE " WHERE id=%lld", (long long)id);
             if (story_read(k, 0, id, &s) != 0) *bad = 1;
             else {
                 was w = s.v[s.n - 1];
@@ -1330,7 +1328,7 @@ static int left_here(taking *k, const moving *m)
              (long long)at, (long long)at, (long long)m->left_mtime, (long long)bd_now_ms(), (long long)k->job, (long long)m->left, (long long)at);
     if (bd_exec(k->cat, sql) != 0) return -1;
     snprintf(sql, sizeof(sql),
-             "UPDATE main.nodes SET deleted=0, deleted_ack=0, left_out=0, parent_id=NULLIF(%lld,0), mtime_ns=%lld, btime_ns=%lld,"
+             "UPDATE main.nodes SET " BD_SQL_IS_THERE ", parent_id=NULLIF(%lld,0), mtime_ns=%lld, btime_ns=%lld,"
              " (current_version_id, size)=(SELECT o.id, o.size FROM main.versions v JOIN main.versions o ON o.node_id=%lld AND o.hash=v.hash WHERE v.id=%lld) WHERE id=%lld",
              (long long)parent, (long long)m->left_mtime, (long long)m->left_btime, (long long)at, (long long)m->left, (long long)at);
     if (!fresh) bd_history_as(k->cat, k->job);
@@ -1351,7 +1349,7 @@ static int stays_here(taking *k, moving *m)
         if (!m->left) return 0;
         bd_history_as(k->cat, k->job);
         snprintf(sql, sizeof(sql),
-                 "UPDATE main.nodes SET deleted=0, deleted_ack=0, unread=0, unread_ms=NULL, unread_size=NULL, current_version_id=%lld, size=(SELECT size FROM main.versions WHERE id=%lld), mtime_ns=%lld, btime_ns=%lld WHERE id=%lld",
+                 "UPDATE main.nodes SET " BD_SQL_IS_THERE ", unread=0, unread_ms=NULL, unread_size=NULL, current_version_id=%lld, size=(SELECT size FROM main.versions WHERE id=%lld), mtime_ns=%lld, btime_ns=%lld WHERE id=%lld",
                  (long long)m->left, (long long)m->left, (long long)m->left_mtime, (long long)m->left_btime, (long long)m->node);
         int rc = bd_exec(k->cat, sql);
         bd_history_as(k->cat, -1);
@@ -1758,10 +1756,10 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (mark != unread || older || end.state != here.state) {
         snprintf(sql, sizeof(sql),
                  "UPDATE main.nodes SET unread_ms=CASE WHEN %d<%d THEN NULL WHEN unread>=%d THEN unread_ms ELSE (SELECT started_ms FROM main.jobs WHERE id=%lld) END,"
-                 " unread_size=CASE WHEN %d<>%d THEN NULL WHEN unread>=%d THEN unread_size ELSE size END, unread=%d, cloud=CASE WHEN %d THEN 0 ELSE cloud END, deleted=%d, deleted_ack=%d,"
+                 " unread_size=CASE WHEN %d<>%d THEN NULL WHEN unread>=%d THEN unread_size ELSE size END, unread=%d, cloud=CASE WHEN %d THEN 0 ELSE cloud END, deleted=%d, deleted_ack=%d, left_out=(%d AND left_out<>0),"
                  " current_version_id=NULLIF(%lld,0), size=COALESCE((SELECT size FROM main.versions WHERE id=%lld), size), mtime_ns=%lld, btime_ns=%lld,"
                  " ctime_ns=" BD_STR(BD_CTIME_READ_AGAIN) ", data_size=NULL, data_bytes=NULL WHERE id=%lld",
-                 mark, BD_UNREAD_OLDER_NO, BD_UNREAD_OLDER_NO, (long long)k->job, mark, BD_UNREAD_OLDER_NO, BD_UNREAD_OLDER_NO, mark, mark >= BD_UNREAD_OLDER_NO || older, !there(&end), !there(&end),
+                 mark, BD_UNREAD_OLDER_NO, BD_UNREAD_OLDER_NO, (long long)k->job, mark, BD_UNREAD_OLDER_NO, BD_UNREAD_OLDER_NO, mark, mark >= BD_UNREAD_OLDER_NO || older, !there(&end), !there(&end), !there(&end),
                  (long long)end.version, (long long)end.version, (long long)end.mtime, (long long)end.btime, (long long)node);
         if (bd_exec(cat, sql) != 0) goto fail;
         k->st->older += (mark == BD_UNREAD_OLDER_NO) - (unread == BD_UNREAD_OLDER_NO);
@@ -2207,6 +2205,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     s = bd_copy_status(cat, copy, rc, &rep);
     if (s == BD_OK && bd_pf_attach(l.pf, cat->db, "theirs") != SQLITE_OK) s = fails(&k);
     else if (s == BD_OK) attached = 1;
+    if (s == BD_OK && bd_there_repair(cat, "theirs") != 0) s = fails(&k);
     if (s == BD_OK && sqlite3_exec(cat->db, "PRAGMA theirs.journal_mode=MEMORY", NULL, NULL, NULL) == SQLITE_OK) files_unlisted(cat, copy, have ? key : NULL, stats, drive, &through, log, log_ctx);
     int keys = s == BD_OK ? keys_differ(cat, &h) : 0;
     if (keys < 0)

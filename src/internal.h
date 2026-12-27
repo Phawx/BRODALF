@@ -41,6 +41,7 @@ struct bd_catalog {
      * must be for the commit under way to be only bookkeeping
      * (bd_commit_bookkeeping; -1: none is). */
     int64_t changes, numbered, quiet_total;
+    struct bd_skip_told_list *skip_told; /* what bd_skip_list_told says (scan.c) */
     int skip_defaults_added; /* lines bd_skip_list_upgrade added, not yet told */
     /* Set by bd_catalog_copy_to_media while it puts the database on a drive
      * where nothing fits (less free than the space kept free on every drive
@@ -1084,6 +1085,11 @@ int bd_setting_set(bd_catalog *cat, const char *key, const char *value);
  * lines BRODALF's own list gained since the list was saved, except those
  * the user took out (scan.c). 1 when it wrote to the database. */
 int bd_skip_list_upgrade(bd_catalog *cat);
+/* Of a database that did not note which lines BRODALF added itself to a
+ * root's own list: each that names a path may be one, its origin not known.
+ * 0, or -1. */
+int bd_skip_followed_opened(bd_catalog *cat);
+void bd_skip_told_forget(bd_catalog *cat);
 
 /* The passphrase-wrapped master key, as stored in settings and in the
  * header of an encrypted .brodalf file. */
@@ -1729,6 +1735,18 @@ int bd_history_audit(bd_catalog *cat, char *differs, size_t cap);
 #define BD_PAST_CLOUD 8          /* in the cloud alone */
 #define BD_PAST_CLOUD_CHANGED 16 /* the cloud had a newer version */
 #define BD_PAST_NOT_YET 64       /* not known yet */
+/* SQL: the state (BD_PAST_*) of the row r of nodes ("OLD.", "n." or ""). */
+#define BD_SQL_STATE(r)                                                                                     \
+    "((" r "deleted<>0)+2*(" r "left_out<>0)+4*(" r "unread BETWEEN 1 AND 4)+8*(" r "cloud=1)+16*(" r "cloud>1))"
+/* SQL, for SET: the file or folder is in its folder. What was so of it while
+ * it was not (left out by a skip rule, seen by the user as deleted) goes with
+ * that, or it would stay for good: whoever sets deleted to 0 sets this
+ * (bd_audit holds the rows to it). */
+#define BD_SQL_IS_THERE "deleted=0, deleted_ack=0, left_out=0"
+/* Rows of a database (schema "main" or "theirs") that say otherwise, as
+ * versions before wrote them, put right: 0, or -1. Before the triggers of the
+ * history are there, or of another database than the open one. */
+int bd_there_repair(bd_catalog *cat, const char *schema);
 /* How everything was after a job: temp.then_job gets its number (0: before
  * the first) and temp.then_state a row for each file and folder that is not
  * so any more; one without a row is as nodes says. rel_path is the place it

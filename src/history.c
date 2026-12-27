@@ -95,16 +95,14 @@ int bd_history_commit(bd_catalog *cat)
 
 /* ---- what writes past ----------------------------------------------------- */
 
-#define STATE(r)                                                                                            \
-    "((" r ".deleted<>0)+2*(" r ".left_out<>0)+4*(" r ".unread BETWEEN 1 AND 4)+8*(" r ".cloud=1)+16*(" r ".cloud>1))"
-#define ALL(r) STATE(r) "," r ".current_version_id," r ".mtime_ns," r ".btime_ns," r ".source_id," r ".rel_path"
+#define ALL(r) BD_SQL_STATE(r ".") "," r ".current_version_id," r ".mtime_ns," r ".btime_ns," r ".source_id," r ".rel_path"
 #define PLACE(r) "(" r ".source_id," r ".rel_path)"
 static const char TRIGGERS[] =
     "CREATE TEMP TRIGGER nodes_past AFTER UPDATE OF deleted, left_out, unread, cloud, current_version_id, mtime_ns, btime_ns, source_id,"
     "  rel_path ON main.nodes WHEN (" ALL("OLD") ") IS NOT (" ALL("NEW") ") AND OLD.since<bd_job()"
     " BEGIN"
     "  INSERT INTO past(node_id, from_job, to_job, state, version_id, mtime_ns, btime_ns, source_id, rel_path)"
-    "   VALUES(OLD.id, OLD.since, bd_job(), " STATE("OLD") ", OLD.current_version_id, OLD.mtime_ns, OLD.btime_ns,"
+    "   VALUES(OLD.id, OLD.since, bd_job(), " BD_SQL_STATE("OLD.") ", OLD.current_version_id, OLD.mtime_ns, OLD.btime_ns,"
     "   CASE WHEN " PLACE("OLD") " IS NOT " PLACE("NEW") " THEN OLD.source_id END,"
     "   CASE WHEN " PLACE("OLD") " IS NOT " PLACE("NEW") " THEN OLD.rel_path END);"
     "  UPDATE nodes SET since=bd_job() WHERE id=OLD.id;"
@@ -125,6 +123,16 @@ int bd_history_begin(bd_catalog *cat)
 {
     if (sqlite3_create_function_v2(cat->db, "bd_job", 0, SQLITE_UTF8, cat, job_fn, NULL, NULL, NULL) != SQLITE_OK) return -1;
     return bd_exec(cat, TRIGGERS);
+}
+
+int bd_there_repair(bd_catalog *cat, const char *schema)
+{
+    char sql[400];
+    snprintf(sql, sizeof(sql),
+             "UPDATE %s.nodes SET " BD_SQL_IS_THERE " WHERE deleted=0 AND (left_out<>0 OR deleted_ack<>0);"
+             " UPDATE %s.past SET state=state-" BD_STR(BD_PAST_LEFT_OUT) " WHERE state&(" BD_STR(BD_PAST_DELETED) "|" BD_STR(BD_PAST_LEFT_OUT) ")=" BD_STR(BD_PAST_LEFT_OUT),
+             schema, schema);
+    return bd_exec(cat, sql) == 0 ? 0 : -1;
 }
 
 /* ---- how it was ------------------------------------------------------------ */
@@ -255,6 +263,9 @@ int bd_history_audit(bd_catalog *cat, char *differs, size_t cap)
         {"a version of a file's past is not the file's",
          "SELECT p.node_id FROM past p WHERE p.version_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM versions v WHERE v.id=p.version_id"
          " AND v.node_id=p.node_id)"},
+        {"a file that is in its folder is marked as left out, or as seen to be deleted", "SELECT id FROM nodes WHERE deleted=0 AND (left_out<>0 OR deleted_ack<>0)"},
+        {"a file that was in its folder is marked as left out then",
+         "SELECT node_id FROM past WHERE state&(" BD_STR(BD_PAST_DELETED) "|" BD_STR(BD_PAST_LEFT_OUT) ")=" BD_STR(BD_PAST_LEFT_OUT)},
         {"a file changed in a job that is not recorded", "SELECT id FROM nodes WHERE since NOT IN (SELECT id FROM jobs)"},
     };
     for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {

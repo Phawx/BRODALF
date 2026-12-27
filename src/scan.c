@@ -1001,6 +1001,9 @@ void bd_node_renamed(bd_catalog *cat, int64_t node_id, int64_t source_id, const 
  * and folders (with their versions and copies, which keep their place on
  * the drives), stars, encrypted folders and own skip list go to `into`
  * at in->rel, and the root itself is gone. In the caller's transaction. */
+static bd_status own_put(bd_catalog *cat, int64_t source_id, const char *patterns);
+static int followed_moved_into(bd_catalog *cat, int64_t from, int64_t into, const char *rel);
+
 static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
 {
     int64_t top = folder_node(cat, into, in->rel, 0);
@@ -1051,14 +1054,15 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         } else if (moved) {
             size_t hl = strlen(have);
             char *all = bd_sprintf("%s%s%s", have, hl && have[hl - 1] != '\n' ? "\n" : "", moved);
-            s = all ? bd_source_skip_set(cat, into, all) : BD_ERR_NOMEM;
+            s = all ? own_put(cat, into, all) : BD_ERR_NOMEM;
+            if (s == BD_OK && followed_moved_into(cat, in->id, into, in->rel) != 0) s = bd_fail_db(cat, "make the folder part of the new backup root");
             free(all);
         }
         free(own);
         free(have);
         free(moved);
     }
-    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal", "journal_gap", "root_on_volume", "no_change_times"};
+    static const char *const keys[] = {"skip_list", "skip_followed", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new", "journal", "journal_gap", "root_on_volume", "no_change_times"};
     for (size_t i = 0; s == BD_OK && i < sizeof(keys) / sizeof(keys[0]); i++) {
         char key[48];
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
@@ -1347,7 +1351,8 @@ char *bd_source_skip_get(bd_catalog *cat, int64_t source_id)
     return buf;
 }
 
-bd_status bd_source_skip_set(bd_catalog *cat, int64_t source_id, const char *patterns)
+/* As BRODALF itself writes it. */
+static bd_status own_put(bd_catalog *cat, int64_t source_id, const char *patterns)
 {
     char key[48];
     snprintf(key, sizeof(key), "skip_list.%lld", (long long)source_id);
@@ -1434,6 +1439,8 @@ static int skip_lines_for(const char *list, const char *rel, int is_dir, char **
     return 0;
 }
 
+static bd_status list_by_person(bd_catalog *cat, int64_t src, const char *patterns);
+
 /* The node's root, path and kind; 0 if not found. */
 static int node_place(bd_catalog *cat, int64_t node_id, int64_t *source_id, char **rel, int *is_dir)
 {
@@ -1487,8 +1494,9 @@ bd_status bd_skip_rules_remove(bd_catalog *cat, int64_t node_id)
     else if (len == 0)
         s = BD_OK; /* no rule leaves it out now: the next scan backs it up */
     else {
-        if (own_len) s = bd_source_skip_set(cat, source_id, own_kept);
-        if (s == BD_OK && len > own_len) s = bd_skip_list_set(cat, all_kept);
+        bd_skip_told_forget(cat);
+        if (own_len) s = list_by_person(cat, source_id, own_kept);
+        if (s == BD_OK && len > own_len) s = list_by_person(cat, 0, all_kept);
     }
     free(all);
     free(own);
@@ -1528,7 +1536,7 @@ bd_status bd_source_set_active(bd_catalog *cat, int64_t source_id, int active)
     return BD_OK;
 }
 
-bd_status bd_skip_list_set(bd_catalog *cat, const char *patterns)
+static bd_status all_put(bd_catalog *cat, const char *patterns)
 {
     cat->skip_defaults_added = 0; /* the user's own list from now on */
     if (!patterns) {
@@ -1795,6 +1803,502 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
     return hit;
 }
 
+/* The line names one path, with no wildcard: /Secret/, Docs/key.txt. */
+static int names_path(const char *line)
+{
+    const char *p = *line == '"' ? line + 1 : line;
+    const char *slash = strpbrk(p, "/\\");
+    if (!slash || strpbrk(p, "*?")) return 0;
+    size_t n = strlen(p);
+    if (n && p[n - 1] == '"') n--;
+    return p[0] == '/' || p[0] == '\\' || (size_t)(slash - p) + 1 < n; /* not a name alone, as in Private/ */
+}
+
+static int on_disk(const char *root, const char *rel, int dir_only);
+
+/* ---- Lines BRODALF added itself ----------------------------------------------
+ *
+ * What a line leaves out stays left out when it is renamed: a line for its
+ * new name goes on its root's own list (follow_renamed_out). That one stands
+ * for the line it came from, which may be on the other list, and goes with it
+ * when the person takes that off, or the folder would be left out for good by
+ * a line they never wrote. The setting skip_followed.<root> has them, one on a
+ * line, its parts with FOLLOWED_SEP between them: the line as it is on the
+ * list; the list its origin is on ('a' every root's, 'o' the root's own, '?'
+ * not known); the origin; and what that left out first, in the root. A line
+ * renamed again keeps its origin. One the person writes too is theirs. */
+#define FOLLOWED_SEP '\x1f'
+
+typedef struct { char *line, *from, *place; char own; int is_dir; } followed;
+typedef struct { followed *v; size_t n; int changed; } followed_list;
+
+static void followed_key(char key[48], int64_t src)
+{
+    snprintf(key, 48, "skip_followed.%lld", (long long)src);
+}
+
+static void followed_clear(followed *f)
+{
+    free(f->line);
+    free(f->from);
+    free(f->place);
+    memset(f, 0, sizeof(*f));
+}
+
+static void followed_free(followed_list *l)
+{
+    for (size_t i = 0; i < l->n; i++) followed_clear(&l->v[i]);
+    free(l->v);
+    memset(l, 0, sizeof(*l));
+}
+
+static void followed_drop(followed_list *l, size_t at)
+{
+    followed_clear(&l->v[at]);
+    memmove(&l->v[at], &l->v[at + 1], (l->n - at - 1) * sizeof(*l->v));
+    l->n--;
+    l->changed = 1;
+}
+
+static followed *followed_of(followed_list *l, const char *line)
+{
+    for (size_t i = 0; i < l->n; i++)
+        if (strcmp(l->v[i].line, line) == 0) return &l->v[i];
+    return NULL;
+}
+
+static int followed_add(followed_list *l, const char *line, char own, const char *from, const char *place, int is_dir)
+{
+    if (followed_of(l, line)) return 0;
+    followed *v = realloc(l->v, (l->n + 1) * sizeof(*v));
+    if (!v) return -1;
+    l->v = v;
+    followed f = {bd_strdup(line), bd_strdup(from), bd_strdup(place), own, is_dir};
+    if (!f.line || !f.from || !f.place) {
+        followed_clear(&f);
+        return -1;
+    }
+    l->v[l->n++] = f;
+    l->changed = 1;
+    return 0;
+}
+
+static void followed_read(bd_catalog *cat, int64_t src, followed_list *l)
+{
+    char key[48];
+    sqlite3_stmt *q;
+    memset(l, 0, sizeof(*l));
+    followed_key(key, src);
+    if (sqlite3_prepare_v2(cat->db, "SELECT value FROM settings WHERE key=?", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_text(q, 1, key, -1, SQLITE_STATIC);
+    char *all = sqlite3_step(q) == SQLITE_ROW ? bd_strdup((const char *)sqlite3_column_text(q, 0)) : NULL;
+    sqlite3_finalize(q);
+    for (char *p = all; p && *p;) {
+        char *end = strchr(p, '\n'), *part[5] = {p, NULL, NULL, NULL, NULL};
+        if (end) *end = '\0';
+        for (int i = 1; i < 5 && (part[i] = strchr(part[i - 1], FOLLOWED_SEP)) != NULL; i++) *part[i]++ = '\0';
+        if (part[4]) followed_add(l, part[0], *part[1], part[2], part[3], *part[4] == '1');
+        p = end ? end + 1 : NULL;
+    }
+    free(all);
+    l->changed = 0;
+}
+
+/* 0, or -1. */
+static int followed_write(bd_catalog *cat, int64_t src, followed_list *l)
+{
+    char key[48];
+    if (!l->changed) return 0;
+    followed_key(key, src);
+    l->changed = 0;
+    size_t len = 1;
+    for (size_t i = 0; i < l->n; i++) len += strlen(l->v[i].line) + strlen(l->v[i].from) + strlen(l->v[i].place) + 8;
+    char *all = malloc(len);
+    if (!all) return -1;
+    size_t n = 0;
+    all[0] = '\0';
+    for (size_t i = 0; i < l->n; i++) {
+        const followed *f = &l->v[i];
+        n += (size_t)snprintf(all + n, len - n, "%s%c%c%c%s%c%s%c%d\n", f->line, FOLLOWED_SEP, f->own, FOLLOWED_SEP, f->from, FOLLOWED_SEP, f->place, FOLLOWED_SEP, f->is_dir != 0);
+    }
+    int rc = n ? bd_setting_set(cat, key, all) : bd_setting_del(cat, key);
+    free(all);
+    return rc;
+}
+
+/* The line was on the root's own list and now is another. */
+static void followed_renamed(followed_list *l, const char *was, const char *now)
+{
+    for (size_t i = 0; i < l->n; i++) {
+        followed *f = &l->v[i];
+        char **part[2] = {strcmp(f->line, was) == 0 ? &f->line : NULL, f->own == 'o' && strcmp(f->from, was) == 0 ? &f->from : NULL};
+        for (int k = 0; k < 2; k++) {
+            char *s = part[k] ? bd_strdup(now) : NULL;
+            if (!s) continue;
+            free(*part[k]);
+            *part[k] = s;
+            l->changed = 1;
+        }
+    }
+}
+
+/* The path that a line which names one leaves out (malloc'd); NULL for any
+ * other line. */
+static char *line_path(const char *line, int *is_dir)
+{
+    skip_list l;
+    char *path = NULL;
+    if (!names_path(line)) return NULL;
+    skip_parse(line, &l);
+    if (l.n == 1 && l.rules[0].whole_path) { /* as it is written: a rule's pattern is folded */
+        const char *a = l.rules[0].line, *b = a + l.rules[0].line_len;
+        int quoted;
+        skip_line_text(&a, &b, &quoted);
+        while (a < b && (*a == '/' || *a == '\\')) a++;
+        while (b > a && (b[-1] == '/' || b[-1] == '\\')) b--;
+        path = bd_sprintf("%.*s", (int)(b - a), a);
+        for (char *c = path; c && *c; c++) if (*c == '\\') *c = '/';
+        *is_dir = l.rules[0].dir_only;
+    }
+    skip_free(&l);
+    return path;
+}
+
+/* The line of list that leaves out rel, or a folder it is in (malloc'd); NULL: none. */
+static char *line_leaving_out(const char *list, const char *rel, int is_dir)
+{
+    skip_list l;
+    char *fold, *line = NULL;
+    skip_parse(list, &l);
+    char *key = bd_strdup(skip_key(rel, &fold));
+    free(fold);
+    for (int dir = is_dir; key && *key && !line; dir = 1) {
+        int i = skip_rule_for(&l, key, dir);
+        if (i >= 0) line = bd_sprintf("%.*s", (int)l.rules[i].line_len, l.rules[i].line);
+        char *slash = strrchr(key, '/');
+        if (!slash) break;
+        *slash = '\0';
+    }
+    free(key);
+    skip_free(&l);
+    return line;
+}
+
+int bd_left_out_why_get(bd_catalog *cat, int64_t source_id, const char *rel_path, int is_dir, bd_left_out_why *out)
+{
+    char *own = bd_source_skip_get(cat, source_id), *all = bd_skip_list_get(cat);
+    memset(out, 0, sizeof(*out));
+    if (own && *own) out->own = (out->line = line_leaving_out(own, rel_path, is_dir)) != NULL;
+    if (all && !out->line) out->line = line_leaving_out(all, rel_path, is_dir);
+    if (out->own) {
+        followed_list l;
+        followed_read(cat, source_id, &l);
+        const followed *f = followed_of(&l, out->line);
+        if (f && f->own != '?') out->from = bd_strdup(f->from);
+        followed_free(&l);
+    }
+    if (!out->from) out->from = bd_strdup("");
+    free(own);
+    free(all);
+    if (out->line && out->from) return 1;
+    bd_left_out_why_free(out);
+    return 0;
+}
+
+void bd_left_out_why_free(bd_left_out_why *w)
+{
+    free(w->line);
+    free(w->from);
+    memset(w, 0, sizeof(*w));
+}
+
+/* list without the line, wherever it is on it (malloc'd). */
+static char *list_without(const char *list, const char *line)
+{
+    char *out = malloc(strlen(list) + 1);
+    size_t n = 0;
+    if (!out) return NULL;
+    for (const char *p = list; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t len = e ? (size_t)(e - p) + 1 : strlen(p);
+        const char *a = p, *b = p + len - (e != NULL);
+        while (a < b && (*a == ' ' || *a == '\t')) a++;
+        while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+        if ((size_t)(b - a) != strlen(line) || memcmp(a, line, (size_t)(b - a)) != 0) {
+            memcpy(out + n, p, len);
+            n += len;
+        }
+        p += len;
+    }
+    out[n] = '\0';
+    return out;
+}
+
+static int list_times(const char *list, const char *line)
+{
+    int n = 0;
+    for (const char *p = list; p && *p; p = strchr(p, '\n'), p += p != NULL) {
+        const char *e = strchr(p, '\n');
+        char *one = bd_sprintf("%.*s", (int)(e ? (size_t)(e - p) : strlen(p)), p);
+        n += one && one[strspn(one, " \t\r")] && skip_has_line(one, line, strlen(line));
+        free(one);
+        if (!e) break;
+    }
+    return n;
+}
+
+/* 1 when a pattern of was is not on now any more. */
+static int list_lost_one(const char *was, const char *now)
+{
+    skip_list l;
+    int lost = 0;
+    skip_parse(was, &l);
+    for (int i = 0; i < l.n && !lost; i++) lost = !skip_has_line(now, l.rules[i].line, l.rules[i].line_len);
+    skip_free(&l);
+    return lost;
+}
+
+struct bd_skip_told_list {
+    struct { int64_t src; char *root, *rel, *line, *from; int is_dir, went; } *v;
+    int n;
+};
+
+void bd_skip_told_forget(bd_catalog *cat)
+{
+    struct bd_skip_told_list *t = cat->skip_told;
+    if (!t) return;
+    for (int i = 0; i < t->n; i++) {
+        free(t->v[i].root);
+        free(t->v[i].rel);
+        free(t->v[i].line);
+        free(t->v[i].from);
+    }
+    free(t->v);
+    free(t);
+    cat->skip_told = NULL;
+}
+
+static void told_add(bd_catalog *cat, int64_t src, const char *root, const char *rel, int is_dir, const char *line, const char *from, int went)
+{
+    struct bd_skip_told_list *t = cat->skip_told;
+    if (!t && !(t = cat->skip_told = calloc(1, sizeof(*t)))) return;
+    void *v = realloc(t->v, (size_t)(t->n + 1) * sizeof(*t->v));
+    if (!v) return;
+    t->v = v;
+    memset(&t->v[t->n], 0, sizeof(*t->v));
+    t->v[t->n].src = src;
+    t->v[t->n].root = bd_strdup(root);
+    t->v[t->n].rel = bd_strdup(rel);
+    t->v[t->n].line = bd_strdup(line);
+    t->v[t->n].from = bd_strdup(from);
+    t->v[t->n].is_dir = is_dir;
+    t->v[t->n++].went = went;
+}
+
+int bd_skip_list_told(bd_catalog *cat, bd_skip_told_fn fn, void *ctx)
+{
+    const struct bd_skip_told_list *t = cat->skip_told;
+    for (int i = 0; t && fn && i < t->n; i++) {
+        bd_skip_told w = {t->v[i].src, t->v[i].root ? t->v[i].root : "", t->v[i].rel ? t->v[i].rel : "", t->v[i].is_dir,
+                          t->v[i].line ? t->v[i].line : "", t->v[i].from ? t->v[i].from : "", t->v[i].went};
+        if (fn(ctx, &w)) break;
+    }
+    return t ? t->n : 0;
+}
+
+/* The person changed a list from was to now: the one of every root, or this
+ * root's (own). The lines that followed from one they took off go too, unless
+ * another line leaves out what that one did; and one that stays, whatever it
+ * came from, is told of (bd_skip_list_told). 0, or -1. */
+static int followed_settle(bd_catalog *cat, int64_t src, const char *root, const char *path, int own, const char *was, const char *now)
+{
+    followed_list l;
+    followed_read(cat, src, &l);
+    if (!l.n) return 0;
+    char *all = bd_skip_list_get(cat), *mine = bd_source_skip_get(cat, src), *written = mine ? bd_strdup(mine) : NULL;
+    int lost_one = list_lost_one(was, now), changed = 0, bad = !all || !mine || !written;
+    for (size_t i = 0; !bad && i < l.n; i++) { /* the lines the person has left */
+        char *less = list_without(written, l.v[i].line);
+        free(written);
+        if (!(written = less)) bad = 1;
+    }
+    for (size_t i = 0; !bad && i < l.n;) {
+        followed *f = &l.v[i];
+        int times = list_times(mine, f->line);
+        if (!times || times > 1) { /* taken off, or written by the person too */
+            followed_drop(&l, i);
+            continue;
+        }
+        const char *its = f->own == 'a' ? all : f->own == 'o' ? mine : "";
+        int known = f->own != '?' && *f->from && skip_has_line(its, f->from, strlen(f->from));
+        int off = !known && f->own == (own ? 'o' : 'a') && skip_has_line(was, f->from, strlen(f->from));
+        if (known || (!off && (own || !lost_one))) { i++; continue; }
+        int is_dir = f->is_dir, there = 0;
+        char *rel = line_path(f->line, &is_dir), *from = NULL;
+        char other = 'o';
+        if (off && *f->place && !(from = line_leaving_out(written, f->place, f->is_dir))) {
+            other = 'a';
+            from = line_leaving_out(all, f->place, f->is_dir);
+        }
+        if (rel) there = on_disk(path, rel, is_dir);
+        if (off && !from) {
+            char *less = list_without(mine, f->line);
+            if (!less) bad = 1;
+            else {
+                if (rel) told_add(cat, src, root, rel, is_dir, f->line, f->from, 1);
+                free(mine);
+                mine = less;
+                changed = 1;
+                followed_drop(&l, i);
+            }
+        } else {
+            if (there) told_add(cat, src, root, rel, is_dir, f->line, from ? from : "", 0);
+            if (from) {
+                free(f->from);
+                f->from = from;
+                from = NULL;
+                f->own = other;
+                l.changed = 1;
+            }
+            i++;
+        }
+        free(from);
+        free(rel);
+    }
+    if (!bad && changed) bad = own_put(cat, src, mine) != BD_OK;
+    if (!bad) bad = followed_write(cat, src, &l) != 0;
+    free(all);
+    free(mine);
+    free(written);
+    followed_free(&l);
+    return bad ? -1 : 0;
+}
+
+/* The root from is part of the root into now, at rel in it (skip_moved). */
+static int followed_moved_into(bd_catalog *cat, int64_t from, int64_t into, const char *rel)
+{
+    followed_list l, to;
+    int bad = 0;
+    followed_read(cat, from, &l);
+    followed_read(cat, into, &to);
+    for (size_t i = 0; !bad && i < l.n; i++) {
+        const followed *f = &l.v[i];
+        char *line = skip_moved(f->line, rel), *own = f->own == 'o' ? skip_moved(f->from, rel) : bd_strdup(f->from);
+        char *place = *f->place ? bd_sprintf("%s/%s", rel, f->place) : bd_strdup("");
+        if (line) line[strcspn(line, "\n")] = '\0';
+        if (own) own[strcspn(own, "\n")] = '\0';
+        bad = !line || !own || !place || followed_add(&to, line, f->own, own, place, f->is_dir) != 0;
+        free(line);
+        free(own);
+        free(place);
+    }
+    if (!bad) bad = followed_write(cat, into, &to) != 0;
+    followed_free(&l);
+    followed_free(&to);
+    return bad ? -1 : 0;
+}
+
+typedef struct { int64_t id; char *name, *path; } root_row;
+
+/* The backup roots (src 0: all), stopped ones too; malloc'd. */
+static root_row *root_rows(bd_catalog *cat, int64_t src, size_t *n)
+{
+    sqlite3_stmt *q;
+    root_row *v = NULL;
+    *n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, name, path FROM sources WHERE ?1=0 OR id=?1 ORDER BY name COLLATE NOCASE", -1, &q, NULL) != SQLITE_OK) return NULL;
+    sqlite3_bind_int64(q, 1, src);
+    while (bd_row(cat, q)) {
+        root_row *more = realloc(v, (*n + 1) * sizeof(*v));
+        if (!more) break;
+        v = more;
+        v[*n].id = sqlite3_column_int64(q, 0);
+        v[*n].name = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        v[(*n)++].path = bd_strdup((const char *)sqlite3_column_text(q, 2));
+    }
+    sqlite3_finalize(q);
+    return v;
+}
+
+static void root_rows_free(root_row *v, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        free(v[i].name);
+        free(v[i].path);
+    }
+    free(v);
+}
+
+/* A list as the person wants it: root src's own, or with 0 every root's. */
+static bd_status list_by_person(bd_catalog *cat, int64_t src, const char *patterns)
+{
+    char *was = src ? bd_source_skip_get(cat, src) : bd_skip_list_get(cat), *now = NULL;
+    int txn = bd_txn_begin(cat);
+    bd_status s = !was ? bd_fail(cat, BD_ERR_NOMEM, "out of memory") : txn < 0 ? bd_fail_db(cat, "save the skip list") : src ? own_put(cat, src, patterns) : all_put(cat, patterns);
+    if (s == BD_OK && !(now = src ? bd_source_skip_get(cat, src) : bd_skip_list_get(cat))) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    size_t n = 0;
+    root_row *v = s == BD_OK ? root_rows(cat, src, &n) : NULL;
+    for (size_t i = 0; s == BD_OK && i < n; i++)
+        if (followed_settle(cat, v[i].id, v[i].name ? v[i].name : "", v[i].path ? v[i].path : "", src != 0, was, now) != 0) s = bd_fail_db(cat, "save the skip list");
+    root_rows_free(v, n);
+    if (txn >= 0 && bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "save the skip list");
+    if (s != BD_OK) bd_skip_told_forget(cat);
+    free(was);
+    free(now);
+    return s;
+}
+
+bd_status bd_source_skip_set(bd_catalog *cat, int64_t source_id, const char *patterns)
+{
+    bd_skip_told_forget(cat);
+    return list_by_person(cat, source_id, patterns);
+}
+
+bd_status bd_skip_list_set(bd_catalog *cat, const char *patterns)
+{
+    bd_skip_told_forget(cat);
+    return list_by_person(cat, 0, patterns);
+}
+
+void bd_source_skip_theirs(bd_catalog *cat, int64_t source_id, const char *line)
+{
+    followed_list l;
+    followed_read(cat, source_id, &l);
+    for (size_t i = 0; i < l.n; i++)
+        if (skip_has_line(l.v[i].line, line, strlen(line))) {
+            followed_drop(&l, i);
+            break;
+        }
+    followed_write(cat, source_id, &l);
+    followed_free(&l);
+}
+
+int bd_skip_followed_opened(bd_catalog *cat)
+{
+    size_t n;
+    int bad = 0;
+    root_row *v = root_rows(cat, 0, &n);
+    for (size_t i = 0; !bad && i < n; i++) {
+        char *list = bd_source_skip_get(cat, v[i].id);
+        followed_list l;
+        skip_list s;
+        followed_read(cat, v[i].id, &l);
+        skip_parse(list ? list : "", &s);
+        for (int k = 0; !bad && k < s.n; k++) {
+            char *line = bd_sprintf("%.*s", (int)s.rules[k].line_len, s.rules[k].line);
+            const char *a = line && *line == '"' ? line + 1 : line;
+            if (!line || (*a == '/' && names_path(line) && followed_add(&l, line, '?', "", "", s.rules[k].dir_only) != 0)) bad = 1;
+            free(line);
+        }
+        if (!bad) bad = followed_write(cat, v[i].id, &l) != 0;
+        skip_free(&s);
+        followed_free(&l);
+        free(list);
+    }
+    root_rows_free(v, n);
+    return bad ? -1 : 0;
+}
+
 /* ---- Hashing on more than one core ---------------------------------------
  *
  * New and changed files are hashed by a few worker threads while the walk
@@ -1996,8 +2500,10 @@ typedef struct {
  * under a name no line leaves out (critique 0.26.0, 9). */
 typedef struct {
     char *rel, *line; /* where it is now; the line that left it out */
+    char *was;        /* where it was */
     int is_dir;
-    int own;  /* the line is in this root's own list, and names a path */
+    int from_own; /* the line is in this root's own list */
+    int own;  /* ... and names a path */
     int again; /* something else is at the old path now: its line stays too */
     int read; /* what is in it is read all the same, for its history (drop_left_out) */
 } renamed_out;
@@ -3569,6 +4075,18 @@ static const skip_rule *skip_rule_naming(const skip_list *l, const char *key, in
     return NULL;
 }
 
+/* The first rule that leaves the folder key itself out and is none of those
+ * BRODALF starts with, or NULL. */
+static const skip_rule *skip_rule_added(const skip_list *l, const char *key)
+{
+    int at = skip_rule_for(l, key, 1);
+    for (int i = at < 0 ? l->n : at; i < l->n; i++) {
+        skip_list one = {&l->rules[i], 1, NULL};
+        if ((i == at || skip_one_key(&one, key, 1)) && !skip_has_line(DEFAULT_SKIP, l->rules[i].line, l->rules[i].line_len)) return &l->rules[i];
+    }
+    return NULL;
+}
+
 static int64_t left_out_mtime(const bd_stat_t *st, int64_t made)
 {
     return made ? 0 : st->mtime_ns; /* only where nothing better tells one from another */
@@ -3584,7 +4102,9 @@ static int kept_begin(scan_ctx *c)
     return 0;
 }
 
-/* rel is left out: kept, when a line the user added says its name. */
+/* rel is left out: kept, when a line the user added says its name, and so to
+ * be followed; and a folder that another line of theirs leaves out, or whose
+ * number cannot be read, to be shown (bd_tree_children), with no number. */
 static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
 {
     if (!c->kept) return;
@@ -3596,14 +4116,23 @@ static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         own = 0;
         if (skip_has_line(DEFAULT_SKIP, r->line, r->line_len)) r = NULL;
     }
+    int named = r != NULL;
+    if (!r && st->is_dir) {
+        own = (r = skip_rule_added(c->own_skip, key)) != NULL;
+        if (!r) r = skip_rule_added(c->skip, key);
+    }
     free(fold);
     if (!r) return;
-    char id[40], pk[33];
+    char id[40] = "", pk[33];
     int64_t made = 0;
-    char *full = bd_path_join(c->root, rel);
+    char *full = named ? bd_path_join(c->root, rel) : NULL;
     int known = full && bd_file_ident(full, id, &made) == 0;
     free(full);
-    if (!known) return;
+    if (!known) {
+        if (!st->is_dir) return;
+        id[0] = '\0';
+        made = 0;
+    }
     bd_text_key(rel, pk);
     sqlite3_reset(c->kept_now);
     sqlite3_bind_text(c->kept_now, 1, pk, -1, SQLITE_TRANSIENT);
@@ -3616,7 +4145,7 @@ static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         sqlite3_bind_text(q, 2, pk, -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(q, 3, id, -1, SQLITE_TRANSIENT);
         sqlite3_bind_int64(q, 4, made);
-        sqlite3_bind_int64(q, 5, left_out_mtime(st, made));
+        sqlite3_bind_int64(q, 5, known ? left_out_mtime(st, made) : 0);
         sqlite3_bind_int(q, 6, st->is_dir);
         sqlite3_bind_int(q, 7, own);
         sqlite3_bind_text(q, 8, r->line, (int)r->line_len, SQLITE_TRANSIENT);
@@ -3645,17 +4174,6 @@ static int kept_end(scan_ctx *c)
         if (rc != SQLITE_ROW) return rc == SQLITE_DONE ? 0 : -1;
     }
     return 0;
-}
-
-/* The line names one path, with no wildcard: /Secret/, Docs/key.txt. */
-static int names_path(const char *line)
-{
-    const char *p = *line == '"' ? line + 1 : line;
-    const char *slash = strpbrk(p, "/\\");
-    if (!slash || strpbrk(p, "*?")) return 0;
-    size_t n = strlen(p);
-    if (n && p[n - 1] == '"') n--;
-    return p[0] == '/' || p[0] == '\\' || (size_t)(slash - p) + 1 < n; /* not a name alone, as in Private/ */
 }
 
 /* Is what has this number still where it was left out: rel in root src? */
@@ -3704,7 +4222,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     int known = full && bd_file_ident(full, id, &made) == 0;
     free(full);
     if (!known) return 0;
-    char *line = NULL;
+    char *line = NULL, *was = NULL;
     int own = 0, again = 0;
     sqlite3_reset(c->was_find);
     sqlite3_bind_text(c->was_find, 1, id, -1, SQLITE_TRANSIENT);
@@ -3725,7 +4243,10 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         again = path_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7));
         const char *l = (const char *)sqlite3_column_text(c->was_find, 6);
         char *list = own ? bd_source_skip_get(c->cat, src) : bd_skip_list_get(c->cat);
-        if (list && l && *l && skip_has_line(list, l, strlen(l))) line = bd_strdup(l);
+        if (list && l && *l && skip_has_line(list, l, strlen(l))) {
+            line = bd_strdup(l);
+            was = bd_strdup((const char *)sqlite3_column_text(c->was_find, 7));
+        }
         free(list);
     }
     sqlite3_reset(c->was_find);
@@ -3736,13 +4257,16 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         if (more) c->renamed = more;
         free(copy);
         free(line);
+        free(was);
         return 1; /* not copied, at least */
     }
     c->renamed = more;
     renamed_out *r = &c->renamed[c->n_renamed++];
     r->rel = copy;
     r->line = line;
+    r->was = was;
     r->is_dir = st->is_dir;
+    r->from_own = own;
     r->own = own && names_path(line);
     r->again = again;
     r->read = r->own;
@@ -3759,6 +4283,8 @@ static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own,
  * was read of it is taken out of the catalog again. */
 static void follow_renamed_out(scan_ctx *c)
 {
+    followed_list lines = {0};
+    if (c->n_renamed) followed_read(c->cat, c->source_id, &lines);
     for (size_t i = 0; i < c->n_renamed; i++) {
         const renamed_out *r = &c->renamed[i];
         size_t rl = strlen(r->rel);
@@ -3787,7 +4313,22 @@ static void follow_renamed_out(scan_ctx *c)
             }
             next[len] = '\0';
             if (!done) sprintf(next + len, "%s%s\n", len && next[len - 1] != '\n' ? "\n" : "", now);
-            done = bd_source_skip_set(c->cat, c->source_id, next) == BD_OK;
+            int instead = done;
+            done = own_put(c->cat, c->source_id, next) == BD_OK;
+            if (done && instead) {
+                followed_renamed(&lines, r->line, now);
+            } else if (done) {
+                /* It stands for the line that left it out, or for the one that
+                 * stood for. */
+                const followed *f = r->from_own ? followed_of(&lines, r->line) : NULL;
+                char own = f ? f->own : r->from_own ? 'o' : 'a';
+                int is_dir = f ? f->is_dir : r->is_dir;
+                char *from = bd_strdup(f ? f->from : r->line), *place = bd_strdup(f ? f->place : r->was ? r->was : "");
+                if (from && place) followed_add(&lines, now, own, from, place, is_dir);
+                free(from);
+                free(place);
+            }
+            followed_write(c->cat, c->source_id, &lines);
         }
         if (now) {
             if (done) {
@@ -3835,6 +4376,7 @@ static void follow_renamed_out(scan_ctx *c)
         free(list);
         free(now);
     }
+    followed_free(&lines);
 }
 
 static void note_kind_changed(scan_ctx *c, const char *rel);
@@ -5764,6 +6306,42 @@ static char *rebase_skip_text(const char *list, int up, const name_list *pl, int
     return t.s;
 }
 
+/* One line of the list after the move, as rebase_skip_text has it (malloc'd). */
+static char *rebase_line(const char *line, int up, const name_list *pl)
+{
+    int64_t n = 0;
+    char *t = rebase_skip_text(line, up, pl, &n, NULL, NULL);
+    if (!t) return bd_strdup(line);
+    char *last = strrchr(t, '\n'); /* one that may match deeper down is there too, before it */
+    char *out = bd_strdup(last ? last + 1 : t);
+    free(t);
+    return out;
+}
+
+static void rebase_followed(bd_catalog *cat, int64_t src, int up, const name_list *pl)
+{
+    followed_list l;
+    followed_read(cat, src, &l);
+    for (size_t i = 0; i < l.n; i++) {
+        followed *f = &l.v[i];
+        int parked;
+        char *line = rebase_line(f->line, up, pl), *from = f->own == 'o' ? rebase_line(f->from, up, pl) : bd_strdup(f->from);
+        char *place = *f->place ? rebase_rel(f->place, up, pl, &parked) : bd_strdup("");
+        if (line && from && place) {
+            followed now = {line, from, place, f->own, f->is_dir};
+            followed_clear(f);
+            *f = now;
+            l.changed = 1;
+        } else {
+            free(line);
+            free(from);
+            free(place);
+        }
+    }
+    followed_write(cat, src, &l);
+    followed_free(&l);
+}
+
 /* The root's stars and folders set to be encrypted after the move. */
 static int64_t rebase_marks(bd_catalog *cat, int64_t src, int up, const name_list *pl, bd_log_fn log, void *log_ctx)
 {
@@ -5943,7 +6521,10 @@ static int follow_root_move(bd_catalog *cat, int64_t src, const char *root, bd_s
         int64_t moved = 0;
         char *list = bd_source_skip_get(cat, src);
         char *now = list && *list && pl.n ? rebase_skip_text(list, up, &pl, &moved, log, log_ctx) : NULL;
-        if (now && bd_source_skip_set(cat, src, now) == BD_OK) skip_changed = 1;
+        if (now && own_put(cat, src, now) == BD_OK) {
+            skip_changed = 1;
+            rebase_followed(cat, src, up, &pl);
+        }
         free(now);
         free(list);
         if (pl.n) moved += rebase_marks(cat, src, up, &pl, log, log_ctx);
@@ -6052,7 +6633,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
          * makes SQLite write the row's entry in every index of nodes again
          * (parent_id refers to nodes itself). */
         {&c.put_in, "UPDATE nodes SET parent_id=?1 WHERE id=?2 AND parent_id IS NOT ?1"},
-        {&c.touch_node, "UPDATE nodes SET last_seen_ms=?2, deleted=0, deleted_ack=0,"
+        {&c.touch_node, "UPDATE nodes SET last_seen_ms=?2, " BD_SQL_IS_THERE ","
                         " btime_ns=CASE WHEN ?3<>0 THEN ?3 ELSE btime_ns END, attrs=?5 WHERE id=?4"},
         {&c.other_kind, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=? AND is_dir=? AND deleted=0"},
         {&c.other_kind_fold, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_fold=? AND is_dir=? AND deleted=0"},
@@ -6366,6 +6947,7 @@ done:
     for (size_t i = 0; i < c.n_renamed; i++) {
         free(c.renamed[i].rel);
         free(c.renamed[i].line);
+        free(c.renamed[i].was);
     }
     free(c.renamed);
     for (size_t i = 0; i < c.kind_len; i++) free(c.kind_paths[i]);
@@ -7044,7 +7626,9 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_st
         char *out = malloc(cap);
         text_buf there_now = {0};
         int changed = 0;
+        followed_list lines;
         if (!out) { free(list); free(was_there); continue; }
+        followed_read(cat, src, &lines);
         out[0] = '\0';
         for (const char *p = list; *p;) {
             const char *end = p;
@@ -7125,6 +7709,8 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_st
                 char *was = bd_sprintf("%.*s", (int)(b - a), a);
                 if (was) bd_logf(log, log_ctx, "left out still, where it is now: %s (was %s)", line, was);
                 free(was);
+                if ((was = bd_sprintf("%s%.*s%s", q, (int)(b - a), a, q)) != NULL) followed_renamed(&lines, was, line);
+                free(was);
                 char *key = quoted ? bd_sprintf("%.*s", (int)strlen(line) - 2, line + 1) : bd_strdup(line);
                 text_line(&there_now, key);
                 free(key);
@@ -7147,7 +7733,8 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_st
             out[used] = '\0';
             free(line);
         }
-        if (changed && bd_source_skip_set(cat, src, out) == BD_OK) {
+        if (changed && own_put(cat, src, out) == BD_OK) {
+            followed_write(cat, src, &lines);
             skip_list own;
             skip_parse(out, &own);
             int64_t dropped = drop_left_out(cat, src, &own, log, log_ctx);
@@ -7167,6 +7754,7 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_st
         free(out);
         free(list);
         free(was_there);
+        followed_free(&lines);
     }
     pairs_free(&pairs);
     for (int k = 0; k < nid; k++) free(roots[k]);
@@ -7951,7 +8539,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     }
     if (!only_in_use)
         bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path)"
-                     " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items");
+                     " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items WHERE ident<>''");
     /* A root's folder is where it was last, on the disk it was on: the disk
      * there now is held against that first, as a drive letter goes to the
      * next disk plugged in (rootdisk.c). A root whose disk is elsewhere now

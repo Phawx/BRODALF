@@ -1168,7 +1168,7 @@ static int64_t entry_version(finder *f, const entry *e)
     int main_db = strcmp(f->schema, "main") == 0;
     if (!main_db) {
         if (ask(f, &q, "INSERT INTO @past(node_id, from_job, to_job, state, version_id, mtime_ns, btime_ns)"
-                       " SELECT id, since, ?2, (deleted<>0)+2*(left_out<>0)+4*(unread BETWEEN 1 AND 4)+8*(cloud=1)+16*(cloud>1), current_version_id, mtime_ns, btime_ns"
+                       " SELECT id, since, ?2, " BD_SQL_STATE("") ", current_version_id, mtime_ns, btime_ns"
                        " FROM @nodes WHERE id=?1 AND since<?2") != 0) return 0;
         sqlite3_bind_int64(q, 1, e->node);
         sqlite3_bind_int64(q, 2, job);

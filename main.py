@@ -10,6 +10,13 @@ def a():
 def moved():   # the person tidies the drive in Explorer
     r=Path(S["red"].root); os.makedirs(r/"Backups"); os.rename(r/"BRODALF",r/"Backups/BRODALF")
     app=S["app"]=App(DB,wait=9); sh("moved-open"); print(app.texts()[:3500])
+def opened(app):
+    if app.dialogs():
+        sh("start-dialog")
+        for i in range(3):
+            if app.dialogs(): app.keys("{ESC}"); time.sleep(1.5)
+def movedonly():
+    r=Path(S["red"].root); os.makedirs(r/"Backups"); os.rename(r/"BRODALF",r/"Backups/BRODALF")
 def setup_again():
     app=S["app"]; press(app,"Set it up again"); sh("set-up-again")
     for i in range(3):
@@ -27,7 +34,7 @@ def lost():    # now with the PC lost and only that drive (its folder still in B
     r=Path(S["red"].root)
     if (r/"BRODALF").exists(): shutil.rmtree(lp(r/"BRODALF"))
     wipe_pc(); app=S["app"]=App(None,wait=6)
-    app.menu("File->Recover the database from a backup drive..."); time.sleep(4); sh("lost-recover")
+    opened(app); app.menu("File->Recover the database from a backup drive..."); time.sleep(4); sh("lost-recover")
     if press(app,"Choose a folder","Look in a folder","Pick","Choose","Yes","OK"): sh("lost-pick")
     for d in app.dialogs():
         try: d.child_window(control_id=1152).set_edit_text(str(r/"Backups")); time.sleep(1); app.keys("{ENTER}"); time.sleep(3)
@@ -42,7 +49,7 @@ def edited():  # folder back in place; files edited right on the drive while the
     r=Path(S["red"].root); os.rename(r/"Backups/BRODALF",r/"BRODALF"); shutil.rmtree(lp(PC),ignore_errors=True); os.makedirs(PC,exist_ok=True)
     for q in r.glob("BRODALF/*/Docs/Letters/letter 2?.txt"):
         if q.name in("letter 21.txt","letter 22.txt"): open(q,"a").write("\r\nNEW WORK, written on the drive"); print("edited",q)
-    app=S["app"]=App(None,wait=6); app.menu("File->Recover the database from a backup drive..."); time.sleep(3); press(app,"Recover it"); time.sleep(2)
+    app=S["app"]=App(None,wait=6); opened(app); app.menu("File->Recover the database from a backup drive..."); time.sleep(3); press(app,"Recover it"); time.sleep(2)
     app.keys("My backups (second){ENTER}"); time.sleep(6); sh("ed-recovered")
     for i in range(8):
         if not app.dialogs(): break
@@ -50,4 +57,4 @@ def edited():  # folder back in place; files edited right on the drive while the
         idle(app); sh(f"ed-r{i}")
     diff(S["want"],tree(DOCS),"after restore"); 
     app.keys("^6"); time.sleep(1); sh("ed-restore-tab"); print(app.texts()[-6000:]); press(app,"Show what went wrong"); sh("ed-wrong")
-for s in (a,moved,setup_again,lost,edited): step(s)
+for s in (a,movedonly,lost,edited): step(s)

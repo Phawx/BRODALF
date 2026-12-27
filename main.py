@@ -53,7 +53,7 @@ def tab_restore(s,n,first,dest):
         if any('Choose the folder' in t.window_text() or 'Choose where' in t.window_text() for t in ts):
             os.makedirs(dest,exist_ok=True); app.keys('%d'); time.sleep(.5); app.keys(str(dest)+'{ENTER}'); time.sleep(1.5); press(app,'Select Folder') or press(app,'Choose this folder')
         elif first and press(app,first[0]): first=first[1:]
-        elif not press(app,'Into another folder'): app.keys('{ENTER}')
+        elif not (press(app,'Into another folder') or press(app,'In einen anderen Ordner')): app.keys('{ENTER}')
         time.sleep(3); show(app,f'{n}2_{i}')
     time.sleep(4); show(app,n+'9'); print(app.texts()[-3500:]); return app
 def skip_recover(n):
@@ -97,7 +97,18 @@ def small():
     cli('backup',s.DB,'Red','Blue','--scan',quiet=True); T=tree(s.D); fs=sorted(T); R.shuffle(fs)
     def enc(L):
         for f in L: p=s.D/f; n=p.stat().st_size; p.unlink(); Path(str(p)+'.locked').write_bytes(R.randbytes(n+40))
-    enc(fs[:8]); time.sleep(2); cli('backup',s.DB,'Red','--scan',quiet=True); time.sleep(3); enc(fs[8:190]); cli('backup',s.DB,'Red','--scan',quiet=True); cli('backup',s.DB,'Red','--accept-changes')
+    enc(fs[:8]); time.sleep(2); cli('backup',s.DB,'Red','--scan',quiet=True); time.sleep(3); enc(fs[8:150]); cli('backup',s.DB,'Red','--scan',quiet=True); cli('backup',s.DB,'Red','--accept-changes')
     app=tab_restore(s,'U',[],s.b/'gu'); app.p.kill(); app.p.wait(); g=tree(s.b/'gu'); have=set(g.values()); print('KEPT DATE: not given back',len([f for f in T if T[f] not in have]))
     app=tab_restore(s,'Ux',['Restore everything as it was before','As it was before'],s.b/'gu2'); app.p.kill(); app.p.wait(); s.end()
-for f in (skipA,skipB,waves,small): step(f)
+def german():
+    import winreg
+    s=skip_recover('G'); T=tree(s.D); app=App(s.DB); time.sleep(4)
+    print(app.menus()[:1500])
+    app.menu('View->Language->Deutsch'); time.sleep(3); show(app,'G0')
+    for i in range(3):
+        if not tops(app): break
+        app.keys('{ENTER}'); time.sleep(2); show(app,f'G0_{i}')
+    try: app.p.kill(); app.p.wait()
+    except Exception as e: print(e)
+    app=App(s.DB); time.sleep(5); show(app,'G1'); app.keys('^6'); time.sleep(1); app.button('Alles wiederherstellen'); time.sleep(3); show(app,'G2'); app.keys('{ESC}'); time.sleep(1); app.p.kill(); app.p.wait(); s.end()
+for f in (skipA,skipB,small,german): step(f)

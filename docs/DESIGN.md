@@ -931,6 +931,41 @@ this catalog's folder and no ID file that reads:
    one savepoint; not when the drive went away meanwhile.
 4. Files nobody recorded in the folders of the copies that are gone.
 
+The drive may know better than the open database what is on it: it was
+emptied and filled again, and the database was then recovered from another
+drive, or two PCs use it. So what is not as the open one has it is held
+against every list there is of the drive (`src/drivesays.c`), by the look, by
+a check and by a read-back alike:
+
+- each copy of the database on the drive whose save this one does not hold
+  (`bd_drive_copies_not_held`), unpacked among the temp files and asked over a
+  connection of its own;
+- what a backup that was cut off had read again (`read-again-*.list`);
+- this one, for another version than the one it has at that place.
+
+Other contents that one of them has there, by size and date or by their
+checksum (up to 48 files are read for it, for 4 seconds; after that the size of another version of
+the same file will do, while none of those read was strange), or a place that is empty as the drive was set up
+again as wiped since, are no damage. The open database's row for that copy goes
+(`BD_COPY_NOT_ITS_PLACE`): it is neither missing nor to be repaired, so no
+backup moves aside what is there now, and the drive is due to be gone through
+([files no list names](#files-no-list-names)). With such a list there, all rows that the two differ in
+are settled first (`look_apart`, one pass over both in the order of the
+places), and then that list is looked at the same way as the open one's, so
+files that only it knows are looked at for ransomware too.
+
+A copy of the database there that wants its passphrase, or is damaged and was
+not put there from here (its name says so, or it was saved after ours), says
+only that there is more to know. An encrypted copy that opens with the key, or
+without a key one that begins as such a copy does, is BRODALF's; any other file
+may be. Those copies are marked `missing`, never `bad`, and it is said that they may be newer or
+damaged. Only when half of those looked at are like that does it look like
+ransomware. The same holds for a copy that a restore finds not as recorded on such a
+drive (`bd_copy_marks_apply`).
+
+Unpacking takes about a second at 200,000 files, and nothing is unpacked
+on a drive whose copies of the database are all held. `tests/r8_w4_refilled.py` has the stories.
+
 A copy that could not be read is neither right nor wrong
 (`copies.state` `unreadable`): it does not count, and it is left out of the
 look for ransomware below. `bd_copy_why_unreadable` tells why. No permission,
@@ -1944,8 +1979,14 @@ their place), contents by checksum.
   into here yet: then it is a file of the lost PC. A file whose last version no drive
   has, but an older one, gets that last version as its last one all the same, so that what is brought in its place is
   named as older. Either is named in the log.
+- A file whose place another one had, so that it kept its own when an earlier copy was taken in
+  (`held_here`), gets it once that one leaves; and one that is deleted there, in a root nobody looked into yet, leaves
+  a place that a scan of another folder gave it by its contents. Else the file that belongs there would be said to be one to
+  delete.
 - Two contents that the two say are at one place on a drive: neither counts, and the drive is gone
-  through again for what is there.
+  through again for what is there. That this one found its own not to be there says nothing against
+  theirs, whenever it was: theirs is taken, and read first when something was there that was not right.
+  Afterwards every copy on the drive is looked for by name and size.
 - Copies, drives with what was found of them, stars and folders set to be
   encrypted: those of both. Settings and skip lists are this database's; a root
   that it did not have comes with its own.
@@ -2258,6 +2299,13 @@ is not scanned or backed up and its files do not count toward the full
 copies, but they stay in the database and their copies restore.
 
 ## Drive hardware
+
+A disk with no serial number has another volume once it was formatted. When a
+copy of the database on the drive, one that this database does not hold, read
+the drive on the very disk it is on now (its `media_hardware`,
+`bd_disk_read_by`), the drive was set up again there and is no clone: nothing
+is in doubt. (On a clone that copy names the disk it was made from.) A copy
+that wants its passphrase settles it as it is taken in.
 
 `media.location` holds the optional "where it is kept" text, a note only:
 it does not change how places are counted. How a drive stands is one number,

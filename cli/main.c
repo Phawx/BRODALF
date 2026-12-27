@@ -14757,7 +14757,7 @@ static int run(int argc, char **argv)
             bd_media_status ms;
             memset(&ms, 0, sizeof(ms));
             bd_media_status_light(cat, media_id, &ms);
-            int64_t standing = ms.copies_bad - ms.copies_wiped - cs.missing - cs.bad;
+            int64_t standing = ms.copies_bad - ms.copies_wiped - cs.missing - cs.bad - cs.untold;
             if (standing < 0) standing = 0;
             if (standing || (!verify && cs.twice)) problems = 1;
             if (g_json) {
@@ -14767,6 +14767,8 @@ static int run(int argc, char **argv)
                 j_int("ok", cs.ok);
                 j_int("missing", cs.missing);
                 j_int("damaged", cs.bad);
+                j_int("replaced_since", cs.replaced);
+                j_int("newer_or_damaged", cs.untold);
                 j_int("unreadable", cs.unreadable);
                 j_bool("gives_read_errors", cs.read_errors);
                 if (!verify) j_int("long_paths", cs.long_paths);
@@ -14780,7 +14782,9 @@ static int run(int argc, char **argv)
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
                  * checked (critique 0.22.0, 23). */
-                char unchecked[80] = "", unread_s[80] = "";
+                char unchecked[80] = "", unread_s[80] = "", since[160] = "";
+                if (cs.replaced) snprintf(since, sizeof(since), ", %lld replaced since by another backup", (long long)cs.replaced);
+                if (cs.untold) snprintf(since + strlen(since), sizeof(since) - strlen(since), ", %lld newer or damaged", (long long)cs.untold);
                 if (cs.unreadable > 0) snprintf(unread_s, sizeof(unread_s), ", %lld could not be read", (long long)cs.unreadable);
                 if (cs.skipped > 0) snprintf(unchecked, sizeof(unchecked), ", %lld not checked", (long long)cs.skipped);
                 if (verify && !cs.copies) {
@@ -14788,8 +14792,8 @@ static int run(int argc, char **argv)
                     else printf("verify: nothing was read: every copy on it was read back in the last %s, so none is due\n",
                                 count_of(days, "day", "days"));
                 } else
-                printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s%s\n", verify ? "verify" : "check",
-                       count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unread_s, unchecked);
+                printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s%s%s\n", verify ? "verify" : "check",
+                       count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, since, unread_s, unchecked);
                 if (!verify && cs.twice)
                     printf(CATF("\"%s\" is still plugged in at two places, so its copies do not count yet: unplug the other disk and\n"
                                 "check it again, or make one a drive of its own (drive <database> <its folder> <another name> --new)\n"),
@@ -14862,7 +14866,7 @@ static int run(int argc, char **argv)
             }
             if (cs.skipped) say_key_env();
             say_unlisted(cat);
-            if (cs.missing || cs.bad || cs.unreadable || cs.skipped || standing) problems = 1;
+            if (cs.missing || cs.bad || cs.untold || cs.unreadable || cs.skipped || standing) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
             /* As restore: with BRODALF_PASSPHRASE the files that need it
              * are not counted as waiting for it (U124). */

@@ -261,6 +261,66 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
     return BD_OK;
 }
 
+typedef struct { bd_catalog *cat; int64_t after_ms; sqlite3_stmt *held; int found; } unread_copies;
+
+/* A copy that does not read, newer than the last one put there from here, and
+ * none of those that this database holds: by its name, all it has left. */
+static int unread_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    unread_copies *u = ctx;
+    bd_dbheader h;
+    char line[17];
+    if (u->found || info->saved_ms <= u->after_ms) return u->found;
+    if (!bd_catalog_copy_is_damaged(u->cat, info->revision, info->saved_ms)) {
+        int d = bd_dbh_read(info->path, &h);
+        if (d != BD_DBH_DAMAGED && d != BD_DBH_NOT_OURS) return 0;
+    }
+    const char *name = info->path + strlen(info->path);
+    while (name > info->path && name[-1] != '/' && name[-1] != '\\') name--;
+    int64_t number = bd_copy_name(name, line, sizeof(line));
+    sqlite3_reset(u->held);
+    sqlite3_bind_int64(u->held, 1, number);
+    sqlite3_bind_text(u->held, 2, line, -1, SQLITE_STATIC);
+    u->found = sqlite3_step(u->held) != SQLITE_ROW;
+    return u->found;
+}
+
+int bd_drive_copies_not_held(bd_catalog *cat, const char *dir, bd_copy_head *heads, int *unread)
+{
+    damaged_list d = {""};
+    bd_setting_get(cat, "damaged_db_copies", d.list, sizeof(d.list));
+    memset(heads, 0, BD_COPY_HEADS * sizeof(*heads));
+    int n = bd_copy_heads(dir, skip_damaged, &d, heads, BD_COPY_HEADS), m = 0;
+    unread_copies u = {cat, 0, NULL, 0};
+    for (int i = 0; i < n; i++) {
+        /* What was saved after an unread one knows of it, most likely. */
+        if (heads[i].file_ms > u.after_ms) u.after_ms = heads[i].file_ms;
+        if (bd_line_holds(cat, &heads[i].h)) {
+            free(heads[i].path);
+            continue;
+        }
+        heads[m++] = heads[i];
+    }
+    for (int i = m; i < n; i++) heads[i].path = NULL;
+    *unread = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM saves WHERE number=?1 AND substr(line_id,1,length(?2))=?2", -1, &u.held, NULL) == SQLITE_OK) {
+        bd_find_catalog_revisions(dir, unread_cb, &u);
+        sqlite3_finalize(u.held);
+        if (u.found) *unread = 2; /* BD_SAYS_DAMAGED */
+    }
+    return m;
+}
+
+int bd_media_copy_apart(bd_catalog *cat, int64_t media_id)
+{
+    bd_copy_head heads[BD_COPY_HEADS];
+    char *dir = copies_dir(cat, media_id);
+    int unread = 0, n = dir ? bd_drive_copies_not_held(cat, dir, heads, &unread) : 0;
+    free(dir);
+    bd_copy_heads_free(heads, n);
+    return n || unread;
+}
+
 int bd_media_copy_not_held(bd_catalog *cat, int64_t media_id)
 {
     bd_copy_head heads[BD_COPY_HEADS];

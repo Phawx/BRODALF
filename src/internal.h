@@ -459,6 +459,7 @@ void bd_first_copies_free(bd_catalog *cat);
 void bd_media_note_cut_backup(bd_catalog *cat, int64_t media_id);
 int bd_media_has_lists(bd_catalog *cat, int64_t media_id); /* neither encrypted nor with hidden names (newest.c) */
 int bd_media_copy_not_held(bd_catalog *cat, int64_t media_id); /* one on the drive knows, or may know, more (dbcopy.c) */
+int bd_media_copy_apart(bd_catalog *cat, int64_t media_id); /* ... or one that cannot be opened: what is there may be newer than this database (drivesays.c) */
 void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u);
 int bd_unlisted_apart(bd_catalog *cat, int64_t media_id); /* files a backup read again are whole on the drive, and go in with its copy of the database */
 /* rel is there, of the size it was written with; dir ends in a slash. */
@@ -1001,7 +1002,10 @@ extern int64_t bd_test_presence_asks;
 
 /* What a job found of a copy. BD_COPY_NO_ACCESS: it could not be read, but
  * not for an error of the drive (no permission, or in use by a program). */
-typedef enum { BD_COPY_MISSING, BD_COPY_BAD, BD_COPY_UNREADABLE, BD_COPY_NO_ACCESS } bd_copy_found;
+typedef enum { BD_COPY_MISSING, BD_COPY_BAD, BD_COPY_UNREADABLE, BD_COPY_NO_ACCESS, BD_COPY_NOT_ITS_PLACE } bd_copy_found;
+/* BD_COPY_NOT_ITS_PLACE: other contents have the place now, or the drive was
+ * emptied, and the drive's own list says so (drivesays.c): no copy to miss or
+ * to repair, so its row goes. */
 /* Which of the last two, of a copy at path that could just not be read. */
 bd_copy_found bd_copy_why_unreadable(const char *path);
 /* Tests: copies whose path ends so give a read error (an I/O error); with
@@ -1022,6 +1026,9 @@ typedef struct {
     size_t n, cap;
     const char *unnamed; /* the copies are on the disk at this root, whose drive ID file is gone: it is there while
                           * BRODALF's folder is. NULL: on drives plugged in as usual */
+    int told;            /* what is BD_COPY_BAD here was held against what the drive's own copies of the database list. If not,
+                          * and the drive has one that knows more than this database, it is only not where it was: a backup
+                          * then moves nothing aside for it */
 } bd_copy_marks;
 /* 0, or -1 when out of memory. */
 int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, bd_copy_found found, int read_back);
@@ -1273,6 +1280,10 @@ enum { BD_COPY_HEADS = 16 };
 typedef int (*bd_copy_skip_fn)(void *ctx, int64_t number, int64_t file_ms);
 int bd_copy_heads(const char *folder, bd_copy_skip_fn skip, void *ctx, bd_copy_head *out, int max);
 void bd_copy_heads_free(bd_copy_head *h, int n);
+/* Those in dir, a drive's folder, whose save this database does not hold
+ * (dbcopy.c); heads has room for BD_COPY_HEADS. *unread: not 0 when one that
+ * is damaged may be such a copy too. */
+int bd_drive_copies_not_held(bd_catalog *cat, const char *dir, bd_copy_head *heads, int *unread);
 
 /* ---- dbcopy.c: copies of the database on the drives ----------------------- */
 

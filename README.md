@@ -964,7 +964,16 @@ files, or most were cut short, **looks hit by ransomware**. Nothing on it counts
 BRODALF writes nothing to it: a backup to every drive leaves it out and
 goes on to the others. The window says so in a message as the drive is
 plugged in, and in red above the tabs; `need`, `status`, `drives` and
-`backup` name it (`need` and `backup` end with exit code 2). Then:
+`backup` name it (`need` and `backup` end with exit code 2).
+
+That is not said of a drive that was emptied and filled again, or used on
+another PC, since the open database last knew it: the copy of the database on
+the drive tells what is there, and nothing is called missing, damaged or
+replaced before it was asked. When that copy is damaged, or needs a passphrase
+you did not give, BRODALF says that some copies there **may be newer or
+damaged**, counts none of them, and neither moves nor writes over anything there.
+
+When a drive does look hit:
 
 1. Unplug the drive at once, and plug in none of your other backup drives
    until the PC is clean: what encrypted this one may still be running. The

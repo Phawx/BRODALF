@@ -2,6 +2,7 @@
  * <root>/BRODALF/<catalog uuid>/BRODALF.media, a small text file naming the
  * media ID. BRODALF recognises drives by that ID, never by drive letter. */
 #include "disks.h"
+#include "drivesays.h"
 #include "crew.h"
 #include "hashfast.h"
 #include "store.h"
@@ -431,6 +432,26 @@ static int same_text_nocase(const char *a, const char *b)
     return *a == *b;
 }
 
+/* The drive was set up again as wiped, or used on, on this disk, by another
+ * copy of this database, whose own copy on it knows the disk: formatted, a
+ * disk with no serial number says another volume. No clone has that, as the
+ * copy on it is from the disk it was made of. */
+static int disk_known_there(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *now)
+{
+    char *dir = bd_media_catalog_dir(cat, root);
+    bd_drive_says *says = dir ? bd_drive_says_open(cat, media_id, dir) : NULL;
+    int is = 0;
+    for (int i = 1; i < bd_drive_says_lists(says) && !is; i++) {
+        int64_t media;
+        int sealed;
+        sqlite3 *db = bd_drive_says_db(says, i, &media, &sealed);
+        is = bd_disk_read_by(db, "main", media, now);
+    }
+    bd_drive_says_close(says);
+    free(dir);
+    return is;
+}
+
 /* Which disk the drive at root is on now (disks.c), told to the log when it
  * is another one than at its last reading. */
 static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, bd_log_fn log, void *log_ctx)
@@ -441,6 +462,10 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
     char *root = bd_connected_root(cat, media_id);
     if (bd_disk_resolve(cat, media_id, 0, root, hw, 1, &w) == BD_OK && known && (w.moved || w.other_case)) {
         bd_disk_ident_of(hw, &now);
+        if (w.moved && root && disk_known_there(cat, media_id, root, &now)) {
+            free(root);
+            return;
+        }
         char *label = bd_media_label_of(cat, media_id);
         const char *name = label ? label : "?";
         if (w.other_case)
@@ -2764,14 +2789,15 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
 {
     int64_t dropped = 0, now = bd_now_ms();
     int64_t seen[16];
-    int there[16], nseen = 0;
-    sqlite3_stmt *u = NULL, *was = NULL;
+    int there[16], apart[16], nseen = 0;
+    sqlite3_stmt *u = NULL, *was = NULL, *del = NULL;
     if (m->n && sqlite3_prepare_v2(cat->db, "SELECT state<>'missing' FROM copies WHERE id=?", -1, &was, NULL) != SQLITE_OK) dropped = -1;
     if (m->n && sqlite3_prepare_v2(cat->db,
                                    "UPDATE copies SET state=CASE ?1 WHEN 0 THEN 'missing' WHEN 1 THEN 'bad' ELSE 'unreadable' END, last_quick_check_ms=?2,"
                                    " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4",
                                    -1, &u, NULL) != SQLITE_OK)
         dropped = -1;
+    if (m->n && sqlite3_prepare_v2(cat->db, "DELETE FROM copies WHERE id=?", -1, &del, NULL) != SQLITE_OK) dropped = -1;
     int own = m->n ? bd_txn_begin(cat) : 0;
     for (size_t i = 0; dropped >= 0 && i < m->n; i++) {
         const bd_copy_mark *k = &m->v[i];
@@ -2782,14 +2808,28 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
         if (j < nseen) ok = there[j];
         else {
             ok = m->unnamed ? folder_without_id(cat, m->unnamed) : bd_media_present(cat, k->media_id);
-            if (nseen < 16) { seen[nseen] = k->media_id; there[nseen++] = ok; }
+            if (nseen < 16) { seen[nseen] = k->media_id; apart[nseen] = -1; there[nseen++] = ok; }
         }
         if (!ok) { dropped++; continue; }
+        if (k->found == BD_COPY_NOT_ITS_PLACE) {
+            sqlite3_reset(del);
+            sqlite3_bind_int64(del, 1, k->copy_id);
+            if (sqlite3_step(del) != SQLITE_DONE) dropped = -1;
+            /* What is there now may be a version that this database knows, or
+             * will, once it takes in what the drive's own list has. */
+            else bd_unlisted_due_set(cat, k->media_id, 1);
+            continue;
+        }
+        bd_copy_found found = k->found;
+        if (found == BD_COPY_BAD && !m->told && !m->unnamed) {
+            if (j < 16 && apart[j] < 0) apart[j] = bd_media_copy_apart(cat, k->media_id);
+            if (j < 16 ? apart[j] : bd_media_copy_apart(cat, k->media_id)) found = BD_COPY_MISSING;
+        }
         sqlite3_reset(was);
         sqlite3_bind_int64(was, 1, k->copy_id);
-        int fresh = k->found == BD_COPY_MISSING && sqlite3_step(was) == SQLITE_ROW && sqlite3_column_int(was, 0);
+        int fresh = found == BD_COPY_MISSING && sqlite3_step(was) == SQLITE_ROW && sqlite3_column_int(was, 0);
         sqlite3_reset(u);
-        sqlite3_bind_int(u, 1, (int)k->found);
+        sqlite3_bind_int(u, 1, (int)found);
         sqlite3_bind_int64(u, 2, now);
         sqlite3_bind_int(u, 3, k->read_back);
         sqlite3_bind_int64(u, 4, k->copy_id);
@@ -2797,10 +2837,11 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
         /* One copy gone may mean a folder gone: the next look at the drive
          * is at every copy on it. */
         else if (fresh) bd_look_due_set(cat, k->media_id, 1);
-        else if (k->found == BD_COPY_UNREADABLE) bd_drive_stand(cat, k->media_id, BD_STAND_READ_ERRORS, 0);
+        else if (found == BD_COPY_UNREADABLE) bd_drive_stand(cat, k->media_id, BD_STAND_READ_ERRORS, 0);
     }
     sqlite3_finalize(was);
     sqlite3_finalize(u);
+    sqlite3_finalize(del);
     bd_copy_marks_free(m);
     return bd_txn_end(cat, own, dropped >= 0) == 0 ? dropped : -1;
 }
@@ -3537,7 +3578,7 @@ typedef struct check_item {
     int64_t us;            /* how long a file of the run took */
     struct check_reads *c;
     int asked; /* the drive was there when it was last asked for, after this was read */
-    int64_t copy_id, stored_size;
+    int64_t copy_id, stored_size, written_ms;
     char *rel, *expected, *shown;
     int sealed, locked; /* locked: sealed, and no passphrase: not read */
     /* found: 0 there, 1 not, -1 it could not be looked at (err), -2 the
@@ -3837,6 +3878,27 @@ static int old_accepted(bd_catalog *cat, int64_t copy_id)
     return yes;
 }
 
+/* What is at the place of a copy that is not right, by every list there is of
+ * the drive, once all of it was read. */
+static bd_says_what check_why(bd_catalog *cat, bd_drive_says *says, const char *dir, const check_item *it, int missing)
+{
+    char *path = bd_path_join(dir, it->rel), hash[BD_HASH_HEX_LEN + 1] = "";
+    bd_says_what why = BD_SAYS_NOTHING;
+    bd_stat_t st;
+    int rc = !path ? -1 : missing ? 0 : bd_stat_ex(path, &st);
+    if (!missing && !rc && st.is_file) {
+        if (it->hashed && it->hrc == 0) snprintf(hash, sizeof(hash), "%s", it->hash);
+        else if (it->hashed || bd_hash_copy_fresh(path, it->sealed ? cat->key : NULL, hash, NULL) != 0) hash[0] = '\0';
+        if (hash[0]) why = bd_drive_says_holds(says, it->rel, hash, st.size);
+        /* Encrypted with this database's key, so BRODALF's; or perhaps so. */
+        if (why == BD_SAYS_NOTHING && bd_drive_says_unread(says) && (hash[0] || !it->sealed)) why = BD_SAYS_UNTOLD;
+    } else if (missing && path) {
+        why = bd_drive_says_why(says, 0, path, it->rel, it->expected, it->written_ms, it->written_ms, it->sealed, NULL, NULL);
+    }
+    free(path);
+    return why;
+}
+
 static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64_t due_before,
                               bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -3865,7 +3927,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_status s = BD_OK;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT c.id, c.path_on_media, c.stored_size, c.stored_mtime_ns, v.hash, c.state, c.encrypted,"
-                           " COALESCE(s.name || '/' || n.rel_path, c.path_on_media)"
+                           " COALESCE(s.name || '/' || n.rel_path, c.path_on_media), c.written_ms"
                            " FROM copies c JOIN versions v ON v.id=c.version_id"
                            " LEFT JOIN nodes n ON n.id=v.node_id LEFT JOIN sources s ON s.id=n.source_id WHERE" CHECK_WHERE
                            " ORDER BY c.path_on_media",
@@ -3912,7 +3974,11 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     /* Copies found missing or damaged are recorded at the end, and only if
      * the drive is still there then: a drive that drops out halfway leaves
      * every copy as it was. */
-    bd_copy_marks marks = {NULL, 0, 0, NULL};
+    bd_copy_marks marks = {NULL, 0, 0, NULL, 1};
+    /* What copies of the database on the drive have there: asked when the
+     * first copy is not right (drivesays.c). */
+    bd_drive_says *says = NULL;
+    int asked_says = 0;
     /* The copies are read back several at once (check_read, on a crew:
      * small files cost the system more per file than per byte), and what was
      * found is taken in the catalog's order, one by one, as if each had just
@@ -3961,6 +4027,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             it->copy_id = sqlite3_column_int64(q, 0);
             it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
             it->stored_size = sqlite3_column_int64(q, 2);
+            it->written_ms = sqlite3_column_int64(q, 8);
             it->expected = bd_strdup((const char *)sqlite3_column_text(q, 4));
             /* What the user knows the file as: on a drive that hides
              * names the path there means nothing to them. */
@@ -4080,7 +4147,25 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (hashed) stats->rehashed--;
                 if (what == BD_COPY_UNREADABLE) stats->read_errors = 1;
             }
-            if (old_accepted(cat, copy_id)) stats->accepted++;
+            bd_says_what why = BD_SAYS_NOTHING;
+            int left = 0; /* as it was */
+            if (what < BD_COPY_UNREADABLE) {
+                char *root = bd_connected_root(cat, media_id), *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+                if (dir && !asked_says++) says = bd_drive_says_open(cat, media_id, dir);
+                if (dir) why = check_why(cat, says, dir, it, missing);
+                free(dir);
+                free(root);
+            }
+            if (why == BD_SAYS_OTHER || why == BD_SAYS_GONE) {
+                stats->replaced++;
+                what = BD_COPY_NOT_ITS_PLACE;
+                if (why == BD_SAYS_OTHER) bd_logf(log, log_ctx, "not damaged, BRODALF has backed up other contents there since: %s", shown);
+            } else if (why != BD_SAYS_NOTHING) {
+                left = (bd_drive_says_unread(says) & BD_SAYS_NOT_NOW) != 0;
+                stats->untold++;
+                what = BD_COPY_MISSING;
+                bd_logf(log, log_ctx, "not as this database knows it, so newer or damaged: %s", shown);
+            } else if (old_accepted(cat, copy_id)) stats->accepted++;
             else if (what >= BD_COPY_UNREADABLE) {
                 stats->unreadable++;
                 bd_logf(log, log_ctx, what == BD_COPY_NO_ACCESS ? place ? "no permission to read it on the extra place, or another program has it open: %s"
@@ -4088,7 +4173,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                                       : place ? "could not be read from the extra place: %s" : "could not be read from the drive: %s", shown);
             } else if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
             else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
-            if (bd_copy_marks_add(&marks, copy_id, media_id, what, hashed && what == BD_COPY_BAD) != 0) {
+            if (!left && bd_copy_marks_add(&marks, copy_id, media_id, what, hashed && what == BD_COPY_BAD) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
                 break;
             }
@@ -4099,6 +4184,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         head++;
     }
     bd_crew_free(crew);
+    int unread = bd_drive_says_unread(says);
+    bd_drive_says_close(says);
     for (; head < tail; head++) check_items_free(&items[head % CHECK_AHEAD], 1);
     free(items);
     sqlite3_reset(q);
@@ -4114,7 +4201,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         bd_exec(cat, "DELETE FROM copies_accepted WHERE copy_id IN (SELECT a.copy_id FROM copies_accepted a JOIN copies c"
                      " ON c.id=a.copy_id WHERE c.state='ok')");
     if (s == BD_OK && gone) {
-        stats->missing = stats->bad = stats->unreadable = stats->read_errors = stats->accepted = 0;
+        stats->missing = stats->bad = stats->unreadable = stats->read_errors = stats->accepted = stats->replaced = stats->untold = 0;
         char *label = bd_media_label_of(cat, media_id);
         if (label) bd_logf(log, log_ctx, "\"%s\" stopped answering or was unplugged: nothing on it was marked missing or damaged", label);
         free(label);
@@ -4136,6 +4223,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     /* "locked": nothing found wrong, but encrypted copies were left
      * unread for want of the passphrase, so not "done" (full pass 0.23.0,
      * U100). */
+    if (s == BD_OK && stats->untold)
+        bd_logf(log, log_ctx, unread & BD_SAYS_LOCKED ? "which of them are newer, a copy of the database there tells once its passphrase is given"
+                              : unread & BD_SAYS_NOT_NOW ? "which of them are newer could not be told now: a copy of the database there could not be unpacked. Is there room for temporary files on this PC?"
+                                                      : "which of them are newer cannot be told: a copy of the database there, which knew, cannot be read");
+    /* The other contents may be a version whose copy no list had. */
+    if (s == BD_OK && stats->replaced) bd_unlisted_look(cat, media_id, log, log_ctx);
     /* Copies it did not read are looked for by name at least. */
     if (s == BD_OK && mode != CHECK_EVERY && stats->missing) {
         char *at = bd_connected_root(cat, media_id);
@@ -4145,11 +4238,11 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_job_finish(cat, job,
                   s == BD_ERR_CANCELLED       ? "stopped"
                   : s != BD_OK                ? "failed"
-                  : stats->bad || stats->missing ? "partial"
+                  : stats->bad || stats->missing || stats->untold ? "partial"
                   : stats->unreadable        ? "unread" /* nothing found damaged, but not every copy could be read */
                   : stats->skipped           ? "locked"
                                               : "done",
-                  stats->copies, stats->bad + stats->missing + stats->unreadable, 0);
+                  stats->copies, stats->bad + stats->missing + stats->unreadable + stats->untold, 0);
 done:
     sqlite3_finalize(q);
     sqlite3_finalize(u);

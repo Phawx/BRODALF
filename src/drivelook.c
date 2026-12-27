@@ -13,9 +13,15 @@
  *   - files nobody recorded beside copies that are gone: with those, or with
  *     contents replaced, it looks like ransomware (bd_looks_replaced), and
  *     the drive is left alone (BD_STAND_HIT).
+ * The drive may carry a copy of the database that knows it better than the
+ * open one (drivesays.c). What that one explains is neither lost nor
+ * replaced: the open one's list is out of date there, and what it had in it
+ * goes. And that list is looked at the same way, as it may have files that
+ * the open one never heard of.
  * docs/DESIGN.md, "What a drive still holds". */
 #include "disks.h"
 #include "dbheader.h"
+#include "drivesays.h"
 #include "store.h"
 
 #include <stdlib.h>
@@ -36,8 +42,15 @@ enum { LOOK_BESIDE = 200, LOOK_BESIDE_FILES = 20000 };
 typedef struct {
     bd_catalog *cat;
     int64_t media_id;
+    sqlite3 *db;    /* whose list is looked at: the open database's, or a copy's on the drive, */
+    int64_t media;  /* the drive's number in it, */
+    int list, encrypted; /* and which of says' lists that is */
+    bd_drive_says *says;
+    bd_says_reads reads;
     char *dir; /* this database's folder on the disk, with a slash */
     bd_copies_found f;
+    int64_t untold;             /* not as recorded, and it cannot be told whether they are newer */
+    int64_t may_gone, may_other; /* the same, but nothing says that they are BRODALF's */
     sqlite3_stmt *known; /* a path BRODALF wrote to the drive */
     char **beside;       /* folders looked through */
     int n_beside;
@@ -47,15 +60,25 @@ typedef struct {
     int read_errors; /* the drive gave errors for some of those not read */
 } looker;
 
+/* list: of says. */
+static void looker_list(looker *k, int list)
+{
+    k->list = list;
+    k->db = bd_drive_says_db(k->says, list, &k->media, &k->encrypted);
+}
+
 static int looker_begin(looker *k, bd_catalog *cat, int64_t media_id, const char *root)
 {
     memset(k, 0, sizeof(*k));
     k->cat = cat;
-    k->media_id = media_id;
+    k->media_id = k->media = media_id;
     char *own = bd_media_catalog_dir(cat, root);
     k->dir = own ? bd_sprintf("%s/", own) : NULL;
+    if (own) k->says = bd_drive_says_open(cat, media_id, own);
     free(own);
-    if (!k->dir) return -1;
+    if (!k->dir || !k->says) return -1;
+    looker_list(k, 0);
+    k->reads = (bd_says_reads){LOOK_READ_MORE, 0, LOOK_READ_BYTES, bd_now_ms() + LOOK_READ_MORE_MS};
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT 1 FROM copies WHERE media_id=?1 AND path_on_media=?2 UNION ALL"
                            " SELECT 1 FROM forgotten_copies WHERE media_id=?1 AND path_on_media=?2 UNION ALL"
@@ -65,12 +88,17 @@ static int looker_begin(looker *k, bd_catalog *cat, int64_t media_id, const char
     return 0;
 }
 
-static void beside_forget(looker *k)
+static void beside_forget_list(looker *k)
 {
     for (int i = 0; i < k->n_beside; i++) free(k->beside[i]);
     free(k->beside);
     k->beside = NULL;
     k->n_beside = 0;
+}
+
+static void beside_forget(looker *k)
+{
+    beside_forget_list(k);
     k->f.strangers = 0;
 }
 
@@ -78,6 +106,7 @@ static void looker_end(looker *k)
 {
     beside_forget(k);
     sqlite3_finalize(k->known);
+    bd_drive_says_close(k->says);
     free(k->dir);
 }
 
@@ -103,6 +132,8 @@ int bd_copy_there(const char *dir, const char *rel, int64_t stored_size)
 
 typedef struct { looker *k; const char *folder; int seen; } beside_walk;
 
+static int head_is(const char *path, int magic);
+
 static int beside_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     beside_walk *b = ctx;
@@ -116,8 +147,14 @@ static int beside_cb(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_reset(k->known);
         sqlite3_bind_int64(k->known, 1, k->media_id);
         sqlite3_bind_text(k->known, 2, path, -1, SQLITE_STATIC);
-        if (sqlite3_step(k->known) == SQLITE_DONE) k->f.strangers++;
+        int listed = sqlite3_step(k->known) != SQLITE_DONE || bd_drive_says_listed(k->says, path);
         sqlite3_reset(k->known);
+        /* A list that cannot be read may have it: what begins as an encrypted
+         * copy of BRODALF's is one. */
+        char *at = !listed && bd_drive_says_unread(k->says) ? bd_sprintf("%s%s", k->dir, path) : NULL;
+        if (at) listed = head_is(at, 1) == 0;
+        free(at);
+        if (!listed) k->f.strangers++;
     }
     free(path);
     return 0;
@@ -154,9 +191,32 @@ static void look_beside(looker *k, const char *rel)
     free(at);
 }
 
-static void count_copy(looker *k, const char *rel, int is)
+/* A copy at rel is as copy_is said. hash, written_ms, news: what
+ * the list says of it. marks (may be NULL): what is so of copy id from now on. */
+static int count_copy(looker *k, int64_t id, const char *rel, int is, const char *hash, int64_t written_ms, int64_t news, int sealed, bd_copy_marks *marks)
 {
-    if (is < 0) return;
+    if (is < 0) return 0;
+    if (is > 0) {
+        char *path = bd_sprintf("%s%s", k->dir, rel);
+        bd_stat_t st;
+        int there = is != 1 && path && bd_stat(path, &st) == 0;
+        bd_says_what w = is == 1 || there ? bd_drive_says_why(k->says, k->list, path, rel, hash, written_ms, news, sealed || k->encrypted, there ? &st : NULL, &k->reads) : BD_SAYS_NOTHING;
+        free(path);
+        if (w == BD_SAYS_OTHER || w == BD_SAYS_GONE) {
+            if (w == BD_SAYS_OTHER) k->f.looked++, k->f.there++; /* a copy of BRODALF's */
+            k->f.replaced++;
+            return marks ? bd_copy_marks_add(marks, id, k->media_id, BD_COPY_NOT_ITS_PLACE, 0) : 0;
+        }
+        if (w == BD_SAYS_UNTOLD || w == BD_SAYS_PERHAPS) {
+            k->f.looked++;
+            if (w == BD_SAYS_UNTOLD) k->f.there++, k->untold++;
+            else if (is == 1) {
+                k->may_gone++;
+                look_beside(k, rel);
+            } else k->may_other++;
+            return marks && !(bd_drive_says_unread(k->says) & BD_SAYS_NOT_NOW) ? bd_copy_marks_add(marks, id, k->media_id, BD_COPY_MISSING, 0) : 0;
+        }
+    }
     k->f.looked++;
     if (is == 0) k->f.there++;
     else if (is == 1) {
@@ -164,11 +224,32 @@ static void count_copy(looker *k, const char *rel, int is)
         look_beside(k, rel);
     } else if (is == 2) k->f.longer++;
     else k->f.shorter++;
+    return is > 0 && marks ? bd_copy_marks_add(marks, id, k->media_id, is != 1 ? BD_COPY_BAD : BD_COPY_MISSING, 0) : 0;
+}
+
+/* A list on the drive that may explain it cannot be opened. That much spoilt
+ * at once is no newer backup, whatever that list has. What is less cannot be
+ * told, and is no reason for an alarm. */
+static void weigh(looker *k)
+{
+    int64_t n = (k->may_gone < k->f.strangers ? k->may_gone : k->f.strangers) + k->may_other;
+    if (n >= 3 && n * 2 >= k->f.looked) {
+        k->f.gone += k->may_gone;
+        k->f.longer += k->may_other;
+    } else {
+        k->untold += k->may_gone + k->may_other;
+        if (!k->f.gone) k->f.strangers = 0;
+    }
+    k->may_gone = k->may_other = 0;
+    k->f.untold = k->untold;
 }
 
 /* ---- The quick look ------------------------------------------------------- */
 
-/* One of the sample: q gives its path, its size and its id. */
+/* What the statements of a look give of a copy. */
+#define LOOK_COLS "c.path_on_media, c.stored_size, c.id, v.hash, c.written_ms, MAX(c.written_ms, COALESCE(c.last_full_check_ms,0)), c.encrypted"
+
+/* One of the sample: q gives LOOK_COLS. */
 static void sample_copy(looker *k, sqlite3_stmt *q)
 {
     int64_t id = sqlite3_column_int64(q, 2);
@@ -176,7 +257,8 @@ static void sample_copy(looker *k, sqlite3_stmt *q)
         if (k->seen[i] == id) return;
     if (k->n_seen < LOOK_COPIES) k->seen[k->n_seen++] = id;
     const char *path = (const char *)sqlite3_column_text(q, 0);
-    count_copy(k, path, copy_is(k->dir, path, sqlite3_column_int64(q, 1)));
+    count_copy(k, id, path, copy_is(k->dir, path, sqlite3_column_int64(q, 1)), (const char *)sqlite3_column_text(q, 3), sqlite3_column_int64(q, 4),
+               sqlite3_column_int64(q, 5), sqlite3_column_int(q, 6), NULL);
 }
 
 /* One copy from each of the top folders on the drive (a folder for each
@@ -184,13 +266,12 @@ static void sample_copy(looker *k, sqlite3_stmt *q)
  * each time. */
 static void look_sample(looker *k)
 {
-    bd_catalog *cat = k->cat;
     /* ?2 (a folder with its slash, "" for the top) to ?3, the first path past
      * it: the first copy past what was looked at already, ?4. */
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT path_on_media, stored_size, id FROM copies WHERE media_id=?1 AND path_on_media>=?2"
-                           " AND path_on_media<?3 AND state='ok' ORDER BY path_on_media LIMIT 1",
+    if (sqlite3_prepare_v2(k->db,
+                           "SELECT " LOOK_COLS " FROM copies c JOIN versions v ON v.id=c.version_id WHERE c.media_id=?1 AND c.path_on_media>=?2"
+                           " AND c.path_on_media<?3 AND c.state='ok' ORDER BY c.path_on_media LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     char *folders[LOOK_FOLDERS + 1];
@@ -205,7 +286,7 @@ static void look_sample(looker *k)
         if (base && to) to[base - 1] = '0';
         while (from && to && looked < LOOK_FOLDERS) {
             sqlite3_reset(q);
-            sqlite3_bind_int64(q, 1, k->media_id);
+            sqlite3_bind_int64(q, 1, k->media);
             sqlite3_bind_text(q, 2, from, -1, SQLITE_TRANSIENT);
             sqlite3_bind_text(q, 3, to, -1, SQLITE_TRANSIENT);
             if (sqlite3_step(q) != SQLITE_ROW) break;
@@ -233,26 +314,26 @@ static void look_sample(looker *k)
     sqlite3_finalize(q);
     for (int f = 0; f < nf; f++) free(folders[f]);
     int64_t lo = 0, hi = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT MIN(id) FROM copies), (SELECT MAX(id) FROM copies)", -1, &q, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(k->db, "SELECT (SELECT MIN(id) FROM copies), (SELECT MAX(id) FROM copies)", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) {
             lo = sqlite3_column_int64(q, 0);
             hi = sqlite3_column_int64(q, 1);
         }
         sqlite3_finalize(q);
     }
-    if (hi < lo || sqlite3_prepare_v2(cat->db,
+    if (hi < lo || sqlite3_prepare_v2(k->db,
                                       /* The first of its own in the next 64, by the number alone: a
                                        * drive's copies lie together, or among those of the drives
                                        * backed up with it. */
-                                      "SELECT path_on_media, stored_size, id FROM copies WHERE id>=?2 AND id<?2+64"
-                                      " AND +media_id=?1 AND +state='ok' ORDER BY id LIMIT 1",
+                                      "SELECT " LOOK_COLS " FROM copies c CROSS JOIN versions v ON v.id=c.version_id WHERE c.id>=?2 AND c.id<?2+64"
+                                      " AND +c.media_id=?1 AND +c.state='ok' ORDER BY c.id LIMIT 1",
                                       -1, &q, NULL) != SQLITE_OK)
         return;
     for (int i = looked; i < LOOK_COPIES; i++) {
         uint64_t r = 0;
         if (bd_random_bytes(&r, sizeof(r)) != 0) break;
         sqlite3_reset(q);
-        sqlite3_bind_int64(q, 1, k->media_id);
+        sqlite3_bind_int64(q, 1, k->media);
         sqlite3_bind_int64(q, 2, lo + (int64_t)(r % (uint64_t)(hi - lo + 1)));
         if (sqlite3_step(q) == SQLITE_ROW) sample_copy(k, q);
     }
@@ -313,10 +394,10 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
     if (want > (int)(sizeof(k->read) / sizeof(k->read[0])) - k->n_read) want = (int)(sizeof(k->read) / sizeof(k->read[0])) - k->n_read;
     read_item *v = want > 0 ? calloc((size_t)want * DRAWN, sizeof(*v)) : NULL;
     if (!v) return;
-    int n = 0, whole = bd_media_encrypted(k->cat, k->media_id);
+    int n = 0, whole = k->encrypted;
     sqlite3_stmt *q;
     int64_t lo = 0, hi = -1;
-    if (sqlite3_prepare_v2(k->cat->db, "SELECT (SELECT MIN(id) FROM copies), (SELECT MAX(id) FROM copies)", -1, &q, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(k->db, "SELECT (SELECT MIN(id) FROM copies), (SELECT MAX(id) FROM copies)", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) != SQLITE_NULL) {
             lo = sqlite3_column_int64(q, 0);
             hi = sqlite3_column_int64(q, 1);
@@ -324,7 +405,7 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
         sqlite3_finalize(q);
     }
 #define READ_COLS "SELECT c.id, c.path_on_media, c.stored_size, c.encrypted, v.hash FROM copies c CROSS JOIN versions v ON v.id=c.version_id WHERE "
-    if (hi >= lo && sqlite3_prepare_v2(k->cat->db,
+    if (hi >= lo && sqlite3_prepare_v2(k->db,
                                        READ_COLS "c.id>=?2 AND c.id<?2+1000 AND +c.media_id=?1 AND +c.state='ok'"
                                                  " AND c.stored_size BETWEEN 1 AND ?3 ORDER BY c.id LIMIT 1",
                                        -1, &q, NULL) == SQLITE_OK) {
@@ -332,17 +413,17 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
             uint64_t r = 0;
             if (bd_random_bytes(&r, sizeof(r)) != 0) break;
             sqlite3_reset(q);
-            sqlite3_bind_int64(q, 1, k->media_id);
+            sqlite3_bind_int64(q, 1, k->media);
             sqlite3_bind_int64(q, 2, lo + (int64_t)(r % (uint64_t)(hi - lo + 1)));
             sqlite3_bind_int64(q, 3, LOOK_READ_SIZE);
             if (sqlite3_step(q) == SQLITE_ROW) n = read_add(k, v, n, q);
         }
         sqlite3_finalize(q);
     }
-    if (n < want && sqlite3_prepare_v2(k->cat->db, READ_COLS "c.media_id=?1 AND c.state='ok' ORDER BY c.path_on_media LIMIT ?2", -1, &q,
+    if (n < want && sqlite3_prepare_v2(k->db, READ_COLS "c.media_id=?1 AND c.state='ok' ORDER BY c.path_on_media LIMIT ?2", -1, &q,
                                        NULL) == SQLITE_OK) {
         /* Few copies, or few of this drive's among the others'. */
-        sqlite3_bind_int64(q, 1, k->media_id);
+        sqlite3_bind_int64(q, 1, k->media);
         sqlite3_bind_int(q, 2, want * DRAWN);
         while (n < want && bd_row(k->cat, q)) {
             int64_t size = sqlite3_column_int64(q, 2);
@@ -383,6 +464,19 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
             free(path);
             continue;
         }
+        if (wrong && hash[0] && bd_drive_says_holds(k->says, v[i].rel, hash, v[i].size) == BD_SAYS_OTHER) {
+            k->f.replaced++;
+            if (marks) bd_copy_marks_add(marks, v[i].id, k->media_id, BD_COPY_NOT_ITS_PLACE, 0);
+            free(path);
+            continue;
+        }
+        if (wrong && bd_drive_says_unread(k->says) && (hash[0] || !sealed)) { /* one that opens is BRODALF's */
+            if (sealed) k->untold++;
+            else k->may_other++;
+            if (marks && !(bd_drive_says_unread(k->says) & BD_SAYS_NOT_NOW)) bd_copy_marks_add(marks, v[i].id, k->media_id, BD_COPY_MISSING, 0);
+            free(path);
+            continue;
+        }
         k->f.read++;
         if (wrong) {
             k->f.wrong++;
@@ -416,26 +510,6 @@ int bd_none_left(const bd_copies_found *f)
     return f->looked > 0 && (!f->there || (f->read > 0 && f->wrong == f->read && (f->read >= 3 || f->read >= f->there)));
 }
 
-void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out)
-{
-    looker k;
-    memset(out, 0, sizeof(*out));
-    if (looker_begin(&k, cat, media_id, root) == 0) {
-        look_sample(&k);
-        look_inside(&k, LOOK_READ, LOOK_READ_MS, NULL);
-        *out = k.f;
-    }
-    looker_end(&k);
-}
-
-int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int64_t *looked)
-{
-    bd_copies_found f;
-    bd_media_find_copies(cat, media_id, root, &f);
-    if (looked) *looked = f.looked;
-    return bd_none_left(&f) ? 0 : f.there - f.wrong > 0 ? f.there - f.wrong : f.there ? 1 : 0;
-}
-
 /* ---- The copy of the database on it --------------------------------------- */
 
 typedef struct { int64_t rev; int state; } last_db; /* state: 0 not there, 1 reads as one, -1 it does not, -2 it cannot be read */
@@ -466,6 +540,8 @@ static void look_database(looker *k, const char *label, bd_log_fn log, void *log
     char *own = bd_sprintf("%.*s", (int)strlen(k->dir) - 1, k->dir);
     bd_stat_t st;
     int there = own && bd_stat(own, &st) == 0 && st.is_dir;
+    /* Where another one is, the drive was emptied and filled again. */
+    int other = bd_drive_says_lists(k->says) > 1 || bd_drive_says_unread(k->says);
     if (there) bd_find_catalog_revisions(own, last_db_cb, &l);
     free(own);
     if (!there || l.state == 1 || !bd_media_present(cat, k->media_id)) return;
@@ -474,6 +550,7 @@ static void look_database(looker *k, const char *label, bd_log_fn log, void *log
     sqlite3_step(q);
     sqlite3_finalize(q);
     bd_catalog_mark_changed(cat);
+    if (other) return;
     bd_logf(log, log_ctx, l.state == -2 ? "the newest copy of the database on \"%s\" could not be read: a backup to it puts a new one there"
                           : l.state   ? "the newest copy of the database on \"%s\" was written over by something else: a backup to it puts a new one there"
                                       : "the newest copy of the database on \"%s\" is gone from it: a backup to it puts a new one there", label);
@@ -486,29 +563,30 @@ static int look_every(looker *k, bd_copy_marks *marks)
 {
     sqlite3_stmt *q;
     int stopped = 0;
-    int64_t read = k->f.read, wrong = k->f.wrong, zeros = k->f.zeros, unreadable = k->f.unreadable;
+    int64_t read = k->f.read, wrong = k->f.wrong, zeros = k->f.zeros, unreadable = k->f.unreadable, replaced = 0;
     beside_forget(k);
     memset(&k->f, 0, sizeof(k->f));
     k->f.read = read;
     k->f.wrong = wrong;
     k->f.zeros = zeros;
     k->f.unreadable = unreadable;
+    k->f.replaced = replaced;
     char *no_folder = NULL; /* a folder that is not there, with its slash: nothing in it is */
-    if (sqlite3_prepare_v2(k->cat->db,
+    if (sqlite3_prepare_v2(k->db,
                            /* One found damaged does not count as it is: a backup may
                             * have moved it aside to write it again. */
-                           "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=? AND state='ok'"
-                           " ORDER BY path_on_media",
+                           "SELECT " LOOK_COLS " FROM copies c JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.state='ok'"
+                           " ORDER BY c.path_on_media",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
-    sqlite3_bind_int64(q, 1, k->media_id);
+    sqlite3_bind_int64(q, 1, k->media);
     while (!stopped && bd_row(k->cat, q)) {
-        const char *rel = (const char *)sqlite3_column_text(q, 1);
+        const char *rel = (const char *)sqlite3_column_text(q, 0);
         int is;
         if (no_folder && strncmp(rel, no_folder, strlen(no_folder)) == 0) {
             is = 1;
         } else {
-            is = copy_is(k->dir, rel, sqlite3_column_int64(q, 2));
+            is = copy_is(k->dir, rel, sqlite3_column_int64(q, 1));
             /* The highest folder above it that is gone too. */
             const char *slash = is == 1 ? strchr(rel, '/') : NULL;
             while (slash) {
@@ -525,12 +603,112 @@ static int look_every(looker *k, bd_copy_marks *marks)
                 slash = there == 0 ? strchr(slash + 1, '/') : NULL;
             }
         }
-        count_copy(k, rel, is);
-        if (is > 0 && marks && bd_copy_marks_add(marks, sqlite3_column_int64(q, 0), k->media_id, is != 1 ? BD_COPY_BAD : BD_COPY_MISSING, 0) != 0) stopped = 1;
+        if (count_copy(k, sqlite3_column_int64(q, 2), rel, is, (const char *)sqlite3_column_text(q, 3), sqlite3_column_int64(q, 4), sqlite3_column_int64(q, 5),
+                       sqlite3_column_int(q, 6), marks) != 0)
+            stopped = 1;
     }
     if (sqlite3_finalize(q) != SQLITE_OK) stopped = 1; /* not every copy was looked for */
     free(no_folder);
     return stopped ? -1 : 0;
+}
+
+/* The open database's list held against those on the drive: where one of them
+ * has other contents, or knows that the drive was emptied since, and the drive
+ * is so, the open one's is out of date. Before anything is counted: by size
+ * and date of the copies that they differ in alone. 0, or -1. */
+static int look_apart(looker *k, bd_copy_marks *marks)
+{
+    static const char LIST[] = "SELECT c.path_on_media, c.stored_size, c.id, v.hash, c.written_ms, MAX(c.written_ms, COALESCE(c.last_full_check_ms,0)), c.encrypted, c.state='ok', c.stored_mtime_ns"
+                               " FROM copies c JOIN versions v ON v.id=c.version_id WHERE c.media_id=?1 ORDER BY c.path_on_media";
+    int bad = 0;
+    for (int i = 1; i < bd_drive_says_lists(k->says) && !bad; i++) {
+        sqlite3_stmt *m, *t = NULL;
+        int64_t media, emptied = bd_drive_says_emptied(k->says, i);
+        int sealed;
+        sqlite3 *db = bd_drive_says_db(k->says, i, &media, &sealed);
+        if (sqlite3_prepare_v2(k->cat->db, LIST, -1, &m, NULL) != SQLITE_OK || sqlite3_prepare_v2(db, LIST, -1, &t, NULL) != SQLITE_OK) {
+            sqlite3_finalize(m);
+            return -1;
+        }
+        sqlite3_bind_int64(m, 1, k->media);
+        sqlite3_bind_int64(t, 1, media);
+        int more = sqlite3_step(t) == SQLITE_ROW;
+        while (!bad && bd_row(k->cat, m)) {
+            if (!sqlite3_column_int(m, 7)) continue;
+            const char *rel = (const char *)sqlite3_column_text(m, 0), *hash = (const char *)sqlite3_column_text(m, 3);
+            int c = -1;
+            while (more && (c = strcmp((const char *)sqlite3_column_text(t, 0), rel)) < 0) more = sqlite3_step(t) == SQLITE_ROW;
+            int is = more && c == 0, theirs = is && sqlite3_column_int(t, 7);
+            int64_t size = sqlite3_column_int64(m, 1), written = sqlite3_column_int64(m, 4);
+            if (theirs && strcmp((const char *)sqlite3_column_text(t, 3), hash) == 0) continue;
+            if (!is && emptied <= written) continue;
+            char *path = bd_sprintf("%s%s", k->dir, rel);
+            bd_stat_t st;
+            int rc = path ? bd_stat_ex(path, &st) : -1;
+            if (rc >= 0 && (rc == 1 || (st.is_file && (st.size != size || (theirs && sqlite3_column_int64(t, 1) == size))))) {
+                bd_says_what w = bd_drive_says_why(k->says, 0, path, rel, hash, written, sqlite3_column_int64(m, 5), sqlite3_column_int(m, 6) || k->encrypted, rc ? NULL : &st, &k->reads);
+                if (w == BD_SAYS_OTHER || w == BD_SAYS_GONE) bad = bd_copy_marks_add(marks, sqlite3_column_int64(m, 2), k->media_id, BD_COPY_NOT_ITS_PLACE, 0) != 0;
+            }
+            free(path);
+        }
+        sqlite3_finalize(m);
+        sqlite3_finalize(t);
+    }
+    return bad ? -1 : 0;
+}
+
+/* A list on the drive, looked at as the open database's is: into l, whose
+ * looker_end is not called. 1 when something replaced what it has there. */
+static int look_other(const looker *k, int list, looker *l)
+{
+    *l = *k;
+    l->beside = NULL;
+    l->n_beside = l->n_read = l->n_seen = l->read_errors = 0;
+    l->untold = l->may_gone = l->may_other = 0;
+    memset(&l->f, 0, sizeof(l->f));
+    l->reads = (bd_says_reads){LOOK_READ_MORE, 0, LOOK_READ_BYTES, bd_now_ms() + LOOK_READ_MORE_MS};
+    looker_list(l, list);
+    look_sample(l);
+    look_inside(l, LOOK_READ, LOOK_READ_MS, NULL);
+    if (l->f.wrong) look_inside(l, LOOK_READ_MORE, LOOK_READ_MORE_MS, NULL);
+    weigh(l);
+    if (l->f.gone || l->f.longer || l->f.shorter || l->f.wrong) {
+        look_every(l, NULL);
+        weigh(l);
+    }
+    beside_forget_list(l);
+    return bd_looks_replaced(&l->f);
+}
+
+void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out)
+{
+    looker k, l;
+    memset(out, 0, sizeof(*out));
+    if (looker_begin(&k, cat, media_id, root) == 0) {
+        look_sample(&k);
+        look_inside(&k, LOOK_READ, LOOK_READ_MS, NULL);
+        weigh(&k);
+        *out = k.f;
+        for (int i = 1; i < bd_drive_says_lists(k.says) && !bd_looks_replaced(out); i++) {
+            if (look_other(&k, i, &l)) *out = l.f;
+            else {
+                /* What only the drive's own list has shows that it is that drive too. */
+                out->looked += l.f.looked;
+                out->there += l.f.there;
+                out->read += l.f.read;
+                out->wrong += l.f.wrong;
+            }
+        }
+    }
+    looker_end(&k);
+}
+
+int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int64_t *looked)
+{
+    bd_copies_found f;
+    bd_media_find_copies(cat, media_id, root, &f);
+    if (looked) *looked = f.looked;
+    return bd_none_left(&f) ? 0 : f.there - f.wrong > 0 ? f.there - f.wrong : f.there ? 1 : 0;
 }
 
 static void say_look(const looker *k, const char *label, int hit, int news, bd_log_fn log, void *log_ctx)
@@ -542,6 +720,15 @@ static void say_look(const looker *k, const char *label, int hit, int news, bd_l
                 label, gone + sized + wrong, (long long)k->f.looked);
         return;
     }
+    if (k->f.untold && (bd_drive_says_unread(k->says) & BD_SAYS_NOT_NOW))
+        bd_logf(log, log_ctx, "what is on \"%s\" could not be held against the copy of the database there, which could not be unpacked: is there room for temporary files on "
+                              "this PC?", label);
+    else if (k->f.untold && (bd_drive_says_unread(k->says) & BD_SAYS_LOCKED))
+        bd_logf(log, log_ctx, "copies on \"%s\" are not as this database knows them: they may be newer or damaged, which the copy of the database on the drive tells once "
+                              "its passphrase is given. Until then they do not count, and nothing there is moved or written over", label);
+    else if (k->f.untold)
+        bd_logf(log, log_ctx, "copies on \"%s\" are not as this database knows them: they may be newer or damaged, which cannot be told, as the copy of the database "
+                              "on the drive cannot be read. They do not count, and nothing there is moved or written over", label);
     if (gone == 1)
         bd_logf(log, log_ctx, "1 copy on \"%s\" is gone: it no longer counts; the next backup to it copies that file again if you still "
                               "have it", label);
@@ -569,6 +756,17 @@ static void say_look(const looker *k, const char *label, int hit, int news, bd_l
     if (news) bd_say_read_errors(k->cat, k->media_id, log, log_ctx);
 }
 
+/* Not damage, and no copy to write again. */
+static void say_replaced(const char *label, int64_t n, bd_log_fn log, void *log_ctx)
+{
+    if (n == 1)
+        bd_logf(log, log_ctx, "1 copy that this database lists on \"%s\" is not there any more: the drive was used with another copy of this database since. "
+                              "That is no damage", label);
+    else
+        bd_logf(log, log_ctx, "%lld copies that this database lists on \"%s\" are not there any more: the drive was used with another copy of this database since. "
+                              "That is no damage", (long long)n, label);
+}
+
 /* connecting: just plugged in. unnamed: the disk has no ID file that reads, and is
  * known to be the drive's by its own numbers (bd_media_note_unnamed). 1 when
  * what counts changed. */
@@ -583,24 +781,43 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
     char *label = bd_media_label_of(cat, media_id);
     /* What a suspect drive holds is told by a check of every copy; whether
      * something replaced its files is told all the same. */
-    int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0;
-    bd_copy_marks marks = {NULL, 0, 0, unnamed ? root : NULL};
+    int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0, other_hit = 0;
+    bd_copies_found other;
+    bd_copy_marks marks = {NULL, 0, 0, unnamed ? root : NULL, 0};
+    marks.told = 1;
+    if (!doubt && bd_drive_says_lists(k.says) > 1) {
+        bd_copy_marks old = marks;
+        int save = look_apart(&k, &old) == 0 && old.n && bd_exec(cat, "SAVEPOINT look") == 0;
+        size_t n = old.n;
+        if (save && bd_copy_marks_apply(cat, &old) == 0) {
+            changed = 1;
+            say_replaced(label ? label : "?", (int64_t)n, log, log_ctx);
+        }
+        if (save) bd_exec(cat, "RELEASE look");
+        bd_copy_marks_free(&old);
+    }
     look_sample(&k);
     look_inside(&k, LOOK_READ, LOOK_READ_MS, &marks);
     if (k.f.wrong) look_inside(&k, LOOK_READ_MORE, LOOK_READ_MORE_MS, &marks);
+    weigh(&k);
     /* A drive that went meanwhile has nothing on it: that says nothing. */
     if (!unnamed && !bd_media_present(cat, media_id)) goto done;
     int hit = bd_looks_replaced(&k.f);
+    for (int i = 1; i < bd_drive_says_lists(k.says) && !hit; i++) {
+        looker l;
+        if ((hit = other_hit = look_other(&k, i, &l)) != 0) other = l.f;
+    }
     if (!hit && connecting && !doubt) {
         bd_note_older_disk(cat, media_id, root, log, log_ctx);
         doubt = bd_media_suspect(cat, media_id, NULL, NULL);
     }
-    int off = k.f.gone || k.f.longer || k.f.shorter || k.f.wrong || k.f.unreadable || (!unnamed && bd_look_due(cat, media_id));
+    int off = hit || k.f.gone || k.f.longer || k.f.shorter || k.f.wrong || k.f.unreadable || k.f.replaced || k.f.untold || (!unnamed && bd_look_due(cat, media_id));
     if ((!hit && doubt) || !off) {
         if (!doubt && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
         goto done;
     }
     int whole = look_every(&k, &marks) == 0;
+    weigh(&k);
     hit |= bd_looks_replaced(&k.f);
     if (doubt) bd_copy_marks_free(&marks); /* which disk's they are is not known */
     int save = bd_exec(cat, "SAVEPOINT look") == 0;
@@ -613,7 +830,8 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, int connect
     else hit = 0;
     if (save) bd_exec(cat, "RELEASE look");
     if (dropped == 0) {
-        changed = any || hit;
+        changed |= any || hit;
+        if (hit && other_hit && !bd_looks_replaced(&k.f)) k.f = other; /* what says so */
         say_look(&k, label ? label : "?", hit, k.read_errors && !erred, log, log_ctx);
         if (!hit && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
     }

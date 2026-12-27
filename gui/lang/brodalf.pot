@@ -635,6 +635,51 @@ msgid "Damaged on the drive: %ls"
 msgstr ""
 
 #, c-format
+msgid "Not damaged, BRODALF has backed up other contents there since: %ls"
+msgstr ""
+
+#, c-format
+msgid "Not as this database knows it, so newer or damaged: %ls"
+msgstr ""
+
+msgid ""
+"Which of them are newer, the copy of the database on the drive tells once its passphrase is given."
+msgstr ""
+
+msgid ""
+"Which of them are newer could not be told now: the copy of the database on the drive could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+
+#, c-format
+msgid ""
+"What is on %ls could not be held against the copy of the database there, which could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+
+msgid ""
+"Which of them are newer cannot be told: the copy of the database on the drive, which knew, cannot be read."
+msgstr ""
+
+#, c-format
+msgid ""
+"1 copy that this database lists on %ls is not there any more: the drive was used with another copy of this database since. That is no damage."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls copies that this database lists on %ls are not there any more: the drive was used with another copy of this database since. That is no damage."
+msgstr ""
+
+#, c-format
+msgid ""
+"Copies on %ls are not as this database knows them. They may be newer or damaged: the copy of the database on the drive tells, once its passphrase is given. Until then they do not count, and nothing there is moved or written over."
+msgstr ""
+
+#, c-format
+msgid ""
+"Copies on %ls are not as this database knows them. They may be newer or damaged: that cannot be told, as the copy of the database on the drive cannot be read. They do not count, and nothing there is moved or written over."
+msgstr ""
+
+#, c-format
 msgid "Missing on the extra place: %ls"
 msgstr ""
 
@@ -3817,6 +3862,22 @@ msgid ""
 " BRODALF has no permission to read it, or another program has it open: it does not count until a check can read it."
 msgid_plural ""
 " BRODALF has no permission to read them, or another program has them open: they do not count until a check can read them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld copy that this database knew there was replaced since by a backup with another copy of this database. That is no damage."
+msgid_plural ""
+" %lld copies that this database knew there were replaced since by a backup with another copy of this database. That is no damage."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld copy is not as this database knows it. It may be newer or damaged, which only the copy of the database on the drive knows, and that cannot be opened. It does not count."
+msgid_plural ""
+" %lld copies are not as this database knows them. They may be newer or damaged, which only the copy of the database on the drive knows, and that cannot be opened. They do not count."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -50,6 +50,7 @@ typedef struct {
     later_read *read[2]; /* here, and theirs, for a backup that both know */
     size_t n_read[2];
     int64_t job; /* this one */
+    int64_t drive; /* the one their copy is on, as numbered here; 0 not known */
     int may; /* a drive was not gone through yet for files that no list names: a version with no copy may be there (unlisted.c) */
     bd_take_in_stats *st;
     bd_log_fn log;
@@ -447,6 +448,17 @@ static int media_due(taking *k, int64_t id)
     return 0;
 }
 
+/* Whether the drive is the disk it was is in doubt here alone: theirs knows
+ * it on the disk it is on now. */
+static void disk_settled(taking *k)
+{
+    char sql[96];
+    bd_disk_ident now;
+    if (!bd_drive_stands(k->cat, k->drive, BD_STAND_OTHER_DISK) || bd_drive_stands(k->cat, k->drive, BD_STAND_HIT | BD_STAND_TWICE | BD_STAND_OLDER) || !bd_disk_last(k->cat, k->drive, &now)) return;
+    snprintf(sql, sizeof(sql), "SELECT t FROM temp.take_media WHERE m=%lld", (long long)k->drive);
+    if (bd_disk_read_by(k->cat->db, "theirs", one(k->cat, sql), &now)) bd_drive_doubt_over(k->cat, k->drive);
+}
+
 static int media_facts(bd_catalog *cat)
 {
     char sql[2600];
@@ -806,6 +818,18 @@ static int unsettled_here(taking *k, int64_t node, int kind)
 /* The person has not settled yet that it has an earlier name here: that is no
  * move by anyone. */
 static int name_unsettled(taking *k, int64_t node) { return unsettled_here(k, node, BD_PARTED_NAME); }
+
+/* It has its place here only because it could not get theirs when an earlier
+ * copy was taken in: another file had that. s: how it was here. */
+static int held_here(taking *k, const story *s)
+{
+    size_t i = s->n;
+    while (i > 1 && same_place(&s->v[i - 1], &s->v[i - 2])) i--;
+    if (i < 2) return 0;
+    char sql[128];
+    snprintf(sql, sizeof(sql), "SELECT kind='take-in' FROM main.jobs WHERE id=%lld", (long long)s->v[i - 1].job);
+    return one(k->cat, sql) == 1;
+}
 
 /* ... or that it is here still though deleted in the other place: nobody put it
  * there. */
@@ -1670,7 +1694,13 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     }
     int64_t was_older = unread == BD_UNREAD_OLDER_NO && t_moved ? older_here(k, node) : 0; /* before the row says otherwise */
     if (was_older < 0) goto fail;
+    /* What had the place then may leave it now. */
+    if (how != HOW_BESIDE && !t_moved && t_did.alike && there(&now) && !same_place(&here, &now) && held_here(k, &m)) t_moved = 1, m_moved = 0;
     int moves = how != HOW_BESIDE && t_moved && !m_moved && !same_place(&here, &now), renamed = 0;
+    /* Deleted there, and nobody looked here yet: the place it has here is one
+     * that a scan of another folder gave it by its contents, and those may be
+     * another file's there. That one is to have the place. */
+    if (how != HOW_BESIDE && t_gone && unknown && !m_changed && !same_place(&here, &now)) moves = 1;
     int64_t at = moves ? node_at(k, now.root, now.rel, 0) : 0;
     if (moves && !not_here && !(here.root != now.root || place_wanted(k, here.root, here.rel, id) || (at && at != node))) moves = 0, renamed = 1;
     if (how != HOW_BESIDE && t_moved && !m_moved) { /* the name it was to get before that */
@@ -1893,7 +1923,7 @@ static bd_status copies_take(taking *k)
     if (bd_exec(cat,
                 "DROP TABLE IF EXISTS temp.take_copies;"
                 " CREATE TEMP TABLE take_copies AS SELECT x.id AS t, x.version_id AS version, tv.node_id AS node, tv.hash AS hash, d.m AS media, c.id AS mine,"
-                "  mv.hash=tv.hash AS same, x.state='ok' AS ok, c.state='ok' AS mine_ok, " NEWS("x") " AS news, " NEWS("c") " AS mine_news"
+                "  mv.hash=tv.hash AS same, x.state='ok' AS ok, c.state='ok' AS mine_ok, c.state='missing' AS mine_gone, " NEWS("x") " AS news, " NEWS("c") " AS mine_news"
                 "  FROM theirs.copies x CROSS JOIN temp.take_media d ON d.t=x.media_id CROSS JOIN theirs.versions tv ON tv.id=x.version_id"
                 "  LEFT JOIN main.copies c ON c.media_id=d.m AND c.path_on_media=x.path_on_media LEFT JOIN main.versions mv ON mv.id=c.version_id"
                 "  WHERE c.id IS NULL OR mv.hash<>tv.hash OR (c.state, c.written_ms, c.last_quick_check_ms, c.last_full_check_ms)"
@@ -1907,7 +1937,7 @@ static bd_status copies_take(taking *k)
                 "  WHERE id IN (SELECT mine FROM temp.take_copies WHERE same AND (news>mine_news OR (news=mine_news AND mine_ok AND NOT ok)))") != 0)
         return fails(k);
     sqlite3_stmt *q, *drop, *add, *held, *worse, *plain;
-    if (sqlite3_prepare_v2(cat->db, "SELECT t, version, node, hash, media, mine, ok, mine_ok, news, mine_news FROM temp.take_copies WHERE NOT COALESCE(same,0) ORDER BY t", -1, &q, NULL) != SQLITE_OK) return fails(k);
+    if (sqlite3_prepare_v2(cat->db, "SELECT t, version, node, hash, media, mine, ok, mine_ok, news, mine_news, mine_gone FROM temp.take_copies WHERE NOT COALESCE(same,0) ORDER BY t", -1, &q, NULL) != SQLITE_OK) return fails(k);
     drop = add = held = worse = plain = NULL;
     int bad = sqlite3_prepare_v2(cat->db, "DELETE FROM main.copies WHERE id=?1", -1, &drop, NULL) != SQLITE_OK ||
               sqlite3_prepare_v2(cat->db, "INSERT INTO main.copies(version_id, media_id, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms, job, last_quick_check_ms, last_full_check_ms, state)"
@@ -1928,15 +1958,19 @@ static bd_status copies_take(taking *k)
         if (mine) {
             /* Two contents at one place: the one found last is the one that
              * can be there. When both say theirs is, neither counts until
-             * the drive was gone through again: at once, when it is plugged in. */
-            missing = ok && mine_ok;
+             * the drive was gone through again: at once, when it is plugged
+             * in. That the one of here is not there says nothing against
+             * theirs, whenever it was found: it speaks for it. Read again
+             * then, too, when something was there that was not right. */
+            int damaged = ok && !mine_ok && !sqlite3_column_int(q, 10);
+            missing = ok && (mine_ok || (damaged && media == k->drive));
             if (missing) {
                 char due[128];
                 snprintf(due, sizeof(due), "INSERT OR REPLACE INTO main.settings(key, value) VALUES('unlisted_due:%lld','1')", (long long)media);
                 if ((bad = bd_exec(cat, due) != 0) != 0) break;
                 k->st->look_again = 1;
             }
-            if (sqlite3_column_int64(q, 8) <= sqlite3_column_int64(q, 9)) {
+            if (!(ok && !mine_ok) && sqlite3_column_int64(q, 8) <= sqlite3_column_int64(q, 9)) {
                 sqlite3_bind_int64(worse, 1, mine);
                 if (missing) bad = done(worse) != 0;
                 continue;
@@ -2216,6 +2250,8 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
             (k.job = job_begin(cat)) <= 0)
             s = fails(&k);
         if (s == BD_OK) s = files_take(&k);
+        k.drive = drive[0] ? bd_media_id_for_uuid(cat, drive) : 0;
+        if (s == BD_OK && k.drive) disk_settled(&k);
         if (s == BD_OK) s = copies_take(&k);
         if (s == BD_OK && (versions_order(&k) != 0 || marks_take(&k) != 0 || bd_behind_marks_tidy(cat) != 0)) s = fails(&k);
         if (s == BD_OK) stats->jobs = one(cat, "SELECT COUNT(*) FROM temp.take_jobs j JOIN main.jobs x ON x.id=j.m WHERE j.added AND x.kind='backup'");
@@ -2264,6 +2300,13 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
             bd_unlisted_due_set(cat, stats->media_id, stats->look_again);
         }
         bd_unlisted_look_all(cat, log, log_ctx);
+        /* What this one had no list of until now was not looked at yet. */
+        char *root = stats->media_id && !bd_media_copy_not_held(cat, stats->media_id) ? bd_connected_root(cat, stats->media_id) : NULL;
+        if (root) {
+            bd_look_due_set(cat, stats->media_id, 1);
+            bd_media_look_copies(cat, stats->media_id, root, log, log_ctx);
+        }
+        free(root);
         s = bd_catalog_save(cat);
     } else {
         memset(stats, 0, sizeof(*stats));

@@ -709,6 +709,61 @@ msgid "Damaged on the drive: %ls"
 msgstr "Dañado en la unidad: %ls"
 
 #, c-format
+msgid "Not damaged, BRODALF has backed up other contents there since: %ls"
+msgstr ""
+"No está dañado: BRODALF ha guardado allí otro contenido desde entonces: %ls"
+
+#, c-format
+msgid "Not as this database knows it, so newer or damaged: %ls"
+msgstr ""
+"No está como lo conoce esta base de datos, así que es más nuevo o está dañado: %ls"
+
+msgid ""
+"Which of them are newer, the copy of the database on the drive tells once its passphrase is given."
+msgstr ""
+"La copia de la base de datos que hay en la unidad dirá cuáles son más nuevos cuando se introduzca su frase de contraseña."
+
+msgid ""
+"Which of them are newer could not be told now: the copy of the database on the drive could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+"Ahora no se ha podido saber cuáles son más nuevos: la copia de la base de datos que hay en la unidad no se ha podido descomprimir. ¿Hay espacio para archivos temporales en este PC?"
+
+#, c-format
+msgid ""
+"What is on %ls could not be held against the copy of the database there, which could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+"No se ha podido comparar lo que hay en %ls con la copia de la base de datos que hay allí, porque no se ha podido descomprimir. ¿Hay espacio para archivos temporales en este PC?"
+
+msgid ""
+"Which of them are newer cannot be told: the copy of the database on the drive, which knew, cannot be read."
+msgstr ""
+"No se puede saber cuáles son más nuevos: la copia de la base de datos que hay en la unidad, que lo sabía, no se puede leer."
+
+#, c-format
+msgid ""
+"1 copy that this database lists on %ls is not there any more: the drive was used with another copy of this database since. That is no damage."
+msgstr ""
+"1 copia que esta base de datos tiene anotada en %ls ya no está allí: la unidad se ha usado desde entonces con otra copia de esta base de datos. No es ningún daño."
+
+#, c-format
+msgid ""
+"%ls copies that this database lists on %ls are not there any more: the drive was used with another copy of this database since. That is no damage."
+msgstr ""
+"%ls copias que esta base de datos tiene anotadas en %ls ya no están allí: la unidad se ha usado desde entonces con otra copia de esta base de datos. No es ningún daño."
+
+#, c-format
+msgid ""
+"Copies on %ls are not as this database knows them. They may be newer or damaged: the copy of the database on the drive tells, once its passphrase is given. Until then they do not count, and nothing there is moved or written over."
+msgstr ""
+"Hay copias en %ls que no están como las conoce esta base de datos. Pueden ser más nuevas o estar dañadas: lo dirá la copia de la base de datos que hay en la unidad cuando se introduzca su frase de contraseña. Hasta entonces no cuentan, y allí no se mueve ni se sobrescribe nada."
+
+#, c-format
+msgid ""
+"Copies on %ls are not as this database knows them. They may be newer or damaged: that cannot be told, as the copy of the database on the drive cannot be read. They do not count, and nothing there is moved or written over."
+msgstr ""
+"Hay copias en %ls que no están como las conoce esta base de datos. No se puede saber si son más nuevas o están dañadas, porque la copia de la base de datos que hay en la unidad no se puede leer. No cuentan, y allí no se mueve ni se sobrescribe nada."
+
+#, c-format
 msgid "Missing on the extra place: %ls"
 msgstr "Falta en el lugar adicional: %ls"
 
@@ -4378,6 +4433,26 @@ msgstr[0] ""
 " BRODALF no tiene permiso para leerla, o la tiene abierta otro programa: no cuenta hasta que una comprobación pueda leerla."
 msgstr[1] ""
 " BRODALF no tiene permiso para leerlas, o las tiene abiertas otro programa: no cuentan hasta que una comprobación pueda leerlas."
+
+#, c-format
+msgid ""
+" %lld copy that this database knew there was replaced since by a backup with another copy of this database. That is no damage."
+msgid_plural ""
+" %lld copies that this database knew there were replaced since by a backup with another copy of this database. That is no damage."
+msgstr[0] ""
+" Una copia de seguridad hecha con otra copia de esta base de datos ha sustituido desde entonces %lld copia que esta conocía allí. No es ningún daño."
+msgstr[1] ""
+" Una copia de seguridad hecha con otra copia de esta base de datos ha sustituido desde entonces %lld copias que esta conocía allí. No es ningún daño."
+
+#, c-format
+msgid ""
+" %lld copy is not as this database knows it. It may be newer or damaged, which only the copy of the database on the drive knows, and that cannot be opened. It does not count."
+msgid_plural ""
+" %lld copies are not as this database knows them. They may be newer or damaged, which only the copy of the database on the drive knows, and that cannot be opened. They do not count."
+msgstr[0] ""
+" %lld copia no está como la conoce esta base de datos. Puede ser más nueva o estar dañada: solo lo sabe la copia de la base de datos que hay en la unidad, y no se puede abrir. No cuenta."
+msgstr[1] ""
+" %lld copias no están como las conoce esta base de datos. Pueden ser más nuevas o estar dañadas: solo lo sabe la copia de la base de datos que hay en la unidad, y no se puede abrir. No cuentan."
 
 #, c-format
 msgid "%lld good"

@@ -683,16 +683,6 @@ msgid ""
 msgstr ""
 
 #, c-format
-msgid ""
-"%ls files that a skip rule leaves out are gone from their folders in %ls. They are listed as deleted now, and what your drives hold of them is kept."
-msgstr ""
-
-#, c-format
-msgid ""
-"%ls file that a skip rule leaves out is gone from its folder in %ls. It is listed as deleted now, and what your drives hold of it is kept."
-msgstr ""
-
-#, c-format
 msgid "Moved or renamed; their copies are kept: %ls files from %ls to %ls"
 msgstr ""
 
@@ -4129,9 +4119,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld file that a skip rule leaves out is gone from its folder: it is listed as deleted now, and your drives keep what they hold of it."
+" Of the deleted files, a skip rule had left out %lld: your drives hold it as it was when that began."
 msgid_plural ""
-" %lld files that a skip rule leaves out are gone from their folders: they are listed as deleted now, and your drives keep what they hold of them."
+" Of the deleted files, a skip rule had left out %lld: your drives hold them as they were when that began."
 msgstr[0] ""
 msgstr[1] ""
 

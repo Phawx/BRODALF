@@ -761,18 +761,6 @@ msgstr ""
 "Eliminado y de vuelta con el contenido de una versión anterior, no con el último: %ls"
 
 #, c-format
-msgid ""
-"%ls files that a skip rule leaves out are gone from their folders in %ls. They are listed as deleted now, and what your drives hold of them is kept."
-msgstr ""
-"%ls archivos que una regla de exclusión deja fuera ya no están en sus carpetas en %ls. Ahora figuran como eliminados, y lo que sus unidades tienen de ellos se conserva."
-
-#, c-format
-msgid ""
-"%ls file that a skip rule leaves out is gone from its folder in %ls. It is listed as deleted now, and what your drives hold of it is kept."
-msgstr ""
-"%ls archivo que una regla de exclusión deja fuera ya no está en su carpeta en %ls. Ahora figura como eliminado, y lo que sus unidades tienen de él se conserva."
-
-#, c-format
 msgid "Moved or renamed; their copies are kept: %ls files from %ls to %ls"
 msgstr ""
 "Movidos o renombrados; sus copias se conservan: %ls archivos de %ls a %ls"
@@ -4727,13 +4715,13 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld file that a skip rule leaves out is gone from its folder: it is listed as deleted now, and your drives keep what they hold of it."
+" Of the deleted files, a skip rule had left out %lld: your drives hold it as it was when that began."
 msgid_plural ""
-" %lld files that a skip rule leaves out are gone from their folders: they are listed as deleted now, and your drives keep what they hold of them."
+" Of the deleted files, a skip rule had left out %lld: your drives hold them as they were when that began."
 msgstr[0] ""
-" %lld archivo que una regla de exclusión deja fuera ya no está en su carpeta: ahora figura como eliminado, y sus unidades conservan lo que tienen de él."
+" De los archivos eliminados, una regla de exclusión había dejado fuera %lld: sus unidades lo tienen tal como estaba cuando empezó la regla."
 msgstr[1] ""
-" %lld archivos que una regla de exclusión deja fuera ya no están en sus carpetas: ahora figuran como eliminados, y sus unidades conservan lo que tienen de ellos."
+" De los archivos eliminados, una regla de exclusión había dejado fuera %lld: sus unidades los tienen tal como estaban cuando empezó la regla."
 
 #, c-format
 msgid " %lld file is in use by another program."

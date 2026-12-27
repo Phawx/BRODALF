@@ -7621,7 +7621,7 @@ static void say_kind_changed(bd_catalog *cat, bd_log_fn log, void *log_ctx)
  * What a restore has yet to bring back is neither. 0, or -1. */
 typedef struct { int64_t id; int gone, now; } left_out_row;
 
-static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int64_t job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int64_t job, bd_scan_stats *stats)
 {
     sqlite3_stmt *q, *u = NULL, *g = NULL;
     left_out_row *v = NULL;
@@ -7692,10 +7692,6 @@ static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int6
         }
         stats->files_deleted += gone;
         stats->files_left_out_gone += gone;
-        if (gone)
-            bd_logf(log, log_ctx, gone == 1 ? "%lld file that a skip rule leaves out is gone from its folder in %s: it is listed as deleted now, and what your drives hold of it is kept"
-                                            : "%lld files that a skip rule leaves out are gone from their folders in %s: they are listed as deleted now, and what your drives hold of them is kept",
-                    (long long)gone, root);
     }
     sqlite3_finalize(u);
     sqlite3_finalize(g);
@@ -7703,7 +7699,7 @@ static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int6
     return ok ? 0 : -1;
 }
 
-static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats)
 {
     sqlite3_stmt *q;
     int rc = 0;
@@ -7711,7 +7707,7 @@ static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_
         return -1;
     sqlite3_bind_int64(q, 1, job);
     while (rc == 0 && bd_row(cat, q))
-        if (sqlite3_column_text(q, 1)) rc = look_left_out_of(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), job, stats, log, log_ctx);
+        if (sqlite3_column_text(q, 1)) rc = look_left_out_of(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), job, stats);
     sqlite3_finalize(q);
     return rc;
 }
@@ -7955,7 +7951,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             } else if (m == BD_OK && moves_left && bd_setting_del(cat, "moves_left") != 0) {
                 m = BD_ERR_DB;
             }
-            if (m == BD_OK && look_left_out(cat, job, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "look for the files left out");
+            if (m == BD_OK && look_left_out(cat, job, stats) != 0) m = bd_fail_db(cat, "look for the files left out");
             if (m == BD_OK && bd_behind_scan_end(cat, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
             if (m == BD_OK && bd_commit(cat) == 0) {
                 say_kind_changed(cat, log, log_ctx);

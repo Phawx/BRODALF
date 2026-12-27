@@ -11560,9 +11560,9 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         /* Still in their folders: a skip rule added since leaves them out
          * (critique 0.22.0, 26). */
         if (st.files_left_out_gone)
-            printf("%s a skip rule leaves out %s gone from %s: listed as deleted now, and your drives keep what they hold of %s\n",
-                   count_of(st.files_left_out_gone, "file that", "files that"), st.files_left_out_gone == 1 ? "is" : "are",
-                   st.files_left_out_gone == 1 ? "its folder" : "their folders", st.files_left_out_gone == 1 ? "it" : "them");
+            printf("of those, a skip rule had left %s out of backups: what your drives hold of %s is as %s when that began\n",
+                   count_of(st.files_left_out_gone, "file", "files"), st.files_left_out_gone == 1 ? "it" : "them",
+                   st.files_left_out_gone == 1 ? "it was" : "they were");
         if (st.files_left_out)
             printf("%s now left out by a skip rule: still in %s folder%s, no longer backed up. The database keeps\n"
                    "%s with %s copies, and a restore brings %s back as %s now. See %s with deleted, then keep\n"

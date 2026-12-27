@@ -3329,6 +3329,7 @@ static int pc_unclean(void);
 static int clean_first(void);
 static int clean_ask(void);
 static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first);
+static int ask_links_as(const wchar_t *icon, const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first);
 static void unplug_drives_ui(void);
 static void alarm_what(wchar_t *out, size_t cap);
 static int alarm_ui(const wchar_t *head, const wchar_t *what, int64_t root);
@@ -4873,10 +4874,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"deleted, and back with the contents of an older version: %p",
      N_(L"Deleted, and back with the contents of an older version, not its last ones: %ls")},
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
-    {"%n files that a skip rule leaves out are gone from their folders in %p: they are listed as deleted now, and what your drives hold of them is kept",
-     N_(L"%ls files that a skip rule leaves out are gone from their folders in %ls. They are listed as deleted now, and what your drives hold of them is kept.")},
-    {"%n file that a skip rule leaves out is gone from its folder in %p: it is listed as deleted now, and what your drives hold of it is kept",
-     N_(L"%ls file that a skip rule leaves out is gone from its folder in %ls. It is listed as deleted now, and what your drives hold of it is kept.")},
     {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
     {"a program is writing to it, so its new contents count as a change, not as damage: %p",
@@ -7984,8 +7981,8 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files are now left out by a skip rule: they are still in their folders, no longer backed up."),
                 (long long)st.files_left_out);
         if (st.files_left_out_gone)
-            say(j, TN(st.files_left_out_gone, L" %lld file that a skip rule leaves out is gone from its folder: it is listed as deleted now, and your drives keep what they hold of it.",
-                      L" %lld files that a skip rule leaves out are gone from their folders: they are listed as deleted now, and your drives keep what they hold of them."),
+            say(j, TN(st.files_left_out_gone, L" Of the deleted files, a skip rule had left out %lld: your drives hold it as it was when that began.",
+                      L" Of the deleted files, a skip rule had left out %lld: your drives hold them as they were when that began."),
                 (long long)st.files_left_out_gone);
         if (st.files_in_use) say(j, TN(st.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)st.files_in_use);
         if (st.files_online_only)
@@ -23437,7 +23434,7 @@ static int ask_left_out(int64_t source_id, const char *rel, const bd_restore_opt
                            L"They were not deleted: a skip rule leaves them out of backups (%ls). Your drives hold them as they were then, and they come back like that (%ls)."),
              since, size);
     TASKDIALOG_BUTTON b[2] = {{4350, TN(lo.files, L"Restore it too", L"Restore them too")}, {4351, T(L"Only the files that are backed up now")}};
-    int r = ask_links(title, text, b, 2, 4350);
+    int r = ask_links_as(NULL, title, text, b, 2, 4350);
     return r == 4350 ? 1 : r == 4351 ? 2 : 0;
 }
 
@@ -35934,6 +35931,12 @@ static HRESULT CALLBACK ask_links_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LON
 /* A task dialog with command links and Close; the button pressed. */
 static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first)
 {
+    return ask_links_as(TD_WARNING_ICON, head, text, b, n, first);
+}
+
+/* With another icon than that of a warning, or none (NULL). */
+static int ask_links_as(const wchar_t *icon, const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first)
+{
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -35942,7 +35945,7 @@ static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON
     tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
     tc.dwCommonButtons = TDCBF_CLOSE_BUTTON;
     tc.pszWindowTitle = APP_NAME;
-    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainIcon = icon;
     tc.pszMainInstruction = head;
     tc.pszContent = text;
     tc.cButtons = (UINT)n;

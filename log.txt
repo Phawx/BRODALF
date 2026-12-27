@@ -1,0 +1,414 @@
+
+######## report, ntfs
+ok:     the backup was cut off
+['Z:\\BRODALF\\a31d1ebc-9934-4478-b4dd-135d132378c3\\Home\\report.txt.brodalf-tmp'] ['Z:\\BRODALF\\a31d1ebc-9934-4478-b4dd-135d132378c3\\read-again-56b34c655d4d5cd9.list']
+$ brodalf-cli scan C:\PC\report-ntfs\db\x.brodalf
+brodalf: A backup to "Red", started 2026-12-27 19:47, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, whole ones still named .brodalf-tmp too, and records them without copying them
+  again; the others are copied again:  brodalf-cli backup C:\PC\report-ntfs\db\x.brodalf "Red"
+  A drive can lose what it was sent last when the power goes: after that, read it back with  brodalf-cli verify C:\PC\report-ntfs\db\x.brodalf "Red" --unread
+  scanning C:\PC\report-ntfs\Home
+  moved or renamed, copies kept: Home/report.txt -> Home/report-old.txt
+scanned 62 files in 3 folders: 1 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\PC\report-ntfs\db\x.brodalf Z:\
+  6 whole files on "Red" were not in this database's list, as a backup to it was cut off: they count as backed up now
+backup: 57 copied (157 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [#+++++++++++++++++++] 100%  62 of 62 files, 172 MB of 172 MB, on "Red"; 57 written, not read back yet
+backup 2: [....................]   0%  0 of 62 files, 0 bytes of 172 MB
+  # read back from the drive, + written but not read back yet: verify C:\PC\report-ntfs\db\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok:     100% after that backup
+[
+ {
+  "version": 2,
+  "current": false,
+  "restore_gives": false,
+  "bytes": 28,
+  "checksum": "249954bb3e15a2324cbcf3756f68fdae158f379abd809a59aff0eeb7c545ebad",
+  "modified_ms": 1798400875716,
+  "first_seen_ms": 1798400875776,
+  "drive": "Red",
+  "path_on_drive": ".versions/Home/report-old.v2.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": true,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 37,
+  "checksum": "98d7a00acc02196ea6fd2999b14c5ef522110286c89bdeb65c8f7651137f5ae1",
+  "modified_ms": 1798400871639,
+  "first_seen_ms": 1798400875363,
+  "drive": "Red",
+  "path_on_drive": "Home/report-old.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ }
+]
+ok:     the last version is what the PC has, and its copy is that
+ok:     what was read again is an older version
+$ brodalf-cli scan C:\PC\report-ntfs\db\x.brodalf
+  scanning C:\PC\report-ntfs\Home
+scanned 62 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok:     the scan after it finds nothing
+ok:     a restore gives each as it is on the PC
+$ brodalf-cli recover Z:\ C:\PC\report-ntfs\db\x.brodalf
+looking for database copies in Z:\
+  database a31d1ebc-9934-4478-b4dd-135d132378c3: revision 7, saved 2026-12-27 19:47 (Z:/BRODALF/a31d1ebc-9934-4478-b4dd-135d132378c3/catalog-r00000007-70170277.brodalf)
+    62 files in Home
+  scanning C:\PC\report-ntfs\Home
+recovered the database to C:\PC\report-ntfs\db\x.brodalf from Z:/BRODALF/a31d1ebc-9934-4478-b4dd-135d132378c3/catalog-r00000007-70170277.brodalf
+scanned 62 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\PC\report-ntfs\db\x.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli scan C:\PC\report-ntfs\db\x.brodalf
+  scanning C:\PC\report-ntfs\Home
+scanned 62 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli catch-up C:\PC\report-ntfs\db\x.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+ok:     recovered: catch-up brings nothing older
+
+######## report, exfat
+ok:     the backup was cut off
+['Y:\\BRODALF\\2c2a8f60-7054-475e-a857-468a8a779dd1\\Home\\report.txt.brodalf-tmp'] ['Y:\\BRODALF\\2c2a8f60-7054-475e-a857-468a8a779dd1\\read-again-4382501d75a71f98.list']
+$ brodalf-cli scan C:\PC\report-exfat\db\x.brodalf
+brodalf: A backup to "Red", started 2026-12-27 19:48, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, whole ones still named .brodalf-tmp too, and records them without copying them
+  again; the others are copied again:  brodalf-cli backup C:\PC\report-exfat\db\x.brodalf "Red"
+  A drive can lose what it was sent last when the power goes: after that, read it back with  brodalf-cli verify C:\PC\report-exfat\db\x.brodalf "Red" --unread
+  scanning C:\PC\report-exfat\Home
+  moved or renamed, copies kept: Home/report.txt -> Home/report-old.txt
+scanned 62 files in 3 folders: 1 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\PC\report-exfat\db\x.brodalf Y:\
+  8 whole files on "Red" were not in this database's list, as a backup to it was cut off: they count as backed up now
+backup: 55 copied (152 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [##++++++++++++++++++] 100%  62 of 62 files, 172 MB of 172 MB, on "Red"; 55 written, not read back yet
+backup 2: [....................]   0%  0 of 62 files, 0 bytes of 172 MB
+  # read back from the drive, + written but not read back yet: verify C:\PC\report-exfat\db\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok:     100% after that backup
+[
+ {
+  "version": 2,
+  "current": false,
+  "restore_gives": false,
+  "bytes": 28,
+  "checksum": "249954bb3e15a2324cbcf3756f68fdae158f379abd809a59aff0eeb7c545ebad",
+  "modified_ms": 1798400885204,
+  "first_seen_ms": 1798400885324,
+  "drive": "Red",
+  "path_on_drive": ".versions/Home/report-old.v2.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": true,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 37,
+  "checksum": "98d7a00acc02196ea6fd2999b14c5ef522110286c89bdeb65c8f7651137f5ae1",
+  "modified_ms": 1798400882643,
+  "first_seen_ms": 1798400884798,
+  "drive": "Red",
+  "path_on_drive": "Home/report-old.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ }
+]
+ok:     the last version is what the PC has, and its copy is that
+ok:     what was read again is an older version
+$ brodalf-cli scan C:\PC\report-exfat\db\x.brodalf
+  scanning C:\PC\report-exfat\Home
+scanned 62 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok:     the scan after it finds nothing
+ok:     a restore gives each as it is on the PC
+$ brodalf-cli recover Y:\ C:\PC\report-exfat\db\x.brodalf
+looking for database copies in Y:\
+  database 2c2a8f60-7054-475e-a857-468a8a779dd1: revision 7, saved 2026-12-27 19:48 (Y:/BRODALF/2c2a8f60-7054-475e-a857-468a8a779dd1/catalog-r00000007-eac7356e.brodalf)
+    62 files in Home
+  scanning C:\PC\report-exfat\Home
+recovered the database to C:\PC\report-exfat\db\x.brodalf from Y:/BRODALF/2c2a8f60-7054-475e-a857-468a8a779dd1/catalog-r00000007-eac7356e.brodalf
+scanned 62 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\PC\report-exfat\db\x.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli scan C:\PC\report-exfat\db\x.brodalf
+  scanning C:\PC\report-exfat\Home
+scanned 62 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli catch-up C:\PC\report-exfat\db\x.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+ok:     recovered: catch-up brings nothing older
+
+######## undo, ntfs
+ok:     the backup was cut off
+['X:\\BRODALF\\dadf8a7b-5c92-48f5-b9b1-fb6e2e336d72\\Home\\report.txt.brodalf-tmp'] ['X:\\BRODALF\\dadf8a7b-5c92-48f5-b9b1-fb6e2e336d72\\read-again-6f18fd1e309fb1fe.list']
+$ brodalf-cli scan C:\PC\undo-ntfs\db\x.brodalf
+brodalf: A backup to "Red", started 2026-12-27 19:48, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, whole ones still named .brodalf-tmp too, and records them without copying them
+  again; the others are copied again:  brodalf-cli backup C:\PC\undo-ntfs\db\x.brodalf "Red"
+  A drive can lose what it was sent last when the power goes: after that, read it back with  brodalf-cli verify C:\PC\undo-ntfs\db\x.brodalf "Red" --unread
+  scanning C:\PC\undo-ntfs\Home
+scanned 61 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\PC\undo-ntfs\db\x.brodalf X:\
+  6 whole files on "Red" were not in this database's list, as a backup to it was cut off: they count as backed up now
+backup: 56 copied (157 MB), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [#+++++++++++++++++++] 100%  61 of 61 files, 172 MB of 172 MB, on "Red"; 56 written, not read back yet
+backup 2: [....................]   0%  0 of 61 files, 0 bytes of 172 MB
+  # read back from the drive, + written but not read back yet: verify C:\PC\undo-ntfs\db\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok:     100% after that backup
+[
+ {
+  "version": 2,
+  "current": false,
+  "restore_gives": false,
+  "bytes": 28,
+  "checksum": "249954bb3e15a2324cbcf3756f68fdae158f379abd809a59aff0eeb7c545ebad",
+  "modified_ms": 1798400894850,
+  "first_seen_ms": 1798400894910,
+  "drive": "Red",
+  "path_on_drive": ".versions/Home/report.v2.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": true,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 37,
+  "checksum": "98d7a00acc02196ea6fd2999b14c5ef522110286c89bdeb65c8f7651137f5ae1",
+  "modified_ms": 1798400891669,
+  "first_seen_ms": 1798400894487,
+  "drive": "Red",
+  "path_on_drive": "Home/report.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ }
+]
+ok:     the last version is what the PC has, and its copy is that
+ok:     what was read again is an older version
+$ brodalf-cli scan C:\PC\undo-ntfs\db\x.brodalf
+  scanning C:\PC\undo-ntfs\Home
+scanned 61 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok:     the scan after it finds nothing
+ok:     a restore gives each as it is on the PC
+$ brodalf-cli recover X:\ C:\PC\undo-ntfs\db\x.brodalf
+looking for database copies in X:\
+  database dadf8a7b-5c92-48f5-b9b1-fb6e2e336d72: revision 7, saved 2026-12-27 19:48 (X:/BRODALF/dadf8a7b-5c92-48f5-b9b1-fb6e2e336d72/catalog-r00000007-110a042f.brodalf)
+    61 files in Home
+  scanning C:\PC\undo-ntfs\Home
+recovered the database to C:\PC\undo-ntfs\db\x.brodalf from X:/BRODALF/dadf8a7b-5c92-48f5-b9b1-fb6e2e336d72/catalog-r00000007-110a042f.brodalf
+scanned 61 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\PC\undo-ntfs\db\x.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli scan C:\PC\undo-ntfs\db\x.brodalf
+  scanning C:\PC\undo-ntfs\Home
+scanned 61 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli catch-up C:\PC\undo-ntfs\db\x.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+ok:     recovered: catch-up brings nothing older
+
+######## undo, exfat
+ok:     the backup was cut off
+['W:\\BRODALF\\c098c4ea-791c-4522-a7fd-3e680a74a55b\\Home\\report.txt.brodalf-tmp'] ['W:\\BRODALF\\c098c4ea-791c-4522-a7fd-3e680a74a55b\\read-again-ec505a1f0e749d68.list']
+$ brodalf-cli scan C:\PC\undo-exfat\db\x.brodalf
+brodalf: A backup to "Red", started 2026-12-27 19:48, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  None of what it copied was recorded. Back up to it again: the backup finds the copies already there
+  that it finished, whole ones still named .brodalf-tmp too, and records them without copying them
+  again; the others are copied again:  brodalf-cli backup C:\PC\undo-exfat\db\x.brodalf "Red"
+  A drive can lose what it was sent last when the power goes: after that, read it back with  brodalf-cli verify C:\PC\undo-exfat\db\x.brodalf "Red" --unread
+  scanning C:\PC\undo-exfat\Home
+scanned 61 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\PC\undo-exfat\db\x.brodalf W:\
+  7 whole files on "Red" were not in this database's list, as a backup to it was cut off: they count as backed up now
+backup: 55 copied (154 MB), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [#+++++++++++++++++++] 100%  61 of 61 files, 172 MB of 172 MB, on "Red"; 55 written, not read back yet
+backup 2: [....................]   0%  0 of 61 files, 0 bytes of 172 MB
+  # read back from the drive, + written but not read back yet: verify C:\PC\undo-exfat\db\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok:     100% after that backup
+[
+ {
+  "version": 2,
+  "current": false,
+  "restore_gives": false,
+  "bytes": 28,
+  "checksum": "249954bb3e15a2324cbcf3756f68fdae158f379abd809a59aff0eeb7c545ebad",
+  "modified_ms": 1798400904782,
+  "first_seen_ms": 1798400904839,
+  "drive": "Red",
+  "path_on_drive": ".versions/Home/report.v2.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": true,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 37,
+  "checksum": "98d7a00acc02196ea6fd2999b14c5ef522110286c89bdeb65c8f7651137f5ae1",
+  "modified_ms": 1798400902287,
+  "first_seen_ms": 1798400904393,
+  "drive": "Red",
+  "path_on_drive": "Home/report.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "extra_place": false,
+  "counts": true,
+  "kept_in": ""
+ }
+]
+ok:     the last version is what the PC has, and its copy is that
+ok:     what was read again is an older version
+$ brodalf-cli scan C:\PC\undo-exfat\db\x.brodalf
+  scanning C:\PC\undo-exfat\Home
+scanned 61 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok:     the scan after it finds nothing
+ok:     a restore gives each as it is on the PC
+$ brodalf-cli recover W:\ C:\PC\undo-exfat\db\x.brodalf
+looking for database copies in W:\
+  database c098c4ea-791c-4522-a7fd-3e680a74a55b: revision 7, saved 2026-12-27 19:48 (W:/BRODALF/c098c4ea-791c-4522-a7fd-3e680a74a55b/catalog-r00000007-8d0ec310.brodalf)
+    61 files in Home
+  scanning C:\PC\undo-exfat\Home
+recovered the database to C:\PC\undo-exfat\db\x.brodalf from W:/BRODALF/c098c4ea-791c-4522-a7fd-3e680a74a55b/catalog-r00000007-8d0ec310.brodalf
+scanned 61 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\PC\undo-exfat\db\x.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli scan C:\PC\undo-exfat\db\x.brodalf
+  scanning C:\PC\undo-exfat\Home
+scanned 61 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli catch-up C:\PC\undo-exfat\db\x.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+ok:     recovered: catch-up brings nothing older
+
+ALL RIGHT

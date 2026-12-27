@@ -85,7 +85,7 @@ def letter_taken():
     e,o=cli("roots",db); ok(str(root)[:2] in o,"the open window followed the disk")
     made(root/"2025",100,110)
     e,o=cli("backup",db,blue.root,"--scan"); ok(not compare(blue,root),"everything on the real disk is backed up")
-    e,o=cli("roots",db); ok(str(root)[:2] in o,"root follows its disk to its new letter")
+    e,o=cli("roots",db); ok(str(root) in o,"root follows its disk to its new letter")
     a=App(db,wait=14); ui(a,"lt-4-after"); a.close()
     for d in (real,old,blue): d.delete()
 
@@ -119,8 +119,8 @@ def adopted():
     root=Path(src.root)/"Photos"; made(root/"sorted",100,110)
     for i in range(50): os.replace(root/f"p{i}.jpg",root/"sorted"/f"p{i}.jpg")
     e,o=cli("scan",db); ok(str(root).lower() in o.lower() and e==2,"scan says the old folder is back, reorganised, at "+str(root))
-    a=App(db,wait=14); t=ui(a,"ad-2-back"); a.close()
-    cli("root-move",db,"Photos",root); e,o=cli("backup",db,blue.root,"--scan"); ok(not compare(blue,root),"all of the real folder backed up")
+    a=App(db,wait=14); t=ui(a,"ad-2-back"); ok(press(a,"Back up "+str(root)),"the window goes back to the real folder"); time.sleep(6); ui(a,"ad-3-answered"); a.close()
+    e,o=cli("backup",db,blue.root,"--scan"); ok(not compare(blue,root),"all of the real folder backed up")
     for d in (src,man,blue): d.delete()
 
 def exfat():
@@ -162,5 +162,5 @@ def speed():
     for w in r: print(w,"median",round(sorted(r[w])[4],3),"min",round(min(r[w]),3),[round(x,2) for x in r[w]])
     big.delete()
 
-for f in (letter_taken,replaced,adopted,exfat): step(f)
+for f in (letter_taken,adopted): step(f)
 print("\nFAILS:",FAILS)

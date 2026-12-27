@@ -40,7 +40,7 @@ def tidied():
     import threading; threading.Thread(target=lambda: a.button("Set it up again"),daemon=True).start(); time.sleep(3); dump(a,"13-ask")
     for k in range(5):
         if not a.dialogs(): break
-        if not press(a,("Yes","Set it up","Set up","OK","Continue","Back up"),f"14-{k}"): break
+        if not press(a,("Red","Yes","Set it up","Set up","OK","Continue","Back up"),f"14-{k}"): break
     time.sleep(5); dump(a,"15-end"); tail(a)
     a.menu("View->Deleted files..."); time.sleep(1); a.shot("16-deleted"); a.keys("{ESC}"); a.close()
     cli("deleted",db); cli("restore",db,"C:/o1","--deleted"); cli("versions",db,"Home","Docs/d2.txt")
@@ -87,4 +87,4 @@ def folderdrive():
     except Exception as e: print(e)
     time.sleep(4); dump(a,"61-deleted"); tail(a); a.close(); time.sleep(1)
     a=App(db,7); dump(a,"62-reopened"); tail(a); a.close(); cli("need",db); cli("status",db); cli("backup",db,"--plugged")
-for f in (tidied,cut,folderdrive,wiped_elsewhere,overcopy): step(f)
+for f in (tidied,cut): step(f)

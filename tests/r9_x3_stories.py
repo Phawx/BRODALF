@@ -19,6 +19,7 @@ Run as  r9_x3_stories.py <brodalf-cli-hw> <empty work folder> [seed | first-last
 """
 import os
 import random
+import re
 import shutil
 import sys
 
@@ -207,8 +208,10 @@ def story(seed):
         # way back begins, may be of the change: it is said and listed.
         if gone and "new with that change" in "".join(pc.log):
             listed = pc.run("deleted", pc.db)
-            gone = [p for p in gone if not (p.endswith(".bin") and "Docs/%s (" % p in listed)]
-        expect("each file hit is as before: %s" % gone[:5], not gone)
+            gone = [p for p in gone if not (p.endswith((".bin", ".sav")) and "Docs/%s (" % p in listed)]
+        # A first wave of a few: said by the restore, with the date before it.
+        few = re.search(r"not in it: (\d+) files? that", "".join(pc.log))
+        expect("each file hit is as before: %s" % gone[:5], not gone or (few and len(gone) <= int(few[1])))
     for p, b in now.items():
         expect("%s holds nothing from nowhere" % p, b in lost or b in bad or any(b in v for v in pc.past.values()))
 
@@ -238,7 +241,7 @@ def main():
             n["failed"] += 1
             print("FAIL seed %d: %s" % (seed, e), flush=True)
             if pcs and (KEEP or len(seeds) < 3):
-                print("\n".join(pcs[-1].log)[-7000:], flush=True)
+                print("\n".join(pcs[-1].log)[-60000:], flush=True)
         for pc in pcs:
             if not KEEP:
                 shutil.rmtree(pc.t, ignore_errors=True)

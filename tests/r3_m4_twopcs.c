@@ -400,9 +400,18 @@ static void two_pcs(int s, int rounds)
                 /* Many files changed at once, and no answer yet. */
                 int alarm = pick(3) == 0;
                 if (alarm) sqlite3_exec(cat->db, "INSERT INTO alarms(first_job, found_job) SELECT MAX(1,MAX(id)-6), MAX(id)-2 FROM jobs", NULL, NULL, NULL);
+                int64_t alarm_uid = number(cat->db, "SELECT uid FROM jobs WHERE id=(SELECT MAX(id)-2 FROM jobs)");
                 REQUIRE_OK(bd_take_in(cat, dc.path, NULL, 0, &ts, keep, NULL), cat);
                 n_taken++;
-                if (alarm && number(cat->db, "SELECT COUNT(*) FROM alarms WHERE accepted_job IS NULL AND first_job<=found_job") < 1) FAIL("a warning is gone");
+                /* It stays; or the very same one was answered there. */
+                if (alarm && number(cat->db, "SELECT COUNT(*) FROM alarms WHERE accepted_job IS NULL AND first_job<=found_job") < 1) {
+                    char sql[300];
+                    snprintf(sql, sizeof(sql), "SELECT COUNT(*) FROM alarms a JOIN jobs j ON j.id=a.found_job WHERE a.accepted_job IS NOT NULL AND j.uid=%lld", (long long)alarm_uid);
+                    REQUIRE_OK(bd_catalog_open(at("probe.brodalf"), &t), NULL);
+                    int answered = number(t->db, sql) > 0;
+                    bd_catalog_close(t);
+                    if (!answered) FAIL("a warning is gone");
+                }
                 if (alarm) bd_mass_change_accept(cat);
                 state_read(&now, at("src"));
                 if (!same_state(&mine, &now)) FAIL("taking in changed a file on the PC");
@@ -472,7 +481,7 @@ static void two_pcs(int s, int rounds)
                 if (pick(4) || first_time) { /* brought up to date, from every drive it needs */
                     bd_catch_up_stats cs;
                     for (int k = 0; k < known; k++) bd_media_connect(cat, at(DRIVE[k]), &media[k], keep, NULL);
-                    REQUIRE_OK(bd_catch_up(cat, 0, &cs, keep, NULL), cat);
+                    REQUIRE_OK(bd_catch_up_ex(cat, 0, BD_CHANGE_TAKE, &cs, keep, NULL), cat);
                     if (cs.files_offline) FAIL("%lld files wait for a drive, and all are plugged in", (long long)cs.files_offline);
                     if (cs.files_kept) FAIL("%lld older files were kept beside", (long long)cs.files_kept);
                     state_read(&now, at("src"));

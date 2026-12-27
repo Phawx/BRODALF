@@ -507,7 +507,9 @@ it takes a twentieth of all files as well.
 - After a recovery and after each take-in `bd_changes_look_back` goes through the
   jobs of the last 35 days (`waves_find`). A job is a burst when 10 files turned in
   it, in place or as new files where others went (`<name>.<more>`, or as many in the same folder);
-  or when jobs with 3 or more each add up to 10 within a week. It writes a row for each.
+  or when jobs with 3 or more each add up to 10 within a week. It writes a row for each, but not for one that an alarm
+  covers, unless the bursts went on after that alarm was answered: an attack can begin in what
+  the person took for their own work. An alarm from more than a week before then ends where they begin (`past_spans`).
 - A backup refused for a mass change writes nothing to the drive, not even that it
   was refused. The program that encrypts may still run, the advice is to unplug at
   once, and the drive's newest database copy is to be from before. What it would
@@ -2739,6 +2741,7 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   | The files of *root* were replaced: say where they are now (no drive has any) | Where is it now?... |
   | Many files changed since the last backup: look at them first | Review the changed files... |
   | The restore of *root* is not finished: continue it | Continue the restore... |
+  | Many files changed at once on your drives: say what is right (files here wait for a change that came from there) | Look at them... |
   | N files on this PC are not brought up to date yet | Bring them up to date... |
   | N backup roots are not scanned yet | Scan now |
   | No files found yet | Scan now |

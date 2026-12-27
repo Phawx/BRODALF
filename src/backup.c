@@ -6331,11 +6331,12 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
 
 /* The jobs [first, last), and when first began; asked: a backup had been held
  * back for one of them, and somebody said that it was right (not BD_ALARM_LOOKED_BACK). */
-typedef struct { int64_t first, last, ms; int asked, brought; } past_span;
+typedef struct { int64_t first, last, ms; int asked, brought, looked; } past_span; /* looked: the first of it was found by looking back */
 enum { PAST_SPANS = 16 };
 
 /* The accepted alarms, newest first, those that follow one another within
- * BURST_WINDOW_MS as one. The number of them, or -1. */
+ * BURST_WINDOW_MS as one. One that began long before waves that go on after it
+ * (bd_changes_look_back) ends where they begin. The number of them, or -1. */
 static int past_spans(bd_catalog *cat, int64_t source_id, past_span *v, int cap)
 {
     sqlite3_stmt *q;
@@ -6347,10 +6348,13 @@ static int past_spans(bd_catalog *cat, int64_t source_id, past_span *v, int cap)
         return -1;
     sqlite3_bind_int64(q, 1, source_id);
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
-        past_span a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int(q, 3), sqlite3_column_int(q, 4)};
-        if (n && (a.last >= v[n - 1].first || v[n - 1].ms - a.ms <= BURST_WINDOW_MS)) {
+        past_span a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int(q, 3), sqlite3_column_int(q, 4), !sqlite3_column_int(q, 3)};
+        int apart = n && v[n - 1].looked && a.first < v[n - 1].first && a.last >= v[n - 1].first && v[n - 1].ms - a.ms > BURST_WINDOW_MS;
+        if (apart) a.last = v[n - 1].first;
+        if (n && !apart && (a.last >= v[n - 1].first || v[n - 1].ms - a.ms <= BURST_WINDOW_MS)) {
             v[n - 1].first = a.first;
             v[n - 1].ms = a.ms;
+            v[n - 1].looked = a.looked;
             if (a.last > v[n - 1].last) v[n - 1].last = a.last;
             v[n - 1].asked |= a.asked;
             v[n - 1].brought |= a.brought;
@@ -6570,15 +6574,20 @@ int bd_changes_look_back(bd_catalog *cat)
         for (; k < n && v[k].ms <= v[i].ms + BURST_WINDOW_MS; k++) if (v[k].turned >= WAVE_MIN_FILES) sum += v[k].turned;
         while (sum >= BURST_MIN_FILES && k-- > i) if (v[k].turned >= WAVE_MIN_FILES) v[k].burst = 1;
     }
-    /* One job each, but those of an alarm there is. */
+    /* One job each, but those of an alarm there is: then only one with which
+     * waves began that went on after the person had answered that alarm. */
     int rc = 0;
     if (n && (rc = sqlite3_prepare_v2(cat->db, "INSERT INTO alarms(first_job, found_job, accepted_job, how, deletions) SELECT ?1, ?1, ?1+1, " BD_STR(BD_ALARM_LOOKED_BACK) ", 0"
-                                               " WHERE NOT EXISTS(SELECT 1 FROM alarms al WHERE al.first_job<=?1 AND (al.accepted_job IS NULL OR al.accepted_job>?1))",
+                                               " WHERE NOT EXISTS(SELECT 1 FROM alarms al WHERE al.first_job<=?1 AND (al.accepted_job IS NULL OR al.accepted_job>?1)"
+                                               "  AND (al.accepted_job IS NULL OR al.first_job=?1 OR al.accepted_job>?2))",
                                       -1, &q, NULL) == SQLITE_OK ? 0 : -1) == 0) {
         for (int i = 0; i < n && !rc; i++) {
             if (!v[i].burst) continue;
+            int64_t on = 0; /* the last of those waves */
+            for (int k = i + 1; k < n && v[k].ms <= v[i].ms + BURST_WINDOW_MS; k++) if (v[k].burst) on = v[k].job;
             sqlite3_reset(q);
             sqlite3_bind_int64(q, 1, v[i].job);
+            sqlite3_bind_int64(q, 2, on);
             rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
         }
         sqlite3_finalize(q);

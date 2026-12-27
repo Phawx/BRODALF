@@ -103,12 +103,6 @@ def small():
 def german():
     import winreg
     s=skip_recover('G'); T=tree(s.D); app=App(s.DB); time.sleep(4)
-    print(app.menus()[:1500])
-    app.menu('View->Language->Deutsch'); time.sleep(3); show(app,'G0')
-    for i in range(3):
-        if not tops(app): break
-        app.keys('{ENTER}'); time.sleep(2); show(app,f'G0_{i}')
-    try: app.p.kill(); app.p.wait()
-    except Exception as e: print(e)
-    app=App(s.DB); time.sleep(5); show(app,'G1'); app.keys('^6'); time.sleep(1); app.button('Alles wiederherstellen'); time.sleep(3); show(app,'G2'); app.keys('{ESC}'); time.sleep(1); app.p.kill(); app.p.wait(); s.end()
-for f in (skipA,skipB,small,german): step(f)
+    app.p.kill(); app.p.wait(); import re; key=re.search(r'REG_KEY L?"([^"]+)"',open(str(HERE/'regkey.txt')).read())[1].replace(chr(92)*2,chr(92)); print(key); winreg.SetValueEx(winreg.CreateKey(winreg.HKEY_CURRENT_USER,key),'Language',0,winreg.REG_SZ,'de')
+    app=App(s.DB); time.sleep(5); show(app,'G1'); app.keys('^6'); time.sleep(1); app.button('Alles wiederherstellen'); time.sleep(3); show(app,'G2'); app.keys('{ENTER}'); time.sleep(2); show(app,'G3'); app.keys('{ENTER}'); time.sleep(5); show(app,'G4'); shutil.rmtree(lp(s.D/'Videos')); app.keys('{F5}'); time.sleep(5); show(app,'G5'); app.menu('Extras->Gelöschte Dateien wiederherstellen...'); time.sleep(2); show(app,'G6'); app.p.kill(); app.p.wait(); s.end()
+for f in (german,small): step(f)

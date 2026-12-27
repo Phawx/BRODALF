@@ -1,0 +1,1 @@
+gui/main.c:160:#define REG_KEY L"Software\\BRODALF"

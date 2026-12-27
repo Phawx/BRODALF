@@ -428,17 +428,14 @@ def not_read():
 
 def main():
     os.makedirs(lab.WORK, exist_ok=True)
-    # All of it with a drive that anyone can read; the ones that need the
-    # passphrase take many times as long.
+    # (With a passphrase it takes many times as long: --all. The stories have
+    # some of those.)
     for kind in KINDS if "--all" in sys.argv else ("plain",):
         for backed_up in (0, 1):
             goes_on(kind, backed_up, 0)
         goes_on(kind, 0, 5)
         drives(kind)
         lost(kind)
-    if "--all" not in sys.argv:
-        goes_on("hide", 0, 0)
-        lost("enc")
     not_read()
     moved_root()
     left_out()

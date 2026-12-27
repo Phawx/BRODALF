@@ -1060,13 +1060,13 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x3-changes)
             add_test(NAME r9_x3_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x3_stories.py
-                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x3-stories 0-7 101 121 129 217 221)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x3-stories 0-7 101 121 129 217 221 1271 1311 6027 6075 6099)
             add_test(NAME r10_y1_byfile
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r10_y1_byfile.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y1-byfile)
             add_test(NAME r10_y1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x3_stories.py
-                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y1-stories --files 1 2 53 68 70 152 160 165 196 384 389)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y1-stories --files 1 2 53 68 70 152 160 165 196 384 389 5110)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

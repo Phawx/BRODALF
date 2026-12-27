@@ -343,10 +343,10 @@ def files_story(seed):
         got, said = pc.restored("--before-change")
         newest("restore --before-change on the same PC", pc, good, got, said, bad)
         got, said = pc.restored("--changed")
-        seen = pc.run("changed", pc.db)
+        listed = pc.run("changed", pc.db)
         there = tree(pc.docs)
         # What is as the person had it is there; all else comes with it.
-        newest("restore --changed and what is there", pc, good, {**{p: b for p, b in there.items() if b not in bad}, **got}, said + seen, bad)
+        newest("restore --changed and what is there", pc, good, {**{p: b for p, b in there.items() if b not in bad}, **got}, said + listed, bad)
         over = [p for p in got if p in good and there.get(p) == good[p] and got[p] != good[p] and "Docs/%s" % p not in said]
         # One or two among many that the person edited: nothing tells what that change was.
         expect("restore --changed gives no older version of the person's own work: %s" % over[:5], not over or seen(there) < 3)

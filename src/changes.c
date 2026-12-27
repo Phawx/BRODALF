@@ -227,7 +227,9 @@ static int more_room(void **v, size_t n, size_t *cap, size_t each)
     return 0;
 }
 
-/* The event whose own scans, of that root, job is one of; NULL: of none. */
+/* The event whose own scans, of that root, job is one of; NULL: of none. One that was
+ * answered before the one that waits, which goes on for as long as it does: another
+ * copy of the database may have had its own since. */
 static const own_scan *own_scan_of(const hits *h, int64_t job, int64_t src)
 {
     for (int i = 0; i < h->na; i++)
@@ -254,7 +256,7 @@ static int events_find(bd_catalog *cat, hits *h)
     }
     if (sqlite3_prepare_v2(cat->db, "SELECT a.first_job, COALESCE(a.accepted_job,0), COALESCE(a.source_id,0), a.how<>" BD_STR(BD_ALARM_LOOKED_BACK) ", COALESCE(" BD_SQL_JOB_MS("a.first_job") ",0)"
                                     " FROM alarms a WHERE (a.accepted_job IS NULL OR a.accepted_job>a.first_job)"
-                                    " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=a.source_id AND s.active=0) ORDER BY a.accepted_job IS NOT NULL, a.first_job DESC", -1, &q, NULL) != SQLITE_OK)
+                                    " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=a.source_id AND s.active=0) ORDER BY a.accepted_job IS NULL, a.first_job DESC", -1, &q, NULL) != SQLITE_OK)
         return -1;
     event *waits = NULL;
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
@@ -294,17 +296,44 @@ static int events_find(bd_catalog *cat, hits *h)
     "dirs AS MATERIALIZED (SELECT source_id AS src, COALESCE(parent_id,0) AS dir FROM nodes WHERE is_dir=0 AND deleted<>0 AND left_out=0" \
     " UNION SELECT n.source_id, COALESCE(n.parent_id,0) FROM past p JOIN nodes n ON n.id=p.node_id WHERE p.state&" BD_STR(BD_PAST_DELETED) "<>0 AND n.is_dir=0)"
 
+/* SQL: the path of node n as it was then, where that is not its path now: a file may
+ * have been moved or renamed since, here or where the other copy of the database was. */
+#define PATH_THEN(n, then) "(SELECT xp.rel_path FROM past xp WHERE xp.node_id=" n " AND " then " AND xp.rel_path IS NOT NULL ORDER BY xp.from_job LIMIT 1)"
+
+/* *name and *dir from such a path (NULL: as they are). q finds a folder by its path. */
+static int place_then(sqlite3_stmt *q, const char *path, int64_t src, char **name, int64_t *dir)
+{
+    const char *slash = path ? strrchr(path, '/') : NULL;
+    if (!path) return 0;
+    char *was = bd_strdup(slash ? slash + 1 : path);
+    if (!was) return -1;
+    free(*name);
+    *name = was;
+    if (!slash) {
+        *dir = 0;
+        return 0;
+    }
+    sqlite3_reset(q);
+    sqlite3_bind_int64(q, 1, src);
+    sqlite3_bind_text(q, 2, path, (int)(slash - path), SQLITE_TRANSIENT);
+    if (sqlite3_step(q) == SQLITE_ROW) *dir = sqlite3_column_int64(q, 0);
+    sqlite3_reset(q);
+    return 0;
+}
+#define FOLDER_BY_PATH "SELECT id FROM nodes WHERE source_id=?1 AND rel_path=?2 AND is_dir<>0"
+
 /* The versions from job `from` on that a change may have left: all that its own
  * scans found; of the others what looks like nothing known, a file's first
  * contents only where others went from the folder, or from job `news` on. */
 static int rows_find(bd_catalog *cat, hits *h, int64_t from, int64_t news)
 {
-    sqlite3_stmt *q;
+    sqlite3_stmt *q, *d = NULL;
     int rc;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH " DIRS_CTE
                            " SELECT v.node_id, v.id, v.first_job, (SELECT j.started_ms FROM jobs j WHERE j.id=v.first_job), v.version_no=1, COALESCE(v.looks,0), v.size,"
-                           "  COALESCE(o.id,0), COALESCE(o.looks,0), COALESCE(o.size,0), n.source_id, COALESCE(n.parent_id,0), CASE WHEN v.version_no=1 THEN n.name END"
+                           "  COALESCE(o.id,0), COALESCE(o.looks,0), COALESCE(o.size,0), n.source_id, COALESCE(n.parent_id,0), CASE WHEN v.version_no=1 THEN n.name END,"
+                           "  CASE WHEN v.version_no=1 THEN " PATH_THEN("n.id", "xp.to_job>v.first_job") " END"
                            " FROM versions v JOIN nodes n ON n.id=v.node_id LEFT JOIN versions o ON v.version_no>1 AND o.id=COALESCE("
                            /* What it held just before; or, where that is not told, the version before by number. */
                            "   (SELECT p.version_id FROM past p WHERE p.node_id=v.node_id AND p.to_job=v.first_job AND p.version_id<>v.id),"
@@ -314,6 +343,10 @@ static int rows_find(bd_catalog *cat, hits *h, int64_t from, int64_t news)
                            "  OR (v.looks IS NULL AND v.version_no>1 AND v.first_job>=?2))"
                            " ORDER BY v.node_id, v.first_job, v.version_no", -1, &q, NULL) != SQLITE_OK)
         return -1;
+    if (sqlite3_prepare_v2(cat->db, FOLDER_BY_PATH, -1, &d, NULL) != SQLITE_OK) {
+        sqlite3_finalize(q);
+        return -1;
+    }
     sqlite3_bind_int64(q, 1, from);
     sqlite3_bind_int64(q, 2, news);
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
@@ -334,21 +367,37 @@ static int rows_find(bd_catalog *cat, hits *h, int64_t from, int64_t news)
         r->src = sqlite3_column_int64(q, 10);
         r->dir = sqlite3_column_int64(q, 11);
         if (r->first && !(r->name = bd_strdup(sqlite3_column_text(q, 12) ? (const char *)sqlite3_column_text(q, 12) : ""))) break;
+        if (r->first && place_then(d, (const char *)sqlite3_column_text(q, 13), r->src, &r->name, &r->dir) != 0) break;
     }
+    sqlite3_finalize(d);
     sqlite3_finalize(q);
     return rc == SQLITE_DONE ? 0 : -1;
+}
+
+static int by_place(const void *a, const void *b)
+{
+    const went_row *x = a, *y = b;
+    int d;
+    if (x->src != y->src) return x->src < y->src ? -1 : 1;
+    if (x->dir != y->dir) return x->dir < y->dir ? -1 : 1;
+    if ((d = strcmp(x->name, y->name)) != 0) return d;
+    return x->job != y->job ? (x->job < y->job ? -1 : 1) : x->node < y->node ? -1 : x->node > y->node;
 }
 
 /* The files that went from their folders from job `from` on, by folder and name. */
 static int went_find(bd_catalog *cat, hits *h, int64_t from)
 {
-    sqlite3_stmt *q;
+    sqlite3_stmt *q, *d = NULL;
     int rc;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH " WENT_CTE " SELECT w.id, w.job, (SELECT j.started_ms FROM jobs j WHERE j.id=w.job), w.src, w.dir, COALESCE(v.looks,0),"
-                           " EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.hash=w.hash AND k.size=w.size), g.name FROM went w JOIN nodes g ON g.id=w.id LEFT JOIN versions v ON v.id=w.vid WHERE g.left_out=0"
-                           " ORDER BY w.src, w.dir, g.name, w.job", -1, &q, NULL) != SQLITE_OK)
+                           " EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.hash=w.hash AND k.size=w.size), g.name, " PATH_THEN("w.id", "xp.to_job>=w.job") " FROM went w JOIN nodes g ON g.id=w.id LEFT JOIN versions v ON v.id=w.vid WHERE g.left_out=0"
+                           "", -1, &q, NULL) != SQLITE_OK)
         return -1;
+    if (sqlite3_prepare_v2(cat->db, FOLDER_BY_PATH, -1, &d, NULL) != SQLITE_OK) {
+        sqlite3_finalize(q);
+        return -1;
+    }
     sqlite3_bind_int64(q, 1, from);
     sqlite3_bind_int64(q, 2, INT64_MAX);
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
@@ -363,8 +412,11 @@ static int went_find(bd_catalog *cat, hits *h, int64_t from)
         g->dir = sqlite3_column_int64(q, 4);
         g->looks = sqlite3_column_int(q, 5);
         g->kept = sqlite3_column_int(q, 6);
-        if (!(g->name = bd_strdup(sqlite3_column_text(q, 7) ? (const char *)sqlite3_column_text(q, 7) : ""))) break;
+        if (!(g->name = bd_strdup(sqlite3_column_text(q, 7) ? (const char *)sqlite3_column_text(q, 7) : "")) ||
+            place_then(d, (const char *)sqlite3_column_text(q, 8), g->src, &g->name, &g->dir) != 0) break;
     }
+    if (rc == SQLITE_DONE && h->nw) qsort(h->w, h->nw, sizeof(*h->w), by_place);
+    sqlite3_finalize(d);
     sqlite3_finalize(q);
     return rc == SQLITE_DONE ? 0 : -1;
 }
@@ -612,8 +664,9 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         e->core_ms = e->hi_ms = e->ms;
         e->hi = e->first;
         if (!e->encrypts) continue;
-        /* It began with the first file that turned, or with many deleted. */
-        int64_t turned = 0, turned_ms = 0, gone = 0, gone_ms = 0, went = 0;
+        /* It began with the first file that turned: what was deleted before may have been
+         * the person's doing, and a restore says that it is not in it. */
+        int64_t turned = 0, turned_ms = 0;
 #define EARLIER(j, m, job, ms) do { if (!(j) || (job) < (j)) { (j) = (job); (m) = (ms); } } while (0)
         for (size_t k = 0; k < h->n; k++) {
             const hit_row *r = &h->v[k];
@@ -625,18 +678,7 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
             const own_scan *a = own_scan_of(h, f[k].job, f[k].src);
             if (a && a->ev == e->ev && f[k].went >= ENCRYPTS_MIN && f[k].came >= ENCRYPTS_MIN) EARLIER(turned, turned_ms, f[k].job, f[k].ms);
         }
-        for (size_t k = 0; k < h->nw && turned; k++) {
-            const went_row *g = &h->w[k];
-            const own_scan *a = own_scan_of(h, g->job, g->src);
-            if (!a || a->ev != e->ev || g->job >= turned || g->kept || g->pair) continue;
-            went++;
-            EARLIER(gone, gone_ms, g->job, g->ms);
-        }
 #undef EARLIER
-        if (went >= BURST_MIN_FILES) {
-            turned = gone;
-            turned_ms = gone_ms;
-        }
         if (!turned) continue;
         e->core = e->hi = turned;
         e->core_ms = e->hi_ms = turned_ms;

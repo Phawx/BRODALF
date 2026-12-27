@@ -51,25 +51,29 @@ def base(kind,weeks,change,image):
 def show(top,out):
     for i in (1,2,3): print(f"o{i}.txt: lost PC {(top/f'lost-pc/docs/o{i}.txt').read_text()!r} restored {(top/out/f'o{i}.txt').read_text()!r}",flush=True)
 import re
-def oldpass(kind,weeks):
-    top,r=base(kind,weeks,True,False); os.environ["BRODALF_PASSPHRASE"]="correct horse"; n=top/"new.brodalf"
-    rc,o=cli("recover",r.root,n); m=re.search(r"brodalf-cli recover (\S+\.brodalf) ",o.replace("\r","")); print("the copy it names:",m and m.group(1))
-    cli("recover",m.group(1),n); cli("restore",n,top/"r"); show(top,"r"); cli("versions",n,"docs","o1.txt"); window_recover(top,"w-"+kind,"correct horse"); 
-    if (top/f"w-{kind}.brodalf").exists(): cli("restore",top/f"w-{kind}.brodalf",top/"rw"); show(top,"rw")
-    r.delete()
-def image(kind):
-    top,r=base(kind,5,False,True); window_recover(top,"w-"+kind,"correct horse"); w=top/f"w-{kind}.brodalf"
-    if w.exists(): cli("restore",w,top/"rw"); show(top,"rw")
-    r.delete()
-step("oldpass-hide",oldpass,"oldhide",5); step("oldpass-enc 11",oldpass,"oldenc",11); step("image-hide",image,"imghide")
-os.environ.pop("BRODALF_PASSPHRASE",None); os.environ.pop("BRODALF_NEW_PASSPHRASE",None)
-def zeros(n):
-    rnd=random.Random(n); top=W/f"z{n}"; pc=top/"pc"; make(pc,600,20,20,rnd); db=top/"z.brodalf"; r=Drive(f"Z{n}",fs="exfat",mb=6000); cli("new",db,pc/"docs",pc/"pics",quiet=True); cli("scan",db,quiet=True); cli("target",db,1,quiet=True); cli("drive",db,r.root,"Red",quiet=True)
-    p=bg("backup",db,r.root); when(p,r.root,2); kill(p); done(p)
-    fs=[f for f in Path(r.root).rglob("*.txt") if f.parent.parent.name=="docs" and f.stat().st_size>5000]; fs.sort(key=lambda f:f.stat().st_ctime); bad=fs[-3:]; print("there:",len(fs),"spoilt:",[f.name for f in bad])
-    for f in bad:
-        s=f.stat(); 
-        with open(f,"r+b") as h: h.seek(4096); h.write(b"\0"*(s.st_size-4096))
-        os.utime(f,ns=(s.st_atime_ns,s.st_mtime_ns))
-    cli("backup",db,r.root,"--scan"); cli("need",db); held("after the second backup",pc,r.root); cli("verify",db,r.root,"--unread"); r.delete()
-step("zeros1",zeros,1); step("zeros2",zeros,2)
+
+def click(a,start):
+    for d in a.dialogs():
+        try:
+            for x in a.uia(d).descendants(control_type="Button"):
+                if x.window_text().startswith(start): print("clicking",x.window_text()); x.click_input(); return 1
+        except Exception as e: print("uia",e)
+    print("not found:",start); return 0
+def take(kind,how):
+    top,r=base(kind,5,False,True); w=top/"w.brodalf"; a=App(None,wait=5)
+    a.win.set_focus(); a.keys("%f"); time.sleep(.6); a.keys("r"); time.sleep(3); click(a,"Recover it"); time.sleep(3); a.keys(str(w)+"{ENTER}"); time.sleep(3)
+    a.keys("correct{SPACE}horse{ENTER}"); time.sleep(4); a.shot(kind+"-lines"); a.keys("{ENTER}"); 
+    for i in range(10):
+        time.sleep(1)
+        if any("knows backups" in x.window_text() for d in a.dialogs() for x in a.uia(d).descendants(control_type="Text")): break
+    a.shot(kind+"-offer")
+    if how=="click": click(a,"Bring in what this drive knows")
+    else: a.dialogs()[0].set_focus(); a.keys("{ENTER}")
+    for i in range(6): time.sleep(1); a.shot(f"{kind}-after{i}")
+    def log(): print("\n".join(l[:3500] for l in a.texts().split("\n") if any(x in l for x in("id=125","id=102","id=160"))))
+    log()
+    for d in a.dialogs(): print(a.texts(d)[:900]); 
+    click(a,"Leave it for now"); time.sleep(6); a.shot(kind+"-left"); log(); 
+    for d in a.dialogs(): print(a.texts(d)[:900])
+    a.close(); cli("restore",w,top/"rw"); show(top,"rw"); r.delete()
+step("click",take,"tkhide","click"); step("enter",take,"enhide","enter")

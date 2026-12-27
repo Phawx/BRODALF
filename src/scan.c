@@ -1961,6 +1961,7 @@ typedef struct {
     int changing; /* with bitrot or turn, its contents not those on record: it changed since the walk, or may still (still_changing) */
     int64_t hashed;
     char hash[BD_HASH_HEX_LEN + 1];
+    int looks; /* BD_LOOKS_* */
 } hash_job;
 
 typedef struct {
@@ -1989,6 +1990,7 @@ typedef struct {
     int64_t parent, size, mtime_ns, btime_ns, attrs, ctime_ns, data, data_size;
     int efs, had_ctime;
     char hash[BD_HASH_HEX_LEN + 1];
+    int looks;
 } fresh_file;
 #define FRESH_MAX 2048
 
@@ -2141,13 +2143,13 @@ static void bind_parent(sqlite3_stmt *st, int idx, int64_t parent)
 
 #define SQL_FIND_VERSION "SELECT id, version_no FROM versions WHERE node_id=? AND hash=?"
 #define SQL_NEXT_VERSION_NO "SELECT COALESCE(MAX(version_no),0)+1 FROM versions WHERE node_id=?"
-#define SQL_INSERT_VERSION "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms,first_job) VALUES(?,?,?,?,?,?,bd_job())"
+#define SQL_INSERT_VERSION "INSERT INTO versions(node_id,version_no,hash,size,mtime_ns,first_seen_ms,first_job,looks) VALUES(?,?,?,?,?,?,bd_job(),NULLIF(?,0))"
 
 /* The version id for this hash, creating the next version if new; 0 on a
  * database error. The same hash is the same version, whatever the size or
  * time say. */
 static int64_t version_for(sqlite3 *db, sqlite3_stmt *find, sqlite3_stmt *next, sqlite3_stmt *ins, int64_t node_id,
-                           const char *hash, int64_t size, int64_t mtime_ns, int64_t now_ms, int *created, int64_t *no_out)
+                           const char *hash, int64_t size, int64_t mtime_ns, int64_t now_ms, int looks, int *created, int64_t *no_out)
 {
     *created = 0;
     sqlite3_reset(find);
@@ -2169,19 +2171,20 @@ static int64_t version_for(sqlite3 *db, sqlite3_stmt *find, sqlite3_stmt *next, 
     sqlite3_bind_int64(ins, 4, size);
     sqlite3_bind_int64(ins, 5, mtime_ns);
     sqlite3_bind_int64(ins, 6, now_ms);
+    sqlite3_bind_int(ins, 7, looks);
     if (sqlite3_step(ins) != SQLITE_DONE) return 0;
     *created = 1;
     if (no_out) *no_out = no;
     return sqlite3_last_insert_rowid(db);
 }
 
-static int64_t ensure_version(scan_ctx *c, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns, int *created)
+static int64_t ensure_version(scan_ctx *c, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns, int looks, int *created)
 {
     return version_for(c->cat->db, c->find_version, c->next_version_no, c->insert_version, node_id, hash, size, mtime_ns,
-                       c->now_ms, created, NULL);
+                       c->now_ms, looks, created, NULL);
 }
 
-int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns,
+int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns, int looks,
                       int64_t *version_id, int64_t *version_no)
 {
     sqlite3_stmt *find = NULL, *next = NULL, *ins = NULL, *upd = NULL;
@@ -2193,7 +2196,7 @@ int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_
         goto done;
     int created = 0;
     int64_t no = 0;
-    int64_t id = version_for(cat->db, find, next, ins, node_id, hash, size, mtime_ns, bd_now_ms(), &created, &no);
+    int64_t id = version_for(cat->db, find, next, ins, node_id, hash, size, mtime_ns, bd_now_ms(), looks, &created, &no);
     if (!id) goto done;
     sqlite3_bind_int64(upd, 1, size);
     sqlite3_bind_int64(upd, 2, mtime_ns);
@@ -2498,6 +2501,7 @@ static void read_job(hash_job *j)
 {
     j->read_ms = bd_now_ms();
     j->rc = bd_hash_file(j->path, NULL, j->hash, &j->hashed);
+    j->looks = bd_looks_last();
     j->in_use = j->rc != 0 && (bd_open_was_in_use() || j->test_in_use);
     j->changing = (j->bitrot || j->turn) && j->rc == 0 && strcmp(j->hash, j->expect) != 0 && still_changing(j);
 }
@@ -2511,7 +2515,7 @@ static void read_job(hash_job *j)
  * the time of a statement for each. What is kept of a new file is said here
  * and nowhere else, but for files that could not be read (insert_node). */
 enum { FC_ID, FC_VERSION, FC_KIND, FC_PARENT, FC_REL, FC_NAME, FC_KEY, FC_SIZE, FC_MTIME, FC_BTIME, FC_ATTRS, FC_CTIME, FC_EFS, FC_DATA_SIZE,
-       FC_DATA, FC_HASH };
+       FC_DATA, FC_HASH, FC_LOOKS };
 
 typedef struct { sqlite3_vtab base; const scan_ctx *c; } fresh_table;
 typedef struct { sqlite3_vtab_cursor base; size_t i; } fresh_cursor;
@@ -2521,7 +2525,7 @@ static int fresh_connect(sqlite3 *db, void *aux, int argc, const char *const *ar
     (void)argc; (void)argv; (void)err;
     int rc = sqlite3_declare_vtab(db, "CREATE TABLE x(id INTEGER, version_id INTEGER, kind INTEGER, parent INTEGER, rel TEXT, name TEXT,"
                                       " key TEXT, size INTEGER, mtime INTEGER, btime INTEGER, attrs INTEGER, ctime INTEGER, efs INTEGER,"
-                                      " data_size INTEGER, data INTEGER, hash TEXT)");
+                                      " data_size INTEGER, data INTEGER, hash TEXT, looks INTEGER)");
     if (rc != SQLITE_OK) return rc;
     fresh_table *t = sqlite3_malloc(sizeof(*t));
     if (!t) return SQLITE_NOMEM;
@@ -2594,6 +2598,7 @@ static int fresh_column(sqlite3_vtab_cursor *cur, sqlite3_context *ctx, int col)
     case FC_KEY: if (f->key) sqlite3_result_text(ctx, f->key, -1, SQLITE_STATIC); return SQLITE_OK;
     case FC_HASH: sqlite3_result_text(ctx, f->hash, -1, SQLITE_STATIC); return SQLITE_OK;
     /* NULL where there is none: */
+    case FC_LOOKS: if (f->looks) sqlite3_result_int64(ctx, f->looks); return SQLITE_OK;
     case FC_KIND: if (f->kind) sqlite3_result_int64(ctx, f->kind); return SQLITE_OK;
     case FC_PARENT: if (f->parent) sqlite3_result_int64(ctx, f->parent); return SQLITE_OK;
     case FC_CTIME: if (f->had_ctime) sqlite3_result_int64(ctx, f->ctime_ns); return SQLITE_OK;
@@ -2623,8 +2628,8 @@ static const char SQL_FRESH_NODES[] =
     " btime_ns, attrs, ctime_ns, efs, data_size, data_bytes, kind, since)"
     " SELECT id, ?1, parent, rel, name, 0, size, mtime, version_id, ?2, key, btime, attrs, ctime, efs, data_size, data, kind, bd_job() FROM bd_fresh";
 static const char SQL_FRESH_VERSIONS[] =
-    "INSERT INTO versions(id, node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, current_seq)"
-    " SELECT version_id, id, 1, hash, size, mtime, ?2, bd_job(), 1 FROM bd_fresh";
+    "INSERT INTO versions(id, node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, current_seq, looks)"
+    " SELECT version_id, id, 1, hash, size, mtime, ?2, bd_job(), 1, looks FROM bd_fresh";
 /* Perhaps a file moved here: matched after the scan. */
 static const char SQL_FRESH_NEW[] = "INSERT OR IGNORE INTO temp.scan_new(node_id) SELECT id FROM bd_fresh";
 
@@ -2691,6 +2696,7 @@ static int fresh_add(scan_ctx *c, hash_job *j)
     f->data = j->data;
     f->data_size = j->size;
     memcpy(f->hash, j->hash, sizeof(f->hash));
+    f->looks = j->looks;
     /* Its change time is kept, so it is not read again until that moves; or
      * when it was read, or that it is to be read again (racy_mark). */
     f->had_ctime = 1;
@@ -2822,7 +2828,7 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     }
 
     int created = 0;
-    int64_t version_id = ensure_version(c, j->node_id, j->hash, j->hashed, j->mtime_ns, &created);
+    int64_t version_id = ensure_version(c, j->node_id, j->hash, j->hashed, j->mtime_ns, j->looks, &created);
     if (!version_id) { c->db_error = 1; goto done; }
 
     sqlite3_reset(c->update_file);
@@ -2904,6 +2910,7 @@ static void read_jobs(hash_pool *p, int64_t first, int n, unsigned char *buf)
             of[i]->hash[b * 2 + 1] = hex[hash[i][b] & 15];
         }
         of[i]->hash[BD_HASH_HEX_LEN] = '\0';
+        of[i]->looks = bd_looks_of(data[i], len[i]);
         of[i]->changing = (of[i]->bitrot || of[i]->turn) && strcmp(of[i]->hash, of[i]->expect) != 0 && still_changing(of[i]);
     }
     if (ticked) bd_io_tick(ticked);
@@ -8346,7 +8353,7 @@ bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id)
     if (bd_exec(cat, "BEGIN") != 0) return bd_fail_db(cat, "accept a changed file");
     sqlite3_stmt *d = NULL;
     bd_edit_begin(cat);
-    int ok = bd_record_version(cat, node_id, hash, size, mtime, NULL, NULL) == 0 &&
+    int ok = bd_record_version(cat, node_id, hash, size, mtime, BD_LOOKS_UNKNOWN, NULL, NULL) == 0 &&
              sqlite3_prepare_v2(cat->db, "DELETE FROM damaged_files WHERE node_id=?", -1, &d, NULL) == SQLITE_OK &&
              sqlite3_bind_int64(d, 1, node_id) == SQLITE_OK && sqlite3_step(d) == SQLITE_DONE;
     sqlite3_finalize(d);

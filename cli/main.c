@@ -169,12 +169,15 @@ static const char g_usage_text[] =
          "  root-stop   <database> <root>              stop backing up a root (its copies stay and still restore)\n"
          "  root-resume <database> <root>              back a stopped root up again\n"
          "  root-move   <database> <root> <folder>     the root is somewhere else now (another user name, drive letter)\n"
-         "  catch-up <database> [--root ROOT] [--both] [--keep]\n"
+         "  catch-up <database> [--root ROOT] [--both] [--keep] [--before-change] [--accept-changes]\n"
          "                                             files here that are older than their last backup, or missing,\n"
          "                                             since the database was recovered, took in what another copy of it\n"
          "                                             knew, or a root was moved: bring them up to date from the drives\n"
          "                                             plugged in; --both: put the other version beside each file changed\n"
-         "                                             in both places; --keep: all are right as they are\n"
+         "                                             in both places; --keep: all are right as they are. Files that a\n"
+         "                                             change of many at once left so on the drives are not touched, as\n"
+         "                                             ransomware does that: --before-change: take them as they were\n"
+         "                                             before it; --accept-changes: it was you, bring them\n"
          "  take-in  <database> <drive>                this database was used on another PC too, or recovered from an older\n"
          "                                             drive: bring in what the copy of it on the drive knows (backups,\n"
          "                                             versions, copies, moves). No file on this PC or the drive changes.\n"
@@ -603,7 +606,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"new", "--take-in"},
     {"add", "--take-in"},
     {"scan", "--bitrot --accept --shadow-copy --gone"},
-    {"catch-up", "--root --source --both --keep"},
+    {"catch-up", "--root --source --both --keep --before-change --accept-changes"},
     {"take-in", "--id"},
     {"deleted", "--new --root --source"},
     {"deleted-ack", "--all"},
@@ -2013,6 +2016,30 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
         say_way_back(stdout, &p[i]);
     }
     return n;
+}
+
+/* Whether one of them was never asked about, found by looking back. */
+static int mass_past_unasked(bd_catalog *cat, int64_t source_id, const char *rel)
+{
+    bd_mass_past p[MASS_PAST_SHOWN];
+    int n = 0, any = 0;
+    if (bd_list_mass_past(cat, source_id, rel, p, MASS_PAST_SHOWN, &n) != BD_OK) return 0;
+    for (int i = 0; i < n; i++) any |= p[i].unasked;
+    return any;
+}
+
+/* One that came with a copy of the database, and lately: each look at how the
+ * backup stands says it, as nobody on this PC may know of it. */
+static void say_change_brought(bd_catalog *cat)
+{
+    bd_mass_past p;
+    bd_behind b;
+    int n = 0;
+    char day[48];
+    if ((bd_behind_get(cat, 0, &b) == BD_OK && b.change_ms) || bd_list_mass_past(cat, 0, NULL, &p, 1, &n) != BD_OK || !n || !p.brought || bd_is_old(p.changed_ms, 90 * 86400000LL)) return;
+    format_day(p.changed_ms, day, sizeof(day));
+    printf("%s changed or gone at once by the scan of %s, and backed up like that: if that was not you, this\n"
+           "says how to get %s back as before:  brodalf-cli changed %s\n", count_of(p.files, "file was", "files were"), day, p.files == 1 ? "it" : "them", CATT("<database>"));
 }
 
 /* restore and restore-plan: --changed and --before (U27, U28). 0, or a
@@ -5645,6 +5672,12 @@ static int parted_json(void *ctx, const bd_parted_info *f)
 
 static void behind_json(bd_catalog *cat, int64_t root)
 {
+    bd_behind b;
+    if (bd_behind_get(cat, root, &b) == BD_OK && b.change_ms) {
+        j_int("files_waiting_of_a_large_change", b.change_older + b.change_missing + b.change_both + b.change_deleted);
+        j_int("large_change_files", b.change_files);
+        j_int("large_change_ms", b.change_ms);
+    }
     static const struct { bd_parted_kind kind; const char *key; } K[] = {
         {BD_PARTED_BOTH, "changed_in_both"}, {BD_PARTED_RENAMED, "earlier_name_here"}, {BD_PARTED_GONE, "deleted_elsewhere"}};
     for (int i = 0; i < 3; i++) {
@@ -5661,6 +5694,7 @@ typedef struct { int shown, limit; FILE *out; char drives[300]; int more_drives;
 static int print_behind(void *ctx, const bd_behind_info *f)
 {
     behind_print *p = ctx;
+    if (f->in_change) return 0; /* said on their own (say_behind_change) */
     if (!p->drives[0]) snprintf(p->drives, sizeof(p->drives), "%s", f->drives);
     else if (strcmp(p->drives, f->drives) != 0) p->more_drives = 1;
     if (p->shown < p->limit) {
@@ -5687,7 +5721,7 @@ typedef struct { int shown, limit; bd_parted_kind kind; FILE *out; } parted_prin
 static int print_parted(void *ctx, const bd_parted_info *f)
 {
     parted_print *p = ctx;
-    if (f->kind != p->kind || p->shown >= p->limit) return 0;
+    if (f->kind != p->kind || f->in_change || p->shown >= p->limit) return 0;
     p->shown++;
     if (f->kind == BD_PARTED_BOTH)
         fprintf(p->out, "  %s/%s: v%d is from there, %s%s; %s\n", f->source_name, f->rel_path, f->version_no, f->drives[0] ? "on " : "and no drive has a good copy", f->drives,
@@ -5697,10 +5731,36 @@ static int print_parted(void *ctx, const bd_parted_info *f)
     return 0;
 }
 
+static void format_day(int64_t ms, char *out, size_t cap);
+
+/* Of the files that say_behind is about, those that a change of many files at
+ * once left otherwise on the drives: said first and on their own, never as
+ * files that are out of date here. They are taken off b. */
+static int say_behind_change(bd_behind *b, FILE *out)
+{
+    int64_t n = b->change_older + b->change_missing + b->change_both + b->change_deleted, here = n - b->change_missing;
+    if (!n) return 0;
+    char day[48];
+    format_day(b->change_ms, day, sizeof(day));
+    fprintf(out, "%s changed or gone at once by the scan of %s, elsewhere or before the database was recovered,\n"
+                 "and backed up like that. That is what ransomware encrypting files looks like.\n", count_of(b->change_files, "file was", "files were"), day);
+    if (here) fprintf(out, "%s here as before that change, or older, and %s so for now\n", count_of(here, "file is", "files are"), here == 1 ? "stays" : "stay");
+    if (b->change_missing) fprintf(out, "%s from that change, and not here\n", count_of(b->change_missing, "file is", "files are"));
+    fprintf(out, "if you did not make that change, take the files as they were before it:\n  brodalf-cli catch-up %s --before-change\n"
+                 "only if you made it yourself, bring the files as it left them:\n  brodalf-cli catch-up %s --accept-changes\n", CATT("<database>"), CATT("<database>"));
+    b->older -= b->change_older;
+    b->missing -= b->change_missing;
+    b->ready -= b->change_ready;
+    b->both -= b->change_both;
+    b->deleted -= b->change_deleted;
+    return 1;
+}
+
 static void say_behind(bd_catalog *cat, int64_t root, int limit, FILE *out)
 {
     bd_behind b;
     if (bd_behind_get(cat, root, &b) != BD_OK) return;
+    say_behind_change(&b, out);
     int64_t n = b.older + b.missing;
     if (n) {
         char parts[128];
@@ -9282,6 +9342,7 @@ static int take_in(bd_catalog *cat, const char *target)
         printf("%s changed there after the last backup, so what %s last held there is on no drive\n", count_of(all.never_backed, "file was", "files were"), all.never_backed == 1 ? "it" : "they");
     say_lacks(cat, -1);
     say_behind(cat, 0, 20, stdout);
+    if (!b.change_ms) say_mass_past(cat, 0, NULL);
     return -1;
 }
 
@@ -9842,6 +9903,8 @@ static int cmd_recover(int argc, char **argv)
     bd_list_source_rows(cat, missing_root_cb, &missing);
     if (missing.n)
         fprintf(msg_out(), "point those at where they are now with root-move%s\n", missing.held ? ", or restore them from the drives" : "");
+    bd_behind waits;
+    if (!g_json && (bd_behind_get(cat, 0, &waits) != BD_OK || !waits.change_ms)) say_mass_past(cat, 0, NULL);
     if (bd_catalog_save(cat) != BD_OK) {
         if (!bd_catalog_failed_on_disk(cat)) return die_save(cat);
         /* The disk there took the copy but not what its scan found: the
@@ -12884,7 +12947,9 @@ static int run(int argc, char **argv)
         bd_behind b;
         if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
         int keep = has_flag(argc, argv, "--keep"), both = has_flag(argc, argv, "--both");
+        int undo = has_flag(argc, argv, "--before-change"), take = has_flag(argc, argv, "--accept-changes");
         if (keep && both) return refuse(cat, "give --both or --keep, not both");
+        if (undo + take + (keep || both) > 1) return refuse(cat, "give one of --before-change, --accept-changes, --both and --keep");
         if (!keep && (bd_behind_unknown(cat, source_id) & BD_UNKNOWN_SCAN)) {
             /* What there is to bring up to date, a scan tells. */
             bd_scan_stats ss;
@@ -12906,7 +12971,7 @@ static int run(int argc, char **argv)
             /* Files only on encrypted copies: the passphrase, as for restore. */
             if (sealed && unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
             if (sealed) restore_ask_passphrase(cat, sealed);
-            bd_status s = both ? BD_OK : bd_catch_up(cat, source_id, &cs, log_line, NULL);
+            bd_status s = both ? BD_OK : bd_catch_up_ex(cat, source_id, undo ? BD_CHANGE_UNDO : take ? BD_CHANGE_TAKE : BD_CHANGE_LEAVE, &cs, log_line, NULL);
             if (both) s = bd_behind_beside(cat, source_id, &bs, log_line, NULL);
             clear_progress();
             if (s != BD_OK) bd_catalog_save(cat);
@@ -12921,6 +12986,15 @@ static int run(int argc, char **argv)
                 return 4;
             }
             if (s != BD_OK) return fail(cat, s, "cannot bring the files up to date");
+            if (undo) {
+                /* The files here are held against what they were then. */
+                bd_scan_stats ss;
+                SAVE_FIRST();
+                s = bd_scan(cat, &ss, log_line, NULL);
+                clear_progress();
+                if (s == BD_ERR_CANCELLED) return stopped(cat, "catch-up");
+                if (s != BD_OK) return fail(cat, s, "cannot scan");
+            }
         } else if (all || lacked) {
             if (bd_behind_keep(cat, source_id) != BD_OK) return die(cat, "cannot keep the files as they are");
         }
@@ -12932,6 +13006,7 @@ static int run(int argc, char **argv)
             j_bool("kept_as_they_are", keep);
             j_int("files_brought_up_to_date", cs.files_done);
             j_int("files_older_version", cs.files_older);
+            j_int("files_left_for_a_large_change", cs.files_in_change);
             j_int("files_no_copy", b.no_copy);
             j_int("older_kept_beside", cs.files_kept);
             j_int("files_renamed", cs.files_renamed);
@@ -12952,7 +13027,7 @@ static int run(int argc, char **argv)
             else puts("all is right as it is here: nothing is listed any more");
         } else {
             if (both) printf("the other version was put beside %s\n", count_of(bs.files_done, "file", "files"));
-            else if (cs.files_done || (n && !cs.files_older)) printf("%s up to date now\n", count_of(cs.files_done, "file is", "files are"));
+            else if (cs.files_done || (n && !cs.files_older && !cs.files_in_change)) printf("%s up to date now\n", count_of(cs.files_done, "file is", "files are"));
             if (cs.files_older)
                 printf("%s here now as an older version: no drive %s the newest contents (each is named above)\n", count_of(cs.files_older, "file is", "files are"), b.unlisted ? "is known to have" : "has");
             if (cs.files_renamed) printf("%s the last name again\n", count_of(cs.files_renamed, "file has", "files have"));
@@ -12967,11 +13042,11 @@ static int run(int argc, char **argv)
                 say_key_env();
             }
             if (b.older + b.missing + b.both + b.renamed + b.deleted) {
-                if (b.older + b.missing > b.lost + b.no_copy) puts(sealed ? "still to do:" : "still to do, once the drives named are plugged in:");
+                if (b.older + b.missing - b.change_older - b.change_missing > b.lost + b.no_copy) puts(sealed ? "still to do:" : "still to do, once the drives named are plugged in:");
                 say_behind(cat, source_id, 20, stdout);
             }
         }
-        if (away || b.no_copy || cs.files_older || cs.files_failed || cs.files_offline || cs.files_need_passphrase || bs.files_failed || bs.files_offline || bs.files_need_passphrase) problems = 1;
+        if (away || b.no_copy || cs.files_in_change || cs.files_older || cs.files_failed || cs.files_offline || cs.files_need_passphrase || bs.files_failed || bs.files_offline || bs.files_need_passphrase) problems = 1;
         save = 1;
     } else if (strcmp(cmd, "take-in") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
@@ -15820,6 +15895,9 @@ static int run(int argc, char **argv)
         if (dest_in_root && !g_json) printf("restoring into %s, the folder a restore of every backup root puts it in\n", dest);
         else if (!one) say_restore_layout(cat, source_id, dest);
         int hit = !one && say_restore_hit(cat, source_id, rel, &ro);
+        /* What it brings back as a change of many files left it: said before. */
+        int past = !g_json && !one && !hit && !ro.before_ms && !ro.deleted_only && !ro.changed_only ? say_mass_past(cat, source_id, rel) : 0;
+        fflush(stdout);
         int dest_was_there = path_exists(dest);
         bd_restore_stats rs, more;
         g_rs_source = one ? 0 : source_id;
@@ -15884,7 +15962,11 @@ static int run(int argc, char **argv)
             printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }
         /* The files may be back as a change of many of them left them. */
-        if (!g_json && !one && !ro.before_ms && !ro.deleted_only && (nothing || !ro.changed_only)) say_mass_past(cat, source_id, rel);
+        if (past && !nothing)
+            printf("among them are files as a change of many at once left them, perhaps ransomware: see above for how to get\n"
+                   "them as they were before it, into another folder\n");
+        else if (!past && !g_json && !one && !ro.before_ms && !ro.deleted_only && (nothing || !ro.changed_only)) say_mass_past(cat, source_id, rel);
+        if (!one && !ro.before_ms && !ro.deleted_only && !ro.changed_only && mass_past_unasked(cat, source_id, rel)) problems = 1;
         if (nothing && before_any_scan(cat, source_id, &ro)) problems = 1;
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
@@ -16153,6 +16235,7 @@ static int run(int argc, char **argv)
             say_not_scanned(cat, rs.roots_not_scanned, stdout);
             say_unread(cat, 0, 5, stdout);
             say_behind(cat, 0, 5, stdout);
+            say_change_brought(cat);
             if (away) bd_risk_roots_away(cat, print_root_away, NULL, NULL);
             if (roots_held) bd_list_roots_left_out(cat, 0, print_held_root, NULL, NULL);
             /* Files in folders set to be encrypted wait for the passphrase,

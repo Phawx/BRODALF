@@ -1038,8 +1038,8 @@ static int versions_take(taking *k, int64_t id, int64_t node, their_version **ou
             sqlite3_bind_int64(f, 3, taken);
             bad = done(f) != 0;
         } else {
-            f = st(k, Q_ADD_VERSION, "INSERT INTO main.versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, taken_job)"
-                                     " SELECT ?1, COALESCE((SELECT MAX(version_no) FROM main.versions WHERE node_id=?1),0)+1, ?2, ?3, ?4, ?5, ?6, NULLIF(?7,0)");
+            f = st(k, Q_ADD_VERSION, "INSERT INTO main.versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, taken_job, looks)"
+                                     " SELECT ?1, COALESCE((SELECT MAX(version_no) FROM main.versions WHERE node_id=?1),0)+1, ?2, ?3, ?4, ?5, ?6, NULLIF(?7,0), (SELECT looks FROM theirs.versions WHERE id=?8)");
             if (!f) { bad = 1; break; }
             sqlite3_bind_int64(f, 1, node);
             sqlite3_bind_text(f, 2, v->hash, -1, SQLITE_STATIC);
@@ -1048,6 +1048,7 @@ static int versions_take(taking *k, int64_t id, int64_t node, their_version **ou
             sqlite3_bind_int64(f, 5, sqlite3_column_int64(q, 4));
             sqlite3_bind_int64(f, 6, first);
             sqlite3_bind_int64(f, 7, taken);
+            sqlite3_bind_int64(f, 8, v->id);
             bad = done(f) != 0;
             v->mine = sqlite3_last_insert_rowid(k->cat->db);
             if (v->copied) k->st->versions++;
@@ -1324,8 +1325,8 @@ static int left_here(taking *k, const moving *m)
     int fresh = !at;
     if (fresh && !(at = node_add(k, m->here_root, m->here, 0, parent, k->job))) return -1;
     snprintf(sql, sizeof(sql),
-             "INSERT INTO main.versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job)"
-             " SELECT %lld, COALESCE((SELECT MAX(version_no) FROM main.versions WHERE node_id=%lld),0)+1, v.hash, v.size, %lld, %lld, %lld FROM main.versions v WHERE v.id=%lld"
+             "INSERT INTO main.versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, looks)"
+             " SELECT %lld, COALESCE((SELECT MAX(version_no) FROM main.versions WHERE node_id=%lld),0)+1, v.hash, v.size, %lld, %lld, %lld, v.looks FROM main.versions v WHERE v.id=%lld"
              "  AND NOT EXISTS(SELECT 1 FROM main.versions o WHERE o.node_id=%lld AND o.hash=v.hash)",
              (long long)at, (long long)at, (long long)m->left_mtime, (long long)bd_now_ms(), (long long)k->job, (long long)m->left, (long long)at);
     if (bd_exec(k->cat, sql) != 0) return -1;
@@ -2052,6 +2053,40 @@ static int marks_take(taking *k)
     return bd_exec(k->cat, sql);
 }
 
+/* Their changes of many files at once (alarms): with them this database knows
+ * which of what comes with the copy such a change left, whichever of the two a
+ * PC was recovered from. What waits there for the person's word waits here. One
+ * that both had when they parted, and that was accepted there, is accepted here
+ * when nothing was found here since that is part of it. What went from its folder here,
+ * not known there, is settled by no yes given there (deletions 0). */
+static int alarms_take(taking *k)
+{
+    bd_catalog *cat = k->cat;
+#define OURS(j) "(" j " NOT IN (SELECT m FROM temp.take_jobs))"
+#define JOB(c) "(SELECT m+(t<x." c ") FROM temp.take_jobs WHERE t<=x." c " ORDER BY t DESC LIMIT 1)"
+#define GONE_HERE(cond) "EXISTS(SELECT 1 FROM main.nodes n WHERE n.deleted<>0 AND " OURS("n.since") " AND " cond ")"
+    int64_t first = one(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM main.alarms WHERE accepted_job IS NULL),0)");
+    if (bd_exec(cat, "DROP TABLE IF EXISTS temp.take_alarms;"
+                     " CREATE TEMP TABLE take_alarms AS SELECT r.m AS src, " JOB("first_job") " AS first, " JOB("found_job") " AS found,"
+                     "  CASE WHEN x.accepted_job IS NOT NULL THEN MAX(" JOB("accepted_job") ", " JOB("first_job") "+(x.accepted_job>x.first_job)) END AS accepted, x.how AS how, x.deletions AS deletions"
+                     "  FROM theirs.alarms x LEFT JOIN temp.take_roots r ON r.t=x.source_id WHERE x.source_id IS NULL OR r.m IS NOT NULL;"
+                     " UPDATE main.alarms SET accepted_job=(SELECT MAX(a.accepted) FROM temp.take_alarms a WHERE a.src IS alarms.source_id AND a.found=alarms.found_job) WHERE accepted_job IS NULL"
+                     "  AND EXISTS(SELECT 1 FROM temp.take_alarms a WHERE a.src IS alarms.source_id AND a.found=alarms.found_job AND a.accepted IS NOT NULL)"
+                     "  AND NOT EXISTS(SELECT 1 FROM main.versions v WHERE v.first_job>=alarms.first_job AND v.version_no>1 AND " OURS("v.first_job") ") AND NOT " GONE_HERE("n.since>=alarms.first_job") ";"
+                     " INSERT INTO main.alarms(source_id, first_job, found_job, accepted_job, how, deletions)"
+                     "  SELECT a.src, a.first, a.found, a.accepted, MAX(a.how, " BD_STR(BD_ALARM_BROUGHT) "),"
+                     "   a.deletions AND NOT (a.accepted IS NOT NULL AND " GONE_HERE("n.since<=a.accepted") ") FROM temp.take_alarms a"
+                     "  WHERE NOT EXISTS(SELECT 1 FROM main.alarms o WHERE o.source_id IS a.src AND o.found_job=a.found AND (o.accepted_job IS NOT NULL OR a.accepted IS NULL));"
+                     " DROP TABLE temp.take_alarms") != 0)
+        return -1;
+#undef OURS
+#undef JOB
+#undef GONE_HERE
+    int64_t now = one(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM main.alarms WHERE accepted_job IS NULL),0)");
+    if (first < 0 || now < 0 || (first != now && bd_alarms_changed(cat, !first || (now && now < first) ? now : first) != 0)) return -1;
+    return bd_changes_look_back(cat);
+}
+
 /* ---- all of it ------------------------------------------------------------------------ */
 
 static int64_t job_begin(bd_catalog *cat)
@@ -2253,7 +2288,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         k.drive = drive[0] ? bd_media_id_for_uuid(cat, drive) : 0;
         if (s == BD_OK && k.drive) disk_settled(&k);
         if (s == BD_OK) s = copies_take(&k);
-        if (s == BD_OK && (versions_order(&k) != 0 || marks_take(&k) != 0 || bd_behind_marks_tidy(cat) != 0)) s = fails(&k);
+        if (s == BD_OK && (versions_order(&k) != 0 || marks_take(&k) != 0 || alarms_take(&k) != 0 || bd_behind_marks_tidy(cat) != 0)) s = fails(&k);
         if (s == BD_OK) stats->jobs = one(cat, "SELECT COUNT(*) FROM temp.take_jobs j JOIN main.jobs x ON x.id=j.m WHERE j.added AND x.kind='backup'");
         char sql[256], save[37], line[37];
         bd_id_text(h.save_id, save);

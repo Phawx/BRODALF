@@ -77,7 +77,7 @@ typedef struct { char *rel; int64_t size, mtime_ns, made_ns; int temp, suspect, 
 typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp; size_t entry; } taken;
 
 /* Contents a backup read again (reread.c). */
-typedef struct { bd_reread r; int64_t node; int have, apart; } entry;
+typedef struct { bd_reread r; int64_t node; int have, apart, looks; } entry; /* looks: BD_LOOKS_* */
 
 typedef struct { char *rel, *file; int64_t size, mtime_ns; } unknown;
 
@@ -740,7 +740,7 @@ static int by_sum(finder *f, stray *s, int sealed)
     if (sealed && !f->key) return -2;
     if (s->temp && f->cat->reading && strcmp(f->schema, "main") == 0) return -4;
     char hash[BD_HASH_HEX_LEN + 1], *path = bd_sprintf("%s/%s", f->dir, s->rel);
-    int rc = path ? bd_hash_copy_fresh(path, sealed ? f->key : NULL, hash, NULL) : -1;
+    int rc = path ? bd_hash_copy_fresh(path, sealed ? f->key : NULL, hash, NULL) : -1, looks = bd_looks_last();
     free(path);
     if (rc == -4) return -3;
     if (rc == -3) return 0; /* damaged, or another key's */
@@ -775,6 +775,7 @@ static int by_sum(finder *f, stray *s, int sealed)
             if (!e->apart++) f->out->apart++;
             return 1;
         }
+        e->looks = looks;
         take_entry(f, s, e, sealed);
         return 1;
     }
@@ -1148,7 +1149,7 @@ static int64_t entry_version(finder *f, const entry *e)
                 ended(f, q);
             }
         }
-        if (f->broken || ask(f, &q, "INSERT INTO @versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, current_seq) VALUES(?1,?2,?3,?4,?5,?6,?7,NULLIF(?8,0))") != 0) return 0;
+        if (f->broken || ask(f, &q, "INSERT INTO @versions(node_id, version_no, hash, size, mtime_ns, first_seen_ms, first_job, current_seq, looks) VALUES(?1,?2,?3,?4,?5,?6,?7,NULLIF(?8,0),NULLIF(?9,0))") != 0) return 0;
         sqlite3_bind_int64(q, 1, e->node);
         sqlite3_bind_int64(q, 2, no);
         sqlite3_bind_text(q, 3, e->r.hash, -1, SQLITE_STATIC);
@@ -1157,6 +1158,7 @@ static int64_t entry_version(finder *f, const entry *e)
         sqlite3_bind_int64(q, 6, e->r.at_ms);
         sqlite3_bind_int64(q, 7, !newer && ran ? ran : job);
         sqlite3_bind_int64(q, 8, newer ? 0 : was_seq);
+        sqlite3_bind_int(q, 9, e->looks);
         if (sqlite3_step(q) == SQLITE_DONE) id = sqlite3_last_insert_rowid(f->cat->db);
         ended(f, q);
         if (f->broken || !id) return 0;

@@ -156,6 +156,7 @@ add_library(brodalf_core STATIC
     src/reread.c
     src/util.c
     src/known.c
+    src/looks.c
     src/walk.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
 if(BRODALF_ARCH MATCHES "^(x86_64|amd64|x64)$" AND NOT BRODALF_BLAKE3_WIDE)

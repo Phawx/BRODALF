@@ -579,6 +579,7 @@ static int stream_rest(bd_source *src, bd_sink *dst, int n, int *failed, blake3_
 static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
                      int holes, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {
+    bd_looks_set(BD_LOOKS_UNKNOWN);
     if (bd_test_copy_fails(path)) return -1;
     FILE *f = fresh ? bd_fopen_uncached(path) : bd_fopen(path, "rb");
     if (!f) return -1;
@@ -602,6 +603,7 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
         if (n < 0) { rc = (int)n; break; }
         if (n == 0) break;
         if ((size_t)n > high) high = (size_t)n;
+        if (!total) bd_looks_set(bd_looks_of(buf, (size_t)n));
         blake3_hasher_update(&h, buf, (size_t)n);
         total += n;
         bd_io_tick(n);
@@ -676,6 +678,7 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
         if (rc == -2) { failed[0] = 1; return -2; }
         return rc;
     }
+    bd_looks_set(BD_LOOKS_UNKNOWN);
     FILE *f = bd_fopen(path, "rb");
     if (!f) return -1;
     size_t cap = SMALL_BUF;
@@ -701,6 +704,7 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
         if (got < 0) { rc = (int)got; break; }
         if (got == 0) break;
         if ((size_t)got > high) high = (size_t)got;
+        if (!total) bd_looks_set(bd_looks_of(buf, (size_t)got));
         blake3_hasher_update(&h, buf, (size_t)got);
         total += got;
         bd_io_tick(got);

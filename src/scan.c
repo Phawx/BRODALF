@@ -4335,8 +4335,8 @@ static void follow_renamed_out(scan_ctx *c)
                 c->stats->marks_moved++;
                 if (r->own && !r->again) bd_logf(c->log, c->log_ctx, "left out still, where it is now: %s (was %s)", now, r->line);
                 else
-                    bd_logf(c->log, c->log_ctx, "left out still under its new name: %s (the line %s left it out before); to back it "
-                                                "up, take the new line off this backup root's own skip list", now, r->line);
+                    bd_logf(c->log, c->log_ctx, "left out still under its new name: %s (the line %s left it out before; once that is taken "
+                                                "off its list, this one goes too)", now, r->line);
             } else {
                 /* No room for the line: held back at every scan. */
                 c->stats->marks_lost++;
@@ -8358,19 +8358,28 @@ static void say_kind_changed(bd_catalog *cat, bd_log_fn log, void *log_ctx)
  * deleted, and what drives hold of it is all there is. It counts as seen
  * (deleted_ack): the user had put it aside, so it is no part of many files
  * deleted at once. One that is there again (restored) is left out as before.
- * What a restore has yet to bring back is neither. 0, or -1. */
-typedef struct { int64_t id; int gone, now; } left_out_row;
+ * What a restore has yet to bring back is neither.
+ *
+ * Nor was anything deleted that is not in a folder looked into for the first
+ * time since the PC was lost or the root was pointed at it (behind.c): nobody
+ * asks for those while the rule stands, but a restore brings them, and once it
+ * does not leave them out they wait like the others (left_out_over). So they
+ * are marked as not here, and those that are, as maybe older: they are not
+ * read now. 0, or -1. */
+typedef struct { int64_t id; int act, now; } left_out_row;
+enum { LEFT_GONE, LEFT_AGAIN, LEFT_NOT_HERE, LEFT_MAYBE_OLDER };
 
-static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int64_t job, bd_scan_stats *stats)
+static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int64_t job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    sqlite3_stmt *q, *u = NULL, *g = NULL;
+    int unknown = (bd_behind_unknown(cat, src) & BD_UNKNOWN_SCAN) != 0;
+    sqlite3_stmt *q, *u = NULL, *g = NULL, *m = NULL;
     left_out_row *v = NULL;
     size_t n = 0, cap = 0;
     char *dir = NULL;
     int dir_gone = 0, ok = 1;
     bd_stat_t st;
     if (bd_stat(root, &st) != 0 || !st.is_dir) return 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.left_out, EXISTS(SELECT 1 FROM past p WHERE p.node_id=n.id AND p.to_job=?2 AND p.state&" BD_STR(BD_PAST_DELETED) "=0)"
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.left_out, EXISTS(SELECT 1 FROM past p WHERE p.node_id=n.id AND p.to_job=?2 AND p.state&" BD_STR(BD_PAST_DELETED) "=0), n.unread"
                                     " FROM kinds k CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=k.id WHERE k.source_id=?1 AND k.situation&" BD_STR(BD_PAST_DELETED)
                                     " AND n.deleted<>0 AND (n.left_out<>0 OR EXISTS(SELECT 1 FROM past p WHERE p.node_id=n.id AND p.state&" BD_STR(BD_PAST_LEFT_OUT) "))"
                                     " AND NOT EXISTS(SELECT 1 FROM restore_waits w WHERE w.node_id=n.id) ORDER BY n.rel_path", -1, &q, NULL) != SQLITE_OK)
@@ -8393,8 +8402,11 @@ static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int6
                 up = NULL;
             }
             int rc = dir_gone ? 1 : bd_stat_ex(full, &st), out = sqlite3_column_int(q, 2) != 0;
-            int gone = rc == 1 || (rc == 0 && !st.is_file);
-            if (out ? gone : rc == 0 && !gone) {
+            int gone = rc == 1 || (rc == 0 && !st.is_file), here = rc == 0 && !gone, why = sqlite3_column_int(q, 4), act = -1;
+            if (!out) act = here ? LEFT_AGAIN : -1;
+            else if (why == BD_UNREAD_MISSING_NO || (unknown && why < BD_UNREAD_OLDER_NO)) act = here ? LEFT_MAYBE_OLDER : gone && why != BD_UNREAD_MISSING_NO ? LEFT_NOT_HERE : -1;
+            else act = gone ? LEFT_GONE : -1;
+            if (act >= 0) {
                 if (n == cap) {
                     size_t c = cap ? cap * 2 : 64;
                     left_out_row *more = realloc(v, c * sizeof(*v));
@@ -8403,7 +8415,7 @@ static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int6
                 }
                 if (ok) {
                     v[n].id = sqlite3_column_int64(q, 0);
-                    v[n].gone = gone;
+                    v[n].act = act;
                     v[n++].now = sqlite3_column_int(q, 3);
                 }
             }
@@ -8415,15 +8427,20 @@ static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int6
     sqlite3_finalize(q);
     /* Not when the root's disk went while they were looked for. */
     if (ok && n && bd_stat(root, &st) == 0 && st.is_dir) {
-        int64_t gone = 0;
-        ok = sqlite3_prepare_v2(cat->db, "UPDATE nodes SET left_out=?2, deleted_ack=CASE WHEN ?2 THEN deleted_ack ELSE 1 END WHERE id=?1", -1, &u, NULL) == SQLITE_OK &&
+        int64_t gone = 0, away = 0;
+        ok = sqlite3_prepare_v2(cat->db, "UPDATE nodes SET left_out=?2, deleted_ack=CASE WHEN ?2 THEN deleted_ack ELSE 1 END, unread=CASE WHEN " BD_SQL_BEHIND("nodes") " THEN 0 ELSE unread END WHERE id=?1", -1, &u, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "UPDATE nodes SET unread=?2, unread_size=NULL, unread_ms=(SELECT started_ms FROM jobs WHERE id=?3) WHERE id=?1", -1, &m, NULL) == SQLITE_OK &&
              sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.scan_gone(node_id) VALUES(?)", -1, &g, NULL) == SQLITE_OK;
         for (size_t i = 0; ok && i < n; i++) {
-            sqlite3_reset(u);
-            sqlite3_bind_int64(u, 1, v[i].id);
-            sqlite3_bind_int(u, 2, !v[i].gone);
-            ok = sqlite3_step(u) == SQLITE_DONE;
-            if (!v[i].gone) continue;
+            int mark = v[i].act == LEFT_NOT_HERE || v[i].act == LEFT_MAYBE_OLDER;
+            sqlite3_stmt *w = mark ? m : u;
+            sqlite3_reset(w);
+            sqlite3_bind_int64(w, 1, v[i].id);
+            sqlite3_bind_int(w, 2, v[i].act == LEFT_NOT_HERE ? BD_UNREAD_MISSING_NO : v[i].act == LEFT_MAYBE_OLDER ? BD_UNREAD_OLDER_NO : v[i].act == LEFT_AGAIN);
+            if (mark) sqlite3_bind_int64(w, 3, job);
+            ok = sqlite3_step(w) == SQLITE_DONE;
+            away += v[i].act == LEFT_NOT_HERE;
+            if (v[i].act != LEFT_GONE) continue;
             sqlite3_reset(g);
             sqlite3_bind_int64(g, 1, v[i].id);
             sqlite3_step(g);
@@ -8432,14 +8449,76 @@ static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int6
         }
         stats->files_deleted += gone;
         stats->files_left_out_gone += gone;
+        if (away)
+            bd_logf(log, log_ctx, "files that a skip rule leaves out and that are not in %s now: %lld. Your drives hold them as they were when that "
+                                  "began, and a restore brings them back", root, (long long)away);
     }
+    sqlite3_finalize(m);
     sqlite3_finalize(u);
     sqlite3_finalize(g);
     free(v);
     return ok ? 0 : -1;
 }
 
-static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats)
+/* Files marked so that no rule leaves out any more: they are held against the
+ * last backup by the scan that follows (behind.c), as if no rule had been, but
+ * for the time it was. 0, or -1. */
+static int left_out_over(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    int64_t *ids = NULL, src = 0;
+    size_t n = 0, cap = 0;
+    skip_list all = {0}, own = {0};
+    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS left_out_back(id INTEGER PRIMARY KEY); DELETE FROM temp.left_out_back") != 0 ||
+        sqlite3_prepare_v2(cat->db, "SELECT n.id, n.source_id, n.rel_path FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.unread<>0 AND " BD_SQL_BEHIND("n")
+                                    " AND n.left_out<>0 AND " BD_SQL_ACTIVE("n") " ORDER BY n.source_id", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    int ok = 1;
+    while (ok && bd_row(cat, q)) {
+        if (sqlite3_column_int64(q, 1) != src) {
+            char *a = src ? NULL : bd_skip_list_get(cat), *o = bd_source_skip_get(cat, sqlite3_column_int64(q, 1));
+            if (!src) skip_parse(a ? a : "", &all);
+            if (src) skip_free(&own);
+            skip_parse(o ? o : "", &own);
+            ok = o && (src || a);
+            src = sqlite3_column_int64(q, 1);
+            free(a);
+            free(o);
+        }
+        const char *rel = (const char *)sqlite3_column_text(q, 2);
+        if (!ok || !rel || skip_any(&all, rel, 0) || skip_any(&own, rel, 0)) continue;
+        if (n == cap) {
+            size_t c = cap ? cap * 2 : 64;
+            int64_t *more = realloc(ids, c * sizeof(*more));
+            if (!more) { ok = 0; break; }
+            ids = more;
+            cap = c;
+        }
+        ids[n++] = sqlite3_column_int64(q, 0);
+    }
+    sqlite3_finalize(q);
+    skip_free(&all);
+    skip_free(&own);
+    if (ok && n) {
+        int own_txn = bd_txn_begin(cat);
+        ok = own_txn >= 0 && bd_edit_begin(cat) != 0 && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.left_out_back(id) VALUES(?)", -1, &q, NULL) == SQLITE_OK;
+        for (size_t i = 0; ok && i < n; i++) {
+            sqlite3_reset(q);
+            sqlite3_bind_int64(q, 1, ids[i]);
+            ok = sqlite3_step(q) == SQLITE_DONE;
+        }
+        if (own_txn >= 0) sqlite3_finalize(q);
+        ok = ok && bd_exec(cat, "UPDATE nodes SET " BD_SQL_IS_THERE " WHERE id IN (SELECT id FROM temp.left_out_back);"
+                                " UPDATE nodes SET " BD_SQL_IS_THERE " WHERE deleted<>0 AND id IN (WITH RECURSIVE up(id) AS (SELECT n.parent_id FROM temp.left_out_back b JOIN nodes n ON n.id=b.id"
+                                "  UNION SELECT n.parent_id FROM up JOIN nodes n ON n.id=up.id WHERE n.parent_id IS NOT NULL) SELECT id FROM up)") == 0;
+        bd_edit_end(cat);
+        if (bd_txn_end(cat, own_txn, ok) != 0) ok = 0;
+    }
+    free(ids);
+    return ok ? 0 : -1;
+}
+
+static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     sqlite3_stmt *q;
     int rc = 0;
@@ -8447,7 +8526,7 @@ static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats)
         return -1;
     sqlite3_bind_int64(q, 1, job);
     while (rc == 0 && bd_row(cat, q))
-        if (sqlite3_column_text(q, 1)) rc = look_left_out_of(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), job, stats);
+        if (sqlite3_column_text(q, 1)) rc = look_left_out_of(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), job, stats, log, log_ctx);
     sqlite3_finalize(q);
     return rc;
 }
@@ -8644,6 +8723,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     }
     /* The roots' disks are noted after the roots are scanned, so a root
      * held back by this scan keeps the disk it was on (critique 0.25.0, 61). */
+    if (!only_in_use && left_out_over(cat) != 0) bd_applog("the database could not note which files no skip rule leaves out any more: %s", sqlite3_errmsg(cat->db));
     /* The scan's own record is bookkeeping: saved with the scan's changes,
      * when it has any (bd_catalog_defer_bookkeeping). */
     int began = bd_exec(cat, "BEGIN") == 0;
@@ -8740,7 +8820,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             } else if (m == BD_OK && moves_left && bd_setting_del(cat, "moves_left") != 0) {
                 m = BD_ERR_DB;
             }
-            if (m == BD_OK && look_left_out(cat, job, stats) != 0) m = bd_fail_db(cat, "look for the files left out");
+            if (m == BD_OK && look_left_out(cat, job, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "look for the files left out");
             if (m == BD_OK && bd_behind_scan_end(cat, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
             if (m == BD_OK && bd_commit(cat) == 0) {
                 say_kind_changed(cat, log, log_ctx);

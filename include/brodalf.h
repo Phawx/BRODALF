@@ -2982,7 +2982,8 @@ typedef struct {
     int64_t files_not_counted; /* ... whose contents now are on drives, but on none that counts */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files: no scan has read it as it is now, and why (bd_files_unread);
-     * folders: BD_UNREAD_FAILED when the last scan could not list it. */
+     * folders: BD_UNREAD_FAILED when the last scan could not list it. One
+     * left out: BD_UNREAD_MISSING when it never came to this PC, else 0. */
     bd_unread_why unread;
     /* Files the last scan found online-only (a cloud file not on this PC):
      * 1 never read, 2 changed in the cloud since its last backup, so the

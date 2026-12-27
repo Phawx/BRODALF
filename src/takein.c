@@ -783,6 +783,26 @@ static since_alike since_of(const story *s)
     return r;
 }
 
+/* A file that a skip rule leaves out was not deleted: it is as it was backed up
+ * last, and whether it is out here is for the next scan to say. */
+static int as_backed_up(was *w)
+{
+    if (!(w->state & BD_PAST_LEFT_OUT)) return 0;
+    w->state &= ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT);
+    return 1;
+}
+
+/* since_of, but that it is left out since is no change. */
+static since_alike since_backed_up(story *s)
+{
+    was *last = &s->v[s->n - 1];
+    int state = last->state;
+    as_backed_up(last);
+    since_alike r = since_of(s);
+    last->state = state;
+    return r;
+}
+
 /* ---- which file here is which of theirs ---------------------------------------- */
 
 enum { HOW_ID = 1, HOW_PLACE, HOW_BESIDE, HOW_NEW, HOW_HELD /* new, and its place is still another file's */ }; /* temp.take_nodes.how; BESIDE: only its versions go to the file of its name here */
@@ -1558,6 +1578,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     int held = !node && how == HOW_HELD;
     if (!node) how = HOW_NEW;
     was now = t.v[t.n - 1]; /* as they have it, in numbers of theirs */
+    as_backed_up(&now);     /* what a skip list left out there is for the one here to leave out */
     if (!node && !is_dir) {
         /* A file never backed up is only on the other PC, once each drive was
          * gone through. In a folder that nobody looked into here yet it is a
@@ -1585,7 +1606,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     if (!is_dir && versions_take(k, id, node, &v, &nv, &added) != 0) goto fail;
 
     /* Their last contents that a drive has. */
-    since_alike t_did = since_of(&t), m_did = since_of(&m);
+    since_alike t_did = since_backed_up(&t), m_did = since_of(&m);
     for (size_t i = 0; i < nv && k->may && there(&now); i++) v[i].ok |= v[i].id == now.version;
     const their_version *last = version_of(v, nv, now.version), *want = last;
     if (last && !last->ok) {
@@ -1612,6 +1633,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         t.v[i].job = job_here(k, t.v[i].job);
     }
     now = t.v[t.n - 1];
+    as_backed_up(&now);
     for (size_t i = 0; i < t.n; i++)
         if (i && t.v[i].job < t.v[i - 1].job) t.v[i].job = t.v[i - 1].job;
 
@@ -1659,11 +1681,14 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     int unread = (int)one(cat, sql), behind = unread >= BD_UNREAD_OLDER_NO;
     snprintf(sql, sizeof(sql), "SELECT COALESCE(CASE WHEN unread<>0 THEN unread_size END, size, -1) FROM main.nodes WHERE id=%lld", (long long)node);
     int64_t size_here = one(cat, sql);
-    int over = how != HOW_BESIDE && left_over(k, node);
-    int m_changed = (m_did.changed && !over) || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0, m_moved = m_did.moved && !name_unsettled(k, node);
     /* No scan found it in its folder on this PC, or that it is not: its row
      * only says how it was backed up last, and does so again. */
     int unknown = how != HOW_BESIDE && !behind && root_unknown(k, here.root) && !job_looked(k, here.root, here.job);
+    /* Nor did any look at it where a skip rule leaves it out (look_left_out_of). */
+    int back = (unknown || behind) && as_backed_up(&here);
+    if (back) m_did = since_backed_up(&m);
+    int over = how != HOW_BESIDE && left_over(k, node);
+    int m_changed = (m_did.changed && !over) || (here.state & ~(BD_PAST_DELETED | BD_PAST_LEFT_OUT)) != 0, m_moved = m_did.moved && !name_unsettled(k, node);
     /* What the file is to be here: as for a new one, the last they had. But in
      * a folder looked into, only when a drive has a later one than is here. */
     const their_version *to = last && (unknown || (want && want->mine != here.version)) ? last : want;
@@ -1728,10 +1753,15 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
         older = 1; /* there again on the other PC */
     }
     if (how != HOW_BESIDE && story_join(&m, &t, &all) != 0) goto fail;
-    if (older && !there(&here) && !moves) {
+    if (((older && !there(&here)) || back) && !moves) {
         int64_t parent = folder_for(k, here.root, here.rel, 1, k->job, &bad), other = node_at(k, here.root, here.rel, 1);
         if (bad) goto fail;
-        if (parent < 0 || (other && live(k, other))) older = 0, both = want != NULL;
+        if (parent < 0 || (other && live(k, other))) {
+            both = older && want != NULL;
+            older = 0;
+            if (back) end.state |= BD_PAST_DELETED | BD_PAST_LEFT_OUT;
+            back = 0;
+        }
     }
     int gone = how != HOW_BESIDE && t_gone && !m_changed && there(&here);
     /* The first scan here found it before anything was known of it: what they
@@ -1753,7 +1783,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     else if (moves ? root_unknown(k, now.root) : unknown) mark = 0;
     else if (moves) mark = BD_UNREAD_MISSING_NO;
     else if (older && !behind) mark = there(&here) ? BD_UNREAD_OLDER_NO : BD_UNREAD_MISSING_NO;
-    if (mark != unread || older || end.state != here.state) {
+    if (mark != unread || older || back || end.state != here.state) {
         snprintf(sql, sizeof(sql),
                  "UPDATE main.nodes SET unread_ms=CASE WHEN %d<%d THEN NULL WHEN unread>=%d THEN unread_ms ELSE (SELECT started_ms FROM main.jobs WHERE id=%lld) END,"
                  " unread_size=CASE WHEN %d<>%d THEN NULL WHEN unread>=%d THEN unread_size ELSE size END, unread=%d, cloud=CASE WHEN %d THEN 0 ELSE cloud END, deleted=%d, deleted_ack=%d, left_out=(%d AND left_out<>0),"

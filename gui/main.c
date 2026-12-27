@@ -4933,8 +4933,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
     {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
     {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
-    {"left out still under its new name: %p (the line %p left it out before); to back it up, take the new line off this backup root's own skip list",
-     N_(L"Still left out under its new name: %ls (the line %ls left it out before). To back it up, take the new line off What to leave out for this backup root."), 0},
+    {"left out still under its new name: %p (the line %p left it out before; once that is taken off its list, this one goes too)",
+     N_(L"Still left out under its new name: %ls (the line %ls left it out before). Once you take that line off What to leave out, this one goes too."), 0},
+    {"files that a skip rule leaves out and that are not in %p now: %n. Your drives hold them as they were when that began, and a restore brings them back",
+     N_(L"Files that a skip rule leaves out and that are not in %ls now: %ls. Your drives hold them as they were when that began, and a restore brings them back."), 0},
     {"%p was left out by the line %p under another name, so it is not backed up, but the new name could not be added to this backup root's own skip list, which is full: make room in it, or say there that it is left out",
      N_(L"%ls was left out by the line %ls under another name, so it is not backed up. The new name could not be added to What to leave out for this backup root, as that list is full: make room in it."), 0},
     /* A left-out file renamed, whose history could not follow it (critique 0.25.0, 21). */
@@ -9972,7 +9974,7 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *ep)
 
 typedef struct {
     int64_t source_id;
-    int64_t node_id;   /* 0 for a source's top item */
+    int64_t node_id;   /* 0 for a source's top item; below 0 one that is left out and was never backed up (bd_node_info.left_out) */
     int is_dir;
     int loaded;
     bd_node_state state;
@@ -10128,7 +10130,7 @@ static const wchar_t *state_suffix(const bd_node_info *n, const char *label)
     if (!n->is_dir && n->online_only == 2) return T(L"changed in the cloud, newest version not backed up");
     if (!n->is_dir && n->online_only == 1) return T(L"online-only, not on this PC");
     if (n->state != BD_STATE_DELETED && unread_note(n->unread)) return unread_note(n->unread);
-    if (n->left_out) return T(L"left out by a skip rule, no longer backed up");
+    if (n->left_out) return n->node_id < 0 ? T(L"left out by a skip rule, not backed up") : T(L"left out by a skip rule, no longer backed up");
     if (n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_OFFLINE)) return NULL;
     if (n->state == BD_STATE_OFFLINE && label) return NULL; /* "on <drive>" says it */
     const wchar_t *tip = says_of(n->state)->tip;
@@ -10158,7 +10160,9 @@ static const wchar_t *on_drive_words(int64_t available, int64_t total, int64_t o
 static void item_text(const bd_node_info *n, const char *name, const char *label, wchar_t *out, size_t cap)
 {
     wchar_t *wn = widen(name), *wl = widen(label);
-    if (n->is_dir && n->state == BD_STATE_OFFLINE && label) {
+    if (n->is_dir && n->left_out) {
+        swprintf(out, cap, L"%ls", wn);
+    } else if (n->is_dir && n->state == BD_STATE_OFFLINE && label) {
         swprintf(out, cap, T(L"%ls   (0 of %lld on a plugged-in drive, copies on %ls)"), wn, (long long)n->files_total, wl);
     } else if (n->is_dir && n->files_backed_up < n->files_total) {
         wchar_t on[300];
@@ -10464,6 +10468,7 @@ static const wchar_t *row_tip(node_ref *r)
     if (!r || r->tip) return r ? r->tip : NULL;
     bd_node_info n;
     memset(&n, 0, sizeof(n));
+    n.node_id = r->node_id;
     n.is_dir = r->is_dir;
     n.state = r->state;
     n.version_no = r->version_no;
@@ -11104,7 +11109,8 @@ static void files_place(const node_ref *folder)
         size_t n = wcslen(info);
         if (folder->state == BD_STATE_DELETED && folder->left_out)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls",
-                     T(L"Left out by a skip rule: no longer backed up; its copies are kept"));
+                     folder->node_id < 0 ? T(L"Left out by a skip rule: not backed up, so what is in it is not listed")
+                                         : T(L"Left out by a skip rule: no longer backed up; its copies are kept"));
         else if (folder->state == BD_STATE_DELETED)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Deleted from its folder; its copies are kept"));
         else if (folder->away) {
@@ -13150,9 +13156,27 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
-               r->left_out ? T(L"Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it "
+               r->left_out && r->node_id < 0 ? T(L"Left out by a skip rule, so it is not backed up, and BRODALF does not look at what is in it.")
+               : r->left_out ? T(L"Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it "
                                L"was then.")
                            : says ? T(says) : L"");
+    bd_left_out_why why;
+    if (r->left_out && bd_left_out_why_get(g_cat, r->source_id, r->rel ? r->rel : "", r->is_dir, &why)) {
+        wchar_t *line = widen(why.line), *from = widen(why.from);
+        if (*why.from)
+            kv_row(g_detail, KV_FACT, T(L"Left out by"),
+                   T(L"The line %ls in What to leave out in this backup root. BRODALF added it when this was renamed: the line %ls left it out before. "
+                     L"Take that one off, and this goes with it."),
+                   line ? line : L"", from ? from : L"");
+        else
+            kv_row(g_detail, KV_FACT, T(L"Left out by"),
+                   why.own ? T(L"The line %ls in What to leave out in this backup root (right-click the backup root)")
+                           : T(L"The line %ls in What to leave out for every backup root (Settings)"),
+                   line ? line : L"");
+        free(line);
+        free(from);
+        bd_left_out_why_free(&why);
+    }
     if (r->state == BD_STATE_SAME || (r->state == BD_STATE_DELETED && !r->is_dir)) {
         char path[2048], on[600];
         if (bd_same_contents(g_cat, r->node_id, path, sizeof(path), on, sizeof(on))) {
@@ -13178,7 +13202,9 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED && !r->left_out ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
     else if (r->left_out)
-        kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls", T(L"It was in its folder at the last scan; a skip rule leaves it out"));
+        kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
+               r->unread == BD_UNREAD_MISSING ? T(L"No: your drives hold it as it was when it was left out, and a restore brings it back like that")
+                                              : T(L"It was in its folder at the last scan; a skip rule leaves it out"));
     if (r->is_dir && r->files_total > 0) {
         wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
         kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%ls of %ls have a copy on a plugged-in drive"), count_str(r->files_available, c1),
@@ -20253,6 +20279,47 @@ static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
+/* After a change of a skip list: the lines BRODALF had added itself that went
+ * with the one taken off, in the log; and what is left out all the same, in a
+ * message, as the list just saved does not show it. */
+static int skip_told_cb(void *ctx, const bd_skip_told *w)
+{
+    wtext *still = ctx;
+    wchar_t *root = widen(w->source_name), *rel = widen(w->rel_path), *line = widen(w->line), *from = widen(w->from), text[1600];
+    for (wchar_t *c = rel; c && *c; c++) if (*c == L'/') *c = L'\\';
+    if (w->went) {
+        swprintf(text, COUNT_OF(text), T(L"%ls\\%ls is no longer left out either: the line %ls, which BRODALF had added when it was renamed, went with the line %ls."),
+                 root ? root : L"", rel ? rel : L"", line ? line : L"", from ? from : L"");
+        log_append(text);
+    } else {
+        swprintf(text, COUNT_OF(text), T(L"%ls\\%ls is still left out, by the line %ls in What to leave out in %ls."), root ? root : L"", rel ? rel : L"", line ? line : L"", root ? root : L"");
+        log_append(text);
+        if (still->len < 6000) wadd(still, L"\n    %ls", text);
+    }
+    free(root);
+    free(rel);
+    free(line);
+    free(from);
+    return 0;
+}
+
+static wchar_t *skip_told(void)
+{
+    wtext still = {NULL, 0, 0}, t = {NULL, 0, 0};
+    bd_skip_list_told(g_cat, skip_told_cb, &still);
+    if (still.p)
+        wadd(&t, L"%ls\n%ls\n\n%ls", T(L"Some of it is still left out:"), still.p,
+             T(L"To back it up too, take that line off: right-click the backup root under Files and choose What to leave out in this root."));
+    free(still.p);
+    return t.p;
+}
+
+static void skip_told_show(HWND owner, wchar_t *text)
+{
+    if (text) MessageBoxW(owner, text, APP_NAME, MB_ICONINFORMATION);
+    free(text);
+}
+
 /* Edit a skip list (source_id 0: the one for every root), then scan. */
 static void cmd_skip(int64_t source_id, const wchar_t *root_name)
 {
@@ -20263,7 +20330,9 @@ static void cmd_skip(int64_t source_id, const wchar_t *root_name)
     g_skip_shown = NULL;
     if (r == IDOK) {
         log_append(T(L"The skip list changed. Scanning your backup roots again."));
+        wchar_t *still = skip_told();
         enqueue(new_job(JOB_SCAN));
+        skip_told_show(g_main, still);
     }
 }
 
@@ -24420,6 +24489,7 @@ static void deleted_back_up_again(HWND dlg, int n)
                                       L"Took away the skip rules:%ls. The next scan backs up again what they left out."),
              flat);
     log_append(line);
+    skip_told_show(dlg, skip_told());
     MessageBoxW(dlg, TN(n, L"The next scan backs this file up again.", L"The next scan backs these files up again."), APP_NAME,
                 MB_ICONINFORMATION);
 }
@@ -26892,7 +26962,7 @@ static void node_menu(node_ref *r, int x, int y)
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING | (missing || r->away || (r->state == BD_STATE_DELETED && !r->left_out) ? MF_GRAYED : 0), ID_CTX_OPEN,
                 T(L"Open in Explorer"));
-    AppendMenuW(m, MF_STRING, ID_CTX_RESTORE, T(L"Restore..."));
+    AppendMenuW(m, MF_STRING | (r->node_id < 0 ? MF_GRAYED : 0), ID_CTX_RESTORE, T(L"Restore..."));
     {
         const char *mr = r->rel ? r->rel : "";
         int st = bd_starred(g_cat, r->source_id, mr), en = bd_encrypt_marked(g_cat, r->source_id, mr);
@@ -37019,6 +37089,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
     if (r->root && r->missing) { *tone = TONE_BAD; return T(L"Cannot be found"); }
     if (r->root && r->inactive) return T(L"No longer backed up");
     if (!r->root && root_stopped(r->source_id) && r->state != BD_STATE_DELETED) return T(L"No longer backed up");
+    if (r->state == BD_STATE_DELETED && r->left_out) return T(L"Left out");
     if (!r->is_dir) {
         if (r->state == BD_STATE_BAD) return state_chip(r->state, tone);
         if (r->online_only == 2 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Changed in the cloud"); }
@@ -37029,7 +37100,6 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
                  : r->unread == BD_UNREAD_NOT_YET ? T(L"Not read yet") : T(L"Could not be read");
         }
         if (r->damaged && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"May be damaged"); }
-        if (r->state == BD_STATE_DELETED && r->left_out) return T(L"Left out");
         if (r->state == BD_STATE_OFFLINE && r->drive) {
             swprintf(buf, cap, T(L"On %ls"), r->drive);
             return buf;

@@ -580,7 +580,7 @@ static bd_status tree_rows(bd_tree *t, int64_t parent_node_id, bd_tree_list *out
         const bd_pass *w = bd_facts_drives(t->facts);
         n->online_only = f->online;
         n->left_out = deleted && sqlite3_column_int(q, 7);
-        n->unread = deleted ? 0 : f->online ? 4 : f->unread || f->behind ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
+        n->unread = deleted ? (n->left_out && sqlite3_column_int(q, 13) == BD_UNREAD_MISSING ? BD_UNREAD_MISSING : 0) : f->online ? 4 : f->unread || f->behind ? (bd_unread_why)sqlite3_column_int(q, 13) : f->current ? 0 : 1;
         n->state = bd_state_of(f);
         n->copies_on = drives_of(w, f, 0);
         n->copies_on_plugged = drives_of(w, f, 1);

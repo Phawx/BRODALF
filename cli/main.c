@@ -6542,6 +6542,7 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
                           retired_named(&wn, n->offline_media_label) == 2 ? "on_wiped_drive" : "plug_in", n->offline_media_label);
         bd_left_out_why why;
         if (n->left_out) j_bool("left_out", 1);
+        if (n->left_out && n->unread) j_bool("not_on_this_pc", 1);
         if (n->left_out && !t->left_out && bd_left_out_why_get(t->cat, n->source_id, n->rel_path, n->is_dir, &why)) {
             j_str("left_out_by", why.line);
             j_bool("left_out_by_own_list", why.own);
@@ -6588,6 +6589,7 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
             else if (why.own) printf(" on this root's own list");
             bd_left_out_why_free(&why);
         }
+        if (n->unread) printf("; not on this PC: a restore brings it as it was then");
     }
     else if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) {
         const char *more = state_where(t->cat, n->state, n->source_id, t->root, n->rel_path, n->is_dir, n->is_dir ? 0 : n->node_id, n->copies_on,

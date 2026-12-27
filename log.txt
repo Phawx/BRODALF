@@ -1,0 +1,128 @@
+
+===== hid1 =====
+$ brodalf-cli drive C:\w\h1\my.brodalf Z:\ Red --encrypt --hide-names
+set up Z:\ as "Red", encrypted, with file and folder names hidden
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\h1\my.brodalf Z:\ write
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key C:\w\h1\my.brodalf --sheet recovery-sheet.html
+[exit 0]
+
+$ brodalf-cli backup C:\w\h1\my.brodalf Z:\
+backup: 13 copied (90 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 90 bytes of 90 bytes, on "Red"; 13 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\h1\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ (background) backup C:\w\h1\my.brodalf Z:\ --scan
+** killed
+
+[exit 1 ]
+on the drive: [('BRODALF/READ ME.txt', 1082), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/BRODALF.media', 235), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000005-e84baa63.brodalf', 12082), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000006-e84baa63.brodalf', 13056), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000007-e84baa63.brodalf', 13589), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/lu4vcy43gllofdh3wyjgpxmx/3qnh2nufvtvyvohtvvfmb4hc/mffb7hoya2ra7yyut5dolbip.bdenc.brodalf-tmp', 80), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/2azjogyjuvmkbzalb5cxt3xg.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/4bt6bvjzjwwsmeqhaejgbneg.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/bk57pb35yz5sial2lrb5dfml.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/ccktrfcshjiwzr773oslep23.bdenc.brodalf-tmp', 41365504), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/hheggqbcrui5eqauvckjcjws.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/ipni2lm2qccx34pxhy5ern4u.bdenc', 63), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/jtuopxkuqnhfv3ohtnhi7obj.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/kvqtrugh6qymyc7336cmms5n.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/lkdouhhwxxkgkmdehwhoguxa.bdenc', 71), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/mce537xgvkz57vfk7s2s3gay.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/mwyautlk7g6wpxxur5ba565i.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/s25jqsjkpljkt6gawywditrr.bdenc', 62), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/vs3t6flt3fzz2b7xhajf6ehc.bdenc', 63), ('BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/vhjyfabohgggay4tsxbp7ual/zjixfhcs6gpl7jdxhlnbok6q.bdenc', 63), ('BRODALF/brodalf-0.29.0.exe', 6969344), ('BRODALF/brodalf-cli-0.29.0.exe', 3905536)]
+$ brodalf-cli recover Z:\ C:\w\h1\new.brodalf
+looking for database copies in Z:\
+  database b09a49dc-1a0d-45bb-9e5b-362aed213497: revision 7, saved 2026-12-27 01:59 (Z:/BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000007-e84baa63.brodalf)
+  scanning C:\w\h1\pc\docs
+recovered the database to C:\w\h1\new.brodalf from Z:/BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000007-e84baa63.brodalf
+1 whole file on the drive was not in that copy's list, as after a backup that was cut off: it counts as backed up
+scanned 8 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+6 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  docs/a-video.mp4: not here, and it was never backed up: no drive has it
+  docs/o10.txt: not here, v1 is on Red
+  docs/o11.txt: not here, v1 is on Red
+  docs/o12.txt: not here, v1 is on Red
+  docs/o9.txt: not here, v1 is on Red
+  docs/thesis.txt: not here, v2 is on Red
+1 of these is on no drive: nothing brings it back. If you have it elsewhere, put it where it was
+bring the others up to date:  brodalf-cli catch-up C:\w\h1\new.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\w\h1\new.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\h1\new.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:\w\h1\new.brodalf C:\w\h1\out
+"Red" is plugged in at Z:\
+restoring into C:\w\h1\out (the files go straight in, in their folders)
+  C:\w\h1\out\a-video.mp4 was never backed up, so it was not restored
+restore: 13 restored (99 bytes), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+[exit 2]
+
+RESTORED ['o1.txt', 'o10.txt', 'o11.txt', 'o12.txt', 'o2.txt', 'o3.txt', 'o4.txt', 'o5.txt', 'o6.txt', 'o7.txt', 'o8.txt', 'o9.txt', 'thesis.txt'] False
+$ brodalf-cli catch-up C:\w\h1\new.brodalf
+5 files are up to date now
+1 file is not here, and no drive has it: nothing brings it back
+  docs/a-video.mp4: not here, and it was never backed up: no drive has it
+if you have it elsewhere, put it where it was
+or say that it is gone:  brodalf-cli catch-up C:\w\h1\new.brodalf --keep
+[exit 2]
+
+HERE ['o1.txt', 'o10.txt', 'o11.txt', 'o12.txt', 'o2.txt', 'o3.txt', 'o4.txt', 'o5.txt', 'o6.txt', 'o7.txt', 'o8.txt', 'o9.txt', 'thesis.txt'] False
+$ brodalf-cli need C:\w\h1\new.brodalf
+1 of 14 files (800 MB) has no copy yet
+1 file is not here, and no drive has it: nothing brings it back
+  docs/a-video.mp4: not here, and it was never backed up: no drive has it
+if you have it elsewhere, put it where it was
+or say that it is gone:  brodalf-cli catch-up C:\w\h1\new.brodalf --keep
+[exit 2]
+
+$ brodalf-cli scan C:\w\h1\new.brodalf
+  scanning C:\w\h1\pc\docs
+scanned 13 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not here, and no drive has it: nothing brings it back
+  docs/a-video.mp4: not here, and it was never backed up: no drive has it
+if you have it elsewhere, put it where it was
+or say that it is gone:  brodalf-cli catch-up C:\w\h1\new.brodalf --keep
+[exit 0]
+
+$ brodalf-cli deleted C:\w\h1\new.brodalf
+no deleted files
+[exit 0]
+
+$ brodalf-cli recover Z:\ C:\w\h1\w.brodalf
+looking for database copies in Z:\
+  database b09a49dc-1a0d-45bb-9e5b-362aed213497: revision 7, saved 2026-12-27 01:59 (Z:/BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000007-e84baa63.brodalf)
+  scanning C:\w\h1\pc\docs
+recovered the database to C:\w\h1\w.brodalf from Z:/BRODALF/b09a49dc-1a0d-45bb-9e5b-362aed213497/catalog-r00000007-e84baa63.brodalf
+1 whole file on the drive was not in that copy's list, as after a backup that was cut off: it counts as backed up
+scanned 8 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+6 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  docs/a-video.mp4: not here, and it was never backed up: no drive has it
+  docs/o10.txt: not here, v1 is on Red
+  docs/o11.txt: not here, v1 is on Red
+  docs/o12.txt: not here, v1 is on Red
+  docs/o9.txt: not here, v1 is on Red
+  docs/thesis.txt: not here, v2 is on Red
+1 of these is on no drive: nothing brings it back. If you have it elsewhere, put it where it was
+bring the others up to date:  brodalf-cli catch-up C:\w\h1\w.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\w\h1\w.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\h1\w.brodalf "Red"
+[exit 0]
+
+windows: [('Enter the passphrase', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot w-hid1-0
+['Enter the passphrase']
+shot w-hid1-1
+['BRODALF']
+shot w-hid1-2
+[]
+shot w-hid1-3
+['BRODALF']
+shot w-hid1-4
+[]
+shot w-hid1-5
+[]
+shot w-hid1-6
+[]
+shot w-hid1-7
+[]
+WINDOW: here now ['o1.txt', 'o10.txt', 'o11.txt', 'o12.txt', 'o2.txt', 'o3.txt', 'o4.txt', 'o5.txt', 'o6.txt', 'o7.txt', 'o8.txt', 'o9.txt', 'thesis.txt'] chapters 1 to 10, longer
+shot w-hid1-ask

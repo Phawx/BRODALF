@@ -14688,6 +14688,10 @@ msgid "In use..."
 msgstr ""
 
 #, c-format
+msgid "Complete as of %ls"
+msgstr ""
+
+#, c-format
 msgid "Complete; %ls file not read back yet"
 msgid_plural "Complete; %ls files not read back yet"
 msgstr[0] ""

@@ -16009,7 +16009,7 @@ msgstr "Al día"
 
 #, c-format
 msgid "Up to date as of %ls"
-msgstr "Al día a las %ls"
+msgstr "Al día (%ls)"
 
 msgid "Broken, now plugged in"
 msgstr "Averiada, ahora conectada"
@@ -17089,6 +17089,10 @@ msgstr "Probando..."
 
 msgid "In use..."
 msgstr "En uso..."
+
+#, c-format
+msgid "Complete as of %ls"
+msgstr "Completa (%ls)"
 
 #, c-format
 msgid "Complete; %ls file not read back yet"

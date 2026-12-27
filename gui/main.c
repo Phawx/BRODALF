@@ -4498,6 +4498,7 @@ typedef struct {
     int set;
     int64_t files_done, files_total, bytes_done, bytes_total;
     int64_t files_read_back, bytes_read_back; /* of the done: read back from their drives */
+    int64_t looked_ms; /* not 0: only as of then, as a drive with a part of it was not looked through since (look_is_old) */
     int nseg;
     hd_seg seg[16];
     wchar_t tip[900];
@@ -32412,13 +32413,21 @@ static int look_is_old(const drive_snap *d)
     return d->connected && d->copies > 0 && (!d->looked_since || scan_is_old(d->looked_ms));
 }
 
+/* The time of day, or the date when that is not today. */
+static void short_when(int64_t ms, wchar_t *out, size_t cap)
+{
+    SYSTEMTIME st;
+    local_time_of(ms, &st);
+    if (days_ago(ms)) {
+        if (!GetDateFormatEx(fmt_locale(), DATE_SHORTDATE, &st, NULL, out, (int)cap, NULL)) swprintf(out, cap, L"%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay);
+    } else if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, out, (int)cap)) swprintf(out, cap, L"%02d:%02d", st.wHour, st.wMinute);
+}
+
 /* "Up to date", and as of when: the last scan, or the last look for the
- * drive's copies, whichever was first. Its time of day, or its date when that
- * is not today. */
+ * drive's copies, whichever was first. */
 static void up_to_date_chip(hd_card *c, const drive_snap *d)
 {
     wchar_t at[64] = L"";
-    SYSTEMTIME st;
     int64_t ms = g_figs ? g_figs->oldest_scan_ms : 0;
     if (ms <= 0) {
         swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
@@ -32426,10 +32435,7 @@ static void up_to_date_chip(hd_card *c, const drive_snap *d)
     }
     c->as_of = 1;
     if (d->copies > 0 && d->looked_ms > 0 && d->looked_ms < ms) ms = d->looked_ms;
-    local_time_of(ms, &st);
-    if (days_ago(ms)) {
-        if (!GetDateFormatEx(fmt_locale(), DATE_SHORTDATE, &st, NULL, at, 64, NULL)) swprintf(at, 64, L"%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay);
-    } else if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, at, 64)) swprintf(at, 64, L"%02d:%02d", st.wHour, st.wMinute);
+    short_when(ms, at, 64);
     swprintf(c->chip, 120, T(L"Up to date as of %ls"), at);
 }
 
@@ -32742,8 +32748,12 @@ static void header_bars_refresh(void)
         wchar_t a[64], t[64], on[300] = L"";
         for (int k = 0; k < b->nseg; k++) {
             const char *label = "";
-            for (int m = 0; m < g_figs->dl.n; m++)
-                if (g_figs->dl.items[m].id == b->seg[k].media_id) label = g_figs->dl.items[m].label;
+            for (int m = 0; m < g_figs->dl.n; m++) {
+                const drive_snap *d = &g_figs->dl.items[m];
+                if (d->id != b->seg[k].media_id) continue;
+                label = d->label;
+                if (look_is_old(d) && d->looked_ms > 0 && (!b->looked_ms || d->looked_ms < b->looked_ms)) b->looked_ms = d->looked_ms;
+            }
             wchar_t *w = widen(label);
             size_t len = wcslen(on);
             if (len < 240)
@@ -34377,6 +34387,11 @@ static void bar_info(const hd_bar *b, wchar_t *info, size_t cap)
     count_str(b->files_total, ct);
     count_str(unread, cu);
     if (b->files_total == 0) swprintf(info, cap, L"%ls", T(L"Nothing to back up yet"));
+    else if (complete && b->looked_ms) {
+        wchar_t at[64] = L"";
+        short_when(b->looked_ms, at, 64);
+        swprintf(info, cap, T(L"Complete as of %ls"), at);
+    }
     else if (complete && unread > 0)
         swprintf(info, cap, TN(unread, L"Complete; %ls file not read back yet", L"Complete; %ls files not read back yet"), cu);
     else if (complete) swprintf(info, cap, TN(b->files_total, L"Complete: %ls file (%ls)", L"Complete: %ls files (%ls)"), ct, t);
@@ -34396,7 +34411,7 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     bar_info(b, info, COUNT_OF(info));
     int bar_l = x + g_hd_label_w + S(12), bar_r = right - g_hd_right_w - S(12);
     RECT ir = {bar_r + S(12), y, right, y + row};
-    draw_str(dc, g_font, complete ? tone_text(TONE_SAFE) : ui_sub(), info, ir, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    draw_str(dc, g_font, complete && !b->looked_ms ? tone_text(TONE_SAFE) : ui_sub(), info, ir, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (bar_r - bar_l < S(40)) return;
     int bh = S(16);
     RECT br = {bar_l, y + (row - bh) / 2, bar_r, y + (row - bh) / 2 + bh};

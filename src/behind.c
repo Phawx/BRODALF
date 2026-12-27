@@ -647,8 +647,13 @@ static int known_here(bd_catalog *cat)
  * job of one, whatever became of it here. */
 #define OF_CHANGE(v, src) "(NOT " NEW_AND_WHOLE(v) " AND EXISTS(SELECT 1 FROM temp.change_job cj WHERE cj.job=" v ".first_job AND cj.src IN (0," src ")))"
 /* A file that is new and has a type, or is text: the person made it while the
- * change went on. */
-#define NEW_AND_WHOLE(v) "(" v ".version_no=1 AND COALESCE(" v ".looks,0) IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) "))"
+ * change went on. Not <name>.<more> of a file there was before: encrypted
+ * contents can begin like those of a known type by chance. */
+#define NEW_AND_WHOLE(v)                                                                                                           \
+    "(" v ".version_no=1 AND COALESCE(" v ".looks,0) IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) ") AND NOT EXISTS("           \
+    "SELECT 1 FROM nodes wn JOIN nodes wg ON wg.source_id=wn.source_id AND wg.is_dir=0"                                              \
+    " AND wg.rel_path=substr(rtrim(wn.rel_path, replace(wn.rel_path,'.','')),1,length(rtrim(wn.rel_path, replace(wn.rel_path,'.','')))-1)" \
+    " JOIN versions wv ON wv.node_id=wg.id WHERE wn.id=" v ".node_id AND wv.first_job<" v ".first_job))"
 #define WENT_IN(n)                                                                                          \
     "EXISTS(SELECT 1 FROM past gp JOIN temp.change_job cj ON cj.job=gp.from_job AND cj.src IN (0," n ".source_id) WHERE gp.node_id=" n ".id" \
     " AND gp.state&" BD_STR(BD_PAST_DELETED) "<>0)"

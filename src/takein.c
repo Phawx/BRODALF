@@ -1740,15 +1740,7 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     /* The first scan here found it before anything was known of it: what they
      * had, and deleted since. */
     for (size_t i = 0; how == HOW_PLACE && t_gone && m.n == 1 && there(&here) && !unread && i < nv; i++) gone |= v[i].copied && v[i].mine == here.version;
-    if (gone && (not_here || moves)) {
-        /* Deleted as it was there last, and by the job that did it. */
-        end.state = BD_PAST_DELETED;
-        if (last) {
-            end.version = last->mine;
-            end.mtime = now.mtime;
-            end.btime = now.btime;
-        }
-    }
+    if (gone && (not_here || moves)) end.state = BD_PAST_DELETED;
     if (older) {
         end.version = to->mine;
         end.state = 0;

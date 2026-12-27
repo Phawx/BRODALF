@@ -44,7 +44,7 @@ def attacked(name, way, waves, kind="plain", accept=False, types=None):
         pc.hit(hit, way)
         if way == "rename":
             pc.write("d0/stays.txt", contents(pc.r, "txt"))
-            pc.want["d0/stays.txt"] = b""  # not looked at below
+            pc.want["d0/stays.txt"] = b""  # a good new file: mine() leaves it out below
         pc.run("scan", pc.db, ok=(0, 2))
         if way == "rename":  # a root nearly without its files is left out until the person says that they are gone
             pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
@@ -79,7 +79,7 @@ def older_first(way, waves, kind, accept, types=None):
     expect("take-in says how to go back", BEFORE.search(said))
     for cmd in (("catch-up", pc.db), ("scan", pc.db), ("need", pc.db), ("changed", pc.db), ("catch-up", pc.db)):
         said = pc.run(*cmd, ok=(0, 2))
-        now = tree(pc.docs)  # what is newer by ordinary work comes
+        now = mine(tree(pc.docs))  # what is newer by ordinary work comes
         same("%s leaves the good files" % cmd[0], {p: pc.want[p] if now.get(p) == pc.want[p] else good.get(p) for p in pc.want if p in now or p in good}, now)
         expect("%s says that many files changed at once" % cmd[0], SAYS.search(said))
         expect("%s offers them as they were before, first" % cmd[0], "--before-change" in said and said.index("--before-change") < said.index("--accept-changes"))
@@ -89,13 +89,13 @@ def older_first(way, waves, kind, accept, types=None):
     got, said = pc.restored()
     expect("a restore says it first", SAYS.search(said) and said.index(SAYS.search(said)[0]) < said.index("restore: "))
     pc.run("catch-up", pc.db, "--before-change")
-    same("as before the change", pc.want, tree(pc.docs))
+    same("as before the change", pc.want, mine(tree(pc.docs)))
     said = pc.run("changed", pc.db) + pc.run("scan", pc.db) + pc.run("need", pc.db, ok=(0, 2))
     expect("nothing more is said", not SAYS.search(said) and "brought up to date" not in said)
     got, said = pc.restored(ok=(0,))
     same("a restore after it", pc.want, mine(got))
     pc.run("backup", pc.db, "--plugged", "--scan")
-    same("a backup after it", pc.want, tree(pc.docs))
+    same("a backup after it", pc.want, mine(tree(pc.docs)))
 
 
 def newer_first(way, waves, kind, accept, types=None):
@@ -113,13 +113,13 @@ def newer_first(way, waves, kind, accept, types=None):
     pc.run("restore", pc.db, pc.docs, "--before", before[1])
     same("into the root, as before the change", pc.want, tree(pc.docs))
     said = pc.run("scan", pc.db) + pc.run("need", pc.db, ok=(0, 2)) + pc.run("catch-up", pc.db)
-    same("nothing takes their place", pc.want, tree(pc.docs))
+    same("nothing takes their place", pc.want, mine(tree(pc.docs)))
     expect("the good files are not called out of date", not SAYS.search(said) and "older version" not in said)
     got, said = pc.restored(ok=(0,))
     same("a restore after it", pc.want, mine(got))
     pc.back("Red")
     pc.run("backup", pc.db, "--plugged", "--scan")
-    same("a backup after it", pc.want, tree(pc.docs))
+    same("a backup after it", pc.want, mine(tree(pc.docs)))
 
 
 def take_in_first():
@@ -195,7 +195,7 @@ def cut_off():
         pc.run("catch-up", pc.db, "--before-change", ok=(0, 2))
         pc.run("scan", pc.db)
         pc.run("catch-up", pc.db, ok=(0, 2))
-        same("done after the cut", pc.want, {p: b for p, b in tree(pc.docs).items() if not p.endswith(".brodalf-older")})
+        same("done after the cut", pc.want, mine({p: b for p, b in tree(pc.docs).items() if not p.endswith(".brodalf-older")}))
     expect("most were cut off", cuts >= 7)
 
 

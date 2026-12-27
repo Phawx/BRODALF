@@ -15,8 +15,8 @@ int bd_looks_last(void) { return t_looks; }
 typedef struct { uint8_t at, len; char mark[9]; } mark;
 static const mark MARKS[] = {
     {0, 3, "\xFF\xD8\xFF"}, {0, 4, "\x89PNG"}, {0, 4, "GIF8"}, {0, 4, "II*\0"}, {0, 4, "MM\0*"}, {0, 4, "IIRO"}, {0, 4, "IIU\0"}, {0, 4, "FUJI"},
-    {0, 4, "8BPS"}, {0, 2, "BM"}, {0, 2, "\xFF\x0A"}, {0, 4, "\0\0\1\0"}, {0, 8, "\0\0\0\x0CjP  "}, {0, 8, "\0\0\0\x0CJXL "}, {0, 4, "%!PS"},
-    {0, 2, "PK"}, {0, 6, "7z\xBC\xAF\x27\x1C"}, {0, 4, "Rar!"}, {0, 2, "\x1F\x8B"}, {0, 2, "\x1F\x9D"}, {0, 3, "BZh"}, {0, 6, "\xFD" "7zXZ\0"}, {0, 4, "\x28\xB5\x2F\xFD"},
+    {0, 4, "8BPS"}, {0, 2, "\xFF\x0A"}, {0, 4, "\0\0\1\0"}, {0, 8, "\0\0\0\x0CjP  "}, {0, 8, "\0\0\0\x0CJXL "}, {0, 4, "%!PS"},
+    {0, 4, "PK\3\4"}, {0, 4, "PK\5\6"}, {0, 4, "PK\7\x08"}, {0, 6, "7z\xBC\xAF\x27\x1C"}, {0, 4, "Rar!"}, {0, 3, "\x1F\x8B\x08"}, {0, 2, "\x1F\x9D"}, {0, 3, "BZh"}, {0, 6, "\xFD" "7zXZ\0"}, {0, 4, "\x28\xB5\x2F\xFD"},
     {0, 4, "\x04\x22\x4D\x18"}, {0, 4, "MSCF"}, {0, 4, "LZIP"}, {0, 5, "\x5D\0\0\x80\0"}, {0, 5, "\x5D\0\0\0\x04"}, {0, 2, "\x78\x01"}, {0, 2, "\x78\x5E"}, {0, 2, "\x78\x9C"}, {0, 2, "\x78\xDA"},
     {0, 5, "%PDF-"}, {0, 8, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"}, {0, 4, "!BDN"}, {0, 4, "ITSF"}, {0, 6, "SQLite"}, {4, 8, "Standard"},
     {0, 3, "ID3"}, {0, 4, "fLaC"}, {0, 4, "OggS"}, {0, 4, "RIFF"}, {0, 4, "FORM"}, {0, 4, "MThd"}, {0, 4, "MAC "}, {0, 4, "wvpk"}, {0, 4, "ADIF"},
@@ -58,8 +58,13 @@ int bd_looks_of(const void *data, size_t n)
     if (!n) return BD_LOOKS_UNKNOWN;
     for (size_t i = 0; i < sizeof(MARKS) / sizeof(MARKS[0]); i++)
         if (n >= (size_t)MARKS[i].at + MARKS[i].len && memcmp(p + MARKS[i].at, MARKS[i].mark, MARKS[i].len) == 0) return BD_LOOKS_KNOWN;
-    /* MP3 and AAC without a tag: eleven bits set, and a layer. */
-    if (n >= 64 && p[0] == 0xFF && (p[1] == 0xFB || p[1] == 0xFA || p[1] == 0xF3 || p[1] == 0xF2 || p[1] == 0xF1 || p[1] == 0xF9)) return BD_LOOKS_KNOWN;
+    /* A picture (BMP): two letters, and four bytes that are always zero. */
+    if (n >= 10 && p[0] == 'B' && p[1] == 'M' && !p[6] && !p[7] && !p[8] && !p[9]) return BD_LOOKS_KNOWN;
+    /* MP3 and AAC without a tag: eleven bits set, a layer, and a bit rate and
+     * a sample rate that there are. */
+    if (n >= 64 && p[0] == 0xFF && (p[1] == 0xFB || p[1] == 0xFA || p[1] == 0xF3 || p[1] == 0xF2) && p[2] >= 0x10 && p[2] < 0xF0 && (p[2] & 0x0C) != 0x0C && (p[3] & 3) != 2)
+        return BD_LOOKS_KNOWN;
+    if (n >= 64 && p[0] == 0xFF && (p[1] == 0xF1 || p[1] == 0xF9) && (p[2] & 0x3C) < 0x34) return BD_LOOKS_KNOWN;
     if (is_text(p, n)) return BD_LOOKS_TEXT;
     if (n < 32) return BD_LOOKS_OTHER;
     /* Every byte as often as any other, as encryption leaves it: the sum of

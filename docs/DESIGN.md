@@ -2084,8 +2084,7 @@ their place), contents by checksum.
   or deleted. So is every file of a root whose folder no scan went through yet
   (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.
 - Its alarms come along, or a change of many files there would be news of the ordinary
-  kind here ([changes at once](#changes-at-once-that-nobody-was-asked-about)). A file not
-  here that is deleted there is so from the job that deleted it, with the version it had last.
+  kind here ([changes at once](#changes-at-once-that-nobody-was-asked-about)).
 - Files get their places last, all at once (`places_give`), as one may get the
   name that another leaves. Where a file on this PC has a name that another file
   has now, or belongs in another root, its row goes to the new place, as not here; the file under

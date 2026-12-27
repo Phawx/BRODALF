@@ -436,6 +436,10 @@ class Story:
             # (What came by hand from a drive whose database is not known here
             # yet can be newer than all that is known.
             # So can what was there by itself.)
+            # And one that was there by itself, under a name that was another
+            # file's in the database recovered, is a change of that one.
+            if kind == "parted1" and name in self.back and any(self.last.get(name) in old for n, old in self.names.items() if n != name):
+                continue
             if kind == "parted1" and name not in self.mine and self.by_hand <= self.taken and not (name in self.back and len(self.taken) < self.n_drives):
                 raise Wrong("%s is said to be changed here and elsewhere, and nobody changed it here" % name)
             if not self.steady or root in unsure:  # nobody looked at that folder yet
@@ -631,7 +635,9 @@ class Story:
             raise Wrong("not as they were backed up last:\n" + "\n".join("  %s: %s, should be %s" % (k, short(v), short(want[k])) for k, v in sorted(wrong.items())))
         left = {name for kind, name, _, _ in s if kind == "parted3"}
         for k in left:
-            if k in self.last:
+            # (One that was there by itself, renamed over another on the lost PC:
+            # the databases of the two drives tell differently which file it is.)
+            if k in self.last and not (k in self.back and any(self.last[k] in old for n, old in self.names.items() if n != k)):
                 raise Wrong("%s is said to be deleted, and was not" % k)
         for k in now:
             if k in want or k in left:
@@ -648,7 +654,10 @@ class Story:
             # It came to have this name in two ways: the file that was there again
             # by itself has it already, and the one it was before has the
             # same contents, under the name it had. Neither is a loss.
-            if now[k] in self.names.get(k, ()) | {self.last.get(b) for b in self.back} and any(b in want and now.get(b) == now[k] for b in self.back):
+            if now[k] in self.names.get(k, ()) | {self.last.get(b) for b in self.back} and any(now.get(b) == now[k] == self.last[b] for b in self.back):
+                continue
+            # Its later name was taken by the file that was there by itself.
+            if now[k] in self.names.get(k, ()) and any(now.get(b) == self.last[b] and self.names.get(b, set()) & self.names[k] for b in self.back):
                 continue
             if self.image and now[k] in {v for old in self.names.values() for v in old}:
                 continue
@@ -702,6 +711,10 @@ class Story:
             for i in range(self.n_drives):
                 self.run("check", self.db, self.drive(i))
         known = {(m, p) for m, p in self.sql("SELECT m.label, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id WHERE c.state='ok'")}
+        if self.image:
+            # A drive that was emptied, and that the lines tell of otherwise:
+            # what is not what they say is there counts as damaged.
+            known |= {(m, p) for m, p in self.sql("SELECT m.label, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id WHERE c.state='bad'")}
         now = self.copies()
         for at, data in self.held.items():
             if now.get(at) != data:

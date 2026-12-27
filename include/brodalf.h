@@ -1213,6 +1213,9 @@ typedef struct {
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);
+/* A backup to the drives connected from now on (on 1) follows at once: it
+ * looks for every copy on them, so connecting them does not do it too. */
+void bd_catalog_backup_follows(bd_catalog *cat, int on);
 /* A drive not found where it was last, such as a folder on a NAS whose
  * drive letter changed: the same folder on the other drive letters, and
  * under this user's home folder when it was under another's. The first
@@ -3174,6 +3177,11 @@ typedef struct {
      * back). oldest_check_ms above falls back to the write time. */
     int64_t copies_unread;
     int64_t oldest_read_back_ms;
+    /* When every copy on it was last looked for by name and size: at each
+     * backup to it, at each check of every copy, and as it is plugged in when
+     * its folders take no time to list. What was deleted there by hand since
+     * still counts. 0: never. */
+    int64_t looked_ms;
 } bd_media_info;
 
 /* Read make, model, serial and SMART data for the disk holding root. 0 on

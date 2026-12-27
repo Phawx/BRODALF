@@ -906,7 +906,7 @@ static int to_be_asked(node *d, item *it, const wchar_t *name, size_t len, size_
 enum { DIR_BATCH = 64 * 1024 }; /* more than that a share's server may refuse */
 
 /* Take in one batch of a listing. 0 or -1. The two kinds of record begin
- * alike, up to EaSize. */
+ * alike, up to EaSize. asks NULL: no file is asked. */
 static int take_batch(node *d, const unsigned char *batch, size_t *asks, int fails)
 {
     for (size_t at = 0;;) {
@@ -927,7 +927,7 @@ static int take_batch(node *d, const unsigned char *batch, size_t *asks, int fai
             it->e.st.ctime_ns = f->ChangeTime.QuadPart > 0 && d->listing != LISTING_FAT ? unix_ns(f->ChangeTime) : 0;
             it->e.allocated = f->AllocationSize.QuadPart;
             if (x) memcpy(it->e.id, &x->FileId, sizeof(it->e.id));
-            if (d->listing != LISTING_TRUE && to_be_asked(d, it, name, len, asks) != 0) return -1;
+            if (asks && d->listing != LISTING_TRUE && to_be_asked(d, it, name, len, asks) != 0) return -1;
         }
         if (fails || !f->NextEntryOffset || at + f->NextEntryOffset + sizeof(FILE_FULL_DIR_INFO) > DIR_BATCH) return 0;
         at += f->NextEntryOffset;
@@ -956,7 +956,7 @@ static int list_by_handle(walker *w, node *d, size_t *asks, DWORD *werr, int fai
             break;
         }
         if (first && d->fresh) d->listing = listing_of(d->dir, &d->volume);
-        rc = take_batch(d, batch, asks, fails);
+        rc = take_batch(d, batch, w->o.as_listed ? NULL : asks, fails);
         if (fails) { *werr = ERROR_IO_DEVICE; break; }
         first = 0;
     }

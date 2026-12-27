@@ -80,6 +80,10 @@ typedef struct {
      * e, with enter 0. NULL: all. */
     int (*enter)(void *enter_ctx, const char *rel, const bd_walk_entry *e);
     void *enter_ctx;
+    /* Sizes and times as the folders list them, without asking each file for
+     * its own (Windows): a file written over and not closed since may show
+     * what it was before. */
+    int as_listed;
     /* Set by any thread (bd_flag_set) to stop: no folder is told after it,
      * and the walk returns as soon as the calls to the system that are under
      * way do. NULL: only the callback stops it. */

@@ -1064,6 +1064,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
                           : !strcmp(test, "failed")  ? BD_DRIVE_TEST_FAILED
                                                      : BD_DRIVE_TEST_NONE;
         info.copies_unread = t->unread;
+        info.looked_ms = bd_looked_through(cat, info.media_id);
         info.oldest_read_back_ms = t->oldest_read;
         if (info.oldest_read_back_ms < 0) info.oldest_read_back_ms = 0;
         int64_t oldest_unread = t->oldest_unread;

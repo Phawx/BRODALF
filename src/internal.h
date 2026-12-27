@@ -34,6 +34,7 @@ struct bd_catalog {
     uint8_t key[32];  /* master key while unlocked */
     int have_key;
     volatile long cancel; /* bd_catalog_cancel was called */
+    int look_at_backup; /* bd_catalog_backup_follows */
     /* Changes since the last number (bd_catalog_save): changes counts commits
      * that wrote to the main database (the commit hook) and calls of
      * bd_catalog_mark_changed; numbered is what it was then, moved on by
@@ -373,16 +374,24 @@ int bd_needs_check(const char *path);
 
 /* What was found of a drive's copies on a disk. */
 typedef bd_drive_found bd_copies_found;
-/* Looked at the plugged-in drive at root: a few dozen of its copies by name
- * and size, a few small ones read through. When one is not as it was
- * written, or a copy was found missing since every copy was last looked for,
- * all of them are looked for by name and size, and those that are not right
- * are marked so, as a check marks them. When other files stand where they
- * were, or other contents, as ransomware leaves them, the drive is
- * BD_STAND_HIT. For a drive just connected (_connected: also whether it is
- * an older copy of itself), and before a backup. */
+/* Looked at the plugged-in drive at root: every copy on it by name and size,
+ * held against what its folders list, and a few small ones read through.
+ * Those that are not right are marked so, as a check marks them. When other
+ * files stand where they were, or other contents, as ransomware leaves them,
+ * the drive is BD_STAND_HIT. _backup: one to it begins (bd_catalog_cancel
+ * stops the look, and the backup finds that out). _connected: it was just
+ * plugged in. Then a sample does when its folders take more than a moment to
+ * list, unless one of those is not right, or a copy was found missing since
+ * every copy was last looked for; and it is told whether it is an older copy
+ * of itself. */
 void bd_media_look_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+void bd_media_look_backup(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
 void bd_media_look_connected(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+/* When every copy on the drive was last looked for by name and size (0:
+ * never), and that it was; took_ms: how long its folders took to list, -1 not
+ * known. */
+int64_t bd_looked_through(bd_catalog *cat, int64_t media_id);
+void bd_looked_through_set(bd_catalog *cat, int64_t media_id, int64_t when_ms, int64_t took_ms);
 /* The same quick look at any disk, which changes nothing; what it comes to:
  * replaced as ransomware does; none of them left. */
 void bd_media_find_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_copies_found *out);

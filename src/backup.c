@@ -3512,8 +3512,12 @@ static void note_unread(bd_catalog *cat, bd_backup_stats *stats, int n)
     }
 }
 
+/* The look at the drives before anything is copied. hit: it found one hit by
+ * ransomware, and nothing was done then. seen: those looked at. */
+typedef struct { int hit, n; int64_t seen[MAX_DESTS]; } first_look;
+
 static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id, bd_backup_stats *stats,
-                           int *found_hit, bd_log_fn log, void *log_ctx);
+                           first_look *looks, bd_log_fn log, void *log_ctx);
 
 /* BD_ERR_DRIVE_GONE for a backup that lost drives (stats[].went): each is
  * looked at again, as one that is there but was formatted or emptied is said
@@ -3557,7 +3561,8 @@ static bd_status fail_dests_gone(bd_catalog *cat, const int64_t *media_ids, bd_b
 bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id,
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    int gone[MAX_DESTS] = {0}, hit = 0;
+    int gone[MAX_DESTS] = {0};
+    first_look before = {0, 0, {0}};
     bd_unlisted_look_all(cat, log, log_ctx);
     if (n <= 1 || n > MAX_DESTS || !stats) return backup_to(cat, media_ids, n, source_id, stats, NULL, log, log_ctx);
     for (int i = 0; i < n; i++) {
@@ -3581,9 +3586,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             if (!gone[i]) ids[m++] = media_ids[i];
         bd_backup_stats *st = m ? calloc((size_t)m, sizeof(*st)) : NULL;
         if (m && !st) return BD_ERR_NOMEM;
-        hit = 0;
-        bd_status s = m ? backup_to(cat, ids, m, source_id, st, &hit, log, log_ctx) : BD_OK;
-        if (hit) {
+        before.hit = 0;
+        bd_status s = m ? backup_to(cat, ids, m, source_id, st, &before, log, log_ctx) : BD_OK;
+        if (before.hit) {
             for (int i = 0; i < n; i++) gone[i] |= bd_media_hit(cat, media_ids[i]);
             free(st);
             continue;
@@ -3670,10 +3675,9 @@ static void first_copies(bd_catalog *cat, backup_dest *dests, int n, bd_log_fn l
     }
 }
 
-/* found_hit (NULL for one drive): 1 when the look at the drives, before
- * anything was copied, found one hit by ransomware; nothing was done then. */
+/* looks: NULL for one drive. */
 static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id, bd_backup_stats *stats,
-                           int *found_hit, bd_log_fn log, void *log_ctx)
+                           first_look *looks, bd_log_fn log, void *log_ctx)
 {
     bd_backup_stats local;
     if (n < 1 || n > MAX_DESTS) return bd_fail(cat, BD_ERR_INVALID, "back up to 1 to %d drives at once", MAX_DESTS);
@@ -3756,20 +3760,27 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
         s = bd_fail(cat, BD_ERR_PASSPHRASE, "enter the passphrase to back up to an encrypted drive");
     if (s != BD_OK) { free(dests); return s; }
 
-    /* Copies deleted from a drive since it was plugged in, or written over,
-     * are copied again now; a drive that looks hit by ransomware is left
-     * alone. */
+    /* Every copy on them by name and size: what was deleted from a drive, or
+     * written over, is copied again now; a drive that looks hit by ransomware
+     * is left alone. */
     int hit = 0;
     for (int i = 0; i < n; i++) {
-        char *root = bd_connected_root(cat, dests[i].media_id);
-        if (root) bd_media_look_copies(cat, dests[i].media_id, root, log, log_ctx);
+        int seen = 0;
+        for (int k = 0; looks && k < looks->n; k++) seen |= looks->seen[k] == dests[i].media_id;
+        char *root = seen ? NULL : bd_connected_root(cat, dests[i].media_id);
+        if (root) bd_media_look_backup(cat, dests[i].media_id, root, log, log_ctx);
         free(root);
+        if (bd_cancelled(cat)) {
+            free(dests);
+            return bd_fail_cancelled(cat);
+        }
+        if (looks && !seen) looks->seen[looks->n++] = dests[i].media_id;
         if (!bd_media_hit(cat, dests[i].media_id)) continue;
         hit = 1;
-        if (!found_hit) s = bd_fail_drive_gone(cat, dests[i].media_id, "\"%s\" is not answering or was unplugged; plug it in again", &stats[i].went);
+        if (!looks) s = bd_fail_drive_gone(cat, dests[i].media_id, "\"%s\" is not answering or was unplugged; plug it in again", &stats[i].went);
     }
     if (hit) {
-        if (found_hit) *found_hit = 1;
+        if (looks) looks->hit = 1;
         free(dests);
         return s;
     }

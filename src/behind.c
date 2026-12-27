@@ -1580,7 +1580,7 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
 
 static void change_undone(int64_t files, int64_t left, bd_log_fn log, void *log_ctx)
 {
-    if (files) bd_logf(log, log_ctx, files == 1 ? "%lld file is taken as it was before many files changed at once" : "%lld files are taken as they were before many files changed at once", (long long)files);
+    if (files) bd_logf(log, log_ctx, files == 1 ? "%lld file is taken as it was before many files changed" : "%lld files are taken as they were before many files changed", (long long)files);
     if (left)
         bd_logf(log, log_ctx, left == 1 ? "%lld file that was new with that change is left out; it is listed with the deleted files" : "%lld files that were new with that change are left out; they are listed with the deleted files",
                 (long long)left);

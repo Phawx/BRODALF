@@ -493,7 +493,7 @@ encrypted contents are; compressed ones of an unknown type look so too. No file
 is read for it alone. A version *turned* when it was text or
 of a known type and is neither, or had a structure and is noise. An editor, a tagger,
 a converter or a checkout turns none. Where both were noise it cannot be told; then
-it takes a twentieth of all files as well.
+it takes a quarter of all files as well, as for the warning before a backup.
 
 ### Changes at once that nobody was asked about
 
@@ -2116,7 +2116,9 @@ on the drive comes next, and `recover_lacks` keeps what may be missing. A copy
 whose header is damaged is found at the end, by its date.
 
 A warning that many files changed at once stands: what the other copy had
-backed up before that is no part of it any more, all else still is.
+backed up before that is no part of it any more, all else still is. Only the very
+same one, answered in the other copy, is answered here too, when no file of it changed
+or went on this PC alone.
 
 Not taken in: two copies with different master
 keys (each set to encrypt after they parted), since what one sealed the other's key
@@ -2741,7 +2743,7 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   | The files of *root* were replaced: say where they are now (no drive has any) | Where is it now?... |
   | Many files changed since the last backup: look at them first | Review the changed files... |
   | The restore of *root* is not finished: continue it | Continue the restore... |
-  | Many files changed at once on your drives: say what is right (files here wait for a change that came from there) | Look at them... |
+  | Many files had changed on your drives: say what is right (files here wait for a change that came from there) | Look at them... |
   | N files on this PC are not brought up to date yet | Bring them up to date... |
   | N backup roots are not scanned yet | Scan now |
   | No files found yet | Scan now |

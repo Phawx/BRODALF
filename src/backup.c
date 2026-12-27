@@ -6505,8 +6505,9 @@ static int past_earlier(bd_catalog *cat, const past_span *s, bd_mass_past *out, 
  * went to no drive, so a database recovered from one knows nothing of it. Its
  * jobs say it: many files rewritten in one of them, or gone with others in
  * their place, that were text or pictures before and look like neither since
- * (versions.looks). What was always without a type, and a few files at a time
- * over several scans, count too, with more of them asked for. */
+ * (versions.looks). A few files at a time over several scans count too; so
+ * does what was always without a type, when it is a quarter of all files, as
+ * for the warning before a backup. */
 #define LOOK_BACK_MS (35 * 86400000LL)
 #define WAVE_MIN_FILES 3
 typedef struct { int64_t job, ms, turned, noisy; int burst; } wave;
@@ -6568,7 +6569,7 @@ int bd_changes_look_back(bd_catalog *cat)
     }
     /* Alone; or with others in the week from it on. */
     for (int i = 0; i < n; i++) {
-        if (v[i].turned >= BURST_MIN_FILES || (v[i].turned + v[i].noisy >= BURST_MIN_FILES && (v[i].turned + v[i].noisy) * BURST_SHARE >= files)) v[i].burst = 1;
+        if (v[i].turned >= BURST_MIN_FILES || (v[i].turned + v[i].noisy >= BURST_MIN_FILES && (v[i].turned + v[i].noisy) * 4 >= files)) v[i].burst = 1;
         int64_t sum = 0;
         int k = i;
         for (; k < n && v[k].ms <= v[i].ms + BURST_WINDOW_MS; k++) if (v[k].turned >= WAVE_MIN_FILES) sum += v[k].turned;

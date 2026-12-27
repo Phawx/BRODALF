@@ -2380,12 +2380,12 @@ msgstr ""
 "%ls: Von Version %ls ist auf keinem Laufwerk mehr eine intakte Kopie übrig, daher lässt sie sich nicht wiederherstellen."
 
 #, c-format
-msgid "%ls file is taken as it was before many files changed at once."
+msgid "%ls file is taken as it was before many files changed."
 msgstr ""
 "%ls Datei gilt nun so, wie sie war, bevor sich viele Dateien auf einmal änderten."
 
 #, c-format
-msgid "%ls files are taken as they were before many files changed at once."
+msgid "%ls files are taken as they were before many files changed."
 msgstr ""
 "%ls Dateien gelten nun so, wie sie waren, bevor sich viele Dateien auf einmal änderten."
 
@@ -4797,9 +4797,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld file is otherwise on the drives, as many files changed at once there; what is here was left as it is."
+" %lld file is otherwise on the drives, as many files had changed there; what is here was left as it is."
 msgid_plural ""
-" %lld files are otherwise on the drives, as many files changed at once there; what is here was left as it is."
+" %lld files are otherwise on the drives, as many files had changed there; what is here was left as it is."
 msgstr[0] ""
 " %lld Datei ist auf den Laufwerken anders, da sich dort viele Dateien auf einmal änderten; was hier ist, blieb, wie es ist."
 msgstr[1] ""
@@ -12123,7 +12123,7 @@ msgstr ""
 
 #, c-format
 msgid "Many files had changed: %ls"
-msgstr "Viele Dateien waren geändert: %ls"
+msgstr "Viele Dateien änderten sich auf einmal: %ls"
 
 #, c-format
 msgid ""
@@ -13889,8 +13889,8 @@ msgid "Look at them..."
 msgstr "Ansehen..."
 
 #, c-format
-msgid "%lld file changed at once by %ls, and was backed up like that"
-msgid_plural "%lld files changed at once by %ls, and were backed up like that"
+msgid "%lld file had changed by %ls, and was backed up like that"
+msgid_plural "%lld files had changed by %ls, and were backed up like that"
 msgstr[0] ""
 "%lld Datei hatte sich bis %ls auf einmal geändert und wurde so gesichert"
 msgstr[1] ""
@@ -14119,10 +14119,6 @@ msgid "%lld file was changed, renamed or deleted in two places"
 msgid_plural "%lld files were changed, renamed or deleted in two places"
 msgstr[0] "%lld Datei wurde an zwei Orten geändert, umbenannt oder gelöscht"
 msgstr[1] "%lld Dateien wurden an zwei Orten geändert, umbenannt oder gelöscht"
-
-#, c-format
-msgid "Many files changed at once: %ls"
-msgstr "Viele Dateien änderten sich auf einmal: %ls"
 
 #, c-format
 msgid ""
@@ -16502,7 +16498,7 @@ msgstr ""
 msgid "Continue the restore..."
 msgstr "Wiederherstellung fortsetzen..."
 
-msgid "Many files changed at once on your drives: say what is right"
+msgid "Many files had changed on your drives: say what is right"
 msgstr ""
 "Viele Dateien änderten sich auf Ihren Laufwerken auf einmal: Sagen Sie, was richtig ist"
 

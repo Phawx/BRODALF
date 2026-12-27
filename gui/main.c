@@ -5615,8 +5615,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls: version %ls was never backed up to any drive, so it cannot be restored."), 0},
     {"%p: v%n has no good copy left on any drive, so it cannot be restored",
      N_(L"%ls: version %ls has no good copy left on any drive, so it cannot be restored."), 0},
-    {"%n file is taken as it was before many files changed at once", N_(L"%ls file is taken as it was before many files changed at once.")},
-    {"%n files are taken as they were before many files changed at once", N_(L"%ls files are taken as they were before many files changed at once.")},
+    {"%n file is taken as it was before many files changed", N_(L"%ls file is taken as it was before many files changed.")},
+    {"%n files are taken as they were before many files changed", N_(L"%ls files are taken as they were before many files changed.")},
     {"%n file that was new with that change is left out; it is listed with the deleted files",
      N_(L"%ls file that was new with that change is left out. It is listed with the deleted files.")},
     {"%n files that were new with that change are left out; they are listed with the deleted files",
@@ -8058,8 +8058,8 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files wait for the passphrase: their only copies plugged in are encrypted."),
                 (long long)cu.files_need_passphrase);
         if (j->in_change)
-            say(j, TN(j->in_change, L" %lld file is otherwise on the drives, as many files changed at once there; what is here was left as it is.",
-                      L" %lld files are otherwise on the drives, as many files changed at once there; what is here was left as it is."),
+            say(j, TN(j->in_change, L" %lld file is otherwise on the drives, as many files had changed there; what is here was left as it is.",
+                      L" %lld files are otherwise on the drives, as many files had changed there; what is here was left as it is."),
                 (long long)j->in_change);
         if (j->behind && !j->in_change)
             say(j, TN(j->behind, L" %lld file is not brought up to date yet: it is older here than its last backup, or not here.",
@@ -27287,7 +27287,7 @@ static void brought_warning(void)
     if (!w) return;
     format_time_ms(at, when, 160);
     format_time_ms(p->before_ms, was, 160);
-    swprintf(w->title, 200, TN(p->files, L"%lld file changed at once by %ls, and was backed up like that", L"%lld files changed at once by %ls, and were backed up like that"), (long long)p->files, when);
+    swprintf(w->title, 200, TN(p->files, L"%lld file had changed by %ls, and was backed up like that", L"%lld files had changed by %ls, and were backed up like that"), (long long)p->files, when);
     swprintf(w->text, 900, p->unasked ? T(L"They look encrypted since, as ransomware leaves files, and no backup was held back. Your drives hold them as they were before %ls too: a restore asks which you want.")
                                       : T(L"If that was not you, it can be ransomware. Your drives hold them as they were before %ls too: a restore asks which you want."), was);
     int k = 0;
@@ -27717,7 +27717,7 @@ static void ask_behind(void)
     if (chg) {
         /* First, and in its own words: what is here is not out of date. */
         format_time_ms(b.change_ms, chg_when, 160);
-        swprintf(title, 300, T(L"Many files changed at once: %ls"), chg_when);
+        swprintf(title, 300, T(L"Many files had changed: %ls"), chg_when);
         swprintf(text, COUNT_OF(text), TN(b.change_files, L"%lld file had changed or was gone when BRODALF scanned on %ls, and was backed up like that, on another PC or before the database was recovered. "
                                                           L"Ransomware encrypting your files looks like that.",
                                           L"%lld files had changed or were gone when BRODALF scanned on %ls, and were backed up like that, on another PC or before the database was recovered. "
@@ -33324,7 +33324,7 @@ static void header_refresh(void)
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
         format_time_ms(f->parted.change_ms, when, 160);
-        swprintf(g_verdict, 400, L"%ls", T(L"Many files changed at once on your drives: say what is right"));
+        swprintf(g_verdict, 400, L"%ls", T(L"Many files had changed on your drives: say what is right"));
         swprintf(g_verdict_sub, 600, TN(f->parted.change_files, L"%lld file had changed or was gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here.",
                                         L"%lld files had changed or were gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."),
                  (long long)f->parted.change_files, when);

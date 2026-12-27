@@ -12766,7 +12766,7 @@ static int run(int argc, char **argv)
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("wait_for_disk", on); J_END(); }
         else if (on)
             printf(CATF("%s waits for its disk or share: while it cannot be found, scans skip it without a word and backups\n"
-                   "leave it out; nothing in it is marked deleted, and it is not looked for anywhere else. This stays on\n"
+                   "leave it out; nothing in it is marked deleted, and only its own disk is looked for elsewhere. This stays on\n"
                    "until: brodalf-cli wait <database> %s off\n"), pos[0], sh_word(pos[0]));
         else
             printf("%s no longer waits: a scan that cannot find it says so\n", pos[0]);

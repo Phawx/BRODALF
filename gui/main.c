@@ -27573,7 +27573,7 @@ static void after_scan(job *j)
     ransom_look();
     if (j->same_date) {
         g_same_date = j->same_date;
-        g_same_date_ms = (int64_t)time(NULL);
+        g_same_date_ms = (int64_t)GetTickCount64();
         wcscpy(g_same_names, j->same_names);
         update_drives_label();
     }

@@ -589,10 +589,13 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * version that can and was current most recently (its newest contents were
  * never backed up, as when ransomware or a bad edit changed it after the
  * last backup; a version thrown away before then is not brought back),
- * else the current version. */
+ * else the current version. Never what something encrypted (temp.change_ver,
+ * bd_change_jobs) in place of contents from before that. */
+#define BD_SQL_LEFT_BY_CHANGE(vid) "EXISTS(SELECT 1 FROM temp.change_ver lv WHERE lv.id=" vid " AND lv.how IN (1,2))"
 #define BD_SQL_RESTORE_VERSION(n)                                                                      \
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE_OWN("ov.id") \
+    "  AND (NOT " BD_SQL_LEFT_BY_CHANGE("ov.id") " OR " BD_SQL_LEFT_BY_CHANGE(n ".current_version_id") ")"      \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
 /* SQL: a drive plugged in now has that version of node n, in a copy of its own
  * or, of what the file holds now, in one of another file (temp.same_now; for

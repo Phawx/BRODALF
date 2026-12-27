@@ -463,22 +463,38 @@ A mass change that was accepted stays in `alarms` with the jobs that found it
 yet records it first. `bd_list_mass_past` lists them for as long as the drives
 hold 10 or more files as they were before it that are otherwise now: those
 within a week of one another as one, each with the date for a restore
-(`before_ms`), which is from before the scans in the week before that hit
-fewer files at once (`past_earlier`): that rewrote them, picked as
-`bd_list_earlier_burst` picks them, or that found files gone and as many new ones
-in the same folder, as when ransomware puts `<name>.locked` in the place of each.
-Files gone with nothing in their place count only where the change itself was
-mostly such; files moved, or whose contents another file has, never
-(`WENT_CTE`, over `past`). For a restore to any date within a week of an alarm,
-`bd_restore_went_get` counts by the same query the files that went in the week
-before that date and are not back by then, and gives the date from before the first went.
-`changed_only` with `before_ms` brings back only the files that were there
-then and are gone or hold something else now, but for those that changed again
-later (`then_later_fill`, `bd_list_changed_later`): `past` says at which job a
-file got the contents it has now, and one that got them after `accepted_job`, in
-no other alarm, is the user's own later work. So is a file the change left
-alone that was deleted after it; one the change hit and that was deleted then
-does come back. The window names them in the question and the log. The window asks with that list
+(`before_ms`), which is from before the first file of it. For a restore to any date within a week of an alarm,
+`bd_restore_went_get` counts the files that went in the week
+before that date and are not back by then, and gives the date from before the first went; files
+moved, or whose contents another file has, never (`WENT_CTE`, over `past`).
+
+**Which files a change hit** is told in one place, `src/changes.c`, for restores, catch-up, `changed`,
+the lists and the window. `bd_change_jobs` goes through the versions once per state of the database
+and fills TEMP tables: `change_ver` (versions that came with a change, and how), `change_went`
+(files that went with one), `change_ev` (the changes: 0 is the one that waits).
+
+- A change *encrypted* when 3 or more files that its own scans found turned (below), or 10 were noise
+  before and after and those are most. Then it is told file by file. It begins with the first file
+  that turned, and takes in every file that turned in the 35 days before and
+  after, each scan no longer than that from the last (`around_give`).
+- `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
+  same scan; as many new ones that are noise as went from one folder are those (`PAIR_FOLDER`).
+- `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: noise before too, or not looked at, in a scan in which others
+  turned: taken with the change, and named. `CHANGE_KEPT`: the same where none turned in that scan, or a
+  new file that is noise in the place of none: stays as it is, and is named. All else is the person's own work (`BD_CHANGE_OWN`).
+- A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
+  in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
+  found files gone and as many new ones in the same folder. Files that turned among those are taken by the
+  change that encrypted.
+- Files that turned and are of no change: 3 or more, no two scans further apart than 35 days, are *a few*
+  (`change_ev.few`, `bd_few_turned`). They raise no warning, and a restore that brings them says so. Three, as one or two are
+  most often the person's: ordinary work (photos edited, tagged or converted, office files saved, archives, builds,
+  checkouts, vaults) turned none in the measurement, but encrypting by hand and packing into a format without a mark do.
+
+`changed_only` with `before_ms` brings back only what the change hit; `before_change` everything, with
+that as it was before (`restore_back_fill`, `temp.restore_back`). `bd_change_since` says which change is
+meant when none is named: one that waits, then the newest that encrypted.
+The window names them in the question and the log. The window asks with that list
 before it restores everything, a root or a folder; `changed`, `restore`,
 `restore-plan` and `backup --accept-changes` print the command. Such a
 restore is kept to continue like any other, as its date says which files it
@@ -489,7 +505,8 @@ is of (`restore_pending`).
 `src/looks.c` tells from the first 4096 bytes of a file, as they are read for its
 checksum, what they look like, and `versions.looks` keeps it: text, a known type
 (by its first bytes), something else with a structure, or noise, as
-encrypted contents are; compressed ones of an unknown type look so too. No file
+encrypted contents are; compressed ones of an unknown type look so too. A mark of only two
+bytes before noise proves no type: that cannot be told (`BD_LOOKS_WEAK`). No file
 is read for it alone. A version *turned* when it was text or
 of a known type and is neither, or had a structure and is noise. An editor, a tagger,
 a converter or a checkout turns none. Where both were noise it cannot be told; then
@@ -507,7 +524,7 @@ it takes a tenth of all files as well.
 - After a recovery and after each take-in `bd_changes_look_back` goes through the
   jobs of the last 35 days (`waves_find`). A job is a burst when 10 files turned in
   it, in place or as new files where others went (`<name>.<more>`, or as many in the same folder);
-  or when jobs with 3 or more each add up to 10 within a week. It writes a row for each, but not for one that an alarm
+  or when several jobs add up to 10 within a week. It writes a row for each, but not for one that an alarm
   covers, unless the bursts went on after that alarm was answered: an attack can begin in what
   the person took for their own work. An alarm from more than a week before then ends where they begin (`past_spans`).
 - A backup refused for a mass change writes nothing to the drive, not even that it
@@ -515,21 +532,20 @@ it takes a tenth of all files as well.
   once, and the drive's newest database copy is to be from before. What it would
   say is found by looking back.
 
-`bd_change_jobs` puts the jobs of all these into `temp.change_job`, and `src/behind.c`
-holds what waits to be brought up to date against it. A file is *of the change* when its last version, or its
-deletion, came with one of those jobs; a new file that is text or of a known
-type is not, as it is the person's. `bd_catch_up` leaves those as they are
+`src/behind.c` holds what waits to be brought up to date against `temp.change_ver` and
+`temp.change_went`. `bd_catch_up` leaves the files whose last version or deletion is of a change as they are
 here (`temp.behind_leave`) and brings the rest. `bd_catch_up_ex` takes the person's word: with
 `BD_CHANGE_UNDO` each such file gets, as of an `edit` job, the last version it had that
 did not come with the change, one that a drive has if there is one (`change_undo`), and
 is then brought like any other that is older here or missing; one that has none counts as deleted and
-seen, and the log says how many. With `BD_CHANGE_TAKE` they are brought as they are, and the change
+seen, and the log names them. Where a change that encrypted and another one wait, the first is undone alone. With `BD_CHANGE_TAKE` they are brought as they are, and the change
 is accepted (`bd_mass_past_mine`). The history keeps both states. A
 `restore --before` into the folder of a root of which nothing is known yet does the
 same first (`bd_behind_before`), or the next scan would call the good files older than their last backup.
 
 `tests/r9_x3_changes.py` has a story for each of these, and ordinary work that is to raise nothing;
-`tests/r9_x3_stories.py` goes through random lives of a PC with and without an attack.
+`tests/r10_y1_byfile.py` has the change told file by file; `tests/r9_x3_stories.py` goes through random lives of a PC with and without
+an attack, and with `--files` follows every file through one that hits a few at a time while the person works on.
 
 ## History
 

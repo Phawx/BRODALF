@@ -6274,7 +6274,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
     int mode = restore_mode(opts), rc = 0;
     *by_scans = 1;
     if (bd_exec(cat, "DELETE FROM temp.restore_back; DELETE FROM temp.restore_own") != 0) return -1;
-    if (mode != 3 && mode < 5) return 0;
+    if (mode != 3 && mode < 5) return bd_change_jobs(cat) < 0 ? -1 : 0; /* BD_SQL_RESTORE_VERSION */
     if (mode == 3) {
         if ((rc = bd_change_jobs(cat)) <= 0) return rc;
         *by_scans = !one_row(cat, "SELECT 1 FROM temp.change_ev WHERE ev=0 AND encrypts AND ?1", 1);

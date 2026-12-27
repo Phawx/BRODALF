@@ -677,6 +677,11 @@ static void behind_alike_end(bd_catalog *cat, int held)
     " FROM parted d JOIN nodes n ON n.id=d.node_id JOIN sources s ON s.id=n.source_id AND s.id IN (SELECT source_id FROM temp.known_here) LEFT JOIN versions v ON v.id=d.version_id" \
     " WHERE (?1=0 OR n.source_id=?1)"
 
+/* Of several changes, the one that encrypted is asked about before one that did
+ * not, then the older. */
+#define NOT_ENCRYPTED (1LL << 40)
+#define ASKED_FIRST "(e.first+CASE WHEN e.encrypts THEN 0 ELSE 1099511627776 END)"
+
 /* The change_* of out: which of the files listed a change of many left so. */
 static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *out)
 {
@@ -686,7 +691,7 @@ static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *ou
     if (any <= 0) return any ? bd_fail_db(cat, what) : BD_OK;
     int alike = behind_alike(cat, source_id);
     if (alike < 0 || sqlite3_prepare_v2(cat->db, BEHIND_WITH " SELECT COALESCE(SUM(w.unread=" BD_STR(BD_UNREAD_OLDER_NO) "),0), COUNT(*), COALESCE(SUM(" READY "),0),"
-                                                 " MIN((SELECT e.first FROM temp.change_ver cv JOIN temp.change_ev e ON e.ev=cv.ev WHERE cv.id=v.id)), COALESCE(SUM((SELECT cv.how=" BD_STR(CHANGE_UNSURE) " FROM temp.change_ver cv WHERE cv.id=v.id)),0)" BEHIND_ROWS
+                                                 " MIN((SELECT " ASKED_FIRST " FROM temp.change_ver cv JOIN temp.change_ev e ON e.ev=cv.ev WHERE cv.id=v.id)), COALESCE(SUM((SELECT cv.how=" BD_STR(CHANGE_UNSURE) " FROM temp.change_ver cv WHERE cv.id=v.id)),0)" BEHIND_ROWS
                                                  " WHERE " BD_SQL_OF_CHANGE("v"), -1, &q, NULL) != SQLITE_OK) {
         behind_alike_end(cat, alike);
         return bd_fail_db(cat, what);
@@ -703,8 +708,8 @@ static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *ou
     sqlite3_finalize(q);
     behind_alike_end(cat, alike);
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(both),0), COALESCE(SUM(NOT both),0), MIN(at) FROM (SELECT d.kind=" BD_STR(BD_PARTED_CONTENTS) " AS both,"
-                                    " CASE d.kind WHEN " BD_STR(BD_PARTED_CONTENTS) " THEN (SELECT e.first FROM temp.change_ver cv JOIN temp.change_ev e ON e.ev=cv.ev WHERE cv.id=v.id AND cv.how<>" BD_STR(CHANGE_KEPT) ")"
-                                    "  ELSE (SELECT MIN(e.first) FROM temp.change_went cw JOIN temp.change_ev e ON e.ev=cw.ev WHERE cw.node_id=n.id) END AS at"
+                                    " CASE d.kind WHEN " BD_STR(BD_PARTED_CONTENTS) " THEN (SELECT " ASKED_FIRST " FROM temp.change_ver cv JOIN temp.change_ev e ON e.ev=cv.ev WHERE cv.id=v.id AND cv.how<>" BD_STR(CHANGE_KEPT) ")"
+                                    "  ELSE (SELECT MIN(" ASKED_FIRST ") FROM temp.change_went cw JOIN temp.change_ev e ON e.ev=cw.ev WHERE cw.node_id=n.id) END AS at"
                                     PARTED_FROM " AND d.kind IN (" BD_STR(BD_PARTED_CONTENTS) "," BD_STR(BD_PARTED_DELETED) ")) WHERE at IS NOT NULL", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, what);
     sqlite3_bind_int64(q, 1, source_id);
@@ -715,6 +720,7 @@ static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *ou
     }
     sqlite3_finalize(q);
     if (first == INT64_MAX) return BD_OK;
+    if (first >= NOT_ENCRYPTED) first -= NOT_ENCRYPTED;
     if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT started_ms FROM jobs WHERE id=?1), (SELECT COUNT(*) FROM (SELECT cv.node_id FROM temp.change_ev e JOIN temp.change_ver cv ON cv.ev=e.ev JOIN versions v ON v.id=cv.id"
                                     "  WHERE e.first=?1 AND cv.how<>" BD_STR(CHANGE_KEPT) " AND v.version_no>1 UNION SELECT cw.node_id FROM temp.change_ev e JOIN temp.change_went cw ON cw.ev=e.ev WHERE e.first=?1)),"
                                     " (SELECT MAX(few) FROM temp.change_ev WHERE first=?1)", -1, &q, NULL) != SQLITE_OK)
@@ -735,7 +741,7 @@ bd_status bd_behind_get(bd_catalog *cat, int64_t source_id, bd_behind *out)
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
     int locked = !bd_catalog_is_unlocked(cat);
-    int alike = known_here(cat) != 0 ? -1 : behind_alike(cat, source_id);
+    int alike = known_here(cat) != 0 || bd_change_jobs(cat) < 0 ? -1 : behind_alike(cat, source_id);
     if (alike < 0 || sqlite3_prepare_v2(cat->db, BEHIND_WITH ", x AS MATERIALIZED (SELECT w.unread=" BD_STR(BD_UNREAD_OLDER_NO) " AS older, v.size AS size, " READY " AS r, w.had AS had,"
                                     " NOT w.had AND " HAD_BR " AND NOT " HERE_IS " AS any_had, NOT w.had AND " MAY_BE_ON_A_DRIVE " AS may, ?2 AND NOT " READY_PLAIN " AS sealed" BEHIND_ROWS ")"
                                     " SELECT COALESCE(SUM(older),0), COUNT(*), COALESCE(SUM(r),0), COALESCE(SUM(CASE WHEN r THEN size END),0),"
@@ -1502,6 +1508,8 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "  SELECT cv.ev FROM nodes n JOIN temp.change_ver cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND " SCOPE
         "  UNION SELECT cv.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_ver cv ON cv.id=d.version_id WHERE d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND " SCOPE
         "  UNION SELECT cw.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_went cw ON cw.node_id=n.id WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND " SCOPE ") WHERE ?3=0",
+        /* Beside one that encrypted, another is asked about on its own later: it may be the person's. */
+        "DELETE FROM temp.change_pick WHERE ?3=0 AND ev IN (SELECT ev FROM temp.change_ev WHERE NOT encrypts) AND EXISTS(SELECT 1 FROM temp.change_pick p JOIN temp.change_ev e ON e.ev=p.ev WHERE e.encrypts)",
         "INSERT INTO temp.undo SELECT n.id, " BD_SQL_BEFORE_CHANGE("n") ", n.deleted<>0, EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id),"
         "   " BD_SQL_UNSURE_IN("n")
         "  FROM nodes n WHERE n.is_dir=0 AND n.left_out=0 AND n.current_version_id IS NOT NULL AND " BD_SQL_ACTIVE("n") " AND " SCOPE

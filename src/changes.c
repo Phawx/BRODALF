@@ -407,6 +407,43 @@ static int by_folder(const void *a, const void *b)
     return x->job != y->job ? (x->job < y->job ? -1 : 1) : x->src != y->src ? (x->src < y->src ? -1 : 1) : x->dir != y->dir ? (x->dir < y->dir ? -1 : 1) : 0;
 }
 
+static int by_name(const void *a, const void *b)
+{
+    const went_row *x = *(went_row *const *)a, *y = *(went_row *const *)b;
+    return strcmp(x->name, y->name);
+}
+
+/* <name>.<more> that is noise, in another folder than the one <name> went from in
+ * the same scan: the folder was moved or renamed too. */
+static int pairs_moved(hits *h)
+{
+    went_row **by = h->nw ? malloc(h->nw * sizeof(*by)) : NULL;
+    size_t n = 0;
+    if (h->nw && !by) return -1;
+    for (size_t i = 0; i < h->nw; i++) if (!h->w[i].pair && !h->w[i].kept) by[n++] = &h->w[i];
+    if (n) qsort(by, n, sizeof(*by), by_name);
+    for (size_t i = 0; i < h->n && n; i++) {
+        hit_row *r = &h->v[i];
+        if (!r->first || r->pair || r->looks != BD_LOOKS_NOISE) continue;
+        for (const char *dot = strchr(r->name, '.'); dot && !r->pair; dot = strchr(dot + 1, '.')) {
+            const size_t len = (size_t)(dot - r->name);
+            size_t lo = 0, hi = len ? n : 0;
+            while (lo < hi) {
+                const size_t mid = lo + (hi - lo) / 2;
+                if (strncmp(by[mid]->name, r->name, len) < 0) lo = mid + 1;
+                else hi = mid;
+            }
+            for (; len && lo < n && strncmp(by[lo]->name, r->name, len) == 0 && !by[lo]->name[len] && !r->pair; lo++) {
+                if (by[lo]->pair || by[lo]->job != r->job) continue;
+                by[lo]->pair = r->pair = PAIR_NAME;
+                r->was = by[lo]->looks;
+            }
+        }
+    }
+    free(by);
+    return 0;
+}
+
 /* pair and was of the rows that came where others went; *out: the folders. */
 static int pairs_find(hits *h, folder_pair **out, size_t *n)
 {
@@ -426,7 +463,11 @@ static int pairs_find(hits *h, folder_pair **out, size_t *n)
                 r->was = g->looks;
             }
         }
-        if (r->pair || r->looks != BD_LOOKS_NOISE) continue;
+    }
+    if (pairs_moved(h) != 0) return -1;
+    for (size_t i = 0; i < h->n && h->nw; i++) {
+        const hit_row *r = &h->v[i];
+        if (!r->first || r->pair || r->looks != BD_LOOKS_NOISE) continue;
         if (more_room((void **)out, *n, &cap, sizeof(**out)) != 0) return -1;
         (*out)[(*n)++] = (folder_pair){r->job, r->ms, r->src, r->dir, 0, 1};
     }
@@ -845,9 +886,7 @@ static int changes_fill(bd_catalog *cat)
     size_t nf = 0, n = 0;
     int64_t back = INT64_MAX;
     memset(&h, 0, sizeof(h));
-    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_ver(id INTEGER PRIMARY KEY, node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, how INTEGER NOT NULL);"
-                     " CREATE INDEX IF NOT EXISTS temp.change_ver_of ON change_ver(node_id);"
-                     " CREATE TEMP TABLE IF NOT EXISTS change_went(node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, paired INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(node_id, job)) WITHOUT ROWID;"
+    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_went(node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, paired INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(node_id, job)) WITHOUT ROWID;"
                      " CREATE TEMP TABLE IF NOT EXISTS change_ev(ev INTEGER PRIMARY KEY, own INTEGER, core INTEGER, core_end INTEGER, first INTEGER, last INTEGER, core_ms INTEGER, first_ms INTEGER, encrypts INTEGER, few INTEGER,"
                      "  asked INTEGER, brought INTEGER, files_earlier INTEGER NOT NULL DEFAULT 0);"
                      " CREATE TEMP TABLE IF NOT EXISTS change_pick(ev INTEGER PRIMARY KEY, from_job INTEGER NOT NULL);"

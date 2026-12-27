@@ -23749,7 +23749,7 @@ static int later_name_cb(void *ctx, const bd_changed_info *c)
 static void add_change_names(wtext *t, const wchar_t *words, int64_t source_id, const char *rel, int64_t since_ms, bd_change_file kind, int64_t files)
 {
     later_names l = {t, 0};
-    wadd(t, L" ");
+    wadd(t, L"\n");
     wadd(t, words, (long long)files);
     bd_list_change_files(g_cat, since_ms, source_id, rel, kind, later_name_cb, &l, NULL);
     if (files > l.n) wadd(t, T(L" and %lld more"), (long long)(files - l.n));

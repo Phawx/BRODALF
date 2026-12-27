@@ -1393,7 +1393,8 @@ first, up to 128 MB of them (seconds; about half a minute on a slow stick), and 
 not right does not count. Of the others BRODALF says how many were not read yet, and how
 to have them read back (`verify --unread`, **Check drive...**).
 A file that you edited between the scan and its copy comes back as it was
-copied. Files that match no version, and that no backup noted there, are never
+copied; once a later scan has seen the file, what that saw is its last version, and
+what was copied then an older one. Files that match no version, and that no backup noted there, are never
 taken for yours, as a person or ransomware may have changed them, or they are from
 backups that this database does not know, and it cannot tell which is the newest: recover,
 restore, `check`, `need` and `status` say how many there are and where, that a copy of

@@ -1799,8 +1799,8 @@ many were not read (`bd_unlisted.unread`) is said each time, with `verify --unre
   `read-again-<job>.list` on the drive (`src/reread.c`: root and path, checksum, the checksum it had,
   size, date; sealed on an encrypted drive) and flushes it. The list goes once a
   copy of the database from a backup's end is there. A file whose checksum is on that list
-  becomes a version of its file with that date: the last one, unless the database
-  knows a later one, and then between the others.
+  becomes a version, with that date, of the file that had the name when it was read (`file_then`), whatever
+  has that name now; where another file has that place and these contents now, the copy is that one's.
 - *Contents of no version, and on no list.* Never taken in. On a plain drive anyone can have
   written it (a person, a program, ransomware). On an encrypted drive BRODALF did, but in any
   backup that this database does not know: a later one, or one of another line of it. Which is the
@@ -1813,6 +1813,19 @@ many were not read (`bd_unlisted.unread`) is said each time, with `verify --unre
   whose place such a one has ends with 2 where it may be newer than what came back: the drive's copy of
   the database knows more, or it is dated later than that version and than the backup that wrote the copy
   (`bd_unlisted_newer`).
+
+Whether contents from the list are the file's last is one rule, `bd_seen_since`: a file's last contents
+are those that were seen last. A finished scan that began after that backup and could list the folder
+saw the file, also when it found nothing changed (`root_scans`); so did each job that recorded something
+else of it, and another backup that read it again (by the time of that reading: the note of the job it is
+recorded in says which backup that was). Then the contents from the list are an older version, placed
+before what was seen, and their copy goes under `.versions`. With nothing after it, they are the
+last. The order is that of the jobs; the clock counts only where the database does not know
+the backup. The rule is asked for a recovery, for a drive that is plugged in, for a copy that is taken in, and as
+that is held against this database. A file marked as not read, changed in the cloud or behind stays marked where a scan
+said so after the backup. Contents that the file on the PC may still hold unseen are read by
+the next scan (`BD_CTIME_READ_AGAIN`). A backup puts a copy of the database first also where only such a list is new on the drive:
+else a recovery from it would know of the list, and not of the scan after it.
 
 A version from the list goes straight into the database only where the files on the PC cannot be older
 than it: in a recovery, in the database that ran that backup, or where the file here has these contents.
@@ -2142,7 +2155,8 @@ their place), contents by checksum.
   takes their last version, and it is behind (below), older here or missing.
   Changed in both: this one's version stays the last, theirs is a version of the
   same file, and `parted` names it. (Contents that one side has only from the list of files a cut-off backup
-  read again are no change of that side, where the other saw the file later on the same PC.) Moved or deleted only there: `parted` says
+  read again are no change of that side, where the other saw the file later on the same PC (`bd_seen_since`): what the other
+  has is the later one then, also when it is what the file held before.) Moved or deleted only there: `parted` says
   so. A file that is not here at all is as it is there: its name, its contents,
   or deleted. So is every file of a root whose folder no scan went through yet
   (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.

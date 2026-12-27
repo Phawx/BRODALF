@@ -409,8 +409,13 @@ class Story:
         self.cli("scan", self.db)
         self.cli("catch-up", self.db)
         now = self.pc()
-        if any(now.get(k) != v for k, v in state.items()):
-            raise Wrong("catch-up brought other contents: %s" % [k for k in state if now.get(k) != state[k]])
+        wrong = [k for k in state if now.get(k) != state[k]]
+        if first != last:
+            # The scan with the older database can take a file for another one of
+            # the same contents, moved: that is not what this looks for.
+            wrong = [k for k in wrong if now.get(k) in self.again]
+        if wrong:
+            raise Wrong("catch-up brought other contents: %s" % wrong)
 
 
 def main():

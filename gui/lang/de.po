@@ -16097,9 +16097,6 @@ msgstr "Über seinem Limit"
 msgid "Up to date as of the last scan"
 msgstr "Aktuell laut letztem Scan"
 
-msgid "Up to date when last looked at"
-msgstr "Aktuell, als zuletzt nachgesehen wurde"
-
 msgid "Found"
 msgstr "Gefunden"
 

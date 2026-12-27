@@ -971,20 +971,53 @@ the drive being full.
 ### What a drive still holds
 
 What is found on a disk decides what counts, not that BRODALF's folder is
-there. One look does it (`src/drivelook.c`), as a drive is connected and
-due for it (`bd_look_due`), before each backup to it, and for a disk with
-this catalog's folder and no ID file that reads:
+there. One look does it (`src/drivelook.c`), as a drive is connected, before
+each backup to it, and for a disk with this catalog's folder and no ID file
+that reads:
 
-1. A sample of up to 64 copies the catalog has as good, one from each of up
-   to 40 folders and the others spread, by name and size.
+1. Every copy the catalog has as good, by name and size (`look_every`), held
+   against what the drive's folders list. `src/drivelist.c` goes through this
+   catalog's folder once with the walker of the scans and keeps 8 bytes for each
+   file, a hash of its path and size; the copies are looked up in that. Only
+   one that is not listed as it should be is asked for by itself, or its
+   highest folder that is gone, so names in another case, and sizes that a
+   Windows folder lists late (`bd_walk_opts.as_listed`: no file is asked for its
+   own), do no harm. A copy in a folder that cannot be listed or asked is
+   neither there nor gone: it is not marked, and the folder is named.
 2. Eight small ones of them (16 MB at most each) read through against their
    checksum, for a second at most, so contents written over at the same
    size show; when one is wrong, up to 48 more for 4 seconds. An encrypted
    copy without the key is only looked at for its header.
-3. When any of these is not right, every copy by name and size. Those gone
-   are marked `missing`, those of another size or wrong contents `bad`, in
-   one savepoint; not when the drive went away meanwhile.
-4. Files nobody recorded in the folders of the copies that are gone.
+3. Those gone are marked `missing`, those of another size or wrong contents
+   `bad`, in one savepoint; not when the drive went away meanwhile. It is said
+   how many, in which folders (`say_where`), and which of them no backup copies
+   again, as neither the PC nor another copy has those contents (`say_no_more`).
+4. Files nobody recorded in the folders of the copies that are gone. Those of
+   the size and date of a copy that is gone, with its contents where a few of
+   them are read, are that copy under another name (`beside_moved`), and no sign
+   of ransomware.
+
+Listing 200,000 files in 10,000 folders took 0.25 s with the folders in memory
+(ext4, NTFS), about 1 s cold on ext4 and 3.5 s cold on NTFS. A hard disk seeks
+for most folders: at 6 to 12 ms each, 10,000 of them would take one to two
+minutes there (reckoned, not measured). A backup
+looks through each drive before its first file, with progress (phase `look`)
+once that takes 0.7 s, and `bd_catalog_cancel` stops it with nothing marked.
+As a drive is connected the listing may take `LOOK_LIST_MS`; past that, or when
+it took longer the last time, a sample is looked for instead: up to 64 copies,
+one from each of up to 40 folders and the others spread. When one of the sample
+is not right, or a copy was found missing elsewhere (`bd_look_due`), every one
+is looked for, however long that takes. A drive whose copies are in doubt and a
+disk without an ID file get the sample too: they need a check anyway. The
+command line's `backup` connects drives with the sample alone
+(`bd_catalog_backup_follows`), so that their folders are not gone through twice.
+
+When every copy was last looked for, and how long the listing took, is kept in
+the setting `looked:<drive>` (`bd_looked_through`), as a reading that needs no
+save of its own; a check of every copy sets it too. It is
+`bd_media_info.looked_ms`, and what the window and the command line say of
+copies names it once it is old: an hour for a drive plugged in in the window, a
+minute there on the command line, a day for one that is away.
 
 The drive may know better than the open database what is on it: it was
 emptied and filled again, and the database was then recovered from another

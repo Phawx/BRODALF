@@ -32406,9 +32406,9 @@ static int roots_unread_now(void)
  * while: what was deleted on it since is not known. */
 static int look_is_old(const drive_snap *d) { return d->connected && d->copies > 0 && scan_is_old(d->looked_ms); }
 
-/* "Up to date", and as of when: the last scan's time of day, or that of the
- * last look for the drive's copies, whichever was first, as both are less than
- * SCAN_OLD_MS ago. */
+/* "Up to date", and as of when: the last scan, or the last look for the
+ * drive's copies, whichever was first. Its time of day, or its date when that
+ * is not today. */
 static void up_to_date_chip(hd_card *c, const drive_snap *d)
 {
     wchar_t at[64] = L"";
@@ -32421,7 +32421,9 @@ static void up_to_date_chip(hd_card *c, const drive_snap *d)
     c->as_of = 1;
     if (d->copies > 0 && d->looked_ms > 0 && d->looked_ms < ms) ms = d->looked_ms;
     local_time_of(ms, &st);
-    if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, at, 64)) swprintf(at, 64, L"%02d:%02d", st.wHour, st.wMinute);
+    if (days_ago(ms)) {
+        if (!GetDateFormatEx(fmt_locale(), DATE_SHORTDATE, &st, NULL, at, 64, NULL)) swprintf(at, 64, L"%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay);
+    } else if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, at, 64)) swprintf(at, 64, L"%02d:%02d", st.wHour, st.wMinute);
     swprintf(c->chip, 120, T(L"Up to date as of %ls"), at);
 }
 
@@ -32462,8 +32464,8 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
                 c->scan_old = c->as_of = 1;
                 swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
             } else if (look_is_old(d)) {
-                c->scan_old = 1;
-                swprintf(c->chip, 120, L"%ls", T(L"Up to date when last looked at"));
+                c->scan_old = 1; /* no green tick */
+                up_to_date_chip(c, d);
             } else {
                 c->tone = TONE_SAFE;
                 up_to_date_chip(c, d);
@@ -32569,8 +32571,8 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             c->scan_old = c->as_of = 1;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
         } else if (look_is_old(d)) {
-            c->scan_old = 1;
-            swprintf(c->chip, 120, L"%ls", T(L"Up to date when last looked at"));
+            c->scan_old = 1; /* no green tick */
+            up_to_date_chip(c, d);
         } else {
             c->tone = TONE_SAFE;
             up_to_date_chip(c, d);

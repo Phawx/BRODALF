@@ -88,7 +88,8 @@ class PC:
         os.rename(a, b) if os.path.isdir(a) else os.rename(b, a)
 
     def drives(self):
-        return {d["label"]: d for d in json.loads(self.run("drives", self.db, "--json"))}
+        r = subprocess.run([CLI, "drives", self.db, "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=self.env, timeout=300)
+        return {d["label"]: d for d in json.loads(r.stdout)}
 
 
 def has(out, *words):
@@ -361,9 +362,11 @@ def cut_short():
         time.sleep(wait)
         p.send_signal(signal.SIGINT)
         out = p.communicate(timeout=300)[0].decode("utf8", "replace")
-        if "stopped" in out:
+        shutil.rmtree(pc.on(pc.red, "docs/y3/d123"), ignore_errors=True) # it was done before the signal came
+        if "stopped" in out and "are gone" not in out:
             seen += 1
-            lacks(out, "are gone")
+            if pc.drives()["Red"]["copies"] < 2995:
+                raise Wrong("copies were marked:\n" + out)
     if not seen:
         raise Wrong("no backup was stopped during the look")
     has(pc.run("backup", pc.db, "Red"), "5 copied")

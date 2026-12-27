@@ -13771,9 +13771,6 @@ msgstr ""
 msgid "Up to date as of the last scan"
 msgstr ""
 
-msgid "Up to date when last looked at"
-msgstr ""
-
 msgid "Found"
 msgstr ""
 

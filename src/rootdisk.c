@@ -331,6 +331,9 @@ static char **on_each_volume(const char *rel, const char *path)
     size_t n = 0;
     for (size_t i = 0; tops && tops[i]; i++) {
         char *p = *rel ? bd_path_join(tops[i], rel) : bd_strdup(tops[i]);
+#ifdef _WIN32
+        for (char *c = p; c && *c; c++) if (*c == '/') *c = '\\'; /* as paths of the PC are kept and shown */
+#endif
         char **more = p && !(path && bd_same_root(p, path)) ? realloc(out, (n + 2) * sizeof(*out)) : NULL;
         if (more) {
             out = more;

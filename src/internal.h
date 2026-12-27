@@ -459,6 +459,7 @@ int bd_reread_note(bd_catalog *cat, bd_reread_list **list, int64_t media_id, int
 void bd_reread_flush(bd_reread_list *l); /* before the copies it names get their names */
 void bd_reread_close(bd_reread_list *l);
 int bd_rereads_read(const char *dir, const uint8_t *key, bd_rereads *out); /* in the order of the time; -1 not all could be read */
+int bd_rereads_there(const char *dir); /* any such list */
 void bd_rereads_free(bd_rereads *r);
 int64_t bd_rereads_unknown(bd_catalog *cat, const char *dir, const uint8_t *key, int64_t *before); /* files whose last such contents the database does not know; before: of them, how many it knows as the scan before had them */
 void bd_rereads_tidy(bd_catalog *cat, int64_t media_id); /* lists that a copy of the database there knows all of go */

@@ -1086,6 +1086,17 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r8_w3_kept
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w3_kept.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r8-w3-kept)
+            # A folder that a skip rule left out for a while, renamed or not,
+            # is like any other once the rule is gone; and what is out is
+            # shown, with why.
+            add_test(NAME r9_x1_left_out
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x1_left_out.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x1-left-out)
+            # Random stories of that, the PC lost at the end (with seeds, alone,
+            # it goes through more of them).
+            add_test(NAME r9_x1_story
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x1_story.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x1-story 0 25 50 51 76 77 82 83 138 139)
             # A restore after such a change says first what comes back as it
             # left it, and undoing one leaves later work alone.
             add_executable(r6_s2_past tests/r6_s2_past.c)

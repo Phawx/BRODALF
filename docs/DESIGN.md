@@ -515,7 +515,8 @@ says.
   them moved away, nor the marks (read-only, hidden) a file had.
 
 `bd_history_audit` (part of `bd_audit`) checks that the past of each file has
-no gap. `tests/r2_h1_history.c` makes random edits, moves, stopped scans and
+no gap, and that no file that is there is marked left out or seen as deleted, now or
+in its past. `tests/r2_h1_history.c` makes random edits, moves, stopped scans and
 wrong clocks, notes what each scan saw and restores to each of them.
 
 ## Files in use
@@ -1474,6 +1475,31 @@ root's own line that names its path is changed, or its new path is added to
 the root's own list. The default list's lines (`*.part`, `~$*`) are not
 followed. If the list is full, the file is still not backed up, and every
 scan says so.
+
+A line added so is kept with the line it came from and the list that one is on
+(setting `skip_followed.<root>`), through a chain of renames too. When the person
+takes the origin off (`bd_skip_list_set`, `bd_source_skip_set`, a reset too), it goes
+with it; one the person writes on the list as well is theirs from then on. Every save
+of a list notes for `bd_skip_list_told` which lines went too, and what is still left
+out by another line, on either list, although the line taken off left it out: the
+command line and the window say so at once. A line whose origin is not known (`?`) is never
+taken off, only named so.
+
+`deleted`, `deleted_ack` and `left_out` belong together: the last two mean something
+only of a file that is not there. Every place that finds a file there sets
+all three with `BD_SQL_IS_THERE`, and `bd_there_repair` puts a database right that
+has them otherwise, now or in the past: once when it is opened (meta `put_right`), and
+for each one taken in. Before a scan, files whose rule is gone stop being
+left out (`left_out_over`); the walk then finds them, or finds them deleted. In a
+folder this PC has not been known to hold (`catch_up`), a left-out file that is not there
+is not deleted but waits like the others (`unread` 6), so that taking the line off
+brings it back.
+
+`bd_tree_children` lists what the person's own lines leave out from `left_out_items`
+too (what is not a file of the catalog has a negative id), and `bd_left_out_why_get` names
+the line, its list and its origin. A folder left out by a line with a wildcard
+is kept there with no number: shown, not followed. What the default lines
+leave out is not shown.
 
 ## Power cuts and crashes
 

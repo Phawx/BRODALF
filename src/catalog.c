@@ -62,7 +62,8 @@ static const char *SCHEMA_SQL =
     "  last_seen_ms INTEGER NOT NULL,"  /* sources.scan_mark of the last scan that saw it; no time to show */
     "  rel_fold TEXT,"                  /* bd_path_key(rel_path): set on Windows only */
     "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
-    "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder */
+    "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder (or never brought to this
+                                              * PC: unread, look_left_out_of). Like deleted_ack, 0 when deleted is 0 (BD_SQL_IS_THERE) */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
     "  attrs INTEGER NOT NULL DEFAULT 0," /* bd_stat_t.attrs: hidden, read-only, permissions; a restore sets them */
     /* The job (jobs.id) since which it is as this row says; how it was
@@ -336,7 +337,8 @@ static const char *SCHEMA_SQL =
      * same disk (critique 0.26.0, 9): the file or folder by its number
      * there (ident) and when it was made (made_ns; else, mtime_ns), and
      * where it was (rel_path; path_key is a hash of it). own: the line is
-     * in the root's own list. */
+     * in the root's own list. ident '': a folder that is not followed, only
+     * shown as left out (bd_tree_children). */
     "CREATE TABLE left_out_items("
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
     "  path_key TEXT NOT NULL,"
@@ -531,6 +533,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     bd_catalog_set_progress(cat, NULL, NULL);
     bd_cancel_forget(cat);
     bd_scan_forget_disks(cat);
+    bd_skip_told_forget(cat);
     bd_drives_before_free(cat);
     close_db(cat);
     bd_wipe(cat->key, sizeof(cat->key));
@@ -839,13 +842,29 @@ void bd_catalog_try_undo(bd_catalog *cat)
     if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
 }
 
+/* meta: the rows are as this version writes them. Without it they may be as
+ * an earlier one left them: files that are in their folder marked as left out
+ * by a skip rule that is long gone, and lines that BRODALF added to a skip
+ * list with no note of why. */
+#define PUT_RIGHT "put_right"
+
+static int put_right(bd_catalog *cat)
+{
+    char v[8];
+    if (meta_get(cat, PUT_RIGHT, v, sizeof(v))) return 0;
+    if (bd_exec(cat, "BEGIN") != 0) return -1;
+    if (bd_there_repair(cat, "main") == 0 && bd_skip_followed_opened(cat) == 0 && meta_set(cat, PUT_RIGHT, "1") == 0 && bd_commit(cat) == 0) return 0;
+    bd_exec(cat, "ROLLBACK");
+    return -1;
+}
+
 static int schema_make(bd_catalog *cat)
 {
     char created[32];
     snprintf(created, sizeof(created), "%lld", (long long)bd_now_ms());
     if (bd_exec(cat, "BEGIN") != 0) return -1;
     int rc = bd_exec(cat, SCHEMA_SQL) != 0 || bd_exec(cat, TRIGGERS_SQL) != 0 || meta_set(cat, "catalog_uuid", cat->uuid) != 0 ||
-             meta_set(cat, "schema_version", BD_STR(BD_SCHEMA_VERSION)) != 0 || meta_set(cat, "created_ms", created) != 0 ||
+             meta_set(cat, "schema_version", BD_STR(BD_SCHEMA_VERSION)) != 0 || meta_set(cat, "created_ms", created) != 0 || meta_set(cat, PUT_RIGHT, "1") != 0 ||
              bd_line_begin(cat, bd_pf_header(cat->pf), "created") != 0;
     if (rc || bd_commit(cat) != 0) {
         bd_fail_db(cat, "cannot create the database's tables");
@@ -896,6 +915,7 @@ static bd_status open_db(bd_catalog *cat, int recovered)
     int64_t before = cat->changes;
     /* Lines BRODALF now leaves out by default reach a saved list. */
     bd_skip_list_upgrade(cat);
+    if (put_right(cat) != 0) return bd_fail_db(cat, "cannot open the database");
     /* Those count; what came before does not. Nor is it known whether what a
      * crash left was counted: it is, again. */
     cat->numbered = before - (recovered != 0);

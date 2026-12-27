@@ -2955,6 +2955,37 @@ static int print_namesake(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* skip: the lines BRODALF had added itself that went with the one taken off,
+ * and what is left out all the same (bd_skip_list_told). */
+static int told_line(void *ctx, const bd_skip_told *w)
+{
+    (void)ctx;
+    if (w->went)
+        fprintf(msg_out(), "taken off with it: the line %s on the own list of the backup root %s. BRODALF had added it when what the line %s left out\n"
+                           "was renamed or moved to %s; %s is backed up again from the next scan\n", w->line, w->source_name, w->from, w->rel_path, w->rel_path);
+    else if (!w->own)
+        fprintf(msg_out(), "still left out: %s/%s, by the line %s on the list for every backup root. To back it up too, take that line off\n"
+                           "there (skip shows that list)\n", w->source_name, w->rel_path, w->line);
+    else
+        fprintf(msg_out(), "still left out: %s/%s, by the line %s on the own list of that backup root%s%s. To back it up too, take that line off\n"
+                           "there (skip --root \"%s\" shows that list)\n", w->source_name, w->rel_path, w->line,
+                *w->from ? ", as before by the line " : "", w->from, w->source_name);
+    return 0;
+}
+
+static int told_json(void *went, const bd_skip_told *w)
+{
+    if (!went != !w->went) return 0;
+    J_OBJ(NULL);
+    j_str("root", w->source_name);
+    j_str("path", w->rel_path);
+    j_str("line", w->line);
+    j_bool("own_list", w->own);
+    if (*w->from) j_str("came_from", w->from);
+    J_END();
+    return 0;
+}
+
 /* 1 if line is one of the lines of list. */
 static int list_has_line(const char *list, const char *line)
 {
@@ -6449,12 +6480,12 @@ static const char *marker(bd_node_state s, int here)
 
 /* keys: the names in the folder listed, to mark those that look the same
  * (critique 0.25.0, 46). */
-typedef struct { bd_catalog *cat; bd_tree *tree; int depth; name_keys *keys; const char *root; } tree_ctx;
+typedef struct { bd_catalog *cat; bd_tree *tree; int depth; name_keys *keys; const char *root; int left_out; /* in a folder that is left out, which says why */ } tree_ctx;
 
 static void print_node(const tree_ctx *t, const bd_node_info *n);
 
 /* What is in a folder of the tree. */
-static void print_children(const tree_ctx *up, int64_t node_id)
+static void print_children(const tree_ctx *up, int64_t node_id, int left_out)
 {
     bd_tree_list l;
     if (bd_tree_children(up->tree, node_id, &l) != BD_OK) return;
@@ -6462,7 +6493,7 @@ static void print_children(const tree_ctx *up, int64_t node_id)
     memset(&keys, 0, sizeof(keys));
     if (!g_json)
         for (size_t i = 0; i < l.n; i++) keys_add(&keys, l.v[i].name);
-    tree_ctx t = {up->cat, up->tree, up->depth + 1, &keys, up->root};
+    tree_ctx t = {up->cat, up->tree, up->depth + 1, &keys, up->root, up->left_out || left_out};
     for (size_t i = 0; i < l.n; i++) print_node(&t, &l.v[i]);
     keys_free(&keys);
     bd_tree_list_free(&l);
@@ -6513,13 +6544,21 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
         if (n->offline_media_label)
             j_str(retired_find(t->cat, n->is_dir ? n->source_id : 0, n->is_dir ? n->rel_path : NULL, n->is_dir ? 0 : n->node_id, &wn) &&
                           retired_named(&wn, n->offline_media_label) == 2 ? "on_wiped_drive" : "plug_in", n->offline_media_label);
+        bd_left_out_why why;
         if (n->left_out) j_bool("left_out", 1);
+        if (n->left_out && n->unread) j_bool("not_on_this_pc", 1);
+        if (n->left_out && !t->left_out && bd_left_out_why_get(t->cat, n->source_id, n->rel_path, n->is_dir, &why)) {
+            j_str("left_out_by", why.line);
+            j_bool("left_out_by_own_list", why.own);
+            if (*why.from) j_str("left_out_by_came_from", why.from);
+            bd_left_out_why_free(&why);
+        }
         same_as sj;
         if (n->state == BD_STATE_SAME) same_find(t->cat, n->node_id, &sj);
         if (n->older_on && *n->older_on) j_str("older_version_on", n->older_on);
         if (n->is_dir) {
             J_ARR("children");
-            print_children(t, n->node_id);
+            print_children(t, n->node_id, n->left_out);
             J_END_ARR();
         }
         J_END();
@@ -6527,7 +6566,10 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
     }
     printf("%s%*s%s%s%s", n->left_out ? " - " : marker(n->state, n->copies_on_plugged && *n->copies_on_plugged), t->depth * 2, "", shown_name(n->name), n->is_dir ? "/" : "",
            twin_mark(t->keys, n->name));
-    if (n->is_dir && n->unread && !n->files_total)
+    int never = n->left_out && n->node_id < 0; /* and nobody looked into it */
+    if (never)
+        ;
+    else if (n->is_dir && n->unread && !n->files_total)
         printf("  (could not be opened at the last scan: nothing in it is backed up)");
     else if (n->is_dir && n->unread)
         printf("  (could not be opened at the last scan; of the %s known from before, %lld available%s)",
@@ -6536,13 +6578,23 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
         printf("  (%lld of %lld available%s)", (long long)n->files_available, (long long)n->files_total, older_words(n->files_older_only, n->files_total, n->files_backed_up, n->files_not_counted));
     if (!n->is_dir && n->version_count > 1) printf("  v%d", n->version_no);
     if (!n->is_dir && n->efs) printf("  (encrypted by Windows)");
-    if (!n->is_dir && n->data_bytes >= 0) {
+    if (!n->is_dir && !never && n->data_bytes >= 0) {
         char data[32];
         human_bytes(n->data_bytes, data, sizeof(data));
         printf("  (%s of data, the rest empty)", data);
     }
     /* Not deleted: left out by a rule (U142). */
-    if (n->left_out) printf("  [left out by a skip rule, no longer backed up");
+    if (n->left_out) {
+        bd_left_out_why why;
+        printf("  [left out by a skip rule, %s", never ? "not backed up" : "no longer backed up");
+        if (!t->left_out && bd_left_out_why_get(t->cat, n->source_id, n->rel_path, n->is_dir, &why)) {
+            printf(": %s", why.line);
+            if (*why.from) printf(", its new name; the line %s left it out before", why.from);
+            else if (why.own) printf(" on this root's own list");
+            bd_left_out_why_free(&why);
+        }
+        if (n->unread) printf("; not on this PC: a restore brings it as it was then");
+    }
     else if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) {
         const char *more = state_where(t->cat, n->state, n->source_id, t->root, n->rel_path, n->is_dir, n->is_dir ? 0 : n->node_id, n->copies_on,
                                        n->copies_on_plugged && *n->copies_on_plugged, n->older_on, ", ", n->offline_media_label);
@@ -6550,7 +6602,7 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
     }
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
     printf("\n");
-    if (n->is_dir) print_children(t, n->node_id);
+    if (n->is_dir) print_children(t, n->node_id, n->left_out);
 }
 
 /* The drives on the same disk as a root's files, which hold copies: in
@@ -6571,7 +6623,7 @@ static int same_disk_names_cb(void *ctx, const bd_media_info *m)
 static int print_tree_source(void *ctx, const bd_source_info *info)
 {
     bd_catalog *cat = ctx;
-    tree_ctx t = {cat, NULL, 0, NULL, info->name};
+    tree_ctx t = {cat, NULL, 0, NULL, info->name, 0};
     bd_tree_open(cat, info->source_id, &t.tree);
     if (g_json) {
         J_OBJ(NULL);
@@ -6591,7 +6643,7 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
             if (bd_unseen_get(cat, info->source_id, &us) == BD_OK) j_int("folders_not_opened", us.folders);
         }
         J_ARR("children");
-        if (t.tree) print_children(&t, 0);
+        if (t.tree) print_children(&t, 0, 0);
         J_END_ARR();
         J_END();
         bd_tree_close(t.tree);
@@ -6612,7 +6664,7 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
     if (sd.n)
         printf("  (copies on %s are on the same disk as these files, so they do not count: one disk failure would lose\n"
                "  both; a restore reads them all the same)\n", sd.names);
-    if (t.tree) print_children(&t, 0);
+    if (t.tree) print_children(&t, 0, 0);
     bd_tree_close(t.tree);
     return 0;
 }
@@ -16418,6 +16470,7 @@ static int run(int argc, char **argv)
                          * 0.26.0, 47). */
                         if (list_has_line(more, line)) {
                             fprintf(msg_out(), "note: \"%s\" is in the list already\n", line);
+                            if (root) bd_source_skip_theirs(cat, root, line);
                             continue;
                         }
                         strcat(more, line);
@@ -16483,9 +16536,21 @@ static int run(int argc, char **argv)
             else
                 fprintf(msg_out(), "files already in the database that this leaves out stay in their folders, but are no longer backed up\n"
                                    "from the next scan; the database keeps them with their copies (deleted lists them)\n");
+            if (!g_json) bd_skip_list_told(cat, told_line, NULL);
         }
-        if (g_json) { J_OBJ(NULL); j_str("patterns", list ? list : ""); J_END(); }
-        else fputs(list ? list : "", stdout);
+        if (g_json) {
+            J_OBJ(NULL);
+            j_str("patterns", list ? list : "");
+            if (add || file || reset) {
+                J_ARR("lines_that_went_too");
+                bd_skip_list_told(cat, told_json, (void *)1);
+                J_END_ARR();
+                J_ARR("still_left_out");
+                bd_skip_list_told(cat, told_json, NULL);
+                J_END_ARR();
+            }
+            J_END();
+        } else fputs(list ? list : "", stdout);
         free(list);
     } else {
         usage();

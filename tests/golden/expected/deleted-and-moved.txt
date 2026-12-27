@@ -1929,8 +1929,8 @@ Docs  (<W>/Docs)  6 of 6 available
      letter.txt/  (1 of 1 available)
        inside.txt
      scratch/  (0 of 0 available)
- -     a.bak  [left out by a skip rule, no longer backed up]
- -     b.bak  [left out by a skip rule, no longer backed up]
+ -     a.bak  [left out by a skip rule, no longer backed up: *.bak]
+ -     b.bak  [left out by a skip rule, no longer backed up: *.bak]
      work/  (3 of 3 available)
        old/  (2 of 2 available)
          2019.md
@@ -2003,7 +2003,9 @@ $ tree --json
       "connected": true,
       "version": 1,
       "versions": 1,
-      "left_out": true
+      "left_out": true,
+      "left_out_by": "*.bak",
+      "left_out_by_own_list": false
      },
      {
       "name": "b.bak",
@@ -2013,7 +2015,9 @@ $ tree --json
       "connected": true,
       "version": 1,
       "versions": 1,
-      "left_out": true
+      "left_out": true,
+      "left_out_by": "*.bak",
+      "left_out_by_own_list": false
      }
     ]
    },

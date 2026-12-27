@@ -138,7 +138,7 @@ said(" (failed the drive test)", "U113")
 # struck through as deleted.
 has(body("ref_of_child"), "r->left_out = c->info.state == BD_STATE_DELETED && c->info.left_out;", "ref_of_child", "U142")
 has(body("ref_of_child"), "(c->info.state == BD_STATE_DELETED && !r->left_out)", "ref_of_child", "U142")
-has(body("state_suffix"), 'if (n->left_out) return T(L"left out by a skip rule, no longer backed up");', "state_suffix", "U142")
+has(body("state_suffix"), 'T(L"left out by a skip rule, no longer backed up");', "state_suffix", "U142")
 has(body("tree_chip"), 'if (r->state == BD_STATE_DELETED && r->left_out) return T(L"Left out");', "tree_chip", "U142")
 has(body("show_detail"), 'T(L"It was in its folder at the last scan; a skip rule leaves it out")', "show_detail", "U142")
 has(body("show_detail"), "r->left_out ? T(L\"Left out by a skip rule, so no longer backed up", "show_detail", "U142")

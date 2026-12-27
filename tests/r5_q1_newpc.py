@@ -30,8 +30,10 @@ files is there again before BRODALF is, as OneDrive brings them, or as somebody
 copied them.
 
 In half of them a folder is left out by a skip rule after some weeks, its files
-worked on or deleted after that. A restore of everything at the end brings
-back each that a drive holds as it was backed up last, or it is listed.
+worked on or deleted after that. In most of these the rule is taken off again
+some weeks later, and may come back, and the folder is renamed, left out or
+not. A restore of everything at the end brings back each that a drive holds as
+it was backed up last, or it is listed.
 
 After every step: nothing is claimed that is not so. At the end, whatever the
 order was: every file is as the lost PC's last backup had it, a file that is
@@ -115,6 +117,10 @@ class Story:
         self.left = {}  # root/path in it -> what was backed up of it, the last at the end
         self.left_deleted = set()
         self.ruled = False
+        self.r8 = random.Random("rules %d" % seed)  # the rule comes and goes, and the folder is renamed
+        self.come_and_go = self.r8.random() < 0.75 and seed not in FOUND
+        self.left_names = {}  # root -> the folder's name there
+        self.left_was = {}    # root/path in it now -> the names it had
         self.refilled = None  # a drive that was: the database is recovered from it
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
@@ -341,7 +347,19 @@ class Story:
                 self.ruled = True
                 self.run("scan", self.db)  # what the rule finds is known
                 for root in self.roots:
-                    self.run("skip", self.db, "--root", root, "--add", "/%s/" % LEFT)
+                    self.run("skip", self.db, "--root", root, "--add", "/%s/" % self.left_names.get(root, LEFT))
+        elif self.come_and_go and self.r8.random() < 0.4:
+            # The rule goes: what is there is backed up again from now on.
+            self.ruled = False
+            for name in names:
+                if os.path.exists(self.p("pc", name)) and self.r8.random() < 0.4:
+                    self.leave(name)
+                elif os.path.exists(self.p("pc", name)):
+                    with open(self.p("pc", name), "rb") as f:
+                        if f.read() != self.left[name][-1]:
+                            self.leave(name)
+            for root in self.roots:
+                self.run("skip", self.db, "--root", root, "--reset")
         elif r.random() < 0.3:
             self.write(self.p("pc", r.choice(names)), b"never seen by a backup")
         elif r.random() < 0.3:
@@ -350,6 +368,20 @@ class Story:
                 os.unlink(self.p("pc", name))
                 self.left_deleted.add(name)
                 self.say("delete " + name)
+        if self.come_and_go and self.r8.random() < 0.3:
+            root = self.r8.choice(self.roots)
+            was = self.left_names.get(root, LEFT)
+            if os.path.isdir(self.p("pc", root, was)):
+                self.count += 1
+                to = self.left_names[root] = "%s %d" % (LEFT, self.count)
+                os.rename(self.p("pc", root, was), self.p("pc", root, to))
+                self.say("rename folder %s/%s to %s" % (root, was, to))
+                for name in [x for x in names if x.startswith("%s/%s/" % (root, was))]:
+                    now = "%s/%s/%s" % (root, to, name.split("/", 2)[2])
+                    self.left[now] = self.left.pop(name)
+                    self.left_was[now] = self.left_was.pop(name, []) + [name]
+                    if name in self.left_deleted:
+                        self.left_deleted.add(now)
 
     def on_the_way(self):
         if self.lines and self.image is None and self.r5.random() < 0.5:
@@ -761,9 +793,9 @@ class Story:
         for name, had in sorted(self.left.items()):
             have = [v for v in had if v in plain or sealed(len(v)) in sizes]
             now = got.get(name if len(self.roots) > 1 else name.split("/", 1)[1])
-            if not have or now == have[-1] or (self.image and now in have):
+            if not have or now == have[-1] or (self.image and now in have) or (name in self.left_was and have[-1] in got.values()):
                 continue
-            line = [x for x in listed.splitlines() if name + " (" in x]
+            line = [x for x in listed.splitlines() if any(n + " (" in x for n in [name] + self.left_was.get(name, []))]
             if now is None and line and "left out" not in line[0] and "D" in line[0].split(": ")[-1] and "not in it: " in out:
                 continue
             raise Wrong("%s, left out%s: a drive holds it, and a restore gives %s" % (name, " and then deleted" if name in self.left_deleted else "", short(now) if now else "nothing, and does not say so"))

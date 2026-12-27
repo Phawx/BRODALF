@@ -885,6 +885,29 @@ int bd_skip_list_new_defaults(bd_catalog *cat);
 char *bd_source_skip_get(bd_catalog *cat, int64_t source_id);
 /* NULL or "" clears it. */
 bd_status bd_source_skip_set(bd_catalog *cat, int64_t source_id, const char *patterns);
+/* A file or folder that a line leaves out and that is renamed stays left out:
+ * the scan adds a line for its new name to its root's own list. That line goes
+ * again when the person takes off the one it came from (bd_skip_list_set,
+ * bd_source_skip_set, bd_skip_rules_remove), unless another line leaves out
+ * what that one did. What the last of these calls did, for the person to be
+ * told: each such line that went; and each that stays, so that what it names
+ * is still left out (from: the line that is behind it now, "" when it is not
+ * known). Gives how many; fn may be NULL. */
+typedef struct {
+    int64_t source_id;
+    const char *source_name;
+    const char *rel_path; /* what the line names, in the root */
+    int is_dir;
+    const char *line;     /* on the root's own list, before if it went */
+    const char *from;     /* the line it came from; "" for one the person wrote */
+    int went;
+    int own;              /* the line is on the root's own list, else on every root's */
+} bd_skip_told;
+typedef int (*bd_skip_told_fn)(void *ctx, const bd_skip_told *told);
+int bd_skip_list_told(bd_catalog *cat, bd_skip_told_fn fn, void *ctx);
+/* The person wrote this line, on the root's own list already, themselves: it
+ * goes with no other. */
+void bd_source_skip_theirs(bd_catalog *cat, int64_t source_id, const char *line);
 /* Leave one file (or folder) out of its root's scans from now on: its path
  * is added to that root's own list, as a line starting with / (a path from
  * the top of the root, so files of the same name elsewhere are still
@@ -904,6 +927,13 @@ int bd_skip_line_empty(const char *line);
  * A line of the catalog's list leaves files out of every root. The next
  * scan backs the files up again. */
 char *bd_skip_rules_for(bd_catalog *cat, int64_t node_id);
+/* Why a file or folder is left out: the line that does it, or that leaves out
+ * a folder it is in; whether that is on its root's own list; and, when BRODALF
+ * added the line because what another one left out was renamed, that one (else
+ * ""). 1, or 0 when no line does now. */
+typedef struct { char *line, *from; int own; } bd_left_out_why;
+int bd_left_out_why_get(bd_catalog *cat, int64_t source_id, const char *rel_path, int is_dir, bd_left_out_why *out);
+void bd_left_out_why_free(bd_left_out_why *w);
 bd_status bd_skip_rules_remove(bd_catalog *cat, int64_t node_id);
 
 /* Names typed in either Unicode form: s in its decomposed form (NFD):
@@ -2953,7 +2983,8 @@ typedef struct {
     int64_t files_not_counted; /* ... whose contents now are on drives, but on none that counts */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files: no scan has read it as it is now, and why (bd_files_unread);
-     * folders: BD_UNREAD_FAILED when the last scan could not list it. */
+     * folders: BD_UNREAD_FAILED when the last scan could not list it. One
+     * left out: BD_UNREAD_MISSING when it never came to this PC, else 0. */
     bd_unread_why unread;
     /* Files the last scan found online-only (a cloud file not on this PC):
      * 1 never read, 2 changed in the cloud since its last backup, so the
@@ -2969,8 +3000,10 @@ typedef struct {
      * (not on FAT32 or exFAT). */
     int64_t data_bytes;
     /* BD_STATE_DELETED, but left out by a skip rule and still in its
-     * folder (a folder: every deleted file in it is): on this PC, no
-     * longer backed up (fix check 0.24.0, U142). */
+     * folder (a folder: every deleted file in it is, or the last scan found it
+     * left out): on this PC, not backed up (fix check 0.24.0, U142). One that
+     * was never backed up has a node_id below 0, no children, no copies and
+     * no files_total: nobody looked into it. bd_left_out_why_get says why. */
     int left_out;
 } bd_node_info;
 

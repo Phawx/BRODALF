@@ -285,10 +285,10 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
 {
     /* Nearly always: nothing is written, so a scan that finds nothing is no
      * change. */
-    if (one(cat, "SELECT EXISTS(SELECT 1 FROM settings WHERE key='" KEY "'||?1) OR EXISTS(SELECT 1 FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.source_id=?1 AND n.unread<>0 AND "
+    if (one(cat, "SELECT EXISTS(SELECT 1 FROM settings WHERE key='" KEY "'||?1) OR EXISTS(SELECT 1 FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.source_id=?1 AND n.unread<>0 AND n.left_out=0 AND "
                  BD_SQL_BEHIND("n") ")", source_id) == 0)
         return 0;
-    return run1(cat, "INSERT OR IGNORE INTO look_waits(node_id) SELECT n.id FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.source_id=?1 AND n.unread<>0 AND "
+    return run1(cat, "INSERT OR IGNORE INTO look_waits(node_id) SELECT n.id FROM nodes n INDEXED BY nodes_unread WHERE n.is_dir=0 AND n.source_id=?1 AND n.unread<>0 AND n.left_out=0 AND "
                      BD_SQL_BEHIND("n"), source_id, 0) != 0 ||
                    run1(cat, "INSERT OR IGNORE INTO folder_looks(source_id, job_id) SELECT ?1, ?2 WHERE EXISTS(SELECT 1 FROM settings WHERE key='" KEY "'||?1)"
                              " OR EXISTS(SELECT 1 FROM look_waits w JOIN nodes n ON n.id=w.node_id WHERE n.source_id=?1)", source_id, cat->job_top) != 0
@@ -335,7 +335,7 @@ int bd_behind_look(bd_catalog *cat, int64_t source_id)
     "(v.id<>pv.id AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0 AND (NOT " LOOKED("n.source_id", "v.first_job") " OR (v.size>0 AND " HAD_HERE("n", "v") ")))"
 /* Node n is as it was before the scans of the folder (b) again. */
 #define TAKE_BACK                                                                                           \
-    " deleted=0, left_out=0, current_version_id=b.version_id, mtime_ns=b.mtime_ns, btime_ns=b.btime_ns, since=b.from_job"
+    " " BD_SQL_IS_THERE ", current_version_id=b.version_id, mtime_ns=b.mtime_ns, btime_ns=b.btime_ns, since=b.from_job"
 
 /* temp.look_base: each file and folder that is, since a scan of its folder not
  * judged yet, otherwise than it was before the first of them (from_job on, so;
@@ -401,6 +401,7 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         "  source_id INTEGER, rel_path TEXT, now INTEGER)",
         "DELETE FROM temp.look_base",
         LOOK_BASE,
+        "CREATE TEMP TABLE IF NOT EXISTS left_out_back(id INTEGER PRIMARY KEY)", /* scan.c */
         "CREATE TEMP TABLE IF NOT EXISTS behind_now(id INTEGER PRIMARY KEY, why INTEGER NOT NULL, now INTEGER NOT NULL)",
         "DELETE FROM temp.behind_now",
         /* It is not there; or what is there is one of its earlier versions,
@@ -418,14 +419,15 @@ static int judge(bd_catalog *cat, int64_t job, bd_scan_stats *stats, bd_log_fn l
         "INSERT INTO temp.behind_over SELECT n.id, b.now FROM temp.look_base b CROSS JOIN nodes n ON n.id=b.id WHERE b.state=0 AND n.is_dir=0 AND n.deleted<>0 AND n.deleted_ack=0"
         " AND " UNKNOWN("n.source_id") " AND " LEFT_OVER("n", "b"),
         /* Worked on here, from an earlier version than the last: it was one
-         * of those that waited; or others of the root are from before, and
+         * of those that waited (not one that a rule left out: it was worked on
+         * with no backup of that, on either PC); or others of the root are from before, and
          * none here is as late as that version. */
         "CREATE TEMP TABLE IF NOT EXISTS behind_both(id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL, source_id INTEGER NOT NULL, first_job INTEGER NOT NULL, sure INTEGER NOT NULL)",
         "DELETE FROM temp.behind_both",
         "INSERT INTO temp.behind_both SELECT n.id, pv.id, n.source_id, pv.first_job, n.id IN (SELECT node_id FROM look_waits)"
         " FROM temp.look_base b CROSS JOIN nodes n ON n.id=b.id JOIN versions pv ON pv.id=b.version_id JOIN versions v ON v.id=n.current_version_id"
         " WHERE b.state=0 AND n.is_dir=0 AND n.deleted=0 AND n.left_out=0 AND " BD_SQL_UNREAD("n") "=0 AND n.cloud=0 AND v.id<>pv.id"
-        " AND n.id NOT IN (SELECT id FROM temp.behind_now) AND " MAY_HAVE_COPY("pv.id")
+        " AND n.id NOT IN (SELECT id FROM temp.behind_now) AND n.id NOT IN (SELECT id FROM temp.left_out_back) AND " MAY_HAVE_COPY("pv.id")
         " AND (n.id IN (SELECT node_id FROM look_waits) OR (" UNKNOWN("n.source_id")
         "  AND EXISTS(SELECT 1 FROM versions ev WHERE ev.node_id=n.id AND ev.first_job<pv.first_job)"
         "  AND (n.source_id IN (SELECT o.source_id FROM temp.behind_now x JOIN nodes o ON o.id=x.id)"

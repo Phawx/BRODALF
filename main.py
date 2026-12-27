@@ -20,7 +20,7 @@ def go():
     for i in range(10):
         if not app.dialogs(): break
         d=app.dialogs()[0]; t=d.window_text()
-        if not press(app,"Restore it from my","Restore to its old place","Put it back","Restore","Continue","Yes","OK","Close"): app.keys("{ENTER}"); time.sleep(3)
+        if not press(app,"Back where it was","Restore it from my","Restore to its old place","Put it back","Restore","Continue","Yes","OK","Close"): app.keys("{ENTER}"); time.sleep(3)
         idle(app); sh(f"go{i}")
     print("files now",len(tree(PC)))
     if DOCS.exists(): diff(S["want"],tree(DOCS),"Docs after Red")
@@ -34,6 +34,12 @@ def blue2():
         idle(app); time.sleep(2); sh(f"blue{i}")
     diff(S["want"],tree(DOCS),"Docs end"); diff(S["wantp"],tree(PICS),"Pictures end")
     print(ps("Get-ChildItem -Force C:\\Users\\Public\\pc\\Docs | ft Mode,Length,LastWriteTime,Name | out-string -width 200"))
+def edit():
+    app=S["app"]; w(DOCS/"after the restore.txt","my new work"); press(app,"Back up"); time.sleep(2); sh("backup-q")
+    for i in range(5):
+        if not app.dialogs(): break
+        if not press(app,"Back up","Start","OK","Yes","Close"): app.keys("{ENTER}")
+        idle(app); sh(f"bk{i}")
 def ransom():
     app=S["app"]; S["pre"]=tree(DOCS)
     for p in list(tree(DOCS)):
@@ -43,4 +49,20 @@ def ransom():
     press(app,"Scan now"); idle(app); time.sleep(3); sh("ransom-scan"); print(app.texts()[:5000])
 def ransom2():
     app=S["app"]; app.keys("{ESC}"); time.sleep(1); app.keys("^6"); sh("restore-tab"); print(app.texts()[:5000])
-for s in (a,recover,go,blue,blue2,ransom,ransom2): step(s)
+def ransom3():
+    app=S["app"]
+    for i in range(6):
+        if not press(app,"Restore the changed files","My PC is clean","This PC is clean","It is clean","Restore them","Restore it","Back where","Into another folder","Into a new folder","Restore","Yes","OK"): break
+        idle(app); sh(f"r3-{i}")
+        for d in app.dialogs():
+            if "hoose" in d.window_text() or "Select" in d.window_text():
+                try: d.child_window(control_id=1152).set_edit_text("C:\\Users\\Public\\back")
+                except Exception as e: print(e); app.keys("C:\\Users\\Public{ENTER}")
+    print(ps("Get-ChildItem C:\\Users\\Public -Directory -Recurse -Depth 2 | % FullName"))
+    for q in Path("C:/Users/Public").iterdir():
+        if q.is_dir(): 
+            for z in [q]+[y for y in q.iterdir() if y.is_dir()]:
+                try: t=tree(z)
+                except Exception: continue
+                if any(h in t.values() for h in S["pre"].values()): diff(S["pre"],t,str(z))
+for s in (a,recover,go,blue,blue2,edit,ransom,ransom2,ransom3): step(s)

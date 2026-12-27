@@ -1,0 +1,267 @@
+
+===== first 05:01:24
+$ brodalf-cli new C:\Users\Public\db\family.brodalf C:\Users\Public\pc\Documents
+will back up C:\Users\Public\pc\Documents
+created C:\Users\Public\db\family.brodalf (database 43eb0768-a689-4ea1-89e9-f12ebaaab1d6)
+scan it next:  brodalf-cli scan C:\Users\Public\db\family.brodalf
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+   DIALOG 'BRODALF' | Use this drive for backups? / Red (Z:\) holds 1.7 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 01-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 02-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Red (Z:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.6 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 03-dlg
+   PRESS Back up now
+   DIALOG 'BRODALF' | Use this drive for backups? / Blue (Y:\) holds 1.1 GB, of which 160 KB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 04-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 05-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Blue (Y:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.1 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 06-dlg
+   PRESS Back up now
+   BIG BUTTON: 'Check Blue' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Blue was checked since it was written (the oldest 12/27/2026 5:01 AM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 07-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Check Red' 
+   DIALOG 'BRODALF' | How should BRODALF check the drive? / None of the copies on Red was checked since it was written (the oldest 12/27/2026 5:01 AM). Checking changes nothing there. | buttons: ['Check every copy', 'Check copies not checked lately', 'Cancel']
+shot 08-dlg
+   PRESS Check every copy
+   BIG BUTTON: 'Change...' 
+   ORACLE morning: need exit 0: 0 of 127 files (0 bytes) have fewer than 2 copies in 2 places | big: 'Change...'
+   files 127, short of 2 real copies 0, false claims 0
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot 10-green
+
+===== soon 05:02:07
+shot 11-soon-back
+--- window [soon: as of]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (none)...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '8 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '5:02:03 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:02:03 AM   2 backup drives are plugged in.\r\n5:02:03 AM   Blue is plugged in.\r\n5:02:03 AM   Red is plugged in.\r\n5:02:03 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:04 AM   Scan done: 127 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.'
+    msctls_statusbar32  'Database: family.brodalf'
+shot 12-soon-menu
+shot 13-soon-running
+shot 14-soon-after1
+--- window [soon after one]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (2)...'
+    Button  'Back up to Red'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '9 items'
+    Button  'Check what was just &written'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  'ince the last scan. Nothing is backed up until you press Back up.\r\n5:02:03 AM   2 backup drives are plugged in.\r\n5:02:03 AM   Blue is plugged in.\r\n5:02:03 AM   Red is plugged in.\r\n5:02:03 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:04 AM   Scan done: 127 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n5:02:21 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:21 AM   Scan done: 128 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 11 KB read.\r\n5:02:21 AM   Backup to Blue done: 2 files copied (11 KB), 0 already there, 0 failed. 1 went alongside an older copy (under .versions on the drive): nothing there was overwritten.'
+    msctls_statusbar32  'Database: family.brodalf'
+ON DRIVES Documents/thesis.docx {'Red': False, 'Blue': True}
+ON DRIVES Documents/new-soon.docx {'Red': False, 'Blue': True}
+shot 15-soon2-menu
+shot 16-soon-after2
+--- window [soon after two]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (none)...'
+    Button  'Check Blue'
+    Button  'Change...'
+    Button  'Add another drive...'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '9 items'
+    Button  'Check what was just &written'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  '\n5:02:21 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:21 AM   Scan done: 128 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 11 KB read.\r\n5:02:21 AM   Backup to Blue done: 2 files copied (11 KB), 0 already there, 0 failed. 1 went alongside an older copy (under .versions on the drive): nothing there was overwritten.\r\n5:02:25 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:25 AM   Scan done: 128 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n5:02:26 AM   Backup to Red done: 2 files copied (11 KB), 0 already there, 0 failed. 1 went alongside an older copy (under .versions on the drive): nothing there was overwritten.'
+    msctls_statusbar32  'Database: family.brodalf'
+ON DRIVES Documents/thesis.docx {'Red': True, 'Blue': True}
+ON DRIVES Documents/new-soon.docx {'Red': True, 'Blue': True}
+
+===== many 05:02:28
+shot 17-stop-menu
+stopped True
+shot 18-stopped
+   DIALOG 'BRODALF' | The scan was stopped, so nothing was backed up / The last whole scan was today at 5:02 AM. A backup now copies what is known from then: some of what you added or changed since is not in it. | buttons: ['Back up without a new scan']
+shot 19-dlg
+   PRESS Enter
+shot 20-stop-declined
+--- window [stopped, declined]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (21,236)...'
+    Button  'Back up to Red'
+    Button  'Change...'
+    Button  'Add another drive...'
+    BrodalfWarnings  '0\tshort:2'
+    Button  'See what goes where'
+    Button  'Close'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '10 items'
+    Button  'Scan now'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  'versions on the drive): nothing there was overwritten.\r\n5:02:25 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:25 AM   Scan done: 128 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n5:02:26 AM   Backup to Red done: 2 files copied (11 KB), 0 already there, 0 failed. 1 went alongside an older copy (under .versions on the drive): nothing there was overwritten.\r\n5:02:55 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:02:55 AM   The scan of C:\\Users\\Public\\pc\\Documents was stopped. The 21,212 files it read through are kept, and the next scan reads the other 32 it found. Nothing was marked deleted.\r\n5:02:55 AM   Stopped. What was done until then is kept.'
+    msctls_statusbar32  'Database: family.brodalf'
+ON DRIVES Documents/many/d399/f99.txt {'Red': False, 'Blue': False}
+shot 21-stop2-menu
+stopped True
+   DIALOG 'BRODALF' | The scan was stopped, so nothing was backed up / The last whole scan was today at 5:03 AM. A backup now copies what is known from then: some of what you added or changed since is not in it. | buttons: ['Back up without a new scan']
+shot 22-dlg
+   PRESS Back up without a new scan
+   DIALOG 'BRODALF' | Back up to Red now? / Blue has no room for 22,417 files (51 MB). 22,417 files still short of the copies you want wait for another drive. | buttons: ['Back up now', 'Not now']
+shot 23-dlg
+   PRESS Enter
+shot 24-stop-without
+--- window [stopped, backed up without]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (22,417)...'
+    Button  'Keep less free...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    BrodalfWarnings  '0\tshort:2'
+    Button  'See what goes where'
+    Button  'Keep less free...'
+    Button  'Close'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '10 items'
+    Button  'Check what was just &written'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  'er drive.\r\n5:04:49 AM   Backup finished: 22,417 files did not fit and still lack the copies you want. Backup to Blue done: 17,583 files copied (35 MB), 0 already there, 0 failed. Blue has no room for 22,417 files (51 MB), which wait for another drive. This is as of the scan today at 5:03 AM: what changed since then goes into the next backup.\r\n5:04:49 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:04:50 AM   Scan done: 40,128 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n5:05:23 AM   Backup to Red done: 40,000 files copied (86 MB), 0 already there, 0 failed. This is as of the scan today at 5:04 AM: what changed since then goes into the next backup.'
+    msctls_statusbar32  'Database: family.brodalf'
+ON DRIVES Documents/many/d0/f0.txt {'Red': True, 'Blue': True}
+ON DRIVES Documents/many/d399/f99.txt {'Red': True, 'Blue': False}
+shot 25-then-menu
+   DIALOG 'BRODALF' | Blue is too small: nothing fits on it past the space BRODALF keeps free on each drive. 22,417 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing. | buttons: ['OK']
+shot 26-dlg
+   PRESS Enter
+shot 27-then
+--- window [then backed up]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (22,417)...'
+    Button  'Keep less free...'
+    Button  'Change...'
+    Button  'Add another drive...'
+    BrodalfWarnings  '0\tshort:2'
+    Button  'See what goes where'
+    Button  'Keep less free...'
+    Button  'Close'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '10 items'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  ' goes into the next backup.\r\n5:05:34 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:05:35 AM   Scan done: 40,128 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n5:05:35 AM   Nothing fits on Blue: it has 516 MB free, and BRODALF keeps 523 MB free on each drive for its database copies.\r\n5:05:36 AM   22,417 files did not fit and still lack the copies you want: they wait for another drive.\r\n5:05:36 AM   Nothing was backed up: nothing fits on the drive. Backup to Blue done: 0 files copied (0 bytes), 0 already there, 0 failed. Nothing fits on this drive after the space BRODALF keeps free on it for the database: 22,417 files (51 MB) wait for another drive.'
+    msctls_statusbar32  'Database: family.brodalf'
+ON DRIVES Documents/many/d399/f99.txt {'Red': True, 'Blue': False}
+
+===== new_drive 05:05:46
+   DIALOG 'BRODALF' | Use this drive for backups? / Third (X:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives. | buttons: ['Set it up as a backup drive', 'Not now', 'Never ask about this drive']
+shot 28-dlg
+   PRESS Set it up as a backup drive
+   DIALOG 'Name this drive' | Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. | buttons: ['Set up drive', 'Cancel']
+shot 29-dlg
+   PRESS Set up drive
+   DIALOG 'BRODALF' | Back up to Third (X:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive. | buttons: ['Back up now', 'Test it first', 'Cancel']
+shot 30-dlg
+   PRESS Back up now
+shot 31-third
+--- window [third]
+    Button  '&Scan now'
+    Button  '&Back up...'
+    Button  '&Check drive...'
+    Button  '&Restore...'
+    Button  '&Drives...'
+    Button  'Settin&gs...'
+    Button  'Files at ris&k (2)...'
+    Button  'Back up to Red'
+    Button  'Change...'
+    Button  'Add another drive...'
+    BrodalfWarnings  '0\tshort:2'
+    Button  'See what goes where'
+    Button  'Close'
+    Button  'Add backup root...'
+    Button  'Star it'
+    Button  'Encrypt it...'
+    Button  'What to leave out...'
+    Button  'More ▾'
+    Edit  'C:\\Users\\Public\\pc\\Documents'
+    Static  '11 items'
+    Button  'Check what was just &written'
+    Button  'Hide the log'
+    Button  'Close'
+    Edit  'ait for another drive.\r\n5:05:36 AM   Nothing was backed up: nothing fits on the drive. Backup to Blue done: 0 files copied (0 bytes), 0 already there, 0 failed. Nothing fits on this drive after the space BRODALF keeps free on it for the database: 22,417 files (51 MB) wait for another drive.\r\n5:05:52 AM   2 backup drives are plugged in.  (×3)\r\n5:05:57 AM   Scanning C:\\Users\\Public\\pc\\Documents\r\n5:05:57 AM   Scan done: 40,129 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 11 KB read.\r\n5:06:31 AM   Backup to Third done: 40,129 files copied (86 MB), 0 already there, 0 failed. This is as of the scan today at 5:05 AM: what changed since then goes into the next backup.'
+    msctls_statusbar32  'Database: family.brodalf'
+ON DRIVES Documents/thesis.docx {'Red': False, 'Blue': False, 'Third': True}
+ON DRIVES Documents/new-third.docx {'Red': False, 'Blue': False, 'Third': True}

@@ -256,9 +256,9 @@ def ways(said, mine):
     out, when = [], ""
     for line in said.splitlines():
         m = WHEN.search(line)
-        when = m[1] if m else when
+        when = m[1] if m else "" if "in a change of many files at once" in line else when  # the one that waits: no date is given
         m = WAY.search(line.strip())
-        if m and when > mine:
+        if m and (when > mine or not when):
             out.append(["--before-change"] + (["--before", m[1]] if m[1] else []))
     return out
 

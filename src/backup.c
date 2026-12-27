@@ -6252,7 +6252,7 @@ static void then_path_take(const char *then, char **root_name, char **rel)
  * their scans (bursts_of). */
 #define BACK_COLS                                                                                           \
     "id, v, how, v IS NOT NULL AND v IS NOT last, at_ms, "
-#define BACK_LAST "(SELECT lv.id FROM versions lv WHERE lv.node_id=n.id AND NOT " BD_SQL_HIT("lv") " ORDER BY " BD_SQL_RECENT_FIRST("lv") " LIMIT 1)"
+#define BACK_LAST "(SELECT lv.id FROM versions lv WHERE lv.node_id=n.id AND NOT " BD_SQL_HIT("lv") " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("lv") " LIMIT 1)"
 static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *by_scans)
 {
     static const char WAITS[] =

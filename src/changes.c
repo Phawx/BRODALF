@@ -683,6 +683,19 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         e->core = e->hi = turned;
         e->core_ms = e->hi_ms = turned_ms;
     }
+    /* Found by looking back, and hardly a file of it turned: it began another one, which
+     * takes that file, and all else in its scan is the person's. */
+    int ne = 0;
+    for (int i = 0; i < h->ne; i++) {
+        if (h->e[i].encrypts || h->e[i].asked) {
+            h->e[ne++] = h->e[i];
+            continue;
+        }
+        int na = 0;
+        for (int j = 0; j < h->na; j++) if (h->a[j].ev != h->e[i].ev) h->a[na++] = h->a[j];
+        h->na = na;
+    }
+    h->ne = ne;
     for (int i = 0; i < h->ne; i++) {
         h->e[i].lo = h->e[i].core;
         h->e[i].lo_ms = h->e[i].core_ms;
@@ -832,6 +845,33 @@ static void went_judge(hits *h, const folder_pair *f, size_t nf, const around *v
     }
 }
 
+/* Changes that encrypted, one after the other and no longer than AROUND_MS apart, are
+ * one: the later says what the earlier was, whatever the person took that for. Not one
+ * that came with another copy of the database into the one that waits here: it is said
+ * on its own. */
+static void events_join(hits *h)
+{
+    for (int i = 0; i < h->ne; i++) {
+        event *was = &h->e[i], *next = NULL;
+        for (int j = 0; j < h->ne && was->encrypts; j++) {
+            event *e = &h->e[j];
+            if (!e->encrypts || e->lo <= was->hi || e->lo_ms - was->hi_ms > AROUND_MS || (!e->ev && was->brought)) continue;
+            if (!next || e->lo < next->lo) next = e;
+        }
+        if (!next) continue;
+        for (size_t k = 0; k < h->n; k++) if (h->v[k].ev == was->ev) h->v[k].ev = next->ev;
+        for (size_t k = 0; k < h->nw; k++) if (h->w[k].ev == was->ev) h->w[k].ev = next->ev;
+        for (int k = 0; k < h->na; k++) if (h->a[k].ev == was->ev) h->a[k].ev = next->ev;
+        next->lo = was->lo;
+        next->lo_ms = was->lo_ms;
+        next->asked |= was->asked;
+        next->brought |= was->brought;
+        memmove(was, was + 1, (size_t)(h->ne - i - 1) * sizeof(*was));
+        h->ne--;
+        i = -1; /* from the start: what was joined reaches further */
+    }
+}
+
 /* The files that turned and are of no change: FEW_MIN or more, no two scans of them
  * further apart than AROUND_MS, are an event of a few. */
 static int few_find(hits *h, around *v, size_t n)
@@ -977,6 +1017,7 @@ static int changes_fill(bd_catalog *cat)
             around_give(h.e, h.ne, v, n);
             rows_judge(&h, v, n);
             went_judge(&h, f, nf, v, n);
+            events_join(&h);
         }
         if (!rc) {
             free(v);

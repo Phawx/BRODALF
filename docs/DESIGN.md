@@ -477,6 +477,9 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   before and after and those are most. Then it is told file by file. It begins with the first file
   that turned, and takes in every file that turned in the 35 days before and
   after, each scan no longer than that from the last (`around_give`).
+  Two that encrypted no further apart than that are one (`events_join`).
+- What a file was before is the version that it held last before that, by `past`: a restore may have put an older one
+  there since. Names, too, are those it had then.
 - `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
   same scan; as many new ones that are noise as went from one folder are those (`PAIR_FOLDER`).
 - `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: noise before too, or not looked at, in a scan in which others

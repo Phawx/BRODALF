@@ -705,11 +705,21 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
 #define BD_CHANGE_FROM                                                                                            \
     "(SELECT node_id AS id FROM temp.change_ver WHERE ev IN (SELECT ev FROM temp.change_pick) UNION SELECT node_id FROM temp.change_went WHERE ev IN (SELECT ev FROM temp.change_pick)) hf" \
     " CROSS JOIN nodes n ON n.id=hf.id"
+/* SQL: ORDER BY terms for versions v, the one that its file held last before a change
+ * hit it last: by the history, as the file may have held an older one again since
+ * (a restore), and versions that came from two copies of the database are numbered
+ * in no order of time. */
+#define BD_SQL_LAST_HIT(v)                                                                                        \
+    "(SELECT MAX(fj) FROM (SELECT fv.job AS fj FROM temp.change_ver fv WHERE fv.node_id=" v ".node_id AND fv.how<>" BD_STR(CHANGE_KEPT) \
+    " UNION ALL SELECT fw.job FROM temp.change_went fw WHERE fw.node_id=" v ".node_id))"
+#define BD_SQL_LAST_BEFORE_CHANGE(v)                                                                               \
+    "(SELECT MAX(hp.from_job) FROM past hp WHERE hp.node_id=" v ".node_id AND hp.version_id=" v ".id AND hp.state&" BD_STR(BD_PAST_DELETED) "=0" \
+    " AND hp.from_job<" BD_SQL_LAST_HIT(v) ") DESC, " BD_SQL_RECENT_FIRST(v)
 /* SQL: the version that node n held last before a change picked: rather one that
  * can be restored, else NULL when it had none before. */
 #define BD_SQL_BEFORE_CHANGE(n)                                                                             \
     "(SELECT bv.id FROM versions bv WHERE bv.node_id=" n ".id AND NOT " BD_SQL_HIT("bv")                     \
-    " ORDER BY " BD_SQL_RESTORABLE_OWN("bv.id") " DESC, " BD_SQL_RECENT_FIRST("bv") " LIMIT 1)"
+    " ORDER BY " BD_SQL_RESTORABLE_OWN("bv.id") " DESC, " BD_SQL_LAST_BEFORE_CHANGE("bv") " LIMIT 1)"
 /* A restore of the files as they were at before_ms, before a change of many of
  * them, into the folder of root source_id itself (rel_prefix of it), of which no
  * scan has said yet how it stands: the database takes them as they were then

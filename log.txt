@@ -1,0 +1,91 @@
+[C:\st100] done, 0 bad {'*held root': 2, '*held:no copy of its own': 16, 'available': 592, 'deleted from source': 2133, 'no copy': 20, 'no copy of its own': 16, 'offline': 6, 'older version available': 5}
+[C:\st101] step 33: not in tree: pics/old stuff/in/c.doc
+[C:\st101] step 33: not in tree: pics/old stuff/in/y
+[C:\st101] step 33: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 34: not in tree: pics/old stuff/in/c.doc
+[C:\st101] step 34: not in tree: pics/old stuff/in/y
+[C:\st101] step 34: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 35: not in tree: pics/old stuff/in/c.doc
+[C:\st101] step 35: not in tree: pics/old stuff/in/y
+[C:\st101] step 35: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 35: restore now exit 0 but missing ['pics/old stuff/in/c.doc', 'pics/old stuff/in/y', 'pics/old stuff/in/é.txt'] old []
+[C:\st101] step 35: restore now rc=0 not given though held: missing ['pics/old stuff/in/c.doc', 'pics/old stuff/in/y', 'pics/old stuff/in/é.txt'] old []
+[C:\st101] step 36: not in tree: pics/old stuff/in/c.doc
+[C:\st101] step 36: not in tree: pics/old stuff/in/y
+[C:\st101] step 36: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 37: not in tree: pics/old stuff/in/y
+[C:\st101] step 37: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 37: not in tree: pics/old stuff/in/y
+[C:\st101] step 37: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 38: not in tree: pics/old stuff/in/y
+[C:\st101] step 38: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 38: not in tree: pics/old stuff/in/y
+[C:\st101] step 38: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 39: not in tree: pics/old stuff/in/y
+[C:\st101] step 39: not in tree: pics/old stuff/in/é.txt
+[C:\st101] step 39: restore now exit 0 but missing ['pics/old stuff/in/y', 'pics/old stuff/in/é.txt'] old []
+[C:\st101] step 39: restore now rc=0 not given though held: missing ['pics/old stuff/in/y', 'pics/old stuff/in/é.txt'] old []
+[C:\st101] step 40: not in tree: pics/old stuff/in/y
+[C:\st101] step 40: not in tree: pics/old stuff/in/y
+[C:\st101] step 41: not in tree: pics/old stuff/in/y
+[C:\st101] step 41: restore now exit 0 but missing ['pics/old stuff/in/y'] old []
+[C:\st101] step 41: restore now rc=0 not given though held: missing ['pics/old stuff/in/y'] old []
+[C:\st101] done, 31 bad {'*held:no copy of its own': 33, 'available': 1289, 'deleted from source': 1396, 'no copy': 23, 'no copy of its own': 33, 'older version available': 9}
+[C:\st102] done, 0 bad {'*held root': 2, '*held:no copy of its own': 28, 'available': 548, 'deleted from source': 2330, 'no copy': 18, 'no copy of its own': 28, 'offline': 2, 'older version available': 11}
+[C:\st103] done, 0 bad {'*held:no copy of its own': 15, 'available': 924, 'deleted from source': 1760, 'no copy': 17, 'no copy of its own': 15, 'offline': 6, 'older version available': 14}
+[C:\st104] step 31: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 31: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 31: restore now exit 0 but missing ['pics/old stuff/in/deep/b.txt (on no drive)'] old []
+[C:\st104] step 32: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 32: backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+[C:\st104] step 32: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 32: backup exit 0 but pics/old stuff/in/deep/b.txt not on Red
+[C:\st104] step 32: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 33: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 33: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 33: restore now exit 0 but missing ['pics/old stuff/in/deep/b.txt (on no drive)'] old []
+[C:\st104] step 34: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 35: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 36: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 36: backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+[C:\st104] step 36: backup exit 0 but pics/old stuff/in/deep/b.txt not on Red
+[C:\st104] step 36: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 37: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 37: backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+[C:\st104] step 38: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 38: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 39: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 39: backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+[C:\st104] step 39: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 40: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 40: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 40: backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+[C:\st104] step 40: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 41: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 41: backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+[C:\st104] step 41: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 42: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 42: backup exit 0 but pics/old stuff/in/deep/b.txt not on Red
+[C:\st104] step 43: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 43: backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+[C:\st104] step 44: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 44: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 44: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 45: not in tree: pics/old stuff/in/deep/b.txt
+[C:\st104] step 46: not in tree: pics/new dir/in/deep/b.txt
+[C:\st104] step 46: not in tree: pics/new dir/in/deep/b.txt
+[C:\st104] step 46: not in tree: pics/new dir/in/deep/b.txt
+[C:\st104] step 46: restore now exit 0 but missing ['pics/new dir/in/deep/b.txt'] old []
+[C:\st104] step 46: restore now rc=0 not given though held: missing ['pics/new dir/in/deep/b.txt'] old []
+[C:\st104] done, 44 bad {'*held:no copy of its own': 25, 'available': 650, 'changed since backup': 4, 'deleted from source': 2130, 'no copy': 18, 'no copy of its own': 25, 'offline': 21, 'older version available': 7}
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\main.py", line 218, in <module>
+    try: run_story(seed,60,BUDGET)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 10, in run_story
+    roots={'docs':W+'\\pc\\docs','pics':PICS.root+'pics'}
+                                        ^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 71, in root
+    def root(self): return self.roots[0]
+                           ~~~~~~~~~~^^^
+IndexError: list index out of range

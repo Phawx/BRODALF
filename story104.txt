@@ -1,0 +1,2299 @@
+$ new C:\st104\db.brodalf C:\st104\pc\docs G:\pics [0]
+will back up C:\st104\pc\docs
+will back up G:\pics
+created C:\st104\db.brodalf (database 522a0aa9-8c48-4161-b5b4-dc8752a6e4f2)
+scan it next:  brodalf-cli scan C:\st104\db.brodalf
+
+$ option C:\st104\db.brodalf reserve_mb 0 [0]
+reserve_mb      0    space kept free on every drive so the newest database always fits there
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 13 files in 8 folders: 13 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+$ drive C:\st104\db.brodalf J:\ Red --yes [0]
+set up J:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\st104\db.brodalf J:\ write
+
+$ drive C:\st104\db.brodalf I:\ Blue --yes [0]
+set up I:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\st104\db.brodalf I:\ write
+
+$ drive C:\st104\db.brodalf H:\ Green --yes [0]
+set up H:\ as "Green"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\st104\db.brodalf H:\ write
+
+--- step 1 clock 0
+del docs keep.txt
+edit docs x/x
+plug change Red False
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 12 files in 8 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it was never backed up); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 12 copied (409 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  12 of 12 files, 409 bytes of 409 bytes, on "Blue"; 12 written, not read back yet
+backup 2: [....................]   0%  0 of 12 files, 0 bytes of 409 bytes
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 2 clock 0
+f2d docs sub/é.txt
+f2d docs big.bin
+plug change Blue False
+$ backup C:\st104\db.brodalf Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: docs/sub/é.txt -> docs/sub/é.txt/a.txt
+  a file is a folder now: big.bin; the file is kept as a deleted file, with its copies
+scanned 12 files in 10 folders: 0 new, 0 changed, 1 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 12 copied (409 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  12 of 12 files, 409 bytes of 409 bytes, on "Green"; 12 written, not read back yet
+backup 2: [++++++++++++++++++..]  91%  11 of 12 files, 409 bytes of 409 bytes, on "Blue"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 3 clock 0
+swap pics keep.txt
+ <-> pics keep.txt
+deldir docs sub/é.txt/a.txt
+ dir big.bin
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 9 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+over docs sub/deep/é.txt
+touch docs x/c.doc
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Green" is plugged in at H:\
+Green: nothing new since the scan of 2026-12-27 06:10; to include later changes, run
+  brodalf-cli scan C:\st104\db.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 409 bytes of 409 bytes, on "Blue"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 409 bytes of 409 bytes, on "Green"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --add /sub/deep [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+/sub/deep
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 8 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+1 file now left out by a skip rule: still in its folder, no longer backed up. The database keeps
+it with its copies, and a restore brings it back as it is now. See it with deleted, then keep
+it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 4 clock 0
+samesize docs sub/deep/é.txt
+f2d docs sub/b.txt
+plug change Green False
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  a file is a folder now: sub/b.txt; the file is kept as a deleted file, with its copies
+scanned 10 files in 9 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs sub/b.txt/a.txt ['Blue', 'Green'] )
+edit pics B.doc
+del docs sub/b.txt/a.txt
+--- step 5 clock 0
+movedir docs x/c.doc
+ dir sub\é.txt
+ -> C:\st104\pc\docs/work
+over docs x/x
+ -> docs old stuff/é.txt
+rendir docs sub/deep/é.txt
+ dir x
+ren pics old stuff/é.txt
+ -> pics sub\b.txt
+movedir docs x/photo.jpg
+ dir work
+del docs old stuff/b.txt
+rendir docs work/a.txt
+ dir sub
+ren pics sub/big.bin
+ -> pics é.txt
+$ check C:\st104\db.brodalf Red [4]
+brodalf: "Red" is not plugged in where it was last seen (J:\): plug it in, or give the folder it is plugged in at; nothing was done
+
+--- step 6 clock 0
+edit pics keep.txt
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: docs/sub/é.txt/a.txt -> docs/work/a.txt
+  moved or renamed, copies kept: docs/x/x -> docs/old stuff/é.txt
+  moved or renamed, copies kept: pics/old stuff/é.txt -> pics/sub/b.txt
+scanned 8 files in 9 folders: 0 new, 2 changed, 3 moved or renamed, 3 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+3 files were deleted from their folders (1 of them was never backed up); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics keep.txt ['Blue', 'Green'] )
+   (held yet state no copy of its own pics é.txt ['Blue', 'Green'] )
+del docs work/a.txt
+movedir docs x/photo.jpg
+ dir old stuff
+ -> G:\pics/x
+--- step 7 clock 0
+ren docs sub/deep/é.txt
+ -> docs x\é.txt
+samesize pics sub/b.txt
+edit pics é.txt
+new docs sub/deep\big.bin
+new pics notes.md
+edit pics keep.txt
+ren pics B.doc
+ -> pics work\photo.jpg
+movedir pics é.txt
+ dir sub
+--- step 8 clock 0
+samesizedate pics work/photo.jpg
+edit pics é.txt
+edit docs x/é.txt
+ren docs x/c.doc
+ -> docs x\x
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [2]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+  C:\st104\dest\pics\keep.txt has no copy of its own on the drives plugged in: it is restored from the copy of docs\big.bin, which has the same contents
+  C:\st104\dest\pics\é.txt has no copy of its own on the drives plugged in: it is restored from the copy of docs\big.bin, which has the same contents
+  C:\st104\dest\pics\B.doc: restored the version from 2026-12-26 05:46; the newer one was never backed up
+restore: 9 restored (401 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+among them 1 file (20 bytes) that a skip rule leaves out of backups since 2026-12-27 06:10:
+it comes back as it was then
+not in it: 6 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+restore now t=1798351843.5681493: missing [] old ['pics/B.doc (on no drive)']
+--- step 9 clock 0
+edit pics work/photo.jpg
+ren pics keep.txt
+ -> pics sub/deep\x
+rendir pics é.txt
+ dir old stuff
+movedir docs x/photo.jpg
+ dir x
+$ backup C:\st104\db.brodalf Red Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: docs/old stuff/é.txt -> pics/x/é.txt
+  moved or renamed, copies kept: docs/x/c.doc -> docs/x/x
+scanned 8 files in 10 folders: 1 new, 2 changed, 2 moved or renamed, 4 deleted, 2 skipped, 0 errors
+2 files are not new: each is the same as a file already backed up, and they get copies
+of their own at the next backup
+4 files were deleted from their folders (2 of them have only an older version on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+of those, a skip rule had left 1 file out of backups: what your drives hold of it is as it was when that began
+
+Red: 8 copied (385 bytes), 0 already there, 0 failed
+3 empty folders made on the drive, as in the backup roots
+Green: 5 copied (45 bytes), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+Blue: 5 copied (45 bytes), 0 already there, 0 failed
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 385 bytes of 385 bytes, on "Red"; 8 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  8 of 8 files, 385 bytes of 385 bytes, on "Blue"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --reset [0]
+the skip list is BRODALF's default again: files it no longer leaves out are backed up again from the
+next scan, and files the default leaves out stay in their folders but are no longer backed up
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 12 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs sub/deep/big.bin ['Red', 'Blue', 'Green'] )
+--- step 10 clock 0
+back pics notes.md
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 12 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs sub/deep/big.bin ['Red', 'Blue', 'Green'] )
+   (held yet state no copy of its own pics notes.md ['Blue', 'Green'] )
+edit pics x/é.txt
+touch pics sub/b.txt
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+Blue: 3 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 3 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 3 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 3.3 KB of 3.3 KB, on "Red"; 10 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  10 of 10 files, 3.3 KB of 3.3 KB, on "Blue"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 11 clock 0
+movedir pics é.txt
+ dir work
+del pics work/photo.jpg
+rendir docs x/photo.jpg
+ dir x
+movedir pics notes.md
+ dir sub
+ -> C:\st104\pc\docs/new dir
+new pics sub\x
+edit docs new dir/b.txt
+over docs x/é.txt
+touch docs x/é.txt
+plug change Green False
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/sub/deep/x -> docs/new dir/deep/x
+scanned 10 files in 13 folders: 2 new, 1 changed, 1 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 3 copied (3.2 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 6.3 KB of 6.3 KB, on "Blue"; 10 written, not read back yet
+backup 2: [+++++++++...........]  48%  7 of 10 files, 3 KB of 6.3 KB, on "Red"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 12 clock 0
+samesize docs x/photo.jpg
+del docs x/photo.jpg
+ren docs sub/deep/big.bin
+ -> pics work\é.txt
+ren pics é.txt
+ -> docs sub\y
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/é.txt -> docs/sub/y
+scanned 9 files in 13 folders: 0 new, 0 changed, 1 moved or renamed, 2 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 4 copied (3.2 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  9 of 9 files, 6.2 KB of 6.2 KB, on "Red"; 9 written, not read back yet
+backup 2: [+++++++++++++++++...]  88%  8 of 9 files, 6.2 KB of 6.2 KB, on "Blue"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 13 clock 0
+f2d pics work/é.txt
+edit docs new dir/b.txt
+edit pics sub/x
+new docs sub/deep\é.txt
+ren pics notes.md
+ -> pics sub/deep\notes.md
+copy docs new dir/deep/x
+ -> x\x
+rendir pics sub/x
+ dir x
+new docs work\c.doc
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/notes.md -> pics/sub/deep/notes.md
+  a file is a folder now: work/é.txt; the file is kept as a deleted file, with its copies
+scanned 11 files in 15 folders: 2 new, 3 changed, 1 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs x/x ['Red', 'Blue', 'Green'] )
+   (held yet state no copy of its own pics work/é.txt/a.txt ['Red', 'Blue', 'Green'] )
+edit pics sub/x
+edit pics x/é.txt
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+Blue: 6 copied (5.9 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+1 file had changed since the scan, so it was read again and backed up as it is now
+Green: 7 copied (5.9 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 file had changed since the scan, so it was read again and backed up as it is now
+Red: 7 copied (5.9 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 8.9 KB of 8.9 KB, on "Red"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 8.9 KB of 8.9 KB, on "Green"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 14 clock 0
+ren pics sub/deep/notes.md
+ -> pics work/2024\x
+new pics x\big.bin
+$ backup C:\st104\db.brodalf Blue Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/sub/deep/notes.md -> pics/work/2024/x
+scanned 12 files in 16 folders: 1 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 2 copied (301 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 1 copied (300 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  12 of 12 files, 9.2 KB of 9.2 KB, on "Red"; 12 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  12 of 12 files, 9.2 KB of 9.2 KB, on "Blue"; 12 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 12 restored (9.2 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 14 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+--- step 15 clock 0
+new docs x\x
+touch pics work/2024/x
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 12 files in 16 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [2]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+  C:\st104\dest\docs\x\x: restored the version from 2026-12-26 05:47; the newer one was never backed up
+restore: 12 restored (9.2 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+1 file came back as an older version: its newest contents were never backed up (each is named above)
+not in it: 14 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+restore now t=1798351856.1091506: missing [] old ['docs/x/x (on no drive)']
+--- step 16 clock 0
+f2d pics sub/x
+over pics work/2024/x
+ -> pics x/é.txt
+edit docs sub/y
+samesizedate docs new dir/deep/x
+$ backup C:\st104\db.brodalf Red Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/sub/x -> pics/sub/x/a.txt
+scanned 11 files in 17 folders: 0 new, 3 changed, 1 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+Red: 4 copied (3.2 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+Green: 5 copied (3.5 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+Blue: 4 copied (3.2 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Red"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Blue"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 17 clock 0
+edit pics x/é.txt
+plug change Red False
+$ backup C:\st104\db.brodalf Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 17 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Green: 1 copied (0 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 1 copied (0 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Blue"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Green"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --before 2026-12-27 06:11 --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 11 restored (6.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-27 06:10 found it
+
+--- step 18 clock 0
+over docs x/é.txt
+ -> docs new dir/deep/x
+ren docs x/x
+ -> docs old stuff\a.txt
+ren pics sub/x/a.txt
+ -> docs work/2024\c.doc
+deldir docs work/c.doc
+ dir new dir\deep
+samesize docs old stuff/a.txt
+del pics x/é.txt
+rendir docs sub/deep/é.txt
+ dir sub\b.txt
+over pics work/é.txt/a.txt
+ -> docs old stuff/a.txt
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/sub/x/a.txt -> docs/work/2024/c.doc
+scanned 7 files in 18 folders: 0 new, 0 changed, 1 moved or renamed, 5 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+5 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 1 copied (0 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3.3 KB of 3.3 KB, on "Red"; 7 written, not read back yet
+backup 2: [+++++++++++++++++...]  85%  6 of 7 files, 3.3 KB of 3.3 KB, on "Blue"; 6 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --add photo.jpg [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+photo.jpg
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 18 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 19 clock 0
+new pics x\a.txt
+samesizedate docs sub/deep/é.txt
+back docs sub/y
+copy docs work/2024/c.doc
+ -> old stuff\big.bin
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 9 files in 18 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+backup: 5 copied (3 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  9 of 9 files, 6.2 KB of 6.2 KB, on "Blue"; 9 written, not read back yet
+backup 2: [++++++++++..........]  52%  5 of 9 files, 3.2 KB of 6.2 KB, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ check C:\st104\db.brodalf Blue [0]
+check: 41 copies: 41 read back ok, 0 damaged, 0 missing
+
+--- step 20 clock 0
+swap docs old stuff/big.bin
+ <-> pics x/a.txt
+touch docs work/2024/c.doc
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 9 files in 18 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs old stuff/big.bin ['Blue'] )
+   (held yet state no copy of its own pics x/a.txt ['Red', 'Blue', 'Green'] )
+--- step 21 clock 0
+del docs old stuff/big.bin
+del docs new dir/b.txt
+ren docs old stuff/a.txt
+ -> pics work/2024\é.txt
+samesize docs sub/deep/é.txt
+ren docs sub/y
+ -> docs old stuff\b.txt
+deldir pics work/2024/é.txt
+ dir old stuff
+samesizedate pics work/2024/é.txt
+back pics x/big.bin
+$ backup C:\st104\db.brodalf Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 17 folders: 1 new, 2 changed, 0 moved or renamed, 4 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+4 files were deleted from their folders (1 of them has only an older version on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+Green: 4 copied (60 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 4 copied (60 bytes), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [########++++++++++++] 100%  7 of 7 files, 105 bytes of 105 bytes, on "Blue"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 105 bytes of 105 bytes, on "Green"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 22 clock 0
+rendir docs sub/deep/é.txt
+ dir sub
+ -> C:\st104\pc\docs/old stuff/in
+$ backup C:\st104\db.brodalf Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: docs/sub/deep/é.txt -> docs/old stuff/in/deep/é.txt
+scanned 7 files in 17 folders: 0 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Green: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+1 empty folder made on the drive, as in the backup roots
+Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [########++++++++++++] 100%  7 of 7 files, 105 bytes of 105 bytes, on "Blue"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 105 bytes of 105 bytes, on "Green"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --add /sub/deep [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+photo.jpg
+/sub/deep
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 16 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 7 restored (105 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 23 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+--- step 23 clock 0
+swap docs old stuff/in/deep/é.txt
+ <-> docs old stuff/in/deep/é.txt
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 16 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [########++++++++++++] 100%  7 of 7 files, 105 bytes of 105 bytes, on "Blue"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 105 bytes of 105 bytes, on "Green"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ check C:\st104\db.brodalf Blue [0]
+check: 45 copies: 45 read back ok, 0 damaged, 0 missing
+
+--- step 24 clock 0
+edit pics work/2024/é.txt
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 16 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+edit docs old stuff/b.txt
+ren pics work/2024/é.txt
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+Blue: 1 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 1 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 4 copied (3 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+1 file had changed since the scan, so it was read again and backed up as it is now
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3 KB of 3 KB, on "Red"; 7 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  6 of 7 files, 3 KB of 3 KB, on "Blue"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 25 clock 0
+deldir docs work/c.doc
+ dir work\2024
+back docs work/c.doc
+$ backup C:\st104\db.brodalf Red Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 6 files in 15 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 1 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+Red: 1 copied (0 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 2 copied (1 byte), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 2 copied (1 byte), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  6 of 6 files, 3 KB of 3 KB, on "Red"; 6 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  6 of 6 files, 3 KB of 3 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 26 clock 0
+touch pics work/2024/é.txt
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 6 files in 15 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  6 of 6 files, 3 KB of 3 KB, on "Red"; 6 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  6 of 6 files, 3 KB of 3 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --add photo.jpg [0]
+note: "photo.jpg" is in the list already
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+photo.jpg
+/sub/deep
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 6 files in 15 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 27 clock 0
+samesizedate pics x/big.bin
+edit docs old stuff/in/deep/é.txt
+ren pics x/big.bin
+ -> docs sub\y
+new docs old stuff\c.doc
+$ backup C:\st104\db.brodalf Green Red Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 16 folders: 2 new, 1 changed, 0 moved or renamed, 1 deleted, 1 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+Green: 3 copied (26 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 3 copied (26 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 3 copied (26 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 3 KB of 3 KB, on "Red"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 3 KB of 3 KB, on "Blue"; 6 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 28 clock 0
+copy docs sub/y
+ -> é.txt
+new docs old stuff\big.bin
+back docs old stuff/in/deep/é.txt
+new pics sub/deep\é.txt
+samesizedate docs sub/y
+over docs old stuff/in/deep/é.txt
+ -> docs old stuff/b.txt
+edit docs é.txt
+deldir pics work/2024/é.txt
+ dir x
+plug change Green False
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 15 folders: 2 new, 2 changed, 0 moved or renamed, 2 deleted, 1 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 4 copied (3.3 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 6.2 KB of 6.2 KB, on "Red"; 7 written, not read back yet
+backup 2: [+++++++++...........]  47%  3 of 7 files, 2.9 KB of 6.2 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 29 clock 0
+edit docs old stuff/big.bin
+samesizedate docs sub/y
+movedir docs old stuff/big.bin
+ dir old stuff\in\deep
+deldir docs sub/y
+ dir old stuff\in\b.txt
+swap docs work/c.doc
+ <-> docs é.txt
+copy docs work/c.doc
+ -> work/2024\B.doc
+edit docs é.txt
+ren docs old stuff/b.txt
+ -> docs c.doc
+plug change Red False
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: docs/old stuff/b.txt -> docs/c.doc
+scanned 8 files in 15 folders: 0 new, 4 changed, 1 moved or renamed, 0 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+backup: 5 copied (8.8 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 12 KB of 12 KB, on "Blue"; 8 written, not read back yet
+backup 2: [+++++++++...........]  49%  4 of 8 files, 5.9 KB of 12 KB, on "Red"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 30 clock 0
+ren pics work/2024/é.txt
+ -> pics c.doc
+samesize docs é.txt
+edit docs sub/y
+over docs work/c.doc
+ -> docs c.doc
+plug change Blue False
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/work/2024/é.txt -> pics/c.doc
+scanned 7 files in 15 folders: 0 new, 3 changed, 1 moved or renamed, 1 deleted, 1 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs c.doc ['Red', 'Blue'] )
+ren pics sub/deep/é.txt
+ -> pics sub/deep\b.txt
+rendir pics c.doc
+ dir sub
+ -> G:\pics/old stuff/in
+--- step 31 clock 0
+samesizedate docs old stuff/big.bin
+touch docs work/2024/B.doc
+edit docs old stuff/big.bin
+ren docs work/2024/B.doc
+ -> docs a.txt
+plug change Green True
+$ backup C:\st104\db.brodalf Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  left out still under its new name: /old stuff/in/deep/ (the line /sub/deep left it out before); to back it up, take the new line off this backup root's own skip list
+  moved or renamed, copies kept: docs/work/2024/B.doc -> docs/a.txt
+scanned 7 files in 16 folders: 0 new, 1 changed, 1 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+backup: 5 copied (3.6 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+2 empty folders made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 6.5 KB of 6.5 KB, on "Green"; 7 written, not read back yet
+backup 2: [+++++++++...........]  45%  3 of 7 files, 3 KB of 6.5 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 7 restored (6.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 26 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+restore now t=1798351876.803043: missing ['pics/old stuff/in/deep/b.txt (on no drive)'] old []
+!!!! restore now exit 0 but missing ['pics/old stuff/in/deep/b.txt (on no drive)'] old []
+--- step 32 clock 0
+new docs sub\c.doc
+ren docs old stuff/c.doc
+ -> docs x\photo.jpg
+$ backup C:\st104\db.brodalf Blue Green Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 16 folders: 1 new, 0 changed, 0 moved or renamed, 1 deleted, 2 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+Blue: 5 copied (3.5 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+Green: 1 copied (5 bytes), 0 already there, 0 failed
+Red: 6 copied (3.6 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+2 empty folders made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 6.5 KB of 6.5 KB, on "Red"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 6.5 KB of 6.5 KB, on "Blue"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Red
+$ skip C:\st104\db.brodalf --reset [0]
+the skip list is BRODALF's default again: files it no longer leaves out are backed up again from the
+next scan, and files the default leaves out stay in their folders but are no longer backed up
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 8 files in 16 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs x/photo.jpg ['Red', 'Blue', 'Green'] )
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 33 clock 0
+new pics work/2024\big.bin
+ren docs sub/y
+ -> docs sub\y
+movedir pics c.doc
+ dir old stuff\in\x
+edit docs é.txt
+plug change Red False
+$ backup C:\st104\db.brodalf Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 8 files in 16 folders: 1 new, 1 changed, 0 moved or renamed, 1 deleted, 1 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 3 copied (301 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 3.6 KB of 3.6 KB, on "Green"; 8 written, not read back yet
+backup 2: [++++++++++++++++++..]  91%  5 of 8 files, 3.3 KB of 3.6 KB, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 8 restored (3.6 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 27 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+restore now t=1798351883.0083668: missing ['pics/old stuff/in/deep/b.txt (on no drive)'] old []
+!!!! restore now exit 0 but missing ['pics/old stuff/in/deep/b.txt (on no drive)'] old []
+--- step 34 clock 0
+swap docs a.txt
+ <-> docs sub/c.doc
+copy pics old stuff/in/deep/b.txt
+ -> work\photo.jpg
+new pics sub\photo.jpg
+samesizedate docs x/photo.jpg
+$ backup C:\st104\db.brodalf Green Blue Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 17 folders: 2 new, 3 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+Green: 5 copied (3.2 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 7 copied (3.5 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 7 copied (3.5 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 6.8 KB of 6.8 KB, on "Red"; 10 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  10 of 10 files, 6.8 KB of 6.8 KB, on "Blue"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 35 clock 0
+edit pics sub/photo.jpg
+new pics sub/deep\photo.jpg
+$ backup C:\st104\db.brodalf Blue Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 18 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+Blue: 2 copied (300 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 2 copied (300 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 6.8 KB of 6.8 KB, on "Blue"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 6.8 KB of 6.8 KB, on "Green"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 36 clock 0
+edit docs old stuff/big.bin
+edit pics old stuff/in/deep/b.txt
+del docs c.doc
+ren docs é.txt
+ -> docs y
+$ backup C:\st104\db.brodalf Blue Red Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 18 folders: 0 new, 1 changed, 0 moved or renamed, 2 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+Blue: 2 copied (5 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 4 copied (305 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 2 copied (5 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 6.5 KB of 6.5 KB, on "Red"; 10 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  10 of 10 files, 6.5 KB of 6.5 KB, on "Blue"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Red
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+$ check C:\st104\db.brodalf Blue [0]
+check: 72 copies: 72 read back ok, 0 damaged, 0 missing
+
+--- step 37 clock 0
+new pics x\é.txt
+touch pics work/2024/big.bin
+del docs a.txt
+touch docs sub/c.doc
+deldir pics x/é.txt
+ dir sub
+del docs y
+samesize pics c.doc
+new pics sub/deep\notes.md
+plug change Red False
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 8 files in 19 folders: 2 new, 1 changed, 0 moved or renamed, 4 deleted, 1 skipped, 0 errors
+4 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 3 copied (3 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [##########++++++++++] 100%  8 of 8 files, 6.2 KB of 6.2 KB, on "Blue"; 3 written, not read back yet
+backup 2: [++++++++++..........]  52%  5 of 8 files, 3.2 KB of 6.2 KB, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+--- step 38 clock 0
+ren docs x/photo.jpg
+ -> docs a.txt
+edit docs a.txt
+deldir docs sub/c.doc
+ dir sub
+touch pics sub/deep/notes.md
+$ backup C:\st104\db.brodalf Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 18 folders: 1 new, 0 changed, 0 moved or renamed, 2 deleted, 1 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 4 copied (3 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 6.2 KB of 6.2 KB, on "Green"; 7 written, not read back yet
+backup 2: [##########+++++++++.]  99%  6 of 7 files, 6.2 KB of 6.2 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+--- step 39 clock 0
+new docs work\B.doc
+$ backup C:\st104\db.brodalf Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 8 files in 18 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+backup: 2 copied (1 byte), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [##########++++++++++] 100%  8 of 8 files, 6.2 KB of 6.2 KB, on "Blue"; 5 written, not read back yet
+backup 2: [+++++++++++++++++...]  87%  7 of 8 files, 6.2 KB of 6.2 KB, on "Green"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+$ skip C:\st104\db.brodalf --add photo.jpg [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+photo.jpg
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 18 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 2 skipped, 0 errors
+1 file now left out by a skip rule: still in its folder, no longer backed up. The database keeps
+it with its copies, and a restore brings it back as it is now. See it with deleted, then keep
+it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 40 clock 0
+edit pics sub/deep/notes.md
+touch pics c.doc
+$ backup C:\st104\db.brodalf Green Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 18 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 2 skipped, 0 errors
+
+Green: 2 copied (1 byte), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 1 copied (1 byte), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [#+++++++++++++++++++] 100%  7 of 7 files, 3.2 KB of 3.2 KB, on "Blue"; 5 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 3.2 KB of 3.2 KB, on "Green"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+$ skip C:\st104\db.brodalf --add /sub/deep [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+photo.jpg
+/sub/deep
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 6 files in 17 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 3 skipped, 0 errors
+1 file now left out by a skip rule: still in its folder, no longer backed up. The database keeps
+it with its copies, and a restore brings it back as it is now. See it with deleted, then keep
+it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 41 clock 0
+over pics c.doc
+ -> pics x/é.txt
+rendir docs a.txt
+ dir new dir
+over pics sub/deep/notes.md
+ -> pics work/B.doc
+samesizedate pics old stuff/in/deep/b.txt
+$ backup C:\st104\db.brodalf Blue Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 6 files in 17 folders: 0 new, 1 changed, 0 moved or renamed, 2 deleted, 3 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+of those, a skip rule had left 1 file out of backups: what your drives hold of it is as it was when that began
+
+Blue: 2 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 2 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [#+++++++++++++++++++] 100%  6 of 6 files, 3.2 KB of 3.2 KB, on "Blue"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  6 of 6 files, 3.2 KB of 3.2 KB, on "Green"; 6 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Blue
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+--- step 42 clock 0
+touch pics old stuff/in/deep/b.txt
+touch docs a.txt
+f2d pics work/B.doc
+f2d pics x/é.txt
+plug change Blue False
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/work/B.doc -> pics/work/B.doc/a.txt
+  moved or renamed, copies kept: pics/x/é.txt -> pics/x/é.txt/a.txt
+scanned 6 files in 19 folders: 0 new, 0 changed, 2 moved or renamed, 0 deleted, 3 skipped, 0 errors
+
+backup: 4 copied (2.9 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  6 of 6 files, 3.2 KB of 3.2 KB, on "Red"; 6 written, not read back yet
+backup 2: [#+++++++++++++++++++] 100%  6 of 6 files, 3.2 KB of 3.2 KB, on "Blue"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Red
+$ check C:\st104\db.brodalf Green [0]
+check: 69 copies: 69 read back ok, 0 damaged, 0 missing
+
+--- step 43 clock 0
+samesizedate pics work/photo.jpg
+copy pics work/photo.jpg
+ -> y
+$ backup C:\st104\db.brodalf Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 19 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 3 skipped, 0 errors
+
+backup: 1 copied (2.9 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [##########++++++++++] 100%  7 of 7 files, 6.2 KB of 6.2 KB, on "Green"; 1 written, not read back yet
+backup 2: [++++++++++..........]  52%  6 of 7 files, 3.2 KB of 6.2 KB, on "Red"; 6 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+!!!! backup exit 0 but pics/old stuff/in/deep/b.txt not on Green
+--- step 44 clock 0
+back docs work/B.doc
+samesizedate pics work/2024/big.bin
+back pics y
+edit pics y
+samesizedate pics work/2024/big.bin
+new pics sub\big.bin
+edit docs a.txt
+edit pics old stuff/in/deep/b.txt
+plug change Green False
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 8 files in 19 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 3 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics sub/big.bin ['Red', 'Blue', 'Green'] )
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+copy pics sub/big.bin
+ -> photo.jpg
+samesizedate pics work/B.doc/a.txt
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Blue" is plugged in at I:\, "Red" at J:\
+Blue: 3 copied (2.9 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 3 copied (2.9 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 6.2 KB of 6.2 KB, on "Red"; 8 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  8 of 8 files, 6.2 KB of 6.2 KB, on "Blue"; 6 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+$ skip C:\st104\db.brodalf --add x [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+photo.jpg
+/sub/deep
+x
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 15 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 7 skipped, 0 errors
+1 file now left out by a skip rule: still in its folder, no longer backed up. The database keeps
+it with its copies, and a restore brings it back as it is now. See it with deleted, then keep
+it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics work/B.doc/a.txt ['Red', 'Blue', 'Green'] )
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 45 clock 0
+samesize pics work/2024/big.bin
+new docs sub\big.bin
+swap docs old stuff/big.bin
+ <-> pics work/2024/big.bin
+touch docs a.txt
+$ backup C:\st104\db.brodalf Blue Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 8 files in 16 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 7 skipped, 0 errors
+
+Blue: 4 copied (606 bytes), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 4 copied (606 bytes), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 3.5 KB of 3.5 KB, on "Red"; 8 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  8 of 8 files, 3.5 KB of 3.5 KB, on "Blue"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/old stuff/in/deep/b.txt
+--- step 46 clock 0
+rendir pics y
+ dir old stuff
+ -> G:\pics/new dir
+edit pics y
+new docs work/2024\b.txt
+back docs work/B.doc
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  left out still, where it is now: /new dir/in/deep/ (was /old stuff/in/deep/)
+scanned 10 files in 17 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 7 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs work/2024/b.txt ['Red', 'Blue', 'Green'] )
+   (held yet state no copy of its own docs work/B.doc ['Red', 'Blue', 'Green'] )
+!!!! not in tree: pics/new dir/in/deep/b.txt
+deldir pics sub/big.bin
+ dir x
+movedir pics work/photo.jpg
+ dir new dir\in\deep
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Blue" is plugged in at I:\, "Red" at J:\
+Blue: 3 copied (40 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+Red: 3 copied (40 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  9 of 9 files, 3.6 KB of 3.6 KB, on "Red"; 9 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  9 of 9 files, 3.6 KB of 3.6 KB, on "Blue"; 9 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+!!!! not in tree: pics/new dir/in/deep/b.txt
+$ skip C:\st104\db.brodalf --reset [0]
+the skip list is BRODALF's default again: files it no longer leaves out are backed up again from the
+next scan, and files the default leaves out stay in their folders but are no longer backed up
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 19 folders: 1 new, 0 changed, 0 moved or renamed, 1 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+of those, a skip rule had left 1 file out of backups: what your drives hold of it is as it was when that began
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics work/photo.jpg ['Green'] )
+   (held yet state no copy of its own pics photo.jpg ['Red', 'Blue', 'Green'] )
+!!!! not in tree: pics/new dir/in/deep/b.txt
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+  C:\st104\dest\pics\work\photo.jpg has no copy of its own on the drives plugged in: it is restored from the copy of pics\y, which has the same contents
+  C:\st104\dest\pics\photo.jpg has no copy of its own on the drives plugged in: it is restored from the copy of docs\work\a.txt, which has the same contents
+restore: 11 restored (6.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 34 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+restore now t=1798351903.0894547: missing ['pics/new dir/in/deep/b.txt'] old []
+!!!! restore now exit 0 but missing ['pics/new dir/in/deep/b.txt'] old []
+!!!! restore now rc=0 not given though held: missing ['pics/new dir/in/deep/b.txt'] old []
+--- step 47 clock 0
+deldir pics photo.jpg
+ dir new dir
+plug change Blue False
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 16 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics work/photo.jpg ['Green'] )
+   (held yet state no copy of its own pics photo.jpg ['Red', 'Blue', 'Green'] )
+--- step 48 clock 0
+new pics sub\c.doc
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 12 files in 16 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics sub/c.doc ['Red', 'Blue', 'Green'] )
+   (held yet state no copy of its own pics work/photo.jpg ['Green'] )
+   (held yet state no copy of its own pics photo.jpg ['Red', 'Blue', 'Green'] )
+over docs old stuff/big.bin
+ -> docs y
+back docs sub/big.bin
+$ backup C:\st104\db.brodalf --plugged --accept-changes [2]
+"Green" is plugged in at H:\, "Red" at J:\
+  source file missing, scan again: C:\st104\pc\docs\old stuff\big.bin
+Green: 11 copied (8.8 KB), 0 already there, 1 failed
+7 went alongside an older copy (under .versions), so nothing was overwritten
+1 file had changed since the scan, so it was read again and backed up as it is now
+Red: 4 copied (5.9 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  12 of 12 files, 9.1 KB of 9.1 KB, on "Red"; 12 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  12 of 12 files, 9.1 KB of 9.1 KB, on "Green", "Blue"; 12 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --add work [0]
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+work
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 10 folders: 1 new, 0 changed, 0 moved or renamed, 1 deleted, 2 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+5 files now left out by a skip rule: still in their folders, no longer backed up. The database keeps
+them with their copies, and a restore brings them back as they are now. See them with deleted, then keep
+them (deleted-ack) or forget them (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own docs y ['Red', 'Blue'] )
+--- step 49 clock 0
+edit pics sub/big.bin
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 10 folders: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 2 skipped, 0 errors
+
+backup: 2 copied (3.2 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 9.1 KB of 9.1 KB, on "Red"; 7 written, not read back yet
+backup 2: [++++++++++++........]  64%  5 of 7 files, 5.9 KB of 9.1 KB, on "Green"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 12 restored (12 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+among them 5 files (3 KB) that a skip rule leaves out of backups since 2026-12-27 06:11:
+they come back as they were then
+not in it: 34 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+--- step 50 clock 0
+samesize pics sub/c.doc
+edit docs work/2024/b.txt
+$ backup C:\st104\db.brodalf Green Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 7 files in 10 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 2 skipped, 0 errors
+
+Green: 2 copied (3.2 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 9.1 KB of 9.1 KB, on "Red"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 9.1 KB of 9.1 KB, on "Green"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 51 clock 0
+swap docs a.txt
+ <-> docs a.txt
+back docs a.txt
+movedir docs a.txt
+ dir work
+ -> G:\pics/new dir
+samesize pics y
+$ backup C:\st104\db.brodalf Blue Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 9 files in 12 folders: 1 new, 2 changed, 0 moved or renamed, 2 deleted, 1 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+of those, a skip rule had left 2 files out of backups: what your drives hold of them is as they were when that began
+
+Blue: 9 copied (6.5 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 4 copied (360 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  9 of 9 files, 6.5 KB of 6.5 KB, on "Blue"; 9 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  9 of 9 files, 6.5 KB of 6.5 KB, on "Green"; 9 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ skip C:\st104\db.brodalf --reset [0]
+the skip list is BRODALF's default again: files it no longer leaves out are backed up again from the
+next scan, and files the default leaves out stay in their folders but are no longer backed up
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 12 files in 16 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+3 files are no longer left out by a skip rule, as they were before
+3 files on a disk that does not note when a file is changed (exFAT, FAT32) were only compared by size and date: a
+change that keeps both is found when BRODALF reads the file again. Each scan reads some of them, and every file
+within about a month; scan --bitrot reads them all now
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 52 clock 0
+samesizedate pics sub/big.bin
+rendir docs sub/big.bin
+ dir sub
+over pics work/B.doc/a.txt
+edit docs y
+deldir docs y
+ dir old stuff\in\deep
+f2d pics work/photo.jpg
+deldir docs y
+ dir x
+samesize docs a.txt
+plug change Blue False
+$ backup C:\st104\db.brodalf Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/work/photo.jpg -> pics/work/photo.jpg/a.txt
+scanned 12 files in 15 folders: 0 new, 3 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 6 copied (3.3 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  12 of 12 files, 9.2 KB of 9.2 KB, on "Red"; 12 written, not read back yet
+backup 2: [+++++++++++++.......]  67%  9 of 12 files, 6.2 KB of 9.2 KB, on "Green"; 9 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 53 clock 0
+f2d pics photo.jpg
+copy pics work/B.doc/a.txt
+ -> old stuff\B.doc
+plug change Red False
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: pics/photo.jpg -> pics/photo.jpg/a.txt
+scanned 13 files in 17 folders: 0 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+
+$ tree C:\st104\db.brodalf --json 0
+   (held yet state no copy of its own pics old stuff/B.doc ['Red', 'Blue', 'Green'] )
+edit pics new dir/B.doc
+del pics work/photo.jpg/a.txt
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Green" is plugged in at H:\
+Green: 4 copied (3 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  13 of 13 files, 9.2 KB of 9.2 KB, on "Green"; 13 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  12 of 13 files, 9.2 KB of 9.2 KB, on "Red"; 12 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 54 clock 0
+over pics y
+ -> pics old stuff/B.doc
+$ backup C:\st104\db.brodalf Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 17 folders: 0 new, 2 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 2 copied (40 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 6.2 KB of 6.2 KB, on "Green"; 11 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  9 of 11 files, 6.2 KB of 6.2 KB, on "Red"; 9 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 11 restored (6.2 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 38 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+--- step 55 clock 0
+del pics sub/c.doc
+rendir pics work/B.doc/a.txt
+ dir work\photo.jpg
+new docs sub\notes.md
+ren docs sub/big.bin
+ -> docs work/2024\é.txt
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  moved or renamed, copies kept: docs/sub/big.bin -> docs/work/2024/é.txt
+scanned 11 files in 19 folders: 1 new, 0 changed, 1 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [2]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+  C:\st104\dest\docs\sub\notes.md was never backed up, so it was not restored
+restore: 10 restored (6.2 KB), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+not in it: 39 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+restore now t=1798351919.2280838: missing ['docs/sub/notes.md (on no drive)'] old []
+--- step 56 clock 0
+over pics work/2024/big.bin
+movedir pics work/B.doc/a.txt
+ dir sub
+swap pics work/B.doc/a.txt
+ <-> pics sub/big.bin
+swap pics old stuff/B.doc
+ <-> pics photo.jpg/a.txt
+$ backup C:\st104\db.brodalf Blue Green Red --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 19 folders: 0 new, 4 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 8 copied (3.3 KB), 0 already there, 0 failed
+6 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 5 copied (3.2 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 6 copied (3.3 KB), 0 already there, 0 failed
+4 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Red"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Blue"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 11 restored (6.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 39 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+
+--- step 57 clock 0
+movedir pics old stuff/B.doc
+ dir sub\deep
+back pics work/2024/big.bin
+edit pics old stuff/B.doc
+touch docs y
+$ backup C:\st104\db.brodalf Blue Green --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 11 files in 19 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 2 copied (40 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Green: 2 copied (40 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Blue"; 11 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  11 of 11 files, 6.5 KB of 6.5 KB, on "Green"; 11 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 58 clock 0
+del pics old stuff/B.doc
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 19 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+f2d docs sub/notes.md
+touch pics new dir/B.doc
+$ backup C:\st104\db.brodalf --plugged --accept-changes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+Blue: nothing new since the scan of 2026-12-27 06:12; to include later changes, run
+  brodalf-cli scan C:\st104\db.brodalf
+first, or back up with --scan
+Green: nothing new since the scan of 2026-12-27 06:12; to include later changes, run
+  brodalf-cli scan C:\st104\db.brodalf
+first, or back up with --scan
+Red: 1 copied (20 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 6.5 KB of 6.5 KB, on "Red"; 10 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  10 of 10 files, 6.5 KB of 6.5 KB, on "Blue"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ check C:\st104\db.brodalf Blue [0]
+check: 109 copies: 109 read back ok, 0 damaged, 0 missing
+
+--- step 59 clock 0
+del docs sub/notes.md/a.txt
+new pics x\photo.jpg
+$ scan C:\st104\db.brodalf [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  a file is a folder now: sub/notes.md; the file is kept as a deleted file, with its copies
+scanned 10 files in 21 folders: 1 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+$ tree C:\st104\db.brodalf --json 0
+--- step 60 clock 0
+f2d docs y
+swap docs y/a.txt
+ <-> pics photo.jpg/a.txt
+$ backup C:\st104\db.brodalf Red Blue --scan --accept-changes [0]
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+  a file is a folder now: y; the file is kept as a deleted file, with its copies
+scanned 10 files in 22 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file is not new: it is the same as a file already backed up, and gets a copy of its own
+at the next backup
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+Red: 3 copied (3 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 3 copied (3 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 9.2 KB of 9.2 KB, on "Red"; 10 written, not read back yet
+backup 2: [#############+++++++] 100%  10 of 10 files, 9.2 KB of 9.2 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ backup C:\st104\db.brodalf --plugged --scan --accept-changes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+  scanning C:\st104\pc\docs
+  scanning G:\pics
+scanned 10 files in 22 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+Green: 3 copied (3 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  10 of 10 files, 9.2 KB of 9.2 KB, on "Red"; 10 written, not read back yet
+backup 2: [#############+++++++] 100%  10 of 10 files, 9.2 KB of 9.2 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\st104\db.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ tree C:\st104\db.brodalf --json 0
+$ restore C:\st104\db.brodalf C:\st104/dest --yes [0]
+"Blue" is plugged in at I:\, "Green" at H:\, "Red" at J:\
+restoring into C:\st104/dest: each backup root's files go into a folder of its name there (C:\st104/dest/docs, C:\st104/dest/pics); --root NAME restores one root straight into it
+restore: 10 restored (9.2 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 42 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+

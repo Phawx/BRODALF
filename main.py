@@ -1,19 +1,58 @@
 from story import *
-def old(n):
-    rnd=random.Random(n); top=W/f"o{n}"; pc=top/"pc"; make(pc,60,3,2,rnd); db=top/"o.brodalf"; r=Drive(f"Red{n}",fs="ntfs",mb=2500)
-    cli("new",db,pc/"docs",pc/"pics",quiet=True); cli("scan",db,quiet=True); cli("target",db,1,quiet=True); cli("drive",db,r.root,"Red",quiet=True); cli("backup",db,r.root,quiet=True)
-    r.unplug(); image=r.vhd.with_name(r.vhd.name.replace(".vhdx","-image.vhdx")); shutil.copy2(r.vhd,image); r.plug()
-    for i in range(5): (pc/f"docs/later{i}.txt").write_text(f"later {i}")
-    cli("backup",db,r.root,"--scan",quiet=True); cli("need",db); r.unplug()
-    newest=r.vhd; r.vhd=image; r.plug()   # the drive as its older image has it
-    print("on the drive now:",[f"later{i}.txt" for i in range(5) if list(Path(r.root).rglob(f"later{i}.txt"))])
-    a=App(db,wait=7); a.shot(f"o{n}-1-open"); print("\n".join(l[:1500] for l in a.texts().split("\n") if any(x in l for x in("id=125","id=102","id=160"))))
-    for d in a.dialogs(): print(a.texts(d)[:1500])
-    (pc/"docs/today.txt").write_text("today"); a.keys("{F5}"); time.sleep(4)
-    step("menu",a.menu,"Tools->Back up to every plugged-in drive"); time.sleep(5); a.shot(f"o{n}-2-after-backup")
-    for d in a.dialogs(): print(a.texts(d)[:1500])
-    print("\n".join(l[:2500] for l in a.texts().split("\n") if any(x in l for x in("id=125","id=102","id=160"))))
+PWD="correct horse"
+def drive_dialogs(a,name,path=None,steps=9,wait=4):
+    """answers whatever comes: a passphrase box gets the passphrase, a file dialog the path, else the default button"""
+    seen=0
+    for i in range(steps):
+        ds=a.dialogs(); a.shot(f"{name}-{i}")
+        if not ds: seen+=1
+        if seen>1: break
+        for d in ds: print(f"--- {name} {i}:",a.texts(d)[:2500])
+        if ds:
+            d=ds[0]; ed=[c for c in d.descendants() if c.class_name()=="Edit" and c.is_visible()]
+            t=" ".join(c.window_text() for c in d.descendants())
+            if "File &name" in t or "File name" in t or any(c.class_name()=="DUIViewWndClassName" for c in d.descendants()): d.set_focus(); time.sleep(.3); a.keys((path or "")+"{ENTER}")
+            elif ed and "assphrase" in t: ed[0].set_focus(); time.sleep(.2); a.keys(PWD.replace(" ","{SPACE}")+"{ENTER}")
+            else:
+                try:
+                    u=a.uia(d); names=[x.window_text() for x in u.descendants(control_type="Button")]+[x.window_text() for x in u.descendants(control_type="Text")]; print("   uia:",names)
+                except Exception as e: print("uia",e)
+                d.set_focus(); a.keys("{ENTER}")
+        time.sleep(wait)
+
+def window_recover(top,name,pw):
+    global PWD; PWD=pw
+    a=App(None,wait=5)
+    try:
+        a.win.set_focus(); a.keys("%f"); time.sleep(.6); a.keys("r"); time.sleep(3)
+        drive_dialogs(a,name,path=str(top/(name+".brodalf")),steps=14,wait=5)
+        a.shot(name+"-end"); print("\n".join(l[:2500] for l in a.texts().split("\n") if any(x in l for x in("id=125","id=123","id=102","id=160"))))
+        for s in ("1 warning","2 warnings","3 warnings","4 warnings"):
+            try: a.button(s); break
+            except Exception: pass
+        a.shot(name+"-warnings")
+    except Exception: traceback.print_exc(file=sys.stdout)
     a.p.kill(); time.sleep(1)
-    (pc/"docs/tomorrow.txt").write_text("tomorrow"); cli("backup",db,"--plugged","--scan"); cli("backup",db,"--plugged","--scan"); cli("need",db)
-    print("on the drive now:",[f"later{i}.txt" for i in range(5) if list(Path(r.root).rglob(f"later{i}.txt"))]); r.delete()
-step("old1",old,1); step("old2",old,2)
+
+def bigfile(n,cut):
+    rnd=random.Random(n); top=W/f"b{n}"; pc=top/"pc"; (pc/"docs").mkdir(parents=True); db=top/"my.brodalf"
+    for i in range(1,13): (pc/f"docs/o{i}.txt").write_text(f"file {i}")
+    P=pc/"docs/project.psd"; P.write_bytes(rnd.randbytes(150<<20)); first=sha(P)
+    r=Drive(f"Red{n}",fs="ntfs" if n%2 else "exfat",mb=4000); cli("new",db,pc/"docs",quiet=True); cli("scan",db,quiet=True); cli("target",db,1,quiet=True); cli("drive",db,r.root,"Red",quiet=True); cli("backup",db,r.root)
+    time.sleep(1); P.write_bytes(rnd.randbytes(900<<20)); second=sha(P)
+    p=bg("backup",db,r.root,"--scan"); when(p,r.root,150)
+    if cut=="unplug": r.unplug(); done(p); r.plug()
+    else: kill(p); done(p)
+    on=tree(r.root); print("on the drive: the first project.psd",first in on.values(),", the last one",second in on.values(), [k.split("/",2)[2] for k in on if "project" in k])
+    lost=top/"lost"; lost.mkdir(); shutil.move(str(pc),str(lost/"pc")); 
+    for f in top.glob("my.brodalf*"): shutil.move(str(f),str(lost/f.name))
+    (pc/"docs").mkdir(parents=True)
+    for i in range(1,9): shutil.copy2(lost/f"pc/docs/o{i}.txt",pc/"docs")
+    k=top/"new.brodalf"; cli("recover",r.root,k); cli("restore",k,top/"out"); got=tree(top/"out"); print("RESTORED project.psd:",{None:"NOT THERE",first:"the first version",second:"the last"}.get(got.get("project.psd"),"other"),"| files:",sorted(got))
+    cli("catch-up",k); cli("need",k); cli("deleted",k); shutil.rmtree(pc/"docs"); (pc/"docs").mkdir()
+    for i in range(1,9): shutil.copy2(lost/f"pc/docs/o{i}.txt",pc/"docs")
+    if n==1:
+        window_recover(top,"w-big","x")
+    shutil.rmtree(pc)   # control: the folder is not there at all on the new PC
+    k=top/"control.brodalf"; cli("recover",r.root,k); cli("restore",k,top/"out2"); got=tree(top/"out2"); print("CONTROL project.psd:",{None:"NOT THERE",first:"the first version",second:"the last"}.get(got.get("project.psd"),"other")); r.delete(); shutil.rmtree(top,ignore_errors=True)
+step("big1",bigfile,1,"kill"); step("big2",bigfile,2,"unplug")

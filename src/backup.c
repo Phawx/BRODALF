@@ -6259,9 +6259,9 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "(deleted=0 AND ev IS 0 OR went) AND v IS NOT NULL FROM ("
         "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, w.node_id IS NOT NULL AS went, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN ch.id IS NULL AND w.node_id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BD_SQL_BEFORE_CHANGE("n") " END AS v,"
         "  " BACK_LAST " AS last, CASE WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " WHEN w.job<e.core THEN " BD_SQL_JOB_MS("w.job") " END AS at_ms"
-        " FROM (SELECT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") UNION SELECT node_id FROM temp.change_went WHERE ev=0 AND paired) c CROSS JOIN nodes n ON n.id=c.node_id"
+        " FROM (SELECT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") UNION SELECT node_id FROM temp.change_went WHERE ev=0 AND paired AND (SELECT encrypts FROM temp.change_ev WHERE ev=0)) c CROSS JOIN nodes n ON n.id=c.node_id"
         /* Gone, and <name>.<more> or the like in its place, whatever the person said of files deleted then. */
-        "  LEFT JOIN temp.change_went w ON w.node_id=n.id AND w.ev=0 AND w.paired AND n.deleted AND n.left_out=0 AND w.job=" BD_SQL_WENT_AT("n")
+        "  LEFT JOIN temp.change_went w ON w.node_id=n.id AND w.ev=0 AND w.paired AND (SELECT encrypts FROM temp.change_ev WHERE ev=0) AND n.deleted AND n.left_out=0 AND w.job=" BD_SQL_WENT_AT("n")
         "  LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") LEFT JOIN temp.change_ev e ON e.ev=0"
         "  WHERE n.is_dir=0)";
     static const char OWN[] =

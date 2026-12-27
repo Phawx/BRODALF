@@ -1836,6 +1836,14 @@ static bd_status files_take(taking *k)
     sqlite3_finalize(q);
     if (s == BD_OK) s = places_give(k);
     if (s == BD_OK && folders_gone(k) != 0) s = fails(k);
+    /* Deleted there, but the same contents are at that place there as well: a
+     * file renamed over another, which each database told apart by itself. It
+     * is right here, and is not one to delete. */
+    if (s == BD_OK && bd_exec(cat, "DELETE FROM main.parted WHERE kind=" BD_STR(BD_PARTED_DELETED) " AND node_id IN (SELECT n.id FROM main.parted d JOIN main.nodes n ON n.id=d.node_id"
+                                   " JOIN main.versions v ON v.id=n.current_version_id JOIN temp.take_roots r ON r.m=n.source_id"
+                                   " JOIN theirs.nodes o ON o.source_id=r.t AND o.rel_path=n.rel_path AND o.is_dir=0 AND o.deleted=0"
+                                   " JOIN theirs.versions w ON w.id=o.current_version_id AND w.hash=v.hash WHERE d.kind=" BD_STR(BD_PARTED_DELETED) ")") != 0) s = fails(k);
+    if (s == BD_OK) k->st->deleted -= sqlite3_changes64(cat->db);
     return s;
 }
 

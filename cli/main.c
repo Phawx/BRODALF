@@ -8512,7 +8512,9 @@ static int unlisted_json_cb(void *ctx, const char *path, int64_t size, const cha
 }
 
 /* A file that no version is and that has the place of one of the files of
- * root/rel ("" of all) may be a newer version of it. */
+ * root/rel ("" of all) may be a newer version of it: by its date, or where
+ * the copy of the database on the drive knows more than this one. A copy that
+ * the disk damaged, of what is backed up well by now, is none. */
 typedef struct { const char *in; int found; } unlisted_in;
 
 static int unlisted_in_cb(void *ctx, const char *path, int64_t size, const char *file)
@@ -8525,6 +8527,15 @@ static int unlisted_in_cb(void *ctx, const char *path, int64_t size, const char 
     return u->found;
 }
 
+/* Whether the drive's copy of the database knows more than this one. */
+static int unlisted_known(bd_catalog *cat, int64_t media_id, bd_drive_catalog *of)
+{
+    bd_drive_catalog dc;
+    int knows = bd_media_catalog_compare(cat, media_id, &dc) == BD_OK && dc.path && (dc.other_copy || dc.newer);
+    if (of) *of = dc;
+    return knows;
+}
+
 static int unlisted_of(bd_catalog *cat, int64_t source_id, const char *rel)
 {
     char in[4096];
@@ -8534,7 +8545,9 @@ static int unlisted_of(bd_catalog *cat, int64_t source_id, const char *rel)
     if (source_id) bd_list_source_rows(cat, root_by_id_cb, &root);
     snprintf(in, sizeof(in), "%s%s%s", root.name, rel && *rel ? "/" : "", rel ? rel : "");
     unlisted_in is = {in, 0};
-    for (int64_t at = 0; !is.found && bd_unlisted_next(cat, at, &u); at = u.media_id) bd_list_unlisted(cat, u.media_id, unlisted_in_cb, &is);
+    for (int64_t at = 0; !is.found && bd_unlisted_next(cat, at, &u); at = u.media_id)
+        if (unlisted_known(cat, u.media_id, NULL)) bd_list_unlisted(cat, u.media_id, unlisted_in_cb, &is);
+        else is.found = bd_unlisted_newer(cat, u.media_id, source_id, rel);
     return is.found;
 }
 
@@ -8554,8 +8567,7 @@ static void say_unlisted(bd_catalog *cat)
         /* A backup this database does not know may have put them there; what
          * tells is the copy of the database that knows it. */
         bd_drive_catalog dc;
-        int knows = bd_media_catalog_compare(cat, u.media_id, &dc) == BD_OK && dc.path && (dc.other_copy || dc.newer);
-        if (knows) {
+        if (unlisted_known(cat, u.media_id, &dc)) {
             char written[32];
             format_day(dc.written_ms, written, sizeof(written));
             fprintf(msg_out(), u.unknown == 1 ? "note: %s (%s) on \"%s\" is no version of a file that this database knows, so no restore\n"

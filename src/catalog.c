@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 105
+#define BD_SCHEMA_VERSION 106
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -424,6 +424,7 @@ static const char *SCHEMA_SQL =
     "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
     "  path_on_media TEXT NOT NULL,"
     "  size INTEGER NOT NULL,"
+    "  mtime_ns INTEGER NOT NULL,"
     "  file TEXT NOT NULL);"
     "CREATE INDEX unlisted_files_of ON unlisted_files(media_id);";
 

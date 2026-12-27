@@ -79,7 +79,7 @@ typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int seale
 /* Contents a backup read again (reread.c). */
 typedef struct { bd_reread r; int64_t node; int have, apart; } entry;
 
-typedef struct { char *rel, *file; int64_t size; } unknown;
+typedef struct { char *rel, *file; int64_t size, mtime_ns; } unknown;
 
 typedef struct {
     bd_catalog *cat;
@@ -821,6 +821,7 @@ static void not_known(finder *f, stray *s)
     unknown *u = &f->u[f->n_u++];
     u->file = file_named(f, place < f->n_v ? f->v[place].node : 0);
     u->size = s->size;
+    u->mtime_ns = s->mtime_ns;
     u->rel = s->rel;
     s->rel = NULL;
 }
@@ -1297,18 +1298,19 @@ static int unknown_note(finder *f)
 {
     sqlite3_stmt *q;
     int64_t before = f->cat->changes;
-    int rc = bd_exec(f->cat, "CREATE TEMP TABLE IF NOT EXISTS unlisted_found(path TEXT, size INTEGER, file TEXT);"
+    int rc = bd_exec(f->cat, "CREATE TEMP TABLE IF NOT EXISTS unlisted_found(path TEXT, size INTEGER, file TEXT, mtime_ns INTEGER);"
                              " CREATE TEMP TABLE IF NOT EXISTS unlisted_theirs(path TEXT PRIMARY KEY, file TEXT); DELETE FROM temp.unlisted_found");
     int theirs = strcmp(f->schema, "main") != 0;
     if (!rc && theirs) rc = bd_exec(f->cat, "DELETE FROM temp.unlisted_theirs");
     if (!rc && f->n_u) {
         int own = bd_txn_begin(f->cat);
-        if (sqlite3_prepare_v2(f->cat->db, "INSERT INTO temp.unlisted_found VALUES(?1,?2,?3)", -1, &q, NULL) != SQLITE_OK) rc = -1;
+        if (sqlite3_prepare_v2(f->cat->db, "INSERT INTO temp.unlisted_found VALUES(?1,?2,?3,?4)", -1, &q, NULL) != SQLITE_OK) rc = -1;
         for (size_t i = 0; i < f->n_u && !rc; i++) {
             sqlite3_reset(q);
             sqlite3_bind_text(q, 1, f->u[i].rel, -1, SQLITE_STATIC);
             sqlite3_bind_int64(q, 2, f->u[i].size);
             sqlite3_bind_text(q, 3, f->u[i].file ? f->u[i].file : "", -1, SQLITE_STATIC);
+            sqlite3_bind_int64(q, 4, f->u[i].mtime_ns);
             if (sqlite3_step(q) != SQLITE_DONE) rc = -1;
         }
         sqlite3_finalize(q);
@@ -1488,7 +1490,7 @@ void bd_unlisted_keep(bd_catalog *cat, int64_t media_id, const bd_unlisted *u)
         bd_setting_set(cat, key, now);
         files_drop(cat, media_id);
         sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(cat->db, "INSERT INTO unlisted_files(media_id, path_on_media, size, file) SELECT ?1, path, size, file FROM temp.unlisted_found ORDER BY file='', file, path", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_prepare_v2(cat->db, "INSERT INTO unlisted_files(media_id, path_on_media, size, mtime_ns, file) SELECT ?1, path, size, mtime_ns, file FROM temp.unlisted_found ORDER BY file='', file, path", -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, media_id);
             sqlite3_step(q);
             sqlite3_finalize(q);
@@ -1519,6 +1521,25 @@ bd_status bd_list_unlisted(bd_catalog *cat, int64_t media_id, bd_unlisted_file_f
         if (fn(ctx, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1), (const char *)sqlite3_column_text(q, 2)) != 0) break;
     sqlite3_finalize(q);
     return rc == SQLITE_ROW || rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files on the drive that are no version of a file");
+}
+
+int bd_unlisted_newer(bd_catalog *cat, int64_t media_id, int64_t source_id, const char *rel)
+{
+    sqlite3_stmt *q;
+    int is = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM unlisted_files u JOIN sources s ON substr(u.file,1,length(s.name)+1)=s.name||'/' WHERE u.media_id=?1 AND (?2=0 OR s.id=?2)"
+                                    " AND (?3='' OR substr(u.file,length(s.name)+2)=?3 OR substr(u.file,length(s.name)+2,length(?3)+1)=?3||'/')"
+                                    " AND NOT EXISTS(SELECT 1 FROM nodes n JOIN versions v ON v.id=" BD_SQL_RESTORE_VERSION("n")
+                                    "  WHERE n.source_id=s.id AND n.rel_path=substr(u.file,length(s.name)+2)"
+                                    /* What it held until the last backup began, that one saw, if it wrote the copy. */
+                                    "  AND u.mtime_ns/1000000<=2000+MAX(v.mtime_ns/1000000, COALESCE((SELECT MIN(MAX(c.written_ms), (SELECT MAX(j.started_ms) FROM jobs j WHERE j.kind='backup')) FROM copies c WHERE c.version_id=v.id AND c.state='ok'),0))))",
+                           -1, &q, NULL) != SQLITE_OK) return 1;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, source_id);
+    sqlite3_bind_text(q, 3, rel ? rel : "", -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) is = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    return is;
 }
 
 int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out)

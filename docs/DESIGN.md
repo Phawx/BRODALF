@@ -1598,7 +1598,9 @@ many were not read (`bd_unlisted.unread`) is said each time, with `verify --unre
   last found), in `status`, `leftovers` and the window, until
   it is gone or the person says it is dealt with (`bd_unlisted_seen`). Where the drive has a copy of the
   database that knows more, that is what is said to be done first. A restore of a file
-  whose place such a one has ends with 2.
+  whose place such a one has ends with 2 where it may be newer than what came back: the drive's copy of
+  the database knows more, or it is dated later than that version and than the backup that wrote the copy
+  (`bd_unlisted_newer`).
 
 A version from the list goes straight into the database only where the files on the PC cannot be older
 than it: in a recovery, in the database that ran that backup, or where the file here has these contents.

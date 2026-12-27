@@ -45,7 +45,7 @@ CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 NUMS = [int(a) for a in sys.argv[3:] if a.isdigit()]
 FIXTURE = os.path.join(os.path.dirname(CLI), "cli_fixture")
 KILL = os.path.join(os.path.dirname(CLI), "libkill_at_rename.so")
-SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + [180]
+SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + [180, 286]
 KEEP = "--keep" in sys.argv
 
 
@@ -91,6 +91,7 @@ class Story:
         self.r5 = random.Random("back %d" % seed)  # files that are on the new PC before the database is; another line; the passphrase
         self.lines = self.r5.random() < 0.3
         self.image = None
+        self.told = set()  # files of which a take-in said that no drive has them
         self.at_fork = set()  # what was in any file when the database was put back: of these it sees no change
         self.change_secret = self.r5.random() < 0.5
         self.gone_said = False  # the person said that what is missing is gone
@@ -152,6 +153,7 @@ class Story:
             f.seek(0)
             out = f.read().decode("utf-8", "replace")
         self.say("%s[%d]" % (out.replace(self.t + "/", ""), code))
+        self.told |= {w.strip().split(" was never backed up there")[0] for w in out.splitlines() if " was never backed up there" in w}
         if code == -signal.SIGKILL:
             self.killed += 1
         elif ok and code not in ok:
@@ -643,6 +645,11 @@ class Story:
                 continue
             if self.ahead and now[k] in self.names.get(k, ()):
                 continue
+            # It came to have this name in two ways: the file that was there again
+            # by itself has it already, and the one it was before has the
+            # same contents, under the name it had. Neither is a loss.
+            if now[k] in self.names.get(k, ()) | {self.last.get(b) for b in self.back} and any(b in want and now.get(b) == now[k] for b in self.back):
+                continue
             if self.image and now[k] in {v for old in self.names.values() for v in old}:
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
@@ -682,7 +689,9 @@ class Story:
                 continue  # it was another file's before, or is
             if any(self.whole(v) for v in self.names.get(k, ())):
                 raise Wrong("%s is not there, and a drive has an older version of it" % k)
-            if live.get(k) != "6":
+            # What a drive's copy brings in after the folder was looked into may be
+            # of a PC that is still in use: that says it once.
+            if live.get(k) != "6" and k not in self.told:
                 raise Wrong("%s is not there, was never backed up, and is not named" % k)
 
     def versions(self):

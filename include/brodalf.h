@@ -265,6 +265,10 @@ int bd_unlisted_next(bd_catalog *cat, int64_t after, bd_unlisted *out);
  * on the drive it has ("" none). */
 typedef int (*bd_unlisted_file_fn)(void *ctx, const char *path, int64_t size, const char *file);
 bd_status bd_list_unlisted(bd_catalog *cat, int64_t media_id, bd_unlisted_file_fn fn, void *ctx);
+/* Whether one of them on the drive may be newer than what a restore of
+ * root/rel (0, "": of all) brings of the file whose place it has: it is dated
+ * later than that version, and than the last backup, if that copied it. */
+int bd_unlisted_newer(bd_catalog *cat, int64_t media_id, int64_t source_id, const char *rel);
 /* Look now on each drive plugged in that is due: once the passphrase is
  * there. Nothing is done for the others. */
 void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx);

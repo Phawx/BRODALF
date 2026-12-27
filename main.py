@@ -40,7 +40,7 @@ def press(app,w,text):
     for c in app.uia(w).descendants(control_type="Button"):
         if c.window_text().replace("&","").startswith(text): nm=c.window_text(); c.invoke(); print("  >>> chose",repr(nm)); return True
     return False
-def walk(app,label,maxn=14,save=None,pref=(),wait=2.5):
+def walk(app,label,maxn=14,save=None,pref=(),wait=2.5,pick=None):
     """follows every dialog: the default button, or for a question that names what to do the one of PREF"""
     idle=0; last=None
     for i in range(maxn):
@@ -55,6 +55,12 @@ def walk(app,label,maxn=14,save=None,pref=(),wait=2.5):
         except Exception as e: print("focus",e)
         if "keep your database" in t and save:
             app.keys("%n"); app.keys("^a"); app.keys(save); app.keys("{ENTER}"); print("  typed",save); time.sleep(1); continue
+        if "Choose where" in t and pick:
+            for c in app.uia(w).descendants(control_type="Edit"):
+                if c.window_text().startswith("Folder"): c.set_edit_text(pick); print("  typed",pick)
+            app.keys("{ENTER}"); time.sleep(1)
+            if front(app) and "Choose where" in front(app).window_text(): press(app,front(app),"Choose this folder")
+            continue
         done=False
         for k,bt in list(pref)+PREF:
             if k in alltext and press(app,w,bt): done=True; break
@@ -127,11 +133,9 @@ def B():
     enc(ps[:9]); cli("backup",DB,"--plugged","--scan"); time.sleep(3); enc(ps[9:100]); mine=[p for p in ps[100:] if p.endswith("txt")][:3]
     for p in mine: put(p,tag="my work")
     app=App(DB,wait=6); step("B open",lambda: walk(app,"Bopen",6)); app.keys("^6"); time.sleep(1); dump(app,app.win,"Btab6")
-    step("B restore",lambda: (app.button("Restore the changed files as they were"),walk(app,"Brest",10,pref=AS)))
+    step("B restore",lambda: (app.button("Restore the changed files as they were"),os.makedirs("C:/Back",exist_ok=True),walk(app,"Brest",10,pref=AS,pick="C:\\Back")))
     app.close()
-    for r in [q for q in list(Path("C:/").iterdir())+list(H.iterdir())+list((Path(os.environ["USERPROFILE"])/"Documents").iterdir())+list((Path(os.environ["USERPROFILE"])/"Desktop").iterdir()) if q.is_dir() and q.name not in("Windows","Program Files","Program Files (x86)")]:
-        h=files(r) if any((r/x).is_dir() for x in("Documents","Pictures")) else {}
-        if h: print(r,len(h)); compare(r,{p:good[p] for p in ps[:100]},"B "+str(r)); print("extra",[p for p in h if p not in ps[:100]][:9])
+    hit={p:good[p] for p in ps[:100]}; have=files("C:/Back"); compare("C:/Back",hit,"B restored"); print("extra",[p for p in have if p not in hit]); print("mine",mine)
     red.unplug()
 rng.seed(77)
-step("A",A); step("D",D); step("E",E); step("B",B)
+step("B",B); step("A",A); step("D",D); step("E",E)

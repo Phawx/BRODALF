@@ -100,6 +100,16 @@ static int reads(const char *root, bd_drive_hw *hw)
     return hw->model[0] || hw->serial[0] || hw->volume_serial[0] || hw->disk_id[0] ? 0 : -1;
 }
 
+/* Each folder is a volume of its own here; Windows would say of all of them
+ * that they are on the one the test runs on. */
+static int folder_key(const char *root, char *out, size_t cap)
+{
+    char *full = bd_full_path(root);
+    int w = snprintf(out, cap, "%s", full ? full : root);
+    free(full);
+    return w > 0 && (size_t)w < cap ? 0 : -1;
+}
+
 /* ---- What is asked ----------------------------------------------------------- */
 
 typedef struct {
@@ -768,6 +778,7 @@ int main(void)
     }
     free(full);
     bd_test_hw_read = reads;
+    bd_test_volume_key = folder_key;
     test_pairs();
     test_turns_up();
     test_and_the_pc();

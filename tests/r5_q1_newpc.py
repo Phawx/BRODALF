@@ -654,7 +654,7 @@ class Story:
             # It came to have this name in two ways: the file that was there again
             # by itself has it already, and the one it was before has the
             # same contents, under the name it had. Neither is a loss.
-            if now[k] in self.names.get(k, ()) | {self.last.get(b) for b in self.back} and any(now.get(b) == now[k] == self.last[b] for b in self.back):
+            if now[k] in self.names.get(k, set()) | {self.last.get(b) for b in self.back} and any(now.get(b) == now[k] == self.last[b] for b in self.back):
                 continue
             # Its later name was taken by the file that was there by itself.
             if now[k] in self.names.get(k, ()) and any(now.get(b) == self.last[b] and self.names.get(b, set()) & self.names[k] for b in self.back):

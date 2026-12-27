@@ -1,0 +1,65 @@
+name: winlab
+# Runs main.py on a throwaway Windows machine with the app's build named in
+# build.txt, and keeps what it wrote to out/.
+on:
+  push:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: winlab-${{ github.ref }}-${{ github.sha }}
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the app
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out; exec > >(tee out/setup.txt) 2>&1; set -x
+          read -r kind what < build.txt; what=${what%$'\r'}
+          mkdir -p app
+          if [ "$kind" = release ]; then
+            gh release download "$what" -R "$GITHUB_REPOSITORY" -p '*.zip' -O app.zip && unzip -q app.zip -d app
+          elif [ "$kind" = branch ]; then
+            git clone -q --depth 1 -b "$what" "https://github.com/$GITHUB_REPOSITORY" src-app
+            cmake -S src-app -B b -DCMAKE_BUILD_TYPE=Release -DBRODALF_BUILD_TESTS=OFF > /dev/null
+            cmake --build b --config Release --parallel --target brodalf brodalf-cli 2>&1 | grep -iE "error|warning C4[0-9]*:" | head -40 || true
+            cp b/Release/*.exe app/
+          else
+            gh run download "$what" -R "$GITHUB_REPOSITORY" -n brodalf-windows -D app
+          fi
+          find app; sleep 1
+      - name: Python packages
+        run: python -m pip install -q pywinauto pillow
+      - name: No crash windows
+        shell: pwsh
+        run: |
+          New-Item -Force -Path "HKCU:\Software\Microsoft\Windows\Windows Error Reporting" | Out-Null
+          Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\Windows Error Reporting" -Name DontShowUI -Value 1 -Type DWord
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+      - name: Run
+        shell: bash
+        env:
+          PYTHONUNBUFFERED: "1"
+          PYTHONIOENCODING: utf-8
+        run: |
+          mkdir -p out
+          set -o pipefail
+          timeout 2100 python main.py 2>&1 | tee out/log.txt
+      # The results go to a branch of their own, replaced at each run.
+      - name: Hand over the results
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && find out -name '*.vhdx' -delete; find out -size +20M -delete
+          echo "$GITHUB_SHA" > out/for-commit.txt
+          cd out && git init -q -b "$GITHUB_REF_NAME-out" && git add -A
+          git -c user.name=winlab -c user.email=noreply@anthropic.com commit -q -m "results of $GITHUB_SHA"
+          for i in 1 2 3 4 5; do
+            git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME-out" && break; sleep 5; done

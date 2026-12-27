@@ -2300,6 +2300,13 @@ copies, but they stay in the database and their copies restore.
 
 ## Drive hardware
 
+A disk with no serial number has another volume once it was formatted. When a
+copy of the database on the drive, one that this database does not hold, read
+the drive on the very disk it is on now (its `media_hardware`,
+`bd_disk_read_by`), the drive was set up again there and is no clone: nothing
+is in doubt. (On a clone that copy names the disk it was made from.) A copy
+that wants its passphrase settles it as it is taken in.
+
 `media.location` holds the optional "where it is kept" text, a note only:
 it does not change how places are counted. How a drive stands is one number,
 `media.standing`, bits that can hold at once (`BD_STAND_...`,

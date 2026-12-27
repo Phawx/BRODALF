@@ -119,6 +119,7 @@ $ need --json
  "files_no_drive": 0,
  "files_no_room": 0,
  "drives_that_count": 0,
+ "looked_through_longest_ago_ms": 0,
  "drives_more_needed": 2,
  "drives_wiped": 0,
  "drives_wiped_set_up_new": 0,

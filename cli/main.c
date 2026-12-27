@@ -1375,7 +1375,10 @@ static void on_progress(void *ctx, const bd_progress *p)
     else
         snprintf(phase, sizeof(phase), "%s", p->phase);
     char core[600];
-    if (p->files_total > 0)
+    if (!strcmp(p->phase, "look")) /* before a backup: nothing is read */
+        snprintf(core, sizeof(core), "looking for the copies on the drive: %lld of %lld file%s found", (long long)p->files_done, (long long)p->files_total,
+                 PL(p->files_total));
+    else if (p->files_total > 0)
         snprintf(core, sizeof(core), "%s: %lld of %lld file%s, %s of %s", phase, (long long)p->files_done,
                  (long long)p->files_total, PL(p->files_total), done_s, total_s);
     else
@@ -16197,6 +16200,7 @@ static int run(int argc, char **argv)
             j_int("files_no_drive", un.files_no_drive);
             j_int("files_no_room", un.files_no_room);
             j_int("drives_that_count", un.drives_that_count);
+            j_int("looked_through_longest_ago_ms", looked_longest_ago(cat)); /* as of when their copies are counted */
             j_int("drives_more_needed", un.drives_more);
             lacks_json(cat);
             j_int("drives_wiped", doubt.wiped);

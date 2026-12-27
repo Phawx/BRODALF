@@ -558,7 +558,8 @@ int bd_catalog_encrypts_any(bd_catalog *cat);
  * (hashed, copied or checked), so it gives the data rate. Totals are 0 while
  * not known; a scan's files_total is what the last scan found. */
 typedef struct {
-    const char *phase;     /* "scan", "backup", "check", "verify", "restore", and for a drive
+    const char *phase;     /* "scan", "look" (for the copies on a drive, before a backup to it),
+                              "backup", "check", "verify", "restore", and for a drive
                               test (bd_drive_test_write, _read) "test write", "test read" */
     const char *current;   /* the file being worked on; "" between files */
     int64_t files_done;

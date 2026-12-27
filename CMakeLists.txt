@@ -1059,6 +1059,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r5_q3_undo
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q3_undo.py
                              $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r5_q3_past> ${CMAKE_CURRENT_BINARY_DIR}/r5-q3-undo)
+            # What a restore leaves out it says: files a skip rule leaves out,
+            # deleted ones, those gone before a date near such a change.
+            add_test(NAME r8_w3_kept
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w3_kept.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r8-w3-kept)
             # A restore after such a change says first what comes back as it
             # left it, and undoing one leaves later work alone.
             add_executable(r6_s2_past tests/r6_s2_past.c)

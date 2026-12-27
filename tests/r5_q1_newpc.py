@@ -24,6 +24,10 @@ drives; the passphrase is changed on the way; and on the new PC a part of the
 files is there again before BRODALF is, as OneDrive brings them, or as somebody
 copied them.
 
+In half of them a folder is left out by a skip rule after some weeks, its files
+worked on or deleted after that. A restore of everything at the end brings
+back each that a drive holds as it was backed up last, or it is listed.
+
 After every step: nothing is claimed that is not so. At the end, whatever the
 order was: every file is as the lost PC's last backup had it, a file that is
 there besides was deleted on the lost PC, or had that name no more, and is
@@ -47,6 +51,9 @@ FIXTURE = os.path.join(os.path.dirname(CLI), "cli_fixture")
 KILL = os.path.join(os.path.dirname(CLI), "libkill_at_rename.so")
 SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + [180, 286]
 KEEP = "--keep" in sys.argv
+
+
+LEFT = "Left out"  # the folder that a skip rule leaves out later
 
 
 class Wrong(Exception):
@@ -96,6 +103,10 @@ class Story:
         self.change_secret = self.r5.random() < 0.5
         self.gone_said = False  # the person said that what is missing is gone
         self.r4 = random.Random("refill %d" % seed)  # drives filled again, and files edited after the scan
+        self.r6 = random.Random("skip %d" % seed)  # a folder left out later
+        self.left = {}  # root/path in it -> what was backed up of it, the last at the end
+        self.left_deleted = set()
+        self.ruled = False
         self.refilled = None  # a drive that was: the database is recovered from it
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
@@ -176,10 +187,10 @@ class Story:
         for root in self.roots:
             for d, _, names in os.walk(self.p(top, root)):
                 out += [os.path.join(d, n) for n in names]
-        return sorted(out)
+        return sorted(f for f in out if "/" + LEFT not in f)
 
     def folders(self):
-        return [d for root in self.roots for d, _, _ in os.walk(self.p("pc", root)) if d != self.p("pc", root)]
+        return [d for root in self.roots for d, _, _ in os.walk(self.p("pc", root)) if d != self.p("pc", root) and LEFT not in d]
 
     def place(self, name):
         return self.p("pc", self.r.choice(self.roots), self.r.choice(["", "a", "b", "c/d"]), name)
@@ -261,8 +272,12 @@ class Story:
         for i in range(self.n_drives):
             self.run("drive", self.db, self.drive(i), "D%d" % i, "--new", *{"": [], "enc": ["--encrypt"], "hide": ["--encrypt", "--hide-names"]}[self.kinds[i]])
         self.seen()
+        if self.r6.random() < 0.5:
+            for i in range(self.r6.randint(2, 5)):
+                self.leave(self.r6.choice(self.roots) + "/%s/%sv%d.txt" % (LEFT, self.r6.choice(["", "in/"]), i))
         self.back_up(range(self.n_drives))
         for week in range(self.r.randint(2, 6)):
+            self.left_week()
             for _ in range(self.r.randint(1, 5)):
                 self.change()
             self.seen()
@@ -270,8 +285,7 @@ class Story:
             self.back_up(to)
             self.on_the_way()
         self.last = {}
-        for root in self.roots:
-            self.last.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
+        self.last = self.state()
         if self.cut_story:
             self.cut_off()
         self.held = self.copies()
@@ -280,6 +294,35 @@ class Story:
         plain, sizes = set(ever), {sealed(len(v)) for v in ever}
         self.temps = {at: v for at, v in self.copies(temps=True).items() if at not in self.held
                       and (len(v) in sizes if self.kinds[int(at[0][1:])] else v in plain)}
+
+    def leave(self, name):
+        """Its contents are of a length no other file has: that tells them where they are encrypted."""
+        data = ("left out %s %d " % (name, len(self.left.get(name, ())))).encode().ljust(300 + 10 * sum(map(len, self.left.values())) + len(self.left), b"-")
+        self.write(self.p("pc", name), data)
+        self.left.setdefault(name, []).append(data)
+
+    def left_week(self):
+        """The files of the folder that is left out later: worked on, then the
+        rule, then worked on or deleted with no backup to see it."""
+        r, names = self.r6, sorted(self.left)
+        if not names:
+            return
+        if not self.ruled:
+            if r.random() < 0.6:
+                self.leave(r.choice(names))
+            if r.random() < 0.6:
+                self.ruled = True
+                self.run("scan", self.db)  # what the rule finds is known
+                for root in self.roots:
+                    self.run("skip", self.db, "--root", root, "--add", "/%s/" % LEFT)
+        elif r.random() < 0.3:
+            self.write(self.p("pc", r.choice(names)), b"never seen by a backup")
+        elif r.random() < 0.3:
+            name = r.choice(names)
+            if os.path.exists(self.p("pc", name)):
+                os.unlink(self.p("pc", name))
+                self.left_deleted.add(name)
+                self.say("delete " + name)
 
     def on_the_way(self):
         if self.lines and self.image is None and self.r5.random() < 0.5:
@@ -318,7 +361,7 @@ class Story:
     def state(self):
         out = {}
         for root in self.roots:
-            out.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
+            out.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items() if not k.startswith(LEFT)})
         return out
 
     def empty(self, i):
@@ -410,7 +453,7 @@ class Story:
     def now(self):
         out = {}
         for root in self.roots:
-            out.update({root + "/" + k: v for k, v in tree(self.where[root]).items()})
+            out.update({root + "/" + k: v for k, v in tree(self.where[root]).items() if not k.startswith(LEFT)})
         return out
 
     def sql(self, text):
@@ -425,6 +468,7 @@ class Story:
         rows = self.sql("SELECT 'file', s.name||'/'||n.rel_path, n.unread, '' FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0 AND n.deleted=0"
                         " UNION ALL SELECT 'parted'||d.kind, s.name||'/'||n.rel_path, n.unread, COALESCE(d.rel_path,'') FROM parted d JOIN nodes n ON n.id=d.node_id JOIN sources s ON s.id=n.source_id")
         unsure = {name for name, in self.sql("SELECT s.name FROM sources s JOIN settings k ON k.key='catch_up.'||s.id")}
+        rows = [x for x in rows if "/" + LEFT not in x[1]]
         now = self.now()
         for kind, name, unread, other in rows:
             root = name.split("/", 1)[0]
@@ -676,6 +720,27 @@ class Story:
             raise Wrong("still said to be behind: %s" % behind)
         self.versions()
 
+    def left_end(self):
+        """All that a drive held of the folder left out comes back in a restore of
+        everything, as it was backed up last, or is listed as deleted."""
+        if not self.left:
+            return
+        to = self.p("tmp", "all")
+        out = self.run("restore", self.db, to)[1]
+        got, listed = tree(to), self.run("deleted", self.db)[1]
+        shutil.rmtree(to)
+        sizes = {len(v) for at, v in self.held.items() if self.kinds[int(at[0][1:])]}
+        plain = set(self.held.values())
+        for name, had in sorted(self.left.items()):
+            have = [v for v in had if v in plain or sealed(len(v)) in sizes]
+            now = got.get(name if len(self.roots) > 1 else name.split("/", 1)[1])
+            if not have or now == have[-1] or (self.image and now in have):
+                continue
+            line = [x for x in listed.splitlines() if name + " (" in x]
+            if now is None and line and "left out" not in line[0] and "D" in line[0].split(": ")[-1] and "not in it: " in out:
+                continue
+            raise Wrong("%s, left out%s: a drive holds it, and a restore gives %s" % (name, " and then deleted" if name in self.left_deleted else "", short(now) if now else "nothing, and does not say so"))
+
     def copies(self, temps=False):
         """What is on the drives of files: (drive, place) and the contents."""
         out = {}
@@ -738,6 +803,7 @@ def main():
             s.old_pc()
             s.new_pc()
             s.end()
+            s.left_end()
         except Wrong as e:
             failed.append(seed)
             s.say("WRONG: %s" % e)

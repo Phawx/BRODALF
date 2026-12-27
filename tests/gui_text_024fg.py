@@ -141,7 +141,7 @@ has(body("ref_of_child"), "(c->info.state == BD_STATE_DELETED && !r->left_out)",
 has(body("state_suffix"), 'if (n->left_out) return T(L"left out by a skip rule, no longer backed up");', "state_suffix", "U142")
 has(body("tree_chip"), 'if (r->state == BD_STATE_DELETED && r->left_out) return T(L"Left out");', "tree_chip", "U142")
 has(body("show_detail"), 'T(L"It was in its folder at the last scan; a skip rule leaves it out")', "show_detail", "U142")
-has(body("show_detail"), "r->left_out ? T(L\"Left out by a skip rule: still in your folder", "show_detail", "U142")
+has(body("show_detail"), "r->left_out ? T(L\"Left out by a skip rule, so no longer backed up", "show_detail", "U142")
 has(body("files_paint_cells"), "deleted && !r->left_out ? g_font_strike : g_font", "files_paint_cells", "U142")
 has(body("tree_custom_draw"), "r->state == BD_STATE_DELETED && !r->left_out) font = g_font_strike;", "tree_custom_draw", "U142")
 has(body("node_menu"), "(r->state == BD_STATE_DELETED && !r->left_out) ? MF_GRAYED", "node_menu", "U142")
@@ -149,7 +149,7 @@ has(body("search_cb"), 'r->left_out ? T(L"Left out by a skip rule")', "search_cb
 has(body("deleted_fill"), "g_del_left_out == total && total <= g_del_n", "deleted_fill", "U142")
 for m in ("Left out", "Left out by a skip rule", "It was in its folder at the last scan; a skip rule leaves it out",
           "Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it was then.",
-          "Left out by a skip rule: still on this PC, no longer backed up; its copies are kept",
+          "Left out by a skip rule: no longer backed up; its copies are kept",
           "%lld file is listed here, though not deleted: it is left out by a skip rule.",
           "A restore of its folder brings it back as it was then. To back it up again, take the rule away in What to leave out."):
     said(m, "U142")

@@ -39,7 +39,7 @@ def bigfile(n,cut):
     for i in range(1,13): (pc/f"docs/o{i}.txt").write_text(f"file {i}")
     P=pc/"docs/project.psd"; P.write_bytes(rnd.randbytes(150<<20)); first=sha(P)
     r=Drive(f"Red{n}",fs="ntfs" if n%2 else "exfat",mb=4000); cli("new",db,pc/"docs",quiet=True); cli("scan",db,quiet=True); cli("target",db,1,quiet=True); cli("drive",db,r.root,"Red",quiet=True); cli("backup",db,r.root)
-    time.sleep(1); P.write_bytes(rnd.randbytes(900<<20)); second=sha(P)
+    time.sleep(1); P.write_bytes(b"".join(rnd.randbytes(100<<20) for _ in range(9))); second=sha(P)
     p=bg("backup",db,r.root,"--scan"); when(p,r.root,150)
     if cut=="unplug": r.unplug(); done(p); r.plug()
     else: kill(p); done(p)

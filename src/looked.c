@@ -21,7 +21,7 @@
 typedef struct { int table; sqlite3_int64 row; } touched;
 
 /* copies: only what a look changes of one, as it can be of very many (one it
- * adds is a row like any other: "+copies"). */
+ * adds is a row like any other: "+copies"). state 0: it took it away. */
 typedef struct { sqlite3_int64 row, quick_ms, full_ms; char state; } copy_was;
 
 typedef struct { char *table, *cols; sqlite3_int64 row; int n; sqlite3_value **v; } row_was; /* v NULL: the row is gone */
@@ -147,12 +147,11 @@ static int take_copies(bd_catalog *cat, struct bd_looked *l, size_t from, size_t
     for (size_t i = from; i < to && !rc; i++) {
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, l->t[i].row);
-        if (!bd_row(cat, q)) {
-            rc = -1; /* a look takes none away */
-            break;
-        }
+        int there = bd_row(cat, q);
         copy_was *c = &l->copies[l->n_copies++];
+        memset(c, 0, sizeof(*c));
         c->row = l->t[i].row;
+        if (!there) continue;
         c->state = *(const char *)sqlite3_column_text(q, 0);
         c->quick_ms = sqlite3_column_int64(q, 1);
         c->full_ms = sqlite3_column_int64(q, 2);
@@ -224,14 +223,23 @@ struct bd_looked *bd_looked_take(bd_catalog *cat)
 
 static int put_copies(bd_catalog *cat, const struct bd_looked *l)
 {
-    sqlite3_stmt *u;
+    sqlite3_stmt *u, *d;
     if (!l->n_copies) return 0;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM copies WHERE id=?1", -1, &d, NULL) != SQLITE_OK) return -1;
     if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state=CASE ?2 WHEN 'o' THEN 'ok' WHEN 'b' THEN 'bad' WHEN 'u' THEN 'unreadable' ELSE 'missing' END,"
-                                    " last_quick_check_ms=NULLIF(?3,0), last_full_check_ms=NULLIF(?4,0) WHERE id=?1", -1, &u, NULL) != SQLITE_OK)
+                                    " last_quick_check_ms=NULLIF(?3,0), last_full_check_ms=NULLIF(?4,0) WHERE id=?1", -1, &u, NULL) != SQLITE_OK) {
+        sqlite3_finalize(d);
         return -1;
+    }
     int rc = 0;
     for (size_t i = 0; i < l->n_copies && !rc; i++) {
         const copy_was *c = &l->copies[i];
+        if (!c->state) {
+            sqlite3_reset(d);
+            sqlite3_bind_int64(d, 1, c->row);
+            rc = sqlite3_step(d) == SQLITE_DONE ? 0 : -1;
+            continue;
+        }
         sqlite3_reset(u);
         sqlite3_bind_int64(u, 1, c->row);
         sqlite3_bind_text(u, 2, &c->state, 1, SQLITE_STATIC);
@@ -240,6 +248,7 @@ static int put_copies(bd_catalog *cat, const struct bd_looked *l)
         rc = sqlite3_step(u) == SQLITE_DONE ? 0 : -1;
     }
     sqlite3_finalize(u);
+    sqlite3_finalize(d);
     return rc;
 }
 

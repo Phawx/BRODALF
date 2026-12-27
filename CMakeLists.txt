@@ -133,6 +133,7 @@ add_library(brodalf_core STATIC
     src/marks.c
     src/disks.c
     src/drivelook.c
+    src/drivesays.c
     src/looked.c
     src/media.c
     src/names.c

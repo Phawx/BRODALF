@@ -1156,6 +1156,14 @@ typedef struct {
      * as the user accepted (bd_media_accept_old_bad): not in missing or
      * bad, as no backup writes them again and nothing is left to do. */
     int64_t accepted;
+    /* Not in missing or bad: BRODALF put other contents there since, or the
+     * drive was emptied, as another copy of this database on it says, or the
+     * contents of another version are there. Nothing is damaged. */
+    int64_t replaced;
+    /* Nor those not as written, or gone, where a copy of the database on the
+     * drive that may say why cannot be read: whether they are newer or
+     * damaged is not known. */
+    int64_t untold;
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);
@@ -1184,6 +1192,9 @@ typedef struct {
     int64_t read, wrong, zeros;     /* of those there: read, then not as written, then nothing but zeros */
     int64_t unreadable;             /* of those there: could not be read, so not in read: no sign of ransomware */
     int64_t strangers;              /* files beside copies that are gone, that BRODALF did not write */
+    int64_t replaced;               /* in there unless it is gone: BRODALF has other contents there by now, or the drive was emptied, as
+                                     * its own copy of the database says */
+    int64_t untold;                 /* not as written, and a copy of the database there that cannot be read may say why */
 } bd_drive_found;
 /* How many of those are as they were written: a look at whether the disk at
  * root holds the drive's copies. Changes nothing. */

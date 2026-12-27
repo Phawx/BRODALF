@@ -7787,7 +7787,7 @@ static int marked_try(bd_catalog *cat, int64_t copy_id, int64_t since, int64_t *
     } else {
         static const char *const names[] = {"missing", "bad", "unreadable", "unreadable"};
         if (!was || strcmp(names[found], was) != 0) {
-            bd_copy_marks m = {NULL, 0, 0, NULL};
+            bd_copy_marks m = {NULL, 0, 0, NULL, 0};
             if (bd_copy_marks_add(&m, copy_id, media_id, (bd_copy_found)found, found == BD_COPY_BAD) == 0) bd_copy_marks_apply(cat, &m);
             bd_copy_marks_free(&m);
         }

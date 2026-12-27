@@ -178,23 +178,23 @@ static int on_share(const char *path)
 /* path is on the disk the system runs from. */
 static int on_system_disk(bd_catalog *cat, const char *path, const bd_drive_hw *hw)
 {
+    char sys[1024] = "/";
 #ifdef _WIN32
-    (void)cat;
-    (void)hw;
     wchar_t win[MAX_PATH + 1];
+    char here[3 * MAX_PATH + 1], a[3 * MAX_PATH + 1];
     UINT n = GetSystemWindowsDirectoryW(win, MAX_PATH);
-    char sys[3 * MAX_PATH + 1], here[3 * MAX_PATH + 1], a[3 * MAX_PATH + 1];
     if (!n || n > MAX_PATH || !WideCharToMultiByte(CP_UTF8, 0, win, -1, sys, sizeof(sys), NULL, NULL)) return 0;
-    return bd_volume_here(path, here, sizeof(here)) == 0 && bd_volume_here(sys, a, sizeof(a)) == 0 && strcmp(here, a) == 0;
-#else
-    bd_drive_hw sys;
-    bd_disk_ident a, b;
-    (void)path;
-    if (disk_of(cat, "/", 0, &sys) != 0) return 0;
-    bd_disk_ident_of(&sys, &a);
-    bd_disk_ident_of(hw, &b);
-    return compare(cat, &a, &b) == AT_OWN;
+    /* (A test's made-up disks may all be folders of the real one.) */
+    if (!bd_test_hw_read)
+        return bd_volume_here(path, here, sizeof(here)) == 0 && bd_volume_here(sys, a, sizeof(a)) == 0 && strcmp(here, a) == 0;
 #endif
+    bd_drive_hw of;
+    bd_disk_ident x, y;
+    (void)path;
+    if (disk_of(cat, sys, 0, &of) != 0) return 0;
+    bd_disk_ident_of(&of, &x);
+    bd_disk_ident_of(hw, &y);
+    return compare(cat, &x, &y) == AT_OWN;
 }
 
 /* The root's files at path are as its last scan left them, or newer: of the

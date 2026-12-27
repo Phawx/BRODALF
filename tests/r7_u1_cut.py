@@ -105,7 +105,8 @@ def copies_of_db(drive):
 def whole_on(drive, state, sealed):
     """Of the files of state, those whose bytes are on the drive under a final
     name. (Each file here has a length of its own, and so has its encrypted copy.)"""
-    there = [v for k, v in tree(drive).items() if not k.endswith(".brodalf-tmp") and "/" in k]
+    there = [v for k, v in tree(drive).items() if not k.endswith(".brodalf-tmp") and "/" in k
+             and not (os.path.basename(k).startswith("catalog-r") and k.endswith(".brodalf"))]  # (a database copy may be as long as one)
     if not sealed:
         return {k for k, v in state.items() if v in there}
     sizes = {len(v) for v in there}

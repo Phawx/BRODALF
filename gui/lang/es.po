@@ -11925,6 +11925,20 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "As it was before %ls\n"
+"With that file. What is newer than that is not in it."
+msgid_plural ""
+"As it was before %ls\n"
+"With those files. What is newer than that is not in it."
+msgstr[0] ""
+"Como estaba antes del %ls\n"
+"Con ese archivo. Lo que es más nuevo no está incluido."
+msgstr[1] ""
+"Como estaba antes del %ls\n"
+"Con esos archivos. Lo que es más nuevo no está incluido."
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
 "With %lld of them. What is newer than that is not in it."
 msgid_plural ""
 "As it was before %ls\n"
@@ -12232,6 +12246,9 @@ msgstr " (no superó la prueba de la unidad)"
 
 msgid " (plugged in)"
 msgstr " (conectada)"
+
+msgid "left out by a skip rule"
+msgstr "fuera por una regla de exclusión"
 
 #, c-format
 msgid "An older version on %ls"

@@ -23411,8 +23411,12 @@ static int ask_went_before(int64_t source_id, const char *rel, int64_t *before)
                            L"They were there in the week before, and gone from their folders before %ls: deleted, or renamed and changed. "
                            L"Your drives still hold them.\n\nThat is ordinary when you deleted them. Ransomware can begin with a few files too."), was);
     swprintf(keep, 300, TN(w.files, L"As it was before %ls\nWithout that file.", L"As it was before %ls\nWithout those files."), was);
-    swprintf(more, 300, TN(w.files_back, L"As it was before %ls\nWith %lld of them. What is newer than that is not in it.",
-                           L"As it was before %ls\nWith %lld of them. What is newer than that is not in it."), went, (long long)w.files_back);
+    if (w.files_back == w.files)
+        swprintf(more, 300, TN(w.files, L"As it was before %ls\nWith that file. What is newer than that is not in it.",
+                               L"As it was before %ls\nWith those files. What is newer than that is not in it."), went);
+    else
+        swprintf(more, 300, TN(w.files_back, L"As it was before %ls\nWith %lld of them. What is newer than that is not in it.",
+                               L"As it was before %ls\nWith %lld of them. What is newer than that is not in it."), went, (long long)w.files_back);
     TASKDIALOG_BUTTON b[2] = {{4340, keep}, {4341, more}};
     int r = ask_links(title, text, b, 2, 4340);
     if (r == 4341) *before = w.before_ms;
@@ -24045,7 +24049,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     /* Not deleted: a skip rule leaves it out (U142). */
     if (d->left_out) {
         size_t fl = wcslen(file);
-        swprintf(file + fl, 1200 - fl, L"  (%ls)", T(L"left out by a skip rule, no longer backed up"));
+        swprintf(file + fl, 1200 - fl, L"  (%ls)", T(L"left out by a skip rule"));
     }
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);

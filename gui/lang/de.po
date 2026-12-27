@@ -11970,6 +11970,20 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "As it was before %ls\n"
+"With that file. What is newer than that is not in it."
+msgid_plural ""
+"As it was before %ls\n"
+"With those files. What is newer than that is not in it."
+msgstr[0] ""
+"So, wie es vor %ls war\n"
+"Mit dieser Datei. Was neuer ist, ist nicht dabei."
+msgstr[1] ""
+"So, wie es vor %ls war\n"
+"Mit diesen Dateien. Was neuer ist, ist nicht dabei."
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
 "With %lld of them. What is newer than that is not in it."
 msgid_plural ""
 "As it was before %ls\n"
@@ -12277,6 +12291,9 @@ msgstr " (Laufwerkstest nicht bestanden)"
 
 msgid " (plugged in)"
 msgstr " (angeschlossen)"
+
+msgid "left out by a skip rule"
+msgstr "durch eine Ausschlussregel ausgelassen"
 
 #, c-format
 msgid "An older version on %ls"

@@ -1,7 +1,6 @@
 from lab import *
 import hashlib, traceback, json, shutil, random, datetime
 random.seed(6)
-OLD=str(HERE/"old-cli.exe")
 def step(f):
     print("=====", f.__name__, time.strftime("%H:%M:%S"))
     try: f()
@@ -44,31 +43,23 @@ def later():
     r=a.win.rectangle(); mouse.move(coords=(r.left+150,r.top+130)); time.sleep(2); a.shot("8-tip"); a.close()
     S['blue'].unplug(); ps("Set-Date (Get-Date).AddDays(3)"); cli("need",DB); cli("status",DB); a=App(DB,wait=10); a.shot("9-blue-away-for-days"); print(a.texts())
     a.close(); ps("Set-Date (Get-Date).AddDays(-3).AddHours(-3)"); S['blue'].plug()
-def german():
-    ps("Set-Culture de-DE"); 
 def many():
     for f in range(10000):
         d=f"C:\\Work\\Many\\y{f%100}\\d{f}"; os.makedirs(d)
         for i in range(20):
             with open(f"{d}\\f{i}.txt","w") as o: o.write(f"{f}/{i}\n")
-    def timed(exe,*a):
-        t=time.time(); r=subprocess.run([exe,*a],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT); return round(time.time()-t,2),r.returncode,r.stdout.decode("utf8","replace")
-    x=Drive("ManyE",fs="exfat",mb=5000,unit=4096); db="C:/Work/exfat.brodalf"
-    cli("new",db,"C:/Work/Many",quiet=True); cli("target",db,"1",quiet=True); cli("option",db,"reserve_mb","0",quiet=True); print(timed(CLI,"drive",db,x.root,"E","--yes")[1])
-    print("first backup",timed(CLI,"backup",db,"E","--scan")[:2],flush=True)
-    for name,exe in (("old",OLD),("new",CLI),("old",OLD),("new",CLI)):
-        print("exfat",name,"warm backups",[timed(exe,"backup",db,"E")[0] for _ in range(4)],"need",[timed(exe,"need",db)[0] for _ in range(3)])
-        c=[];n=[]
-        for _ in range(3):
-            x.unplug(); x.plug(); time.sleep(3); c.append(timed(exe,"backup",db,"E")[0])
-            x.unplug(); x.plug(); time.sleep(3); n.append(timed(exe,"need",db)[0])
-        print("exfat",name,"cold backups",c,"cold need",n,flush=True)
-    shutil.rmtree(next(Path(x.root).glob("BRODALF/*/Many/y7/d1007")))
-    x.unplug(); x.plug(); time.sleep(3); print("exfat new, cold, a folder deleted:",timed(CLI,"backup",db,"E"))
-    # the same database in the window, a big drive plugged in with a folder deleted, then backed up to
+    x=Drive("ManyN",fs="ntfs",mb=5000); db="C:/Work/n.brodalf"
+    cli("new",db,"C:/Work/Many",quiet=True); cli("target",db,"1",quiet=True); cli("option",db,"reserve_mb","0",quiet=True); cli("drive",db,x.root,"Big","--yes",quiet=True); cli("backup",db,"Big","--scan")
+    x.unplug(); x.plug(); time.sleep(3); cli("backup",db,"Big"); cli("need",db)
     shutil.rmtree(next(Path(x.root).glob("BRODALF/*/Many/y8/d1008"))); x.unplug()
+    ps("Set-ItemProperty 'HKCU:\\Control Panel\\International' -Name LocaleName -Value de-DE")
     a=App(db,wait=12); x.plug(); time.sleep(8); a.shot("10-big-drive-plugged-in"); print(a.texts())
-    a.menu("Tools->Back up to every plugged-in drive")
-    for k in range(8): time.sleep(.8); a.shot(f"11-look-{k}")
-    time.sleep(15); a.shot("12-backed-up"); print(a.texts()); a.close()
-for f in (setup,in_window,later,many): step(f)
+    a.menu("Tools->Back up to every plugged-in drive"); time.sleep(1.5)
+    a.shot("11-look")
+    try: a.button("Stop"); time.sleep(3); a.shot("12-stopped"); print(a.texts()); print([a.texts(w) for w in a.dialogs()])
+    except Exception as e: print("not stopped:",e)
+    cli("drives",db)
+    a.menu("Tools->Back up to every plugged-in drive"); time.sleep(20); a.shot("13-backed-up"); print(a.texts())
+    print("the folder is back:",len(list(Path(x.root).glob("BRODALF/*/Many/y8/d1008/*"))))
+    a.menu("Tools->Backup drives and extra places->Drives..."); time.sleep(1); a.shot("14-drives"); a.close()
+step(many)

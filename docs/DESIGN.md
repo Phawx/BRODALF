@@ -63,6 +63,20 @@ versions are gone; `bd_option_get` returns -1 for them. The options left are
 "low_priority" (1) and "parallel_copies" (0, since 0.8.0), plus the skip
 lists and the copies wanted.
 
+A backup started in the window scans the backup roots first, whichever
+button, menu or question started it (`scan_then`): the backup, or the
+reading of what it would copy, hangs on the scan job (`job.after`) and
+follows it when it ends, so the question about many files changed at once
+is asked of what is there now. One scan does for several drives. It is left
+out only when a whole scan that took over ten seconds ended less than a
+minute ago and no other program was in front since (`scan_is_fresh`). A scan the user stops takes the backup
+with it, unless they then ask for one without it; one that fails does not
+hold it up. The end of a backup, the green headline and the drives' cards
+say as of when that scan was (`bd_oldest_scan_ms`), and an hour after it
+nothing is green (`SCAN_OLD_MS`). The command line's `backup` scans only
+with `--scan`; it, `need`, `at-risk`, `status`, `sets`, `pending` and
+`changed` name the scan they speak of once it is a minute old.
+
 There is no preview window before a backup (answer 92). The GUI keeps one
 line beside its buttons up to date with `bd_backup_preview` for every
 plugged-in drive: what `bd_backup` would copy, how much, and whether it
@@ -2573,8 +2587,8 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   | N folders could not be looked into (give the permission, then scan) | Scan now |
   | N backup roots are left out of backups | Restore it or say where it is... / Where is it now?...; Scan now when it is there again |
   | Plug in *X* and *Y* at once to be sure of your copies | none: it is done by hand |
-  | Every file known at the last scan has N copies (that scan is old) | Scan now |
-  | Every file has N copies | none; Check *X* when copies on it were never read back |
+  | Every file known at the last scan has N copies (that scan is over an hour old) | Scan now |
+  | Every file has N copies, as of the scan at T | none; Check *X* when copies on it were never read back |
   | ... is encrypted and there is no recovery key yet | Make the recovery sheet... |
   | N files have no copy / not N copies yet, and the line under it: | |
   | - A backup to *X* copies N files | Back up to *X* |

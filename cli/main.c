@@ -6735,19 +6735,21 @@ static void print_scan_age(int64_t last_scan_ms, int up_to_date, int64_t left_ou
     if (old) printf("that scan is %s: files changed since are backed up once a scan finds them (scan first)\n", old);
 }
 
-/* The counts of what has its copies are as the last scan found the files:
- * said with them once that is a while ago, as before a backup. */
-static void say_scan_old(bd_catalog *cat)
+/* What is said of the files is as the last scan found them: as of when, with
+ * every count of what has its copies, unless that was just now. */
+#define SCAN_NOW_MS 60000
+static void say_scan_when(bd_catalog *cat)
 {
     int64_t ms = bd_oldest_scan_ms(cat), hours = ((int64_t)time(NULL) * 1000 - ms) / 3600000;
-    const char *old = scan_old_words(ms);
-    if (!old) return;
+    if (g_json || !bd_is_old(ms, SCAN_NOW_MS)) return;
     char when[32];
     format_day(ms, when, sizeof(when));
     if (hours >= SCAN_OLD_HOURS)
         printf("this is as of the scan of %s, %s ago: files changed since are not counted (scan first)\n", when, age_words(ms));
+    else if (scan_old_words(ms))
+        printf("this is as of a scan %s: files changed since are not counted (scan first)\n", scan_old_words(ms));
     else
-        printf("this is as of a scan %s: files changed since are not counted (scan first)\n", old);
+        printf("this is as of the scan of %s: files changed since are not counted (scan first)\n", when);
 }
 
 /* The backup roots a backup leaves out, and why. */
@@ -8230,7 +8232,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
     if (st.files_uncounted_only)
         printf(", %lld with copies only on drives that do not count (drives says why)", (long long)st.files_uncounted_only);
     putchar('\n');
-    say_scan_old(cat);
+    say_scan_when(cat);
     /* What those wait for is the passphrase, not a drive (critique 0.21.0, 12). */
     if (st.files_need_passphrase) say_key_env();
     if (st.files_need_passphrase)
@@ -10047,6 +10049,18 @@ static void print_pending_rows(pending_rows *r, void *wont)
 static int64_t g_last_scan_ms;
 /* 1: backup --scan scanned just now. */
 static int g_scanned_now;
+/* When that was is said with a drive's result already. */
+static int g_scan_when_said;
+
+/* The last line of a backup: as of when what it says of the files is. */
+static void say_backup_when(void)
+{
+    if (g_json || g_scan_when_said || !bd_is_old(g_last_scan_ms, SCAN_NOW_MS)) return;
+    char when[32];
+    format_day(g_last_scan_ms, when, sizeof(when));
+    printf(g_scanned_now ? "this is as of the scan of %s: what changed since then goes into the next backup\n"
+                         : "this is as of the scan of %s: files changed since are not in it (backup --scan scans first)\n", when);
+}
 
 static int media_is_place(bd_catalog *cat, int64_t id);
 
@@ -10129,10 +10143,12 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                    "the others is on record there (brodalf-cli check reads the copies)\n",
                    pre, count_of(bs->roots_left_out, "backup root", "backup roots"), bs->roots_left_out == 1 ? "is" : "are", every);
         else if (g_scanned_now) printf("%s: nothing new to back up: a copy of %s is on record there (brodalf-cli check reads the copies)\n", pre, every);
-        else
+        else {
             printf(CATF("%s: nothing new since the scan of %s; to include later changes, run\n"
                         "  brodalf-cli scan <database>\n"
                         "first, or back up with --scan\n"), pre, when);
+            g_scan_when_said = 1;
+        }
     } else if (!bs->files_copied && !bs->files_failed && !bs->files_no_room && !bs->files_need_passphrase &&
                !bs->files_already_there)
         printf("%s: nothing to back up\n", pre);
@@ -13638,6 +13654,7 @@ static int run(int argc, char **argv)
             J_END_ARR();
         } else {
             print_sets(sets, n < 16 ? n : 16);
+            say_scan_when(cat);
         }
         if (unseen_any(&us)) say_unseen(cat, &us, 5, msg_out());
         if (!g_json) bd_list_source_rows(cat, stopped_root_line, NULL);
@@ -14663,6 +14680,7 @@ static int run(int argc, char **argv)
             else
                 puts(id ? "every file this drive holds is as it is now" : "every file your drives hold is as it is now");
         }
+        say_scan_when(cat);
         if (!g_json && unseen_any(&us)) say_unseen(cat, &us, 50, stdout);
         if (!g_json) say_mass_past(cat, 0, NULL);
     } else if (strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "preview") == 0 ||
@@ -14895,6 +14913,7 @@ static int run(int argc, char **argv)
                 puts("the full copies now:");
                 print_sets(sets, nsets < 16 ? nsets : 16);
             }
+            say_backup_when();
         }
         save = 1;
     } else if (strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 || strcmp(cmd, "encrypt-folder") == 0 ||
@@ -15370,6 +15389,7 @@ static int run(int argc, char **argv)
         if (!g_json) {
             if (!total && !(media_id && ((pv.nothing_fits && pv.files_to_copy > 0) || pv.refused_why))) puts("  nothing");
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
+            if (!pv.refused_why) say_scan_when(cat);
             bd_list_source_rows(cat, stopped_root_line, NULL);
         }
         /* Files no scan has read as they are now, in no backup to any drive
@@ -15921,7 +15941,7 @@ static int run(int argc, char **argv)
                 printf("%lld of %s (%s) %s fewer than %s in %s\n", (long long)rs.files_at_risk,
                        count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                        count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
-            say_scan_old(cat);
+            say_scan_when(cat);
             /* g_left is empty here: only the stopped roots (U148). */
             bd_list_source_rows(cat, status_left_out, NULL);
             say_not_scanned(cat, rs.roots_not_scanned, stdout);
@@ -16100,6 +16120,7 @@ static int run(int argc, char **argv)
             puts("Full copies");
             print_sets(sets, n < 16 ? n : 16);
         }
+        if (sc.shown) say_scan_when(cat);
         /* What the bars cannot count (critique 0.26.0, 1, 8). */
         bd_unseen us;
         if (!only && bd_unseen_get(cat, 0, &us) == BD_OK) {

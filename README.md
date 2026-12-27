@@ -570,17 +570,24 @@ in the **View** menu. The goal line at the top of the window has a
 ### Backing up
 
 Press **Back up** and pick a plugged-in drive, or **All N of them** to back
-up to every plugged-in drive. A backup copies everything that drive does
-not hold yet, as the last scan found it. It does not ask first: the line
-beside the buttons and the **Next backup** tab already say what it will
-copy. Once the last scan is more than 4 hours old, every way to start a
-backup asks first whether to scan, and the window says "Every file known
-at the last scan has 2 copies", with **Scan now**, not a green "Every file
-has 2 copies". If a file
+up to every plugged-in drive. A backup looks for changes first, however you
+start it: it scans your backup roots (only names, sizes and dates where
+nothing changed), then copies everything that drive does not hold yet. It
+does not ask first: the line beside the buttons and the **Next backup** tab
+already say what it will copy, as of the last scan. Only a scan that took
+longer than ten seconds and ended less than a minute ago, while you stayed in
+BRODALF, is not done again, as for a second drive right after the first. If you stop that scan, nothing
+is backed up unless you then choose **Back up without a new scan**. A backup
+root that is not there, or is held back, is left out and named, and the
+others are backed up. If a file
 changed since the scan, BRODALF reads it again and copies what is there now.
-If nothing has been scanned yet, it offers to scan first; if you stop a
-scan, it says that a backup now works from what the scans so far found, and
-asks you to scan again when you can.
+What changed since is in the next backup: a backup that ends more than a few
+seconds after its scan says as of when it is.
+
+The green line at the top says as of when too: "Every file has 2 copies, in
+2 different places, as of the scan today at 9:34". An hour after that scan it
+is no longer green, but "Every file known at the last scan has 2 copies",
+with **Scan now**.
 
 Nothing on a drive is ever overwritten or deleted, and nothing is moved
 except a copy a check found damaged (set aside under `.versions`, kept, so
@@ -1579,8 +1586,10 @@ brodalf-cli drive-lost family.brodalf "Blue WD 4TB" lost --id 3   # two drives s
 
 The command line starts nothing by itself: each command runs once, when you
 run it (it does not scan on open, unlike the app). A backup copies the files
-as the last scan found them: when nothing changed since, it says so and when
-that scan was, and `backup --scan` scans first. What the last scan found
+as the last scan found them, and says when that scan was unless it was just
+now; `backup --scan` scans first. So do `need`, `at-risk`, `status`, `sets`,
+`pending` and `changed`: files changed since that scan are not in what they
+count. What the last scan found
 out is kept in the database: which drives are on the same disk as your
 files and which cloud files changed on another device, so `need`,
 `at-risk` and `status` count as the scan did, in a later command too. So is

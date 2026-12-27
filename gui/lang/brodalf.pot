@@ -4715,7 +4715,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."
+" This is as of the scan %ls: what changed since then goes into the next backup."
 msgstr ""
 
 msgid "Stopped. The test data written so far was removed again."
@@ -4796,6 +4796,9 @@ msgstr ""
 
 msgid ""
 "Checking files for damage that shows no error: reading every file again..."
+msgstr ""
+
+msgid "Looking for changes in your backup roots, then backing up..."
 msgstr ""
 
 msgid "Making the copies on the drive whole again..."
@@ -8172,6 +8175,19 @@ msgid "How should BRODALF check the drive?"
 msgstr ""
 
 #, c-format
+msgid ""
+"The last whole scan was %ls. A backup now copies what is known from then: some of what you added or changed since is not in it."
+msgstr ""
+
+msgid ""
+"Back up without a new scan\n"
+"What is new or changed since then waits for the next backup."
+msgstr ""
+
+msgid "The scan was stopped, so nothing was backed up"
+msgstr ""
+
+#, c-format
 msgid "BRODALF could not use that drive: %ls"
 msgstr ""
 
@@ -8181,22 +8197,6 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls is marked %ls, so nothing is backed up to it. If it is back and working, open Drives..., choose it and press Found it."
-msgstr ""
-
-#, c-format
-msgid ""
-"The last scan was %ls. A backup copies what that scan found: files you added or changed since then are not in it."
-msgstr ""
-
-msgid "Scan first, then back up"
-msgstr ""
-
-msgid ""
-"Back up without a new scan\n"
-"What is new or changed since then waits for the next scan."
-msgstr ""
-
-msgid "Scan your backup roots first?"
 msgstr ""
 
 #, c-format
@@ -8261,16 +8261,6 @@ msgid_plural ""
 "The copies already on the drive are kept."
 msgstr[0] ""
 msgstr[1] ""
-
-#, c-format
-msgid ""
-"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on %ls."
-msgstr ""
-
-msgid ""
-"Back up anyway\n"
-"Only the database is saved to the drive."
-msgstr ""
 
 #, c-format
 msgid ""
@@ -9644,15 +9634,6 @@ msgid "Every plugged-in drive, one after another (%ls): %lld file to copy"
 msgid_plural "Every plugged-in drive, one after another (%ls): %lld files to copy"
 msgstr[0] ""
 msgstr[1] ""
-
-#, c-format
-msgid ""
-"Scan first, then back up to every plugged-in drive (the last scan was %ls)"
-msgstr ""
-
-#, c-format
-msgid "Scan first, then back up (the last scan was %ls)"
-msgstr ""
 
 msgid "Another drive or folder..."
 msgstr ""
@@ -12368,7 +12349,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"This drive is up to date as of the scan %ls: the next backup to it copies nothing."
+"This drive is up to date as of the scan %ls. A backup to it looks for newer changes first."
 msgstr ""
 
 msgid "This drive is up to date: the next backup to it copies nothing."
@@ -12441,7 +12422,7 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "\r\n"
-"It copies what the scans found; the oldest scan of your backup roots was %ls."
+"This is as of the scan %ls. The backup looks for newer changes first."
 msgstr ""
 
 msgid ""
@@ -13264,15 +13245,6 @@ msgstr[1] ""
 msgid "%ls: %lld of %lld files changed\n"
 msgstr ""
 
-msgid ""
-"Back up anyway\n"
-"Only the database is saved to the drives."
-msgstr ""
-
-msgid ""
-"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on your drives."
-msgstr ""
-
 #, c-format
 msgid ""
 "Since their copies were made:\n"
@@ -13358,6 +13330,13 @@ msgstr ""
 msgid "%ls at %ls"
 msgstr ""
 
+msgid "Up to date"
+msgstr ""
+
+#, c-format
+msgid "Up to date as of %ls"
+msgstr ""
+
 msgid "Broken, now plugged in"
 msgstr ""
 
@@ -13391,7 +13370,7 @@ msgstr[1] ""
 msgid "Over its limit"
 msgstr ""
 
-msgid "Up to date"
+msgid "Up to date as of the last scan"
 msgstr ""
 
 msgid "Found"
@@ -13440,9 +13419,6 @@ msgid "Some copies do not count"
 msgstr ""
 
 msgid "Up to date for what could be read"
-msgstr ""
-
-msgid "Up to date as of the last scan"
 msgstr ""
 
 #, c-format
@@ -13882,18 +13858,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid "Every file has %d copies, in %d different places"
+msgid "Every file has %d copies, in %d different places, as of the scan %ls"
 msgstr ""
 
 #, c-format
-msgid "Every file has %d copy"
-msgid_plural "Every file has %d copies"
+msgid "Every file has %d copy, as of the scan %ls"
+msgid_plural "Every file has %d copies, as of the scan %ls"
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid "%ls file. Last backup %ls; last scan %ls."
-msgid_plural "%ls files. Last backup %ls; last scan %ls."
+msgid "%ls file. Last backup %ls."
+msgid_plural "%ls files. Last backup %ls."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14720,8 +14696,11 @@ msgstr ""
 msgid "Back up again"
 msgstr ""
 
+msgid "Nothing was backed up. "
+msgstr ""
+
 msgid ""
-"BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far found. Scan again when you can."
+"BRODALF may not know about every new or changed file yet: scan again when you can. A backup scans first by itself."
 msgstr ""
 
 msgid "Setting up the drive failed"

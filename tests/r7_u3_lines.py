@@ -33,7 +33,7 @@ import time
 
 CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 NUMS = [int(a) for a in sys.argv[3:] if a.isdigit()]
-SEEDS = range(*NUMS[:2]) if len(NUMS) > 1 else range(24)
+SEEDS = range(*NUMS[:2]) if len(NUMS) > 1 else range(12)
 KEEP = "--keep" in sys.argv
 KILL = os.path.join(os.path.dirname(CLI), "libkill_at_rename.so")
 

@@ -91,6 +91,7 @@ class Story:
         self.r5 = random.Random("back %d" % seed)  # files that are on the new PC before the database is; another line; the passphrase
         self.lines = self.r5.random() < 0.3
         self.image = None
+        self.at_fork = set()  # what was in any file when the database was put back: of these it sees no change
         self.change_secret = self.r5.random() < 0.5
         self.gone_said = False  # the person said that what is missing is gone
         self.r4 = random.Random("refill %d" % seed)  # drives filled again, and files edited after the scan
@@ -285,6 +286,7 @@ class Story:
             self.say("(the database is copied)")
         elif self.image and os.path.exists(self.image) and self.r5.random() < 0.6:
             os.replace(self.image, self.db)
+            self.at_fork = {v for old in self.names.values() for v in old}
             for end in ("-wal", ".lock"):
                 if os.path.exists(self.db + end):
                     os.unlink(self.db + end)
@@ -388,7 +390,8 @@ class Story:
                 away.join()
                 os.rename(self.p("off/d%d" % gone), self.drive(gone))
             if self.refilled is not None and not any(d.startswith(self.drive(self.refilled) + "/") for d in self.databases()):
-                self.run("backup", self.db, self.drive(self.refilled), "--accept-changes")  # cut off before it had anything
+                # Cut off before it had anything, and maybe before the scan was done.
+                self.run("backup", self.db, self.drive(self.refilled), "--accept-changes", *[x for x in args if x == "--scan"])
             if self.databases() - was:
                 self.last = state  # that this is how the files were, a drive knows
             self.on_drives = self.copies(temps=True)
@@ -619,8 +622,9 @@ class Story:
         # know. The one is here, the other named.
         both = {name for kind, name, _, _ in s if kind == "parted1"} if self.image else set()
         wrong = {k: v for k, v in wrong.items() if k not in both}
-        # Or each line gave the name to another file: both are here.
-        wrong = {k: v for k, v in wrong.items() if not (self.image and want[k] in now.values())}
+        # Or each line gave the name to another file: both are here. Or only the
+        # other line saw a change of it, as it had its earlier contents again.
+        wrong = {k: v for k, v in wrong.items() if not (self.image and (want[k] in now.values() or want[k] in self.at_fork))}
         if wrong:
             raise Wrong("not as they were backed up last:\n" + "\n".join("  %s: %s, should be %s" % (k, short(v), short(want[k])) for k, v in sorted(wrong.items())))
         left = {name for kind, name, _, _ in s if kind == "parted3"}
@@ -638,6 +642,8 @@ class Story:
             if self.killed and (k.endswith(".brodalf-older") and now[k] in self.names.get(k[:-14], ()) or k.endswith(".brodalf-tmp") and (self.moves or k[:-12] not in self.last)):
                 continue
             if self.ahead and now[k] in self.names.get(k, ()):
+                continue
+            if self.image and now[k] in {v for old in self.names.values() for v in old}:
                 continue
             if any(m in k or now[k] == self.mine[m] for m in self.mine):
                 continue

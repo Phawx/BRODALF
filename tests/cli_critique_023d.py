@@ -219,8 +219,9 @@ if want("U39"):
     _, c39, (d39,) = new_db("u39", drives=("Gnat",))
     write(os.path.join(WORK, "src-u39", "docs", "new.txt"), "new " * 500)
     killed("U39: killed before the first copy is recorded", "*new.txt", "backup", c39, "Gnat", "--scan", when="after")
-    o, e = expect(None, "U39: status after", "status", c39, any_="finds the copies already there",
-                  no_any="brodalf-cli verify")
+    # Nothing is recorded, so first the backup, which finds the copies; and then
+    # the read back, as the drive can have lost what it was sent last.
+    o, e = expect(None, "U39: status after", "status", c39, any_=["finds the copies already there", "after that, read it back with"])
 
 # ---- U155: encrypt-database on, cut off after its save, run again -----------------
 if want("U155"):

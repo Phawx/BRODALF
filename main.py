@@ -75,18 +75,27 @@ def hidden(n,cut):
         for i in range(1,9): shutil.copy2(lost/f"pc/docs/o{i}.txt",pc/"docs")
     part(); k=top/"new.brodalf"; cli("recover",r.root,k); cli("restore",k,top/"out"); print("RESTORED",sorted(tree(top/"out")), tree(top/"out").get("thesis.txt")==first)
     cli("catch-up",k); print("HERE",sorted(tree(pc/"docs")), sha(P)==first if P.exists() else None); cli("need",k); cli("scan",k); cli("deleted",k)
-    part(); window_recover(top,f"w-hid{n}","correct horse"); print("WINDOW: here now",sorted(tree(pc/"docs")), sha(P)==first if P.exists() else None)
-    # the window again, on the database it made: the headline, and the question for what no drive has
-    a=App(top/f"w-hid{n}.brodalf",wait=6)
+    part(); k2=top/"w.brodalf"; cli("recover",r.root,k2)
+    a=App(k2,wait=8)
     try:
-        drive_dialogs(a,f"w-again{n}",steps=4,wait=3); a.shot(f"w-again{n}-main")
-        for t in ("Show it","Show them","Bring them"):
+        for i in range(3):
+            a.shot(f"w-hid{n}-{i}"); ds=a.dialogs(); print([d.window_text() for d in ds])
+            for d in ds:
+                ed=[c for c in d.descendants() if c.class_name()=="Edit" and c.is_visible()]
+                if ed: ed[0].set_focus(); time.sleep(.2); a.keys(PWD.replace(" ","{SPACE}")+"{ENTER}"); time.sleep(3)
+                else: d.set_focus(); a.keys("{ESC}"); time.sleep(2)
+        try: a.button("Bring them")
+        except Exception as e: print(e)
+        for i in range(3,8):
+            time.sleep(2); a.shot(f"w-hid{n}-{i}"); ds=a.dialogs(); print([d.window_text() for d in ds])
+            for d in ds:
+                ed=[c for c in d.descendants() if c.class_name()=="Edit" and c.is_visible()]
+                d.set_focus(); a.keys((PWD.replace(" ","{SPACE}") if ed else "")+"{ENTER}"); time.sleep(3)
+        print("WINDOW: here now",sorted(tree(pc/"docs")), P.read_text() if P.exists() else None)
+        for t in ("Show it","Show them"):
             try: a.button(t); break
             except Exception as e: print(e)
-        time.sleep(2); a.shot(f"w-again{n}-ask")
-        for d in a.dialogs():
-            try: print([x.window_text() for x in a.uia(d).descendants()][:60])
-            except Exception as e: print(e)
+        time.sleep(2); a.shot(f"w-hid{n}-ask")
     except Exception: traceback.print_exc(file=sys.stdout)
     a.p.kill(); r.delete(); shutil.rmtree(top,ignore_errors=True)
-step("big1",bigfile,1,"kill"); step("big5",bigfile,4,"unplug"); step("hid1",hidden,1,"kill"); step("hid2",hidden,2,"unplug")
+step("big5",bigfile,5,"unplug"); step("hid1",hidden,1,"kill"); step("hid2",hidden,2,"unplug")

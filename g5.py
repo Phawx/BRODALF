@@ -39,8 +39,13 @@ def more(a):
     files_tab(a,"5-files-book-back")
     leave_out(a,lambda t:t.rstrip()+"\r\nBook/\r\nIdeas/\r\n","6-book-and-ideas-out"); tail(a); files_tab(a,"7-files-left-out")
     os.rename(D/"Book",D/"Novel"); a.win.set_focus(); a.button("Scan now"); time.sleep(4); files_tab(a,"8-files-renamed-novel"); tail(a)
-    cli("skip",DB,"--root","Documents","--add","No*/"); a.close(); 
-    b=App(DB,wait=6); leave_out(b,lambda t:t.replace("Book/\r\n",""),"9-still-left-out"); boxes(b,"still"); tail(b); files_tab(b,"10-files-still")
+    a.close(); cli("skip",DB,"--root","Documents","--add","No*/"); 
+    b=App(DB,wait=6); b.button("Settings"); time.sleep(1); b.button("What to leave out",b.dialogs()[0]); time.sleep(1)
+    w,ed=[(w,c) for w in b.dialogs() for c in w.descendants(class_name="Edit") if c.is_visible() and "*.tmp" in c.window_text()][0]
+    ed.set_text(ed.window_text().replace("Book/\r\n","")); 
+    import threading; threading.Thread(target=lambda: b.button("Save and scan",w),daemon=True).start(); time.sleep(4); b.shot("9-still-left-out"); boxes(b,"still")
+    for k in range(5): b.keys("{ESC}"); time.sleep(1)
+    time.sleep(3); tail(b); files_tab(b,"10-files-still")
     b.close(); a.close=lambda: None
 def tail(a):
     for c in a.win.descendants(class_name="Edit"):

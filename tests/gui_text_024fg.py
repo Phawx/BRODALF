@@ -119,7 +119,7 @@ said("%ls: brought back as it was before %ls, when a scan found it and many of t
 
 # U112, U129: the restore question names files the restore leaves alone on
 # the way (a link, or a file where a folder must go), and a folder in the way.
-has(main, "- rc.files_in_the_way - rc.files_link;", "the restore question", "U112")
+has(main, "- rc.files_in_the_way - rc.files_left_out_there - rc.files_link;", "the restore question", "U112")
 said("\n%lld file would be left alone: on the way to where it goes, a folder is a link or junction to another folder, or a "
      "file is where a folder must go.\n", "U112")
 said("Left alone, because a folder is already at %ls, where the file must go", "U129")
@@ -138,20 +138,20 @@ said(" (failed the drive test)", "U113")
 # struck through as deleted.
 has(body("ref_of_child"), "r->left_out = c->info.state == BD_STATE_DELETED && c->info.left_out;", "ref_of_child", "U142")
 has(body("ref_of_child"), "(c->info.state == BD_STATE_DELETED && !r->left_out)", "ref_of_child", "U142")
-has(body("state_suffix"), 'if (n->left_out) return T(L"left out by a skip rule, still in its folder");', "state_suffix", "U142")
+has(body("state_suffix"), 'if (n->left_out) return T(L"left out by a skip rule, no longer backed up");', "state_suffix", "U142")
 has(body("tree_chip"), 'if (r->state == BD_STATE_DELETED && r->left_out) return T(L"Left out");', "tree_chip", "U142")
-has(body("show_detail"), 'T(L"Yes: still in its folder, left out by a skip rule")', "show_detail", "U142")
+has(body("show_detail"), 'T(L"It was in its folder at the last scan; a skip rule leaves it out")', "show_detail", "U142")
 has(body("show_detail"), "r->left_out ? T(L\"Left out by a skip rule: still in your folder", "show_detail", "U142")
 has(body("files_paint_cells"), "deleted && !r->left_out ? g_font_strike : g_font", "files_paint_cells", "U142")
 has(body("tree_custom_draw"), "r->state == BD_STATE_DELETED && !r->left_out) font = g_font_strike;", "tree_custom_draw", "U142")
 has(body("node_menu"), "(r->state == BD_STATE_DELETED && !r->left_out) ? MF_GRAYED", "node_menu", "U142")
 has(body("search_cb"), 'r->left_out ? T(L"Left out by a skip rule")', "search_cb", "U142")
 has(body("deleted_fill"), "g_del_left_out == total && total <= g_del_n", "deleted_fill", "U142")
-for m in ("Left out", "Left out by a skip rule", "Yes: still in its folder, left out by a skip rule",
-          "Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies.",
+for m in ("Left out", "Left out by a skip rule", "It was in its folder at the last scan; a skip rule leaves it out",
+          "Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it was then.",
           "Left out by a skip rule: still on this PC, no longer backed up; its copies are kept",
           "%lld file is listed here, though not deleted: it is left out by a skip rule.",
-          "It is still in its folder. To back it up again, take the rule away in What to leave out."):
+          "A restore of its folder brings it back as it was then. To back it up again, take the rule away in What to leave out."):
     said(m, "U142")
 core_h = read("include", "brodalf.h")
 has(core_h, "int left_out;\n} bd_node_info;", "include/brodalf.h", "U142")

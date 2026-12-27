@@ -264,6 +264,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid "since %ls"
+msgstr ""
+
+#, c-format
+msgid "the first since %ls, the last since %ls"
+msgstr ""
+
+#, c-format
 msgid "BRODALF needs %ls there for its own files."
 msgstr ""
 
@@ -672,6 +680,16 @@ msgstr ""
 #, c-format
 msgid ""
 "Deleted, and back with the contents of an older version, not its last ones: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls files that a skip rule leaves out are gone from their folders in %ls. They are listed as deleted now, and what your drives hold of them is kept."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls file that a skip rule leaves out is gone from its folder in %ls. It is listed as deleted now, and what your drives hold of it is kept."
 msgstr ""
 
 #, c-format
@@ -4110,6 +4128,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid ""
+" %lld file that a skip rule leaves out is gone from its folder: it is listed as deleted now, and your drives keep what they hold of it."
+msgid_plural ""
+" %lld files that a skip rule leaves out are gone from their folders: they are listed as deleted now, and your drives keep what they hold of them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid " %lld file is in use by another program."
 msgid_plural " %lld files are in use by another program."
 msgstr[0] ""
@@ -4651,6 +4677,38 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld file that a skip rule leaves out was there already, other than the backup: it was left as it is."
+msgid_plural ""
+" %lld files that a skip rule leaves out were there already, other than the backup: they were left as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" Not in it, as you chose: %lld file that a skip rule leaves out of backups (%ls). Your drives still hold it as it was then."
+msgid_plural ""
+" Not in it, as you chose: %lld files that a skip rule leaves out of backups (%ls). Your drives still hold them as they were then."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" With them %lld file that a skip rule leaves out of backups (%ls): it comes back as it was then."
+msgid_plural ""
+" With them %lld files that a skip rule leaves out of backups (%ls): they come back as they were then."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" Not in it: %lld file that was there in the week before, and gone from its folder by then. Your drives still hold it: Restore deleted files... on the Tools menu lists it."
+msgid_plural ""
+" Not in it: %lld files that were there in the week before, and gone from their folders by then. Your drives still hold them: Restore deleted files... on the Tools menu lists them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 " %lld file came back as an older version, because its newest contents were never backed up (the log names it)."
 msgid_plural ""
 " %lld files came back as an older version, because their newest contents were never backed up (the log names them)."
@@ -5082,7 +5140,7 @@ msgstr ""
 msgid "online-only, not on this PC"
 msgstr ""
 
-msgid "left out by a skip rule, still in its folder"
+msgid "left out by a skip rule, no longer backed up"
 msgstr ""
 
 #, c-format
@@ -5192,8 +5250,7 @@ msgid_plural "%d items"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid ""
-"Left out by a skip rule: still on this PC, no longer backed up; its copies are kept"
+msgid "Left out by a skip rule: no longer backed up; its copies are kept"
 msgstr ""
 
 msgid "Deleted from its folder; its copies are kept"
@@ -5593,7 +5650,7 @@ msgid "No files in it yet, so nothing to back up."
 msgstr ""
 
 msgid ""
-"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
+"Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it was then."
 msgstr ""
 
 msgid "The same contents"
@@ -5626,7 +5683,7 @@ msgstr ""
 msgid "No: its backup root is not on this PC now"
 msgstr ""
 
-msgid "Yes: still in its folder, left out by a skip rule"
+msgid "It was in its folder at the last scan; a skip rule leaves it out"
 msgstr ""
 
 #, c-format
@@ -5874,10 +5931,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid ""
-"%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n"
-msgid_plural ""
-"%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"
+msgid "%ls    %lld left out by a skip rule, still kept on it\r\n"
+msgid_plural "%ls    %lld left out by a skip rule, still kept on it\r\n"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -6823,9 +6878,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid ""
-"It is still in its folder, but no longer backed up. Keep tracking it or forget it; to back it up again, take the rule away in What to leave out."
+"It was not deleted, but it is no longer backed up. Your drives keep it as it was, and a restore brings it back like that, unless you forget it. To back it up again, take the rule away in What to leave out."
 msgid_plural ""
-"They are still in their folders, but no longer backed up. Keep tracking them or forget them; to back them up again, take the rule away in What to leave out."
+"They were not deleted, but they are no longer backed up. Your drives keep them as they were, and a restore brings them back like that, unless you forget them. To back them up again, take the rule away in What to leave out."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10155,9 +10210,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+"%lld more had changed or was gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
 msgid_plural ""
-"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+"%lld more had changed or were gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10209,6 +10264,66 @@ msgstr ""
 msgid ""
 "Restore everything as it was backed up last\n"
 "The changed files come back as that change left them."
+msgstr ""
+
+#, c-format
+msgid "%lld file was gone before that already"
+msgid_plural "%lld files were gone before that already"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"It was there in the week before, and gone from its folder before %ls: deleted, or renamed and changed. Your drives still hold it.\n"
+"\n"
+"That is ordinary when you deleted it. Ransomware can begin with a few files too."
+msgid_plural ""
+"They were there in the week before, and gone from their folders before %ls: deleted, or renamed and changed. Your drives still hold them.\n"
+"\n"
+"That is ordinary when you deleted them. Ransomware can begin with a few files too."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
+"Without that file."
+msgid_plural ""
+"As it was before %ls\n"
+"Without those files."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
+"With %lld of them. What is newer than that is not in it."
+msgid_plural ""
+"As it was before %ls\n"
+"With %lld of them. What is newer than that is not in it."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "Also restore %lld file that you chose to leave out of backups?"
+msgid_plural "Also restore %lld files that you chose to leave out of backups?"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"It was not deleted: a skip rule leaves it out of backups (%ls). Your drives hold it as it was then, and it comes back like that (%ls)."
+msgid_plural ""
+"They were not deleted: a skip rule leaves them out of backups (%ls). Your drives hold them as they were then, and they come back like that (%ls)."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Restore it too"
+msgid_plural "Restore them too"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Only the files that are backed up now"
 msgstr ""
 
 #, c-format
@@ -10276,11 +10391,6 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "Restore it too"
-msgid_plural "Restore them too"
-msgstr[0] ""
-msgstr[1] ""
-
 msgid "Only the files there now"
 msgstr ""
 
@@ -10332,6 +10442,16 @@ msgid ""
 msgid_plural ""
 "\n"
 "%lld other files are already where restored files would go. BRODALF never overwrites them: unless you tick Keep both, they are left alone and listed on the Restore tab, to compare.\n"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"\n"
+"%lld file that a skip rule leaves out is there already, other than the backup: it is left as it is.\n"
+msgid_plural ""
+"\n"
+"%lld files that a skip rule leaves out are there already, other than the backup: they are left as they are.\n"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10515,17 +10635,17 @@ msgid ""
 msgstr ""
 
 msgid ""
-"It is still in its folder. To back it up again, take the rule away in What to leave out."
+"A restore of its folder brings it back as it was then. To back it up again, take the rule away in What to leave out."
 msgid_plural ""
-"They are still in their folders. To back them up again, take the rule away in What to leave out."
+"A restore of their folders brings them back as they were then. To back them up again, take the rule away in What to leave out."
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld of them is not deleted but left out by a skip rule: it is still in its folder. To back it up again, take the rule away in What to leave out."
+" %lld of them is not deleted but left out by a skip rule: a restore of its folder brings it back. To back it up again, take the rule away in What to leave out."
 msgid_plural ""
-" %lld of them are not deleted but left out by a skip rule: they are still in their folders. To back them up again, take the rule away in What to leave out."
+" %lld of them are not deleted but left out by a skip rule: a restore of their folders brings them back. To back them up again, take the rule away in What to leave out."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11077,9 +11197,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid " It also holds %ls file left out by a skip rule, still in its folder."
-msgid_plural ""
-" It also holds %ls files left out by a skip rule, still in their folders."
+msgid " It also holds %ls file left out by a skip rule."
+msgid_plural " It also holds %ls files left out by a skip rule."
 msgstr[0] ""
 msgstr[1] ""
 

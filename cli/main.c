@@ -5397,7 +5397,7 @@ static int print_search(void *ctx, const bd_search_info *r)
         printf("  [%s]  only an older version is on %s", bd_node_state_name(r->state), marked_older);
     else {
         if (!r->where[0] && !r->is_dir && retired_find(g_list_cat, 0, NULL, r->node_id, &rn)) retired_words(&rn, rw, sizeof(rw));
-        printf("  [%s]  %s", r->left_out ? "left out by a skip rule, no longer backed up; a restore brings it back as it was then" : bd_node_state_name(r->state),
+        printf("  [%s]  %s", r->left_out ? "left out by a skip rule, no longer backed up" : bd_node_state_name(r->state),
                r->where[0] ? marked : rw[0] ? rw : r->is_dir || !copies_known(g_list_cat, r->node_id) ? "(no copies)" : "(no good copy left)");
     }
     /* Found by its old name (U183). */

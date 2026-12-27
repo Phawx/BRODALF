@@ -232,7 +232,7 @@ if want("g3"):
     expect(0, "g3: skip", "skip", db, "--root", "R", "--add", "*.lo")
     timed("the scan that leaves 1500 out", "scan", db)
     o = timed("deleted (g11)", "deleted", db)
-    if o.count("left out by a skip rule, still in its folder, no longer backed up; One") != 1500:
+    if len(re.findall(r"left out by a skip rule, no longer backed up; as it was [-0-9 :]+: One", o)) != 1500:
         bad("g3: deleted lists %d" % o.count("left out by a skip rule"))
     o = timed("deleted --json (g11)", "deleted", db, "--json")
     if [d["drives"] for d in json.loads(o)] != [["One"]] * 1500:

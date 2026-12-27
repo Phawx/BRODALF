@@ -974,10 +974,13 @@ progress shows how far it is, and you can stop it: nothing is marked or copied
 then.
 
 `drives`, `status` and the window say when each drive was last looked through;
-a check of every copy counts as that too. `need`, `sets`, `at-risk` and `export`
-add a line when that was longer ago, as they count the copies as they were then.
-In the window the drive's card then says "Up to date as of" that time, with no
-green tick. What was deleted on a drive since is not known before the next look.
+a check of every copy counts as that too. `need`, `sets`, `at-risk`, `status` and
+`export` count the copies as they were then, and add a line with the time for a
+drive that is plugged in and was not looked through since, and for one that is
+away and was last looked through more than a day ago. In the window the card of
+such a drive that is plugged in says "Up to date as of" that time, with no green
+tick, also when the look is more than an hour old. What was deleted on a drive
+since is not known before the next look.
 
 A folder on the drive that cannot be listed says nothing about the copies in
 it: they stay as they were, and BRODALF names the folder. Files you renamed or

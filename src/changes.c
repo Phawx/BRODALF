@@ -102,9 +102,11 @@ static int past_ask(bd_catalog *cat, const char *sql, int64_t a, int64_t b, int6
     "  WHERE p.to_job>=?1 AND p.to_job<?2 AND p.state&" BD_STR(BD_PAST_DELETED) "=0 AND g.is_dir=0 AND " BD_SQL_ACTIVE("g") \
     "  AND COALESCE((SELECT x.state FROM past x WHERE x.node_id=p.node_id AND x.from_job=p.to_job), (g.deleted<>0)+2*(g.left_out<>0))" \
     "   &(" BD_STR(BD_PAST_DELETED) "|" BD_STR(BD_PAST_LEFT_OUT) ")=" BD_STR(BD_PAST_DELETED) "),"         \
-    " kept AS MATERIALIZED (SELECT DISTINCT w.job AS job, w.id AS id FROM versions o CROSS JOIN went w ON w.hash=o.hash AND w.size=o.size" \
-    "  JOIN nodes n ON n.id=o.node_id WHERE n.id<>w.id AND o.first_job<=w.job AND NOT " STATE_AFTER("n", "w.job") ")," \
-    " lost AS MATERIALIZED (SELECT * FROM went w WHERE NOT EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.id=w.id))"
+    /* By contents, not by file: many may be alike. A file that went is not there itself. */             \
+    " alike AS MATERIALIZED (SELECT DISTINCT job, hash, size FROM went WHERE hash IS NOT NULL),"            \
+    " kept AS MATERIALIZED (SELECT DISTINCT w.job AS job, w.hash AS hash, w.size AS size FROM versions o CROSS JOIN alike w ON w.hash=o.hash AND w.size=o.size" \
+    "  JOIN nodes n ON n.id=o.node_id WHERE o.first_job<=w.job AND NOT " STATE_AFTER("n", "w.job") "),"      \
+    " lost AS MATERIALIZED (SELECT * FROM went w WHERE NOT EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.hash=w.hash AND k.size=w.size))"
 
 /* The first job of the week before ms that a look back from job `to` goes
  * to; or `to`. */
@@ -344,7 +346,7 @@ static int went_find(bd_catalog *cat, hits *h, int64_t from)
     int rc;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH " WENT_CTE " SELECT w.id, w.job, (SELECT j.started_ms FROM jobs j WHERE j.id=w.job), w.src, w.dir, COALESCE(v.looks,0),"
-                           " EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.id=w.id), g.name FROM went w JOIN nodes g ON g.id=w.id LEFT JOIN versions v ON v.id=w.vid WHERE g.left_out=0"
+                           " EXISTS(SELECT 1 FROM kept k WHERE k.job=w.job AND k.hash=w.hash AND k.size=w.size), g.name FROM went w JOIN nodes g ON g.id=w.id LEFT JOIN versions v ON v.id=w.vid WHERE g.left_out=0"
                            " ORDER BY w.src, w.dir, g.name, w.job", -1, &q, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, from);
@@ -410,18 +412,25 @@ static int by_folder(const void *a, const void *b)
 static int by_name(const void *a, const void *b)
 {
     const went_row *x = *(went_row *const *)a, *y = *(went_row *const *)b;
-    return strcmp(x->name, y->name);
+    int d = strcmp(x->name, y->name);
+    return d ? d : x->job != y->job ? (x->job < y->job ? -1 : 1) : 0;
 }
 
 /* <name>.<more> that is noise, in another folder than the one <name> went from in
- * the same scan: the folder was moved or renamed too. */
+ * the same scan: the folder was moved or renamed too. Of many of one name each is
+ * taken once: next[i] leads to the first from i on that is not taken. */
 static int pairs_moved(hits *h)
 {
     went_row **by = h->nw ? malloc(h->nw * sizeof(*by)) : NULL;
-    size_t n = 0;
-    if (h->nw && !by) return -1;
+    size_t *next = h->nw ? malloc((h->nw + 1) * sizeof(*next)) : NULL, n = 0;
+    if (h->nw && (!by || !next)) {
+        free(by);
+        free(next);
+        return -1;
+    }
     for (size_t i = 0; i < h->nw; i++) if (!h->w[i].pair && !h->w[i].kept) by[n++] = &h->w[i];
     if (n) qsort(by, n, sizeof(*by), by_name);
+    for (size_t i = 0; n && i <= n; i++) next[i] = i;
     for (size_t i = 0; i < h->n && n; i++) {
         hit_row *r = &h->v[i];
         if (!r->first || r->pair || r->looks != BD_LOOKS_NOISE) continue;
@@ -430,17 +439,21 @@ static int pairs_moved(hits *h)
             size_t lo = 0, hi = len ? n : 0;
             while (lo < hi) {
                 const size_t mid = lo + (hi - lo) / 2;
-                if (strncmp(by[mid]->name, r->name, len) < 0) lo = mid + 1;
+                int d = strncmp(by[mid]->name, r->name, len);
+                if (!d) d = by[mid]->name[len] ? 1 : by[mid]->job < r->job ? -1 : 1;
+                if (d < 0) lo = mid + 1;
                 else hi = mid;
             }
-            for (; len && lo < n && strncmp(by[lo]->name, r->name, len) == 0 && !by[lo]->name[len] && !r->pair; lo++) {
-                if (by[lo]->pair || by[lo]->job != r->job) continue;
-                by[lo]->pair = r->pair = PAIR_NAME;
-                r->was = by[lo]->looks;
-            }
+            if (!len) continue;
+            while (next[lo] != lo) lo = next[lo] = next[next[lo]];
+            if (lo >= n || strncmp(by[lo]->name, r->name, len) != 0 || by[lo]->name[len] || by[lo]->job != r->job) continue;
+            by[lo]->pair = r->pair = PAIR_NAME;
+            r->was = by[lo]->looks;
+            next[lo] = lo + 1;
         }
     }
     free(by);
+    free(next);
     return 0;
 }
 

@@ -13,7 +13,7 @@ def put(p,b=None,tag="v"):
 def files(root):
     r={}
     for q in Path(root).rglob("*"):
-        if q.is_file(): r[str(q.relative_to(root)).replace("\\","/")]=sha(q.read_bytes())
+        if q.is_file() and not q.name.startswith("family"): r[str(q.relative_to(root)).replace("\\","/")]=sha(q.read_bytes())
     return r
 def step(name,fn):
     print(f"\n======== {name}",flush=True)
@@ -38,7 +38,7 @@ PREF=[("cannot be found","Restore it from my"),("lacks most","Restore it from my
 SKIPT=("TreeItem","SplitButton","Toolbar","ListItem","Pane","TreeView","Menu","TabItem","ComboBox","Progress","Image","Thumb")
 def press(app,w,text):
     for c in app.uia(w).descendants(control_type="Button"):
-        if c.window_text().replace("&","").startswith(text): c.invoke(); print("  >>> chose",repr(c.window_text())); return True
+        if c.window_text().replace("&","").startswith(text): nm=c.window_text(); c.invoke(); print("  >>> chose",repr(nm)); return True
     return False
 def walk(app,label,maxn=14,save=None,pref=(),wait=2.5):
     """follows every dialog: the default button, or for a question that names what to do the one of PREF"""
@@ -77,13 +77,17 @@ def reset():
     H.mkdir(); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
 def newpc():
     nd[0]+=1; os.rename(H,f"C:/lost{nd[0]}"); H.mkdir(); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
-def recover_gui(app,l,pref=()): app.menu("File->Recover the database from a backup drive..."); walk(app,l,18,save="C:\\Home\\family.brodalf",pref=pref)
+def recover_gui(app,l,pref=()):
+    d=front(app)
+    if d: print("start dialog"); press(app,d,"Recover the database")
+    else: app.menu("File->Recover the database from a backup drive...")
+    walk(app,l,18,save="C:\\Home\\family.brodalf",pref=pref)
 def enc(ps):
     for p in ps: (H/p).write_bytes(rng.randbytes(5000))
 def sixty(n):
     for i in range(n): put(f"Documents/d{i}.txt")
     for i in range(n): put(f"Pictures/p{i}.jpg")
-AS=[("as they were before","Restore everything as it was before"),("as they were before","Restore the files as they were before"),("as they were before","Restore them as they were"),("Take the files as they were before","Take the files as they were before")]
+AS=[("Is this PC clean?","This PC is clean"),("as they were before","Restore everything as it was before"),("as they were before","Restore the files as they were before"),("as they were before","Restore them as they were"),("Take the files as they were before","Take the files as they were before")]
 def A():
     """12 of 60 encrypted and backed up, 2 more, backed up; new PC, window"""
     reset(); sixty(30); good={p:v[-1] for p,v in REC.items()}; ps=sorted(good); rng.shuffle(ps)
@@ -99,7 +103,7 @@ def B():
     reset(); sixty(60); good={p:v[-1] for p,v in REC.items()}; ps=sorted(good); rng.shuffle(ps)
     red=Drive("Grey"); cli("new",DB,H/"Documents",H/"Pictures"); cli("drive",DB,red.root,"Grey"); cli("backup",DB,"--plugged","--scan"); time.sleep(3)
     enc(ps[:9]); cli("backup",DB,"--plugged","--scan"); time.sleep(3); enc(ps[9:100]); print("head",ps[:9])
-    app=App(DB,wait=6); step("B open",lambda: walk(app,"Bopen",6,pref=[("ransomware","Leave")]))
+    app=App(DB,wait=6); step("B open",lambda: walk(app,"Bopen",6,pref=[("zzz","Leave")]))
     def rest(l,b):
         app.keys("^6"); time.sleep(1); dump(app,app.win,l+"tab"); app.button(b)
         walk(app,l,10,pref=AS)
@@ -119,5 +123,13 @@ def C():
     newpc(); app=App(); step("C recover",lambda: recover_gui(app,"Crec"))
     print("thesis there:",(H/"Documents/thesis.docx").exists()); step("C bring",lambda: (app.button("Bring them up to date"),walk(app,"Cbring",10)))
     step("C tab",lambda: (app.keys("^6"),dump(app,app.win,"Ctab6"),app.keys("^1"),dump(app,app.win,"Ctab1")))
-    print("thesis there:",(H/"Documents/thesis.docx").exists()); app.close(); cli("restore",DB,H); cli("search",DB,"thesis")
-step("A",A); step("B",B); step("C",C)
+    print("thesis there:",(H/"Documents/thesis.docx").exists()); app.close(); compare(H,{p:v_[-1] for p,v_ in REC.items()},"C end"); cli("restore",DB,H); cli("restore-plan",DB); cli("search",DB,"thesis"); g.unplug()
+def D():
+    """5 files edited by the person and 12 encrypted by the attack found by one scan; new PC, defaults"""
+    reset(); sixty(50); ps=sorted(REC); rng.shuffle(ps); v=ps[:12]; mine=[p for p in ps[12:] if p.endswith("txt")][:5]
+    red=Drive("Tan"); cli("new",DB,H/"Documents",H/"Pictures"); cli("drive",DB,red.root,"Tan"); cli("backup",DB,"--plugged","--scan"); time.sleep(3)
+    for p in mine: put(p,tag="my work")
+    good={p:v_[-1] for p,v_ in REC.items()}; enc(v); cli("backup",DB,"--plugged","--scan"); print("mine",mine)
+    newpc(); app=App(); step("D recover",lambda: recover_gui(app,"Drec",AS)); step("c",lambda: compare(H,good,"D after recover+restore as before, defaults")); app.close(); cli("catch-up",DB); red.unplug()
+rng.seed(77)
+step("C",C); step("B",B); step("A",A); step("D",D)

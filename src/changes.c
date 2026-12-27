@@ -185,6 +185,7 @@ enum { PAIR_NONE = 0, PAIR_NAME, PAIR_FOLDER };
 /* An event: a change with what is around it. ev: its number. */
 typedef struct {
     int64_t first, last, ms;        /* its own scans, [first, last) */
+    int64_t core, core_ms;          /* the first of those with a file of it: what the person did before is not */
     int64_t lo, lo_ms, hi, hi_ms;   /* the first and the last job with a file of it */
     int64_t noise, other, noisy;    /* files that turned into noise, into something else; that were noise before too */
     int64_t noise_asked;            /* of those that turned, those of a scan that somebody was asked about */
@@ -553,17 +554,52 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         e->encrypts = e->noise + e->other >= ENCRYPTS_MIN || e->by_noisy;
         e->by_other = e->other > e->noise;
         if (e->encrypts && !e->noise_asked && !e->by_noisy) e->asked = 0; /* what was asked about was something else */
-        e->lo = e->first;
-        e->lo_ms = e->hi_ms = e->ms;
+        e->core = e->first;
+        e->core_ms = e->hi_ms = e->ms;
         e->hi = e->first;
+        if (!e->encrypts) continue;
+        /* It began with the first file that turned, or with many deleted. */
+        int64_t turned = 0, turned_ms = 0, gone = 0, gone_ms = 0, went = 0;
+#define EARLIER(j, m, job, ms) do { if (!(j) || (job) < (j)) { (j) = (job); (m) = (ms); } } while (0)
+        for (size_t k = 0; k < h->n; k++) {
+            const hit_row *r = &h->v[k];
+            const own_scan *a = own_scan_of(h, r->job, r->src);
+            const int as = a && a->ev == e->ev ? turned_as(r) : 0;
+            if (as && (as != 3 || e->by_noisy)) EARLIER(turned, turned_ms, r->job, r->ms);
+        }
+        for (size_t k = 0; k < nf; k++) {
+            const own_scan *a = own_scan_of(h, f[k].job, f[k].src);
+            if (a && a->ev == e->ev && f[k].went >= ENCRYPTS_MIN && f[k].came >= ENCRYPTS_MIN) EARLIER(turned, turned_ms, f[k].job, f[k].ms);
+        }
+        for (size_t k = 0; k < h->nw && turned; k++) {
+            const went_row *g = &h->w[k];
+            const own_scan *a = own_scan_of(h, g->job, g->src);
+            if (!a || a->ev != e->ev || g->job >= turned || g->kept || g->pair) continue;
+            went++;
+            EARLIER(gone, gone_ms, g->job, g->ms);
+        }
+#undef EARLIER
+        if (went >= BURST_MIN_FILES) {
+            turned = gone;
+            turned_ms = gone_ms;
+        }
+        if (!turned) continue;
+        e->core = e->hi = turned;
+        e->core_ms = e->hi_ms = turned_ms;
+    }
+    for (int i = 0; i < h->ne; i++) {
+        h->e[i].lo = h->e[i].core;
+        h->e[i].lo_ms = h->e[i].core_ms;
     }
     for (size_t i = 0; i < h->n; i++) {
         const own_scan *a = own_scan_of(h, h->v[i].job, h->v[i].src);
-        if (a) event_reaches(event_no(h, a->ev), h->v[i].job, h->v[i].ms);
+        event *e = a ? event_no(h, a->ev) : NULL;
+        if (e && h->v[i].job >= e->core) event_reaches(e, h->v[i].job, h->v[i].ms);
     }
     for (size_t i = 0; i < h->nw; i++) {
         const own_scan *a = own_scan_of(h, h->w[i].job, h->w[i].src);
-        if (a) event_reaches(event_no(h, a->ev), h->w[i].job, h->w[i].ms);
+        event *e = a ? event_no(h, a->ev) : NULL;
+        if (e && h->w[i].job >= e->core) event_reaches(e, h->w[i].job, h->w[i].ms);
     }
 }
 
@@ -658,7 +694,7 @@ static void rows_judge(hits *h, const around *v, size_t n)
             continue;
         }
         if (!e && at && at->ev >= 0) e = event_no(h, at->ev);
-        int in = e != NULL;
+        int in = e != NULL && r->job >= e->lo;
         if (!e && !(e = event_around(h, r->job, r->ms))) continue;
         if (!in && r->job > e->lo && r->job < e->hi) in = 1;
         r->how = judged(r, e);
@@ -675,7 +711,8 @@ static void went_judge(hits *h, const folder_pair *f, size_t nf, const around *v
         went_row *g = &h->w[i];
         const own_scan *a = own_scan_of(h, g->job, g->src);
         const around *at = encrypting_scan_of(h, g->job, g->src) ? NULL : around_at(v, n, g->job);
-        if (a && !(at && at->ev >= 0 && g->pair == PAIR_NAME)) g->ev = a->ev;
+        const event *e = a ? event_no(h, a->ev) : NULL;
+        if (e && g->job >= e->lo && !(at && at->ev >= 0 && g->pair == PAIR_NAME)) g->ev = e->ev;
         else if (at && at->ev >= 0 && g->pair == PAIR_NAME) g->ev = at->ev;
         else if (at && at->ev >= 0 && g->pair == PAIR_FOLDER) {
             folder_pair key = {g->job, 0, g->src, g->dir, 0, 0};
@@ -716,10 +753,10 @@ static int few_find(hits *h, around *v, size_t n)
         memset(e, 0, sizeof(*e));
         e->ev = next++;
         e->few = e->encrypts = 1;
-        e->first = e->lo = v[i].job;
+        e->first = e->core = e->lo = v[i].job;
         e->last = v[k - 1].job + 1;
         e->hi = v[k - 1].job;
-        e->ms = e->lo_ms = v[i].ms;
+        e->ms = e->core_ms = e->lo_ms = v[i].ms;
         e->hi_ms = v[k - 1].ms;
         for (size_t j = i; j < k; j++) v[j].ev = e->ev;
     }
@@ -744,7 +781,7 @@ static int hits_write(bd_catalog *cat, const hits *h)
     sqlite3_stmt *v = NULL, *w = NULL, *e = NULL;
     int ok = sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) VALUES(?,?,?,?,?)", -1, &v, NULL) == SQLITE_OK &&
              sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_went(node_id, job, ev, paired) VALUES(?,?,?,?)", -1, &w, NULL) == SQLITE_OK &&
-             sqlite3_prepare_v2(cat->db, "INSERT INTO temp.change_ev(ev, core, core_end, first, last, core_ms, first_ms, encrypts, few, asked, brought) VALUES(?,?,?,?,?,?,?,?,?,?,?)", -1, &e, NULL) == SQLITE_OK;
+             sqlite3_prepare_v2(cat->db, "INSERT INTO temp.change_ev(ev, core, core_end, first, last, core_ms, first_ms, encrypts, few, asked, brought, own) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", -1, &e, NULL) == SQLITE_OK;
     for (size_t i = 0; ok && i < h->n; i++) {
         const hit_row *r = &h->v[i];
         if (!r->how || r->ev < 0) continue;
@@ -764,8 +801,8 @@ static int hits_write(bd_catalog *cat, const hits *h)
     }
     for (int i = 0; ok && i < h->ne; i++) {
         const event *p = &h->e[i];
-        const int64_t x[] = {p->ev, p->first, p->last, p->lo, p->hi, p->ms, p->lo_ms, p->encrypts, p->few, p->asked, p->brought};
-        for (int k = 0; k < 11; k++) sqlite3_bind_int64(e, k + 1, x[k]);
+        const int64_t x[] = {p->ev, p->core, p->last, p->lo, p->hi, p->core_ms, p->lo_ms, p->encrypts, p->few, p->asked, p->brought, p->first};
+        for (int k = 0; k < 12; k++) sqlite3_bind_int64(e, k + 1, x[k]);
         ok = sqlite3_step(e) == SQLITE_DONE;
         sqlite3_reset(e);
     }
@@ -811,7 +848,7 @@ static int changes_fill(bd_catalog *cat)
     if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_ver(id INTEGER PRIMARY KEY, node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, how INTEGER NOT NULL);"
                      " CREATE INDEX IF NOT EXISTS temp.change_ver_of ON change_ver(node_id);"
                      " CREATE TEMP TABLE IF NOT EXISTS change_went(node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, paired INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(node_id, job)) WITHOUT ROWID;"
-                     " CREATE TEMP TABLE IF NOT EXISTS change_ev(ev INTEGER PRIMARY KEY, core INTEGER, core_end INTEGER, first INTEGER, last INTEGER, core_ms INTEGER, first_ms INTEGER, encrypts INTEGER, few INTEGER,"
+                     " CREATE TEMP TABLE IF NOT EXISTS change_ev(ev INTEGER PRIMARY KEY, own INTEGER, core INTEGER, core_end INTEGER, first INTEGER, last INTEGER, core_ms INTEGER, first_ms INTEGER, encrypts INTEGER, few INTEGER,"
                      "  asked INTEGER, brought INTEGER, files_earlier INTEGER NOT NULL DEFAULT 0);"
                      " CREATE TEMP TABLE IF NOT EXISTS change_pick(ev INTEGER PRIMARY KEY, from_job INTEGER NOT NULL);"
                      " CREATE TEMP TABLE IF NOT EXISTS change_own(first INTEGER, last INTEGER, src INTEGER, PRIMARY KEY(first, last, src)) WITHOUT ROWID;"
@@ -1212,6 +1249,10 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
     if (s == BD_OK && bd_change_jobs(cat) < 0) s = bd_fail_db(cat, what);
     int64_t own = bd_own_begin(cat);
     int any = s == BD_OK ? bd_change_pick(cat, since_ms) : 0;
+    /* Of the one that waits, also what the person changed before it, which waits too. */
+    int64_t waits = 0;
+    if (any > 0 && kind == BD_CHANGE_OWN && scope_ask(cat, "SELECT COALESCE((SELECT e.own FROM temp.change_ev e JOIN temp.change_pick p ON p.ev=e.ev WHERE e.ev=0),0)", 0, "", 0, 0, &waits, 1) != 0) any = -1;
+    if (waits && waits < from) from = waits;
     if (any < 0) s = bd_fail_db(cat, what);
     sqlite3_stmt *q = NULL;
     if (s == BD_OK && any) {

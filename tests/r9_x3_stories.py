@@ -22,6 +22,7 @@ import random
 import re
 import shutil
 import sys
+import time
 
 from r9_x3_world import BEFORE, PC, SAYS, Wrong, contents, expect, same, tree
 
@@ -235,6 +236,23 @@ def newest(what, pc, good, got, said, bad):
     expect("%s: no encrypted file: %s" % (what, left[:5]), not left)
 
 
+WAY = re.compile(r"brodalf-cli restore \S+ <folder to restore to> --before-change(?: --before \"([0-9: -]+)\")?$")
+WHEN = re.compile(r"(?:by the scan of|scan of|found (?:it|them) from) (\d{4}-\d\d-\d\d \d\d:\d\d)")
+
+
+def ways(said, mine):
+    """The ways back that the output names, each as the options of restore and the
+    date with it, but those of a change that the person made, by its date."""
+    out, when = [], ""
+    for line in said.splitlines():
+        m = WHEN.search(line)
+        when = m[1] if m else when
+        m = WAY.search(line.strip())
+        if m and when > mine:
+            out.append(["--before-change"] + (["--before", m[1]] if m[1] else []))
+    return out
+
+
 def files_story(seed):
     r = random.Random(seed * 7 + 3)
     kinds = [r.choice(("plain", "plain", "enc", "hide")) for _ in range(2)]
@@ -258,6 +276,7 @@ def files_story(seed):
         ordinary(pc, r)
         backup(pc, r, ["Red", "Blue"])
     pc.days(r.choice((1, 6, 20)))
+    mine = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + pc.clock - 3600))
     good, bad = tree(pc.docs), set()  # good: each file as the person had it last
     order = sorted(good)
     r.shuffle(order)
@@ -335,15 +354,20 @@ def files_story(seed):
         behind = False
     pc.told = bool(SAYS.search(said))
     how = r.choice(("change", "change", "date", "plain"))
-    date = BEFORE.search(said)
-    if how == "plain" or not (date or "--before-change" in said):
+    offered = ways(said, mine)
+    if how == "plain" or not offered:
         out, words = pc.restored()
         expect("a restore that brings encrypted files is no plain success", pc.code == 2 or pc.yes or seen(out) < 3)
         said += words
         pc.told |= "NOTE: " in words
-        if "--before-change" not in words:
+        offered = ways(words, mine)
+        expect("it names the way back", offered or seen(out) < 3)
+        if not offered:
             how = "none"
-    more = {"change": ("--before-change",), "plain": ("--before-change",), "date": ("--before", date[1] if date else ""), "none": ()}[how if how != "date" or date else "change" if "--before-change" in said else "none"]
+    more = offered[0] if offered else []
+    date = re.search(r'--before-change\n(?:.*\n){0,8}?or every file as it was at that time.*\n.*--before "([0-9: -]+)"', said)
+    if how == "date" and date and date[1] > mine:
+        more = ["--before", date[1]]
     said += pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
     if alone or behind:
         if alone:

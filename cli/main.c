@@ -9156,6 +9156,7 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
 
 /* What the restore was of: said with its result (print_restore_stats). */
 static const bd_restore_opts *g_rs_opts;
+static int64_t g_rs_since; /* which change it undoes, as it was before it ran (bd_change_since) */
 static int g_rs_few; /* 1: look for files that look encrypted, though no change of many is known; 2: there were */
 
 /* Of a restore that undid a change of many files, or gave a date: how many files
@@ -9178,8 +9179,8 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
                "version with restore-version if that is the good one\n",
                count_of(rs->files_unsure, "file is", "files are"), rs->files_unsure == 1 ? "it" : "them", rs->files_unsure == 1 ? "it" : "them");
     int64_t own = 0, kept = 0;
-    bd_list_change_files(cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
-    bd_list_change_files(cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
+    bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
+    bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
     if (g_json) {
         j_int("files_of_yours_newest", ro->before_change ? own : 0);
         j_int("files_of_yours_left_out", ro->before_change ? 0 : own);
@@ -9193,7 +9194,7 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
         else
             printf(own == 1 ? "not in it: %s changed since then too, but not by that change: your own work, which is newer where it is" : "not in it: %s changed since then too, but not by that change: your own work, which is newer where it is",
                    count_of(own, "file that was", "files that were"));
-        say_change_names(stdout, cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_OWN);
+        say_change_names(stdout, cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN);
     }
     if (kept) {
         if (ro->before_change)
@@ -9201,7 +9202,7 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
         else
             printf("not in it: %s, as it cannot be told whether that change left %s so: look at %s where %s", count_of(kept, "file", "files"), kept == 1 ? "it" : "them", kept == 1 ? "it" : "them",
                    kept == 1 ? "it is" : "they are");
-        say_change_names(stdout, cat, ro->before_ms, g_rs_source, g_rs_rel, BD_CHANGE_KEPT);
+        say_change_names(stdout, cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT);
     }
 }
 
@@ -16235,6 +16236,7 @@ static int run(int argc, char **argv)
         g_rs_rel = one ? NULL : rel;
         g_rs_before = ro.before_change ? 0 : ro.before_ms;
         g_rs_opts = one ? NULL : &ro;
+        g_rs_since = ro.before_ms > 0 || one ? ro.before_ms : ro.before_change || ro.changed_only ? bd_change_since(cat) : 0;
         if (ro.changed_only) say_held_not_in(cat); /* and again at the end, with the result */
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
                           : bd_restore_ex(cat, source_id, rel, dest, &ro, &rs, log_line, NULL);

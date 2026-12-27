@@ -670,7 +670,8 @@ int bd_changes_look_back(bd_catalog *cat);
  *    change; 0 the one that waits), how (CHANGE_*);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
  *    paired: others came in their place;
- *  temp.change_ev: each change: first and last, the first and the last job of it.
+ *  temp.change_ev: each change: first and last, the first and the last job of it;
+ *    own to core_end the scans that were asked about, core the first of them that hit files.
  * 1 when there are any, 0, or -1. */
 #define CHANGE_HIT 1    /* it turned from text or a known type to noise */
 #define CHANGE_UNSURE 2 /* noise before too, or unknown: whether the change left it so cannot be told; taken with it */

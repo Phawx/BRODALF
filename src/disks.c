@@ -343,7 +343,7 @@ static void near_load(bd_catalog *cat, const known_disks *k, int64_t media_id, i
                            " SELECT 0, s.id, COALESCE(s.disk_id,0), s.path, '', 0, NULL, NULL, NULL, NULL, 0 FROM sources s"
                            " WHERE s.active<>0 AND s.path IS NOT NULL AND ?2=0"
                            /* A folder that lacks its files: another disk is there now, or none. */
-                           "  AND NOT EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id AND ms.files_gone>0)"
+                           "  AND NOT EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id AND (ms.files_gone>0 OR ms.other_disk))"
                            " ORDER BY 2, 1",
                            -1, &q, NULL) != SQLITE_OK)
         return;
@@ -378,6 +378,9 @@ static void near_load(bd_catalog *cat, const known_disks *k, int64_t media_id, i
             /* On another disk itself since it was read: its row is not
              * this disk's. It is asked about when it is connected. */
             if (d.has_last && bd_disk_compare(&d.last, &d.now, 1) == BD_DISK_OTHER) d.device = 0;
+            /* Nor is a disk that got the drive letter of a backup root the
+             * root's. */
+            if (d.source && bd_root_disk_differs(cat, d.source, d.root)) d.device = 0;
         }
         if (!there || !d.device) {
             free(d.root);

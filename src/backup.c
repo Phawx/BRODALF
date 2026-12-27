@@ -1965,7 +1965,7 @@ static int damaged_on_pc(bd_catalog *cat, const backup_item *it, const char *pat
     if (sqlite3_step(q) == SQLITE_ROW) kept = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     /* On Windows bd_stat does not give it. */
-    int64_t now = bd_test_no_change_time ? 0 : st.ctime_ns ? st.ctime_ns : bd_change_time(path);
+    int64_t now = bd_change_time_as(st.ctime_ns ? st.ctime_ns : bd_change_time(path));
     if (kept < 0 || (kept && now && kept != now)) return 0;
     /* A program that has it open to write may have changed it with the date
      * to follow. */
@@ -2380,6 +2380,7 @@ const char *bd_root_out_text(bd_root_out_why why)
     case BD_ROOT_WAITING: return "it waits for its disk to be plugged in";
     case BD_ROOT_HELD: return "the last scan did not find most or all of its files in the folder there"; /* 0.25.0, 31 */
     case BD_ROOT_NOT_SCANNED: return "it was not scanned yet where it is now; scan it first";
+    case BD_ROOT_OTHER_DISK: return "another disk is there now than the one it was on, and may hold an older copy of it";
     case BD_ROOT_SKIP_AWAY:
         return "it was pointed at a folder where its files are not as they were, so its skip list cannot follow them";
     }
@@ -2435,7 +2436,8 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         int there = r.path && bd_stat(r.path, &st) == 0 && st.is_dir;
         /* Its disk is there but not its folder: it does not wait (U205). */
         if (waits && !there && bd_root_disk_there(cat, r.source_id, r.path)) waits = 0;
-        if (in_session && gone_now > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_now; }
+        if (there && bd_source_other_disk(cat, r.source_id)) r.why = waits ? BD_ROOT_WAITING : BD_ROOT_OTHER_DISK;
+        else if (in_session && gone_now > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_now; }
         else if (in_session) r.why = there ? BD_ROOT_NOT_SCANNED : waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
         /* Pointed with root-move where its files are not as they were: held
          * by the scan until its skip list can follow them (critique 0.25.0,
@@ -2467,6 +2469,10 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
                                       "the folder that holds its files, or change its skip list to leave them out where they are "
                                       "now, then scan",
                         r.path ? r.path : "", (long long)r.lines_away);
+            else if (r.why == BD_ROOT_OTHER_DISK)
+                bd_logf(log, log_ctx, "backup root %s is left out of this backup: another disk is there now than the one it was on, and may "
+                                      "hold an older copy of it. Plug in its disk, or say that its files are on this disk now, then scan",
+                        r.path ? r.path : "");
             else
                 bd_logf(log, log_ctx, "backup root %s is left out of this backup: %s", r.path ? r.path : "", bd_root_out_text(r.why));
         }
@@ -5440,7 +5446,7 @@ static int unseen_root(void *ctx, const bd_root_left_out *r)
 {
     bd_unseen *u = ctx;
     if (r->why == BD_ROOT_NOT_FOUND) u->roots_not_found++;
-    else if (r->why == BD_ROOT_HELD || r->why == BD_ROOT_SKIP_AWAY) u->roots_held++;
+    else if (r->why == BD_ROOT_HELD || r->why == BD_ROOT_SKIP_AWAY || r->why == BD_ROOT_OTHER_DISK) u->roots_held++;
     else if (r->why == BD_ROOT_NOT_SCANNED) u->roots_to_scan++;
     return 0;
 }
@@ -9281,6 +9287,8 @@ static int restore_waits_note(bd_catalog *cat, const restore_tables *t, int64_t 
         free(to);
         if (!is) continue;
         if (!here++ && (own = bd_txn_begin(cat)) < 0) { ok = 0; break; }
+        /* The person puts it there: so that is its disk, a new one too. */
+        bd_root_disk_accept(cat, v[i].id);
         /* At a date before, only what has the same place now. */
         if (restore_prepare(cat, t, "INSERT OR IGNORE INTO restore_waits(node_id) SELECT n.id FROM ",
                             " WHERE n.is_dir=0 AND n.deleted=0 AND n.source_id=?10 AND n.current_version_id IS NOT NULL AND " THEN_PATH " IS NULL AND" RESTORE_WHERE " AND ?3=?3", &q) != 0) {

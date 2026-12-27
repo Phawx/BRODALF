@@ -28,7 +28,8 @@
  * BRODALF_TEST_CLOCK, when set: seconds the PC's clock is ahead (or, less
  * than 0, behind).
  * BRODALF_TEST_NO_CTIME, when set: the disk keeps no change times, as FAT
- * and exFAT, so a file changed with its dates put back reads as bit rot.
+ * and exFAT; "still": it does, and nothing moves them, so a file changed
+ * with its dates put back reads as bit rot.
  * BRODALF_TEST_COPY_UNREADABLE=.ext: copies on a drive whose path ends so
  * give a read error, as from a failing disk; "/Red/|.ext": only those with
  * /Red/ in their path.
@@ -265,7 +266,10 @@ __attribute__((constructor)) static void set_hw_hook(void)
     const char *copy_unreadable = getenv("BRODALF_TEST_COPY_UNREADABLE");
     if (copy_unreadable && *copy_unreadable) bd_test_copy_unreadable = copy_unreadable;
     const char *no_ctime = getenv("BRODALF_TEST_NO_CTIME");
-    if (no_ctime && *no_ctime) bd_test_no_change_time = 1;
+    if (no_ctime && *no_ctime) bd_test_no_change_time = strcmp(no_ctime, "still") == 0 ? 2 : 1;
+    /* BRODALF_TEST_TURN=<bytes>: as many are read again at each scan there. */
+    const char *turn = getenv("BRODALF_TEST_TURN");
+    if (turn && *turn) bd_test_turn_least = strtoll(turn, NULL, 10);
     const char *free_bytes = getenv("BRODALF_TEST_FREE");
     if (free_bytes && *free_bytes) {
         bd_test_free_bytes = strtoll(free_bytes, NULL, 10);

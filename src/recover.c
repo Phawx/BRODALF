@@ -95,11 +95,10 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
             sqlite3_finalize(d);
         }
     }
-    if (s == BD_OK) {
-        char key[48];
-        snprintf(key, sizeof(key), "moved_from.%lld", (long long)source_id);
-        if (bd_setting_del(cat, key) != 0) s = bd_fail_db(cat, "change the folder");
-    }
+    if (s == BD_OK && bd_root_moved_forget(cat, source_id) != 0) s = bd_fail_db(cat, "change the folder");
+    /* Whichever disk is there is the root's from now on: the next scan reads
+     * what it says of itself. */
+    if (s == BD_OK) bd_root_disk_accept(cat, source_id);
     /* Where the folder was, which the catalog's paths are those of, for
      * the next scan: if the root is now the folder above or one inside it,
      * its stars, encrypted folders and skip lines go with its files (U197).
@@ -117,6 +116,22 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "change the folder");
     free(was);
     free(path);
+    return s;
+}
+
+bd_status bd_root_follow(bd_catalog *cat, int64_t source_id, const char *path)
+{
+    int64_t same = 0;
+    sqlite3_stmt *q;
+    bd_status s = bd_root_check(cat, path, source_id, 2, &same);
+    if (s == BD_OK && same) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", path);
+    if (s == BD_OK) s = bd_root_drive_check(cat, path);
+    if (s != BD_OK) return s;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET path=?1 WHERE id=?2", -1, &q, NULL) != SQLITE_OK) return bd_fail_db(cat, "change the folder");
+    sqlite3_bind_text(q, 1, path, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 2, source_id);
+    s = sqlite3_step(q) == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "change the folder");
+    sqlite3_finalize(q);
     return s;
 }
 
@@ -262,7 +277,7 @@ static char *home_folder(void)
  * looked at: up to 64 files with contents, picked by checksum so that the
  * same ones are looked at each time; a root with none is checked by the
  * names of its folders and empty files. */
-static int64_t files_there(bd_catalog *cat, int64_t source_id, const char *folder, int64_t *checked)
+int64_t bd_root_files_there(bd_catalog *cat, int64_t source_id, const char *folder, int64_t *checked)
 {
     static const char *const sql[2] = {
         "SELECT n.rel_path, n.is_dir, n.size FROM nodes n JOIN versions v ON v.id=n.current_version_id"
@@ -360,7 +375,7 @@ static int find_places(bd_catalog *cat, int64_t source_id, place_list *out)
         bd_stat_t st;
         if (bd_stat(c, &st) != 0 || !st.is_dir || st.is_link) continue;
         if (bd_root_overlaps(cat, c, source_id)) continue;
-        int64_t ck = 0, th = files_there(cat, source_id, c, &ck);
+        int64_t ck = 0, th = bd_root_files_there(cat, source_id, c, &ck);
         if (ck == 0 || th == 0 || th * 2 < ck) continue;
         if (out->n == out->cap) {
             size_t cap = out->cap ? out->cap * 2 : 8;
@@ -423,7 +438,7 @@ int bd_source_find_all(bd_catalog *cat, int64_t source_id, bd_place_fn fn, void 
 }
 
 /* A sure match, for a root pointed at a folder without asking: of the
- * files checked (the same up to 64 as files_there), at least 15 of 16 are
+ * files checked (the same up to 64 as bd_root_files_there), at least 15 of 16 are
  * in folder at their path with their size, and the smallest few of those
  * (up to SURE_READ) hold the contents the catalog has for them. */
 #define SURE_READ 4
@@ -481,34 +496,9 @@ int bd_source_place_sure(bd_catalog *cat, int64_t source_id, const char *folder,
     return sure;
 }
 
-char *bd_source_old_place(bd_catalog *cat, int64_t source_id, int *back)
-{
-    if (back) *back = 0;
-    char key[48], *val = NULL;
-    snprintf(key, sizeof(key), "moved_from.%lld", (long long)source_id);
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT value FROM settings WHERE key=?", -1, &q, NULL) != SQLITE_OK) return NULL;
-    sqlite3_bind_text(q, 1, key, -1, SQLITE_STATIC);
-    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0) && *sqlite3_column_text(q, 0))
-        val = bd_strdup((const char *)sqlite3_column_text(q, 0));
-    sqlite3_finalize(q);
-    if (!val) return NULL;
-    if (back) {
-        bd_stat_t st;
-        int64_t ck = 0, th = 0;
-        if (bd_stat(val, &st) == 0 && st.is_dir && !st.is_link && !bd_root_overlaps(cat, val, source_id)) {
-            th = files_there(cat, source_id, val, &ck);
-            *back = ck > 0 && th > 0 && th * 2 >= ck;
-        }
-    }
-    return val;
-}
-
 bd_status bd_source_keep_place(bd_catalog *cat, int64_t source_id)
 {
-    char key[48];
-    snprintf(key, sizeof(key), "moved_from.%lld", (long long)source_id);
-    return bd_setting_del(cat, key) == 0 ? BD_OK : bd_fail_db(cat, "keep the backup root where it is");
+    return bd_root_moved_forget(cat, source_id) == 0 ? BD_OK : bd_fail_db(cat, "keep the backup root where it is");
 }
 
 /* ---- Finding the catalog's copies on a drive ------------------------------ */

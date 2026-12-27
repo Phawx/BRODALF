@@ -144,6 +144,7 @@ add_library(brodalf_core STATIC
     src/platform_win32.c
     src/query.c src/pass.c src/facts.c src/queue.c src/survey.c
     src/recover.c
+    src/rootdisk.c
     src/report.c
     src/risk.c
     src/scan.c

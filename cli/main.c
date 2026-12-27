@@ -4690,6 +4690,8 @@ static int collect_left(void *ctx, const bd_root_left_out *r)
     return 0;
 }
 
+static bd_catalog *g_by_date_cat; /* for by_date_cb */
+
 static bd_root_out_why left_why(int64_t source_id)
 {
     for (int i = 0; i < g_left.n; i++)
@@ -4735,6 +4737,11 @@ static int status_left_out(void *ctx, const bd_source_info *s)
         printf("backup root %s (%s) cannot be found: it is left out of backups. Plug in its drive, or say where\n"
                "it is now:  brodalf-cli root-move %s %s <its folder now>\n",
                s->name, s->path, db, sh_word(s->name));
+    else if (why == BD_ROOT_OTHER_DISK)
+        printf("backup root %s (%s): another disk is there now than the one it was on, and may hold an older copy of\n"
+               "it, so it is left out of backups. Plug in its disk (a scan finds it under any drive letter), or if its files are\n"
+               "on this disk now:  brodalf-cli root-move %s %s %s\n",
+               s->name, s->path, db, sh_word(s->name), sh_word(s->path));
     else if (left_replaced(s->source_id))
         printf("backup root %s (%s) is left out of backups: its files are gone, with others in their place, as\n"
                "ransomware that renames files leaves it: if you did not do this, unplug your backup drives now (need says what\n"
@@ -4775,10 +4782,16 @@ static int print_source(void *ctx, const bd_source_info *s)
         if (left_replaced(s->source_id)) j_bool("may_be_ransomware", 1);
         j_bool("wait_for_disk", s->wait_for_disk);
         if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk) j_bool("disk_there", 1);
+        if (why == BD_ROOT_OTHER_DISK) j_bool("other_disk", 1);
         if (there) j_str("files_found_in", there);
         j_int("last_scan_ms", s->last_scan_ms);
         if (cat && s->active && bd_source_journal(cat, s->source_id))
             j_str("change_journal", bd_source_journal(cat, s->source_id) == BD_JOURNAL_OFF ? "off" : "does not go back to the scan before");
+        int64_t by_date = 0;
+        if (cat && s->active && bd_source_by_date(cat, s->source_id, &by_date)) {
+            j_bool("no_change_times", 1);
+            j_int("files_compared_by_date", by_date);
+        }
         J_END();
         free(there);
         return 0;
@@ -4793,6 +4806,7 @@ static int print_source(void *ctx, const bd_source_info *s)
                       : why == BD_ROOT_HELD        ? "  [its folder lacks most or all of its files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"
                       : why == BD_ROOT_NOT_SCANNED ? "  [found again: scan it before it is backed up]"
+                      : why == BD_ROOT_OTHER_DISK  ? "  [another disk is there now, not the one it was on: left out of backups]"
                       : why == BD_ROOT_SKIP_AWAY   ? "  [pointed where its files are not as they were: left out of backups]"
                       /* Set to wait, but its disk is there (U205). */
                       : why == BD_ROOT_NOT_FOUND && s->wait_for_disk
@@ -4822,6 +4836,11 @@ static int print_source(void *ctx, const bd_source_info *s)
         printf("%-20s files changed through memory are found only by a scan that reads every file (scan --bitrot):\n%-20s %s\n", "", "",
                bd_source_journal(cat, s->source_id) == BD_JOURNAL_OFF ? "Windows' change journal is off on its disk"
                                                                         : "Windows' change journal did not go back to the scan before");
+    int64_t by_date = 0;
+    if (cat && s->active && bd_source_by_date(cat, s->source_id, &by_date) && by_date > 0)
+        printf("%-20s its disk (exFAT, FAT32) does not note when a file is changed: %s only compared by size and date at the last\n"
+               "%-20s scan. Each scan reads some again, and every file within about a month (scan --bitrot: all now)\n", "",
+               count_of(by_date, "file was", "files were"), "");
     free(there);
     return 0;
 }
@@ -8044,6 +8063,13 @@ static int print_held_root(void *ctx, const bd_root_left_out *r)
                "files included. Plug in its drive, or say where it is now:\n"
                "  brodalf-cli root-move %s %s <its folder now>\n",
                r->name, r->path, db, sh_word(r->name));
+    if (r->why == BD_ROOT_OTHER_DISK)
+        printf("backup root %s (%s): another disk is there now than the one it was on. The folder on it may be an\n"
+               "older copy, so it is left out of backups, and nothing in the backup root is backed up, new files included. Plug in\n"
+               "its disk, under any drive letter, and scan. If its files are on this disk now (a new disk, say):\n"
+               "  brodalf-cli root-move %s %s %s\n"
+               "(restore puts them back from the drives)\n",
+               r->name, r->path, db, sh_word(r->name), sh_word(r->path));
     if (r->why == BD_ROOT_NOT_SCANNED)
         printf("backup root %s (%s) could not be found at the last scan and is there now: it is left out of backups\n"
                "until it is scanned:  brodalf-cli scan %s\n",
@@ -8231,6 +8257,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         printf(", %lld with copies only on drives that do not count (drives says why)", (long long)st.files_uncounted_only);
     putchar('\n');
     say_scan_old(cat);
+    say_by_date(cat, -1, stdout);
     /* What those wait for is the passphrase, not a drive (critique 0.21.0, 12). */
     if (st.files_need_passphrase) say_key_env();
     if (st.files_need_passphrase)
@@ -9029,7 +9056,8 @@ static int missing_root_cb(void *ctx, const bd_source_info *s)
     int64_t files = 0, held = 0;
     bd_source_restorable(m->cat, s->source_id, &files, &held);
     m->held += held > 0;
-    fprintf(msg_out(), s->files_gone > 0 ? "  %s: the folder at %s lacks most or all of its files%s\n" : "  %s was at %s, which is not there now%s\n",
+    fprintf(msg_out(), s->other_disk ? "  %s: another disk is at %s now than the one it was on%s\n"
+                       : s->files_gone > 0 ? "  %s: the folder at %s lacks most or all of its files%s\n" : "  %s was at %s, which is not there now%s\n",
             s->name, s->path, files && !held ? " (no drive has a copy of any of them)" : "");
     return 0;
 }
@@ -11277,6 +11305,52 @@ static int link_folder_cb(void *ctx, const bd_link_info *l)
     return 0;
 }
 
+static int print_same_date(void *ctx, const bd_same_date_info *f)
+{
+    int *n = ctx;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", f->source_name);
+        j_str("path", f->rel_path);
+        j_int("version_before", f->version_before);
+        j_bool("before_on_drive", f->before_on_drive);
+        J_END();
+        return 0;
+    }
+    if (++*n <= 20)
+        printf("  %s/%s%s\n", f->source_name, f->rel_path, f->before_on_drive ? "" : "  (no drive has its contents before)");
+    return 0;
+}
+
+static int first_same_date(void *ctx, const bd_same_date_info *f)
+{
+    snprintf(ctx, 1400, "%s %s", sh_word(f->source_name), sh_word(f->rel_path));
+    return 1;
+}
+
+/* Files on disks that keep no change times (exFAT, FAT32) that the last scan
+ * of their backup root did not read again. */
+static int by_date_cb(void *ctx, const bd_source_info *s)
+{
+    int64_t n = 0;
+    if (s->active && bd_source_by_date(g_by_date_cat, s->source_id, &n)) *(int64_t *)ctx += n;
+    return 0;
+}
+
+static void say_by_date(bd_catalog *cat, int64_t n, FILE *out)
+{
+    if (n < 0) {
+        n = 0;
+        g_by_date_cat = cat;
+        bd_list_source_rows(cat, by_date_cb, &n);
+    }
+    if (n <= 0) return;
+    fprintf(out, "%s on a disk that does not note when a file is changed (exFAT, FAT32) %s only compared by size and date: a\n"
+                 "change that keeps both is found when BRODALF reads the file again. Each scan reads some of them, and every file\n"
+                 "within about a month; scan --bitrot reads them all now\n",
+            count_of(n, "file", "files"), n == 1 ? "was" : "were");
+}
+
 /* scan: record what is in the backup roots, and say what it found. With
 `backup --scan` it runs first (UX review 0.19.0, 8); json_key names its
 object there. -1: done; otherwise the exit code. */
@@ -11304,6 +11378,12 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
             fprintf(msg_out(), "note: %s's files are not gone: it was pointed at a folder where they are not as they were, so\n"
                                "--gone does nothing for it: nothing was marked gone. Point it at the folder that holds them\n"
                                "(root-move), or change its skip list to leave them out where they are now, then scan\n",
+                    argv[i + 1]);
+            continue;
+        }
+        if (why == BD_ROOT_OTHER_DISK) {
+            fprintf(msg_out(), "note: %s is on another disk now than the one it was on, so --gone does nothing for it: nothing was\n"
+                               "marked gone. Plug in its disk, or if its files are on this disk now, say so with root-move\n",
                     argv[i + 1]);
             continue;
         }
@@ -11379,11 +11459,18 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("errors", st.errors);
         j_int("files_online_only", st.files_online_only);
         j_int("files_damaged", st.files_damaged);
+        j_int("files_compared_by_date", st.files_by_date);
+        if (st.files_same_date) {
+            J_ARR("changed_with_date_kept");
+            bd_list_same_date(cat, print_same_date, NULL);
+            J_END_ARR();
+        }
         j_int("roots_missing", st.roots_missing);
         j_int("roots_emptied", st.roots_emptied);
         j_int("roots_found", st.roots_found);
         j_int("roots_back", st.roots_back);
         j_int("roots_waiting", st.roots_waiting);
+        j_int("roots_on_other_disk", st.roots_other_disk);
         j_int("roots_stopped", st.roots_stopped);
         j_int("files_cloud_changed", st.files_cloud_changed);
         j_int("links_not_followed", st.links_not_followed);
@@ -11429,7 +11516,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                                       : "%lld files are not new: each is the same as a file already backed up, and they get copies\n"
                                         "of their own at the next backup\n",
                    (long long)st.files_same);
-        int64_t not_found = st.roots_missing - st.roots_emptied - st.roots_waiting;
+        int64_t not_found = st.roots_missing - st.roots_emptied - st.roots_waiting - st.roots_other_disk;
         if (not_found > 0)
             printf("%lld backup root%s not found and %s left as %s: plug in %s drive, or say where\n"
                    "%s now with root-move (roots shows which)\n",
@@ -11437,15 +11524,20 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    not_found == 1 ? "it was" : "they were", not_found == 1 ? "its" : "their",
                    not_found == 1 ? "it is" : "they are");
         if (st.roots_found)
-            printf("%lld backup root%s not where %s and %s found by %s files (the log says where)\n",
+            printf("%lld backup root%s not where %s and %s found by %s disk or %s files (the log says where)\n",
                    (long long)st.roots_found, st.roots_found == 1 ? " was" : "s were", st.roots_found == 1 ? "it was" : "they were",
-                   st.roots_found == 1 ? "was" : "were", st.roots_found == 1 ? "its" : "their");
+                   st.roots_found == 1 ? "was" : "were", st.roots_found == 1 ? "its" : "their", st.roots_found == 1 ? "its" : "their");
+        if (st.roots_other_disk)
+            printf("%lld backup root%s: another disk is there now than the one %s on, and may hold an older copy of %s.\n"
+                   "Nothing was marked deleted or backed up. Plug in %s disk, or if the files are on this disk now, say so with\n"
+                   "root-move and the same folder (roots shows which)\n",
+                   (long long)st.roots_other_disk, PL(st.roots_other_disk), st.roots_other_disk == 1 ? "it was" : "they were",
+                   st.roots_other_disk == 1 ? "it" : "them", st.roots_other_disk == 1 ? "its" : "their");
         if (st.roots_back)
-            printf("%lld backup root%s found that way before %s %s old folder back, holding %s files: only one\n"
-                   "is backed up. With root-move, point each root at the one that is real, the old folder or where it\n"
-                   "is now (the log says which)\n",
-                   (long long)st.roots_back, PL(st.roots_back), st.roots_back == 1 ? "has" : "have",
-                   st.roots_back == 1 ? "its" : "their", st.roots_back == 1 ? "its" : "their");
+            printf("%lld backup root%s in another folder before, and that folder is back: only one of the two is backed\n"
+                   "up. With root-move, point each root at the one that is real, the old folder or where it is now (the log\n"
+                   "says which)\n",
+                   (long long)st.roots_back, st.roots_back == 1 ? " was" : "s were");
         if (st.roots_emptied)
             printf("%lld backup root%s a folder that does not hold %s files (emptied, or another folder with the same name)\n"
                    "and %s left as %s: say where %s with root-move, restore %s, or if %s files\n"
@@ -11515,6 +11607,22 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    "set %s folder%s to be encrypted with encrypt-folder\n",
                    (long long)efs_plain, efs_plain == 1 ? " is" : "s are", efs_plain == 1 ? "its" : "their",
                    efs_plain == 1 ? "its" : "their", efs_plain == 1 ? "" : "s");
+        if (st.files_same_date) {
+            int n = 0;
+            char one[1400] = "";
+            printf("%s changed, though %s size and date are as they were:\n", count_of(st.files_same_date, "file", "files"),
+                   st.files_same_date == 1 ? "its" : "their");
+            bd_list_same_date(cat, print_same_date, &n);
+            if (n > 20) printf("  and %d more (the log names them)\n", n - 20);
+            bd_list_same_date(cat, first_same_date, one);
+            printf("Some programs keep a file's date when they change it (tag editors, encrypted containers). The next backup copies\n"
+                   "%s as %s now, and the contents before stay as an earlier version. If you did not change %s,\n"
+                   "the disk may be failing: versions lists both, and restore-version gets the earlier one back, as in\n"
+                   "  brodalf-cli versions %s %s\n",
+                   st.files_same_date == 1 ? "it" : "them", st.files_same_date == 1 ? "it is" : "they are",
+                   st.files_same_date == 1 ? "it" : "them", sh_word(g_cat_path ? g_cat_path : "<database>"), one);
+        }
+        say_by_date(cat, st.files_by_date, stdout);
         if (listed) {
             printf("%lld file%s changed without %s size or modified time changing (a bit-rot scan found %s):\n"
                    "damage on this PC's disk, or a program that keeps a file's dates when it changes it?\n",
@@ -11546,10 +11654,10 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
             damaged_count n = {0, 0};
             bd_list_bitrot_unread(cat, damaged_count_cb, &n);
             int64_t not_read = st.errors + st.files_in_use;
-            if (!listed && not_read)
+            if (!listed && !st.files_same_date && not_read)
                 printf("no damaged files found in what could be read; %s not be read (named above)\n",
                        count_of(not_read, "file or folder could", "files or folders could"));
-            else if (!listed)
+            else if (!listed && !st.files_same_date)
                 puts("no damaged files found");
             if (n.with_copy) {
                 printf("a file that could be read before and cannot now may mean that this PC's disk is failing. The drives\n"
@@ -11571,7 +11679,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                                "it: nothing was recorded\n", argv[i + 1]);
     /* Also 2: cloud files changed elsewhere and links not followed
      * leave files the scan could not bring in for backup. */
-    if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || dc.shown || st.files_cloud_changed ||
+    if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || st.roots_back || dc.shown || (so.bitrot && st.files_same_date) || st.files_cloud_changed ||
         st.links_not_followed || st.marks_lost)
         *problems = 1;
     return -1;
@@ -15922,6 +16030,7 @@ static int run(int argc, char **argv)
                        count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                        count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
             say_scan_old(cat);
+            say_by_date(cat, -1, stdout);
             /* g_left is empty here: only the stopped roots (U148). */
             bd_list_source_rows(cat, status_left_out, NULL);
             say_not_scanned(cat, rs.roots_not_scanned, stdout);

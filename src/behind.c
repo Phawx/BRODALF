@@ -1575,12 +1575,14 @@ static void change_undone(bd_catalog *cat, int64_t files, int64_t left, int64_t 
     if ((!unsure && !named) || !log ||
         sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, CASE WHEN u.v IS NULL THEN 1 WHEN u.unsure THEN 0 ELSE 2 END FROM temp.undo u JOIN nodes n ON n.id=u.id JOIN sources s ON s.id=n.source_id"
                                     " WHERE u.unsure OR (?1 AND u.v IS NOT NULL) ORDER BY 1", -1, &q, NULL) != SQLITE_OK) return;
-    static const char *const say[] = {
-        "%s: whether that change hit it cannot be told from its contents: taken as it was before; the drives keep the newer one too (versions lists it)",
-        "%s: whether that change left it cannot be told from its contents: it came with it, and is left out; the drives keep it (deleted lists it)",
-        "%s: taken as it was before the change of many files; what that left is kept (versions lists it)"};
     sqlite3_bind_int(q, 1, named);
-    while (bd_row(cat, q)) bd_logf(log, log_ctx, say[sqlite3_column_int(q, 1)], (const char *)sqlite3_column_text(q, 0));
+    while (bd_row(cat, q)) {
+        const char *file = (const char *)sqlite3_column_text(q, 0);
+        const int as = sqlite3_column_int(q, 1);
+        if (as == 2) bd_logf(log, log_ctx, "%s: taken as it was before the change of many files; what that left is kept (versions lists it)", file);
+        else if (as) bd_logf(log, log_ctx, "%s: whether that change left it cannot be told from its contents: it came with it, and is left out; the drives keep it (deleted lists it)", file);
+        else bd_logf(log, log_ctx, "%s: whether that change hit it cannot be told from its contents: taken as it was before; the drives keep the newer one too (versions lists it)", file);
+    }
     sqlite3_finalize(q);
 }
 

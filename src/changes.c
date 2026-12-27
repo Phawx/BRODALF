@@ -136,13 +136,13 @@ static int past_earlier(bd_catalog *cat, const past_span *s, bd_mass_past *out, 
     if (sqlite3_prepare_v2(cat->db,
                            "WITH " WENT_CTE ","
                            " came AS MATERIALIZED (SELECT v.first_job AS job, n.source_id AS src, COALESCE(n.parent_id,0) AS dir, COUNT(*) AS files"
-                           "  FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no=1 GROUP BY 1, 2, 3),"
+                           "  FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?2 AND NOT " BD_SQL_NOT_FIRST("v") " GROUP BY 1, 2, 3),"
                            " per AS (SELECT job, src, dir, COUNT(*) AS files FROM lost GROUP BY 1, 2, 3)"
                            " SELECT j.id, j.started_ms, SUM(c.rewrote), SUM(c.again), SUM(c.went), SUM(c.replaced) FROM ("
                            "  SELECT per.job AS job, 0 AS rewrote, 0 AS again, per.files AS went, MIN(per.files, COALESCE(came.files,0)) AS replaced"
                            "   FROM per LEFT JOIN came ON came.job=per.job AND came.src=per.src AND came.dir=per.dir"
                            "  UNION ALL SELECT v.first_job, 1, EXISTS(SELECT 1 FROM past p WHERE p.node_id=v.node_id AND p.to_job>=?3 AND p.to_job<?2), 0, 0"
-                           "   FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?3 AND v.version_no>1 AND " BD_SQL_ACTIVE("n")
+                           "   FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?3 AND " BD_SQL_NOT_FIRST("v") " AND " BD_SQL_ACTIVE("n")
                            " ) c JOIN jobs j ON j.id=c.job GROUP BY j.id ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, from);
@@ -177,6 +177,7 @@ typedef struct {
     int64_t node, ver, job, ms, prev, size, prev_size, src, dir;
     int first, looks, was, pair, sure, how, ev; /* first: the file's first contents; pair: what it took the place of (PAIR_*), looked like was */
     char *name;                                  /* of a first one */
+    size_t more;                                 /* where in it <more> begins, with PAIR_NAME */
 } hit_row;
 typedef struct {
     int64_t node, job, ms, src, dir;
@@ -331,16 +332,16 @@ static int rows_find(bd_catalog *cat, hits *h, int64_t from, int64_t news)
     int rc;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH " DIRS_CTE
-                           " SELECT v.node_id, v.id, v.first_job, (SELECT j.started_ms FROM jobs j WHERE j.id=v.first_job), v.version_no=1, COALESCE(v.looks,0), v.size,"
-                           "  COALESCE(o.id,0), COALESCE(o.looks,0), COALESCE(o.size,0), n.source_id, COALESCE(n.parent_id,0), CASE WHEN v.version_no=1 THEN n.name END,"
-                           "  CASE WHEN v.version_no=1 THEN " PATH_THEN("n.id", "xp.to_job>v.first_job") " END"
-                           " FROM versions v JOIN nodes n ON n.id=v.node_id LEFT JOIN versions o ON v.version_no>1 AND o.id=COALESCE("
+                           " SELECT v.node_id, v.id, v.first_job, (SELECT j.started_ms FROM jobs j WHERE j.id=v.first_job), NOT " BD_SQL_NOT_FIRST("v") ", COALESCE(v.looks,0), v.size,"
+                           "  COALESCE(o.id,0), COALESCE(o.looks,0), COALESCE(o.size,0), n.source_id, COALESCE(n.parent_id,0), CASE WHEN NOT " BD_SQL_NOT_FIRST("v") " THEN n.name END,"
+                           "  CASE WHEN NOT " BD_SQL_NOT_FIRST("v") " THEN " PATH_THEN("n.id", "xp.to_job>v.first_job") " END"
+                           " FROM versions v JOIN nodes n ON n.id=v.node_id LEFT JOIN versions o ON o.id=COALESCE("
                            /* What it held just before; or, where that is not told, the version before by number. */
                            "   (SELECT p.version_id FROM past p WHERE p.node_id=v.node_id AND p.to_job=v.first_job AND p.version_id<>v.id),"
                            "   (SELECT x.id FROM versions x WHERE x.node_id=v.node_id AND x.version_no=v.version_no-1))"
                            " WHERE v.first_job>=?1 AND n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND (" OWN_JOB("v.first_job")
-                           "  OR (v.looks>=" BD_STR(LOOKS_OTHER) " AND (v.version_no>1 OR v.first_job>=?2 OR (n.source_id, COALESCE(n.parent_id,0)) IN (SELECT src, dir FROM dirs)))"
-                           "  OR (v.looks IS NULL AND v.version_no>1 AND v.first_job>=?2))"
+                           "  OR (v.looks>=" BD_STR(LOOKS_OTHER) " AND (" BD_SQL_NOT_FIRST("v") " OR v.first_job>=?2 OR (n.source_id, COALESCE(n.parent_id,0)) IN (SELECT src, dir FROM dirs)))"
+                           "  OR (v.looks IS NULL AND " BD_SQL_NOT_FIRST("v") " AND v.first_job>=?2))"
                            " ORDER BY v.node_id, v.first_job, v.version_no", -1, &q, NULL) != SQLITE_OK)
         return -1;
     if (sqlite3_prepare_v2(cat->db, FOLDER_BY_PATH, -1, &d, NULL) != SQLITE_OK) {
@@ -500,12 +501,48 @@ static int pairs_moved(hits *h)
             while (next[lo] != lo) lo = next[lo] = next[next[lo]];
             if (lo >= n || strncmp(by[lo]->name, r->name, len) != 0 || by[lo]->name[len] || by[lo]->job != r->job) continue;
             by[lo]->pair = r->pair = PAIR_NAME;
+            r->more = len;
             r->was = by[lo]->looks;
             next[lo] = lo + 1;
         }
     }
     free(by);
     free(next);
+    return 0;
+}
+
+static int by_text(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+
+/* <name>.<more> that is noise and takes the place of no file known, where ENCRYPTS_MIN
+ * others or more got the same <more> in the place of one: <name> came and went before
+ * any backup had it. */
+static int pairs_by_mark(hits *h)
+{
+    const char **mark = NULL;
+    size_t n = 0, cap = 0, k = 0;
+    for (size_t i = 0; i < h->n; i++) {
+        if (h->v[i].pair != PAIR_NAME || !h->v[i].more || h->v[i].looks != BD_LOOKS_NOISE) continue;
+        if (more_room((void **)&mark, n, &cap, sizeof(*mark)) != 0) {
+            free((void *)mark);
+            return -1;
+        }
+        mark[n++] = h->v[i].name + h->v[i].more;
+    }
+    if (n) qsort((void *)mark, n, sizeof(*mark), by_text);
+    for (size_t i = 0, j; i < n; i = j) { /* those that enough have */
+        for (j = i + 1; j < n && strcmp(mark[j], mark[i]) == 0; j++) ;
+        if (j - i >= ENCRYPTS_MIN) mark[k++] = mark[i];
+    }
+    for (size_t i = 0; i < h->n && k; i++) {
+        hit_row *r = &h->v[i];
+        if (!r->first || r->pair || r->looks != BD_LOOKS_NOISE) continue;
+        for (const char *dot = strchr(r->name, '.'); dot && !r->pair; dot = strchr(dot + 1, '.')) {
+            if (dot == r->name || !bsearch(&dot, mark, k, sizeof(*mark), by_text)) continue;
+            r->pair = PAIR_NAME;
+            r->was = BD_LOOKS_KNOWN;
+        }
+    }
+    free((void *)mark);
     return 0;
 }
 
@@ -525,11 +562,12 @@ static int pairs_find(hits *h, folder_pair **out, size_t *n)
                 if (g->src != r->src || g->dir != r->dir || strncmp(g->name, r->name, len) != 0 || g->name[len]) break;
                 if (g->job < r->job || g->ms - r->ms > BURST_WINDOW_MS) continue;
                 g->pair = r->pair = PAIR_NAME;
+                r->more = len;
                 r->was = g->looks;
             }
         }
     }
-    if (pairs_moved(h) != 0) return -1;
+    if (pairs_moved(h) != 0 || pairs_by_mark(h) != 0) return -1;
     for (size_t i = 0; i < h->n && h->nw; i++) {
         const hit_row *r = &h->v[i];
         if (!r->first || r->pair || r->looks != BD_LOOKS_NOISE) continue;
@@ -963,7 +1001,7 @@ static int earlier_write(bd_catalog *cat, const event *e)
     sqlite3_finalize(note);
     if (rc || !p.files_earlier) return rc;
     snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) SELECT v.id, v.node_id, v.first_job, %d, " BD_STR(CHANGE_ALL) " FROM versions v JOIN nodes n ON n.id=v.node_id"
-                               " WHERE n.is_dir=0 AND v.first_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND (v.version_no>1 OR v.looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) "));"
+                               " WHERE n.is_dir=0 AND v.first_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND (" BD_SQL_NOT_FIRST("v") " OR v.looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) "));"
                                " INSERT OR IGNORE INTO temp.change_went(node_id, job, ev) SELECT p.node_id, p.to_job, %d FROM past p JOIN nodes g ON g.id=p.node_id"
                                " WHERE p.to_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND p.state&" BD_STR(BD_PAST_DELETED) "=0 AND g.is_dir=0 AND g.left_out=0"
                                " AND COALESCE((SELECT x.state&" BD_STR(BD_PAST_DELETED) " FROM past x WHERE x.node_id=p.node_id AND x.from_job=p.to_job), g.deleted<>0)<>0;"
@@ -1078,7 +1116,7 @@ static int waves_find(bd_catalog *cat, int64_t from, wave **out, int *n)
                            "  FROM lost l JOIN nodes g ON g.id=l.id JOIN versions v ON v.id=l.vid),"
                            " came AS MATERIALIZED (SELECT v.first_job AS job, n.source_id AS src, COALESCE(n.parent_id,0) AS dir, v.looks AS looks,"
                            "  rtrim(n.name, replace(n.name,'.','')) AS stem FROM versions v JOIN nodes n ON n.id=v.node_id"
-                           "  WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no=1 AND v.looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) ") AND n.is_dir=0 AND " BD_SQL_ACTIVE("n")
+                           "  WHERE v.first_job>=?1 AND v.first_job<?2 AND NOT " BD_SQL_NOT_FIRST("v") " AND v.looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) ") AND n.is_dir=0 AND " BD_SQL_ACTIVE("n")
                            "  AND EXISTS(SELECT 1 FROM went w WHERE w.job=v.first_job)),"
                            " named AS (SELECT c.job, c.src, c.dir, SUM(" TURNED("g", "c") ") AS turned, SUM(" NOISY("g", "c") ") AS noisy"
                            "  FROM came c JOIN gone g ON g.job=c.job AND g.src=c.src AND g.dir=c.dir AND g.name||'.'=c.stem GROUP BY 1, 2, 3),"
@@ -1089,7 +1127,7 @@ static int waves_find(bd_catalog *cat, int64_t from, wave **out, int *n)
                            " SELECT j.id, j.started_ms, SUM(x.turned), SUM(x.noisy) FROM ("
                            "  SELECT v.first_job AS job, " TURNED("o", "v") " AS turned, " NOISY("o", "v") " AS noisy FROM versions v JOIN nodes n ON n.id=v.node_id"
                            "   JOIN versions o ON o.node_id=v.node_id AND o.version_no=v.version_no-1"
-                           "   WHERE v.first_job>=?1 AND v.first_job<?2 AND v.version_no>1 AND " BD_SQL_ACTIVE("n")
+                           "   WHERE v.first_job>=?1 AND v.first_job<?2 AND " BD_SQL_NOT_FIRST("v") " AND " BD_SQL_ACTIVE("n")
                            "  UNION ALL SELECT job, MAX(turned), MAX(noisy) FROM per GROUP BY job, src, dir"
                            " ) x JOIN jobs j ON j.id=x.job GROUP BY j.id HAVING SUM(x.turned)>0 OR SUM(x.turned)+SUM(x.noisy)>=" BD_STR(BURST_MIN_FILES)
                            " ORDER BY j.id", -1, &q, NULL) != SQLITE_OK)
@@ -1202,7 +1240,7 @@ bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *re
  * cannot be told. */
 #define OWN_SINCE                                                                                           \
     " FROM nodes n JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE \
-    " AND CASE WHEN n.deleted THEN n.since>=?3 AND NOT " BD_SQL_HIT_NOW("n") " ELSE cv.version_no>1 AND cv.first_job>=?3"  \
+    " AND CASE WHEN n.deleted THEN n.since>=?3 AND NOT " BD_SQL_HIT_NOW("n") " ELSE " BD_SQL_NOT_FIRST("cv") " AND cv.first_job>=?3"  \
     "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=cv.id AND (ch.how<>" BD_STR(CHANGE_ALL) " OR ch.ev IN (SELECT ev FROM temp.change_pick))) END" \
     " AND EXISTS(SELECT 1 FROM versions fv WHERE fv.node_id=n.id AND fv.first_job<?3)"
 
@@ -1266,7 +1304,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     int apart = e[2] > e[0] && (e[6] || !e[4]);
     snprintf(sql, sizeof(sql),
              "WITH c AS (SELECT nid, MAX(gone) AS gone, MIN(job) AS job FROM (SELECT cv.node_id AS nid, 0 AS gone, cv.job AS job FROM temp.change_ver cv JOIN versions v ON v.id=cv.id"
-             "   WHERE cv.ev=%d AND cv.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_ALL) ") AND v.version_no>1 UNION ALL SELECT node_id, 1, job FROM temp.change_went WHERE ev=%d) GROUP BY nid)"
+             "   WHERE cv.ev=%d AND cv.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_ALL) ") AND " BD_SQL_NOT_FIRST("v") " UNION ALL SELECT node_id, 1, job FROM temp.change_went WHERE ev=%d) GROUP BY nid)"
              " SELECT COALESCE(SUM(c.job>=%lld),0), COALESCE(SUM(c.gone AND c.job>=%lld),0), COALESCE(SUM(c.job<%lld),0) FROM c JOIN nodes n ON n.id=c.nid WHERE " BD_SQL_ACTIVE("n"),
              ev, ev, (long long)(apart ? e[2] : 0), (long long)(apart ? e[2] : 0), (long long)(apart ? e[2] : 0));
     if (scope_ask(cat, sql, 0, "", 0, 0, x, 3) != 0) return -1;
@@ -1282,7 +1320,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
                        " NOT kept AND NOT deleted AND first AS came, (NOT deleted AND kept) OR " BD_SQL_UNSURE_IN("n") " AS unsure,"
                        " deleted=0 OR how IS NOT NULL OR EXISTS(SELECT 1 FROM temp.change_went cw WHERE cw.node_id=n.id AND cw.paired) AS sure,"
                        " COALESCE(job, (SELECT MIN(cw.job) FROM temp.change_went cw WHERE cw.node_id=n.id)) AS job, own"
-                       " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, cv.version_no=1 AS first, ch.how AS how, ch.job AS job, COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AS kept,"
+                       " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, NOT " BD_SQL_NOT_FIRST("cv") " AS first, ch.how AS how, ch.job AS job, COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AS kept,"
                        "   EXISTS(SELECT 1 FROM temp.change_ver oh WHERE oh.node_id=n.id AND oh.ev=?4) OR EXISTS(SELECT 1 FROM temp.change_went ow WHERE ow.node_id=n.id AND ow.ev=?4) AS own"
                        "  FROM " BD_CHANGE_FROM " JOIN versions cv ON cv.id=n.current_version_id LEFT JOIN temp.change_ver ch ON ch.id=cv.id WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE
                        "  AND (" BD_SQL_HIT_NOW("n") " OR ch.how=" BD_STR(CHANGE_KEPT) ")) n)", source_id, prefix, e[9], ev, x, 6) != 0 ||

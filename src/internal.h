@@ -685,6 +685,10 @@ int bd_change_jobs(bd_catalog *cat);
  * those that go on at since_ms or later, what came with them from then on. 1 there
  * are any, 0, or -1. */
 int bd_change_pick(bd_catalog *cat, int64_t since_ms);
+/* SQL: version v is not what its file held first. By the history too: a version that
+ * came with another copy of the database keeps the number it had there. */
+#define BD_SQL_NOT_FIRST(v)                                                                                 \
+    "(" v ".version_no>1 OR EXISTS(SELECT 1 FROM past ep WHERE ep.node_id=" v ".node_id AND ep.to_job<=" v ".first_job AND ep.version_id<>" v ".id))"
 /* SQL: version v came with a change; with one that encrypted, or that was picked. */
 #define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
 #define BD_SQL_HIT(v)                                                                                       \

@@ -6265,7 +6265,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
         "  LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") LEFT JOIN temp.change_ev e ON e.ev=0"
         "  WHERE n.is_dir=0)";
     static const char OWN[] =
-        "INSERT INTO temp.restore_own SELECT n.id FROM temp.change_ev e CROSS JOIN versions cv ON cv.first_job>=e.own AND cv.version_no>1 JOIN nodes n ON n.current_version_id=cv.id AND n.id=cv.node_id"
+        "INSERT INTO temp.restore_own SELECT n.id FROM temp.change_ev e CROSS JOIN versions cv ON cv.first_job>=e.own AND " BD_SQL_NOT_FIRST("cv") " JOIN nodes n ON n.current_version_id=cv.id AND n.id=cv.node_id"
         " WHERE e.ev=0 AND e.encrypts AND n.is_dir=0 AND n.deleted=0 AND cv.id NOT IN (SELECT id FROM temp.change_ver)";
     static const char UNDO[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "v IS NOT NULL FROM ("

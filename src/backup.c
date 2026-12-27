@@ -2469,10 +2469,6 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
                                       "the folder that holds its files, or change its skip list to leave them out where they are "
                                       "now, then scan",
                         r.path ? r.path : "", (long long)r.lines_away);
-            else if (r.why == BD_ROOT_OTHER_DISK)
-                bd_logf(log, log_ctx, "backup root %s is left out of this backup: another disk is there now than the one it was on, and may "
-                                      "hold an older copy of it. Plug in its disk, or say that its files are on this disk now, then scan",
-                        r.path ? r.path : "");
             else
                 bd_logf(log, log_ctx, "backup root %s is left out of this backup: %s", r.path ? r.path : "", bd_root_out_text(r.why));
         }

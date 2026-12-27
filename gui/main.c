@@ -5022,10 +5022,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "disk, so it may be a copy of the root: plug in its disk, or if the root is there now, point it there",
      N_(L"Backup root %ls is not where it was, and the disk it was on is not plugged in. %ls holds its files (%ls of the %ls checked), but "
         L"on another disk, so it may be a copy. Plug in the disk it was on, or if the backup root is there now, say so.")},
-    {"backup root %p is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it. Plug "
-     "in its disk, or say that its files are on this disk now, then scan",
-     N_(L"Backup root %ls is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it. "
-        L"Plug in its disk, or say that its files are on this disk now, then scan.")},
+    {"backup root %p is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it",
+     N_(L"Backup root %ls is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it.")},
     {"changed, with its size and date as they were: %p. Its contents before stay as an earlier version",
      N_(L"Changed, with its size and date as they were: %ls. Its contents before stay as an earlier version.")},
     {"scan of %p stopped: the %n files it read are kept; nothing was marked deleted",
@@ -21391,8 +21389,8 @@ static int relocate_source(const source_place *sp)
                                      L"the next scan backs it up as usual.");
         }
         if (other) {
-            swprintf(here_btn, MAX_PATH * 4 + 256, T(L"Its files are on this disk now\nBRODALF backs up %ls from now on. Files that are older there, or not "
-                                                    L"there, are listed first, not taken for changed or deleted."), sp->path);
+            swprintf(here_btn, MAX_PATH * 4 + 256, T(L"Its files are on this disk now\nBRODALF backs up %ls from now on. Files that are not there are listed "
+                                                    L"first, not taken for deleted."), sp->path);
             b[n].nButtonID = PLACE_HERE;
             b[n++].pszButtonText = here_btn;
         }

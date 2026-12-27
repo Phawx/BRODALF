@@ -922,7 +922,36 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The folder backup root %ls was in before, %ls, is there again and holds its files, but only %ls is backed up. If %ls is the real one, point the backup root back there."
+"Backup root %ls was in another folder before, and that is plugged in or there again: %ls. Only %ls is backed up. If %ls is the real one, point the backup root back there."
+msgstr ""
+
+#, c-format
+msgid "Backup root %ls is now at %ls: its disk is there now."
+msgstr ""
+
+#, c-format
+msgid ""
+"Backup root %ls waits for its disk to be plugged in (another disk is there now), so it was skipped. Nothing in it was marked deleted."
+msgstr ""
+
+#, c-format
+msgid ""
+"At %ls there is another disk now than the one this backup root was on, so the folder there may be an older copy of it. It was left as it was: nothing was marked deleted or backed up. Plug in the disk it was on, or if its files are on this disk now, say so with Change where a backup root is: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+"Backup root %ls is not where it was, and the disk it was on is not plugged in. %ls holds its files (%ls of the %ls checked), but on another disk, so it may be a copy. Plug in the disk it was on, or if the backup root is there now, say so."
+msgstr ""
+
+#, c-format
+msgid ""
+"Backup root %ls is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it."
+msgstr ""
+
+#, c-format
+msgid ""
+"Changed, with its size and date as they were: %ls. Its contents before stay as an earlier version."
 msgstr ""
 
 #, c-format
@@ -4154,6 +4183,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid " %lld file changed though its size and date are as they were: %ls."
+msgid_plural " %lld files changed though their size and date are as they were: %ls."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file is on a disk that does not note when a file is changed (exFAT, FAT32) and was only compared by size and date: a change that keeps both is found when BRODALF reads the file again, within about a month."
+msgid_plural ""
+" %lld files are on a disk that does not note when a file is changed (exFAT, FAT32) and were only compared by size and date: a change that keeps both is found when BRODALF reads the file again, some at each scan and all within about a month."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid " %lld backup root could not be found."
 msgid_plural " %lld backup roots could not be found."
 msgstr[0] ""
@@ -4168,9 +4211,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
-msgid " %lld backup root was not where it was and was found by its files."
+msgid ""
+" %lld backup root was not where it was and was found by its disk or its files; the log says where."
 msgid_plural ""
-" %lld backup roots were not where they were and were found by their files."
+" %lld backup roots were not where they were and were found by their disks or their files; the log says where."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" At %lld backup root's folder another disk is plugged in now, which may hold an older copy of it, so nothing in it was marked deleted or backed up."
+msgid_plural ""
+" At %lld backup roots' folders another disk is plugged in now, which may hold older copies of them, so nothing in them was marked deleted or backed up."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5154,6 +5206,9 @@ msgstr ""
 msgid "   - not on this PC"
 msgstr ""
 
+msgid "   - another disk is there now, not the one it was on"
+msgstr ""
+
 msgid "   - its folder holds other files, or none"
 msgstr ""
 
@@ -5673,6 +5728,11 @@ msgstr ""
 
 msgid ""
 "Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not go back to the scan before. Tools > Check files for damage... reads every file and finds them."
+msgstr ""
+
+#, c-format
+msgid ""
+"Changes that keep a file's size and date. This disk (exFAT, FAT32) does not note when a file is changed, so only reading the file shows them: each scan reads some files again, and every file within about a month. The last scan did not read %ls of %ls again. Tools > Check files for damage... reads them all now."
 msgstr ""
 
 msgid ""
@@ -6830,6 +6890,20 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid "%lld file changed, but its date did not"
+msgid_plural "%lld files changed, but their dates did not"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls. Some programs keep a file's date when they change it (tag editors, encrypted containers): then all is well. If you did not change it, the disk may be failing. The next backup copies it as it is now, and its contents before stay as an earlier version: to get that back, select the file on the Restore tab."
+msgid_plural ""
+"%ls. Some programs keep a file's date when they change it (tag editors, encrypted containers): then all is well. If you did not change them, the disk may be failing. The next backup copies them as they are now, and their contents before stay as earlier versions: to get one back, select the file on the Restore tab."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "The restore of %ls is not finished"
 msgstr ""
 
@@ -6868,6 +6942,18 @@ msgid "Other choices..."
 msgstr ""
 
 #, c-format
+msgid "%ls: another disk is there now"
+msgstr ""
+
+#, c-format
+msgid ""
+"The disk plugged in at %ls is not the one this backup root was on, so the folder there may be an older copy of it. Nothing is marked deleted, and nothing in it is backed up. Plug in the disk it was on (any drive letter will do), or say that its files are on this disk now."
+msgstr ""
+
+msgid "Where is it now?..."
+msgstr ""
+
+#, c-format
 msgid "%ls does not hold its files"
 msgstr ""
 
@@ -6878,9 +6964,6 @@ msgid_plural ""
 "Its folder is there, but %lld files BRODALF knows in it are not. Nothing is marked deleted. No drive has a copy of any of its files, so they cannot be restored: say where they are now."
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Where is it now?..."
-msgstr ""
 
 #, c-format
 msgid ""
@@ -9180,6 +9263,10 @@ msgid "\"%ls\" does not hold its files"
 msgstr ""
 
 #, c-format
+msgid "Another disk is where \"%ls\" was"
+msgstr ""
+
+#, c-format
 msgid "\"%ls\" cannot be reached on the network"
 msgstr ""
 
@@ -9212,6 +9299,11 @@ msgid_plural ""
 "%ls is there, but %lld of the %lld files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives."
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls is there, but on another disk than the one this backup root was on, so it may be an older copy of it. Nothing in it is marked deleted or backed up. If you have the disk it was on, plug it in and scan: any drive letter will do. If its files are on this disk now, because it is a new one, say so here."
+msgstr ""
 
 #, c-format
 msgid ""
@@ -9296,6 +9388,17 @@ msgstr[1] ""
 msgid ""
 "Wait until it can be reached\n"
 "BRODALF stops asking about this backup root. Once the network share can be reached again, the next scan backs it up as usual."
+msgstr ""
+
+msgid ""
+"Skip it until its own disk is plugged in\n"
+"BRODALF stops asking about this backup root. Once the disk is back, the next scan backs it up as usual."
+msgstr ""
+
+#, c-format
+msgid ""
+"Its files are on this disk now\n"
+"BRODALF backs up %ls from now on. Files that are not there are listed first, not taken for deleted."
 msgstr ""
 
 #, c-format
@@ -9414,7 +9517,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"When %ls was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. %ls is back and holds the files too. Only one of the two is backed up: changes made in the other are not."
+"When its folder was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
 msgstr ""
 
 #, c-format
@@ -12194,6 +12297,12 @@ msgstr ""
 #, c-format
 msgid ""
 "\r\n"
+"Left out: backup root %ls, because another disk is there now than the one it was on, and may hold an older copy of it. Plug in its disk, or say that its files are on this disk now, then scan."
+msgstr ""
+
+#, c-format
+msgid ""
+"\r\n"
 "Left out: backup root %ls, because it was pointed at a folder where its files are not as they were. Point it at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."
 msgstr ""
 
@@ -13972,6 +14081,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"They are in %d backup roots (%ls) where other disks are plugged in now than the ones they were on. Plug in their disks, or say that their files are on these disks now, then scan."
+msgstr ""
+
+#, c-format
+msgid ""
 "They are in %d backup roots that are there again (%ls): scan them first."
 msgstr ""
 
@@ -13998,6 +14112,14 @@ msgid ""
 "It is in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
 msgid_plural ""
 "They are in %ls (%ls), which the last scan held back: most of its files were not in its folder. Restore them, or say where they are now."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"It is in %ls (%ls), where another disk is plugged in now than the one it was on. Plug in its disk, or say that its files are on this disk now, then scan."
+msgid_plural ""
+"They are in %ls (%ls), where another disk is plugged in now than the one it was on. Plug in its disk, or say that its files are on this disk now, then scan."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14736,6 +14858,10 @@ msgstr ""
 
 #, c-format
 msgid "Scan finished, but %ls does not hold its files"
+msgstr ""
+
+#, c-format
+msgid "Scan finished, but another disk is where %ls was"
 msgstr ""
 
 #, c-format

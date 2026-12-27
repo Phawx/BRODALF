@@ -1043,9 +1043,44 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The folder backup root %ls was in before, %ls, is there again and holds its files, but only %ls is backed up. If %ls is the real one, point the backup root back there."
+"Backup root %ls was in another folder before, and that is plugged in or there again: %ls. Only %ls is backed up. If %ls is the real one, point the backup root back there."
 msgstr ""
-"Der Ordner, in dem der Quellordner %ls vorher war, %ls, ist wieder da und enthält seine Dateien, aber nur %ls wird gesichert. Wenn %ls der richtige ist, verlegen Sie den Quellordner wieder dorthin."
+"Der Quellordner %ls lag vorher in einem anderen Ordner, und der ist wieder da oder wieder angeschlossen: %ls. Gesichert wird nur %ls. Ist %ls der richtige, stellen Sie den Quellordner wieder dorthin um."
+
+#, c-format
+msgid "Backup root %ls is now at %ls: its disk is there now."
+msgstr ""
+"Der Quellordner %ls ist jetzt unter %ls: Dort ist sein Datenträger jetzt."
+
+#, c-format
+msgid ""
+"Backup root %ls waits for its disk to be plugged in (another disk is there now), so it was skipped. Nothing in it was marked deleted."
+msgstr ""
+"Der Quellordner %ls wartet darauf, dass sein Datenträger angeschlossen wird (dort ist jetzt ein anderer), und wurde übersprungen. Nichts darin wurde als gelöscht markiert."
+
+#, c-format
+msgid ""
+"At %ls there is another disk now than the one this backup root was on, so the folder there may be an older copy of it. It was left as it was: nothing was marked deleted or backed up. Plug in the disk it was on, or if its files are on this disk now, say so with Change where a backup root is: %ls"
+msgstr ""
+"Unter %ls ist jetzt ein anderer Datenträger als der, auf dem dieser Quellordner lag. Der Ordner dort kann also eine ältere Kopie davon sein. Er wurde gelassen, wie er war: Nichts wurde als gelöscht markiert oder gesichert. Schließen Sie den Datenträger an, auf dem er lag, oder geben Sie, wenn seine Dateien jetzt auf diesem liegen, das mit „Speicherort eines Quellordners ändern“ an: %ls"
+
+#, c-format
+msgid ""
+"Backup root %ls is not where it was, and the disk it was on is not plugged in. %ls holds its files (%ls of the %ls checked), but on another disk, so it may be a copy. Plug in the disk it was on, or if the backup root is there now, say so."
+msgstr ""
+"Der Quellordner %ls ist nicht mehr dort, wo er war, und der Datenträger, auf dem er lag, ist nicht angeschlossen. %ls enthält seine Dateien (%ls der %ls geprüften), aber auf einem anderen Datenträger, kann also eine Kopie sein. Schließen Sie den Datenträger an, auf dem er lag, oder geben Sie an, dass der Quellordner jetzt dort ist."
+
+#, c-format
+msgid ""
+"Backup root %ls is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it."
+msgstr ""
+"Der Quellordner %ls bleibt bei dieser Sicherung außen vor: Dort ist jetzt ein anderer Datenträger als der, auf dem er lag, und darauf kann eine ältere Kopie davon liegen."
+
+#, c-format
+msgid ""
+"Changed, with its size and date as they were: %ls. Its contents before stay as an earlier version."
+msgstr ""
+"Geändert, bei gleicher Größe und gleichem Datum: %ls. Der vorherige Inhalt bleibt als frühere Version erhalten."
 
 #, c-format
 msgid ""
@@ -4797,6 +4832,24 @@ msgstr[1] ""
 " %lld Dateien haben sich geändert, obwohl Größe und Änderungszeit gleich blieben: ein Schaden oder ein Programm, das die Zeitstempel beibehält?"
 
 #, c-format
+msgid " %lld file changed though its size and date are as they were: %ls."
+msgid_plural " %lld files changed though their size and date are as they were: %ls."
+msgstr[0] ""
+" %lld Datei hat sich geändert, obwohl Größe und Datum gleich geblieben sind: %ls."
+msgstr[1] ""
+" %lld Dateien haben sich geändert, obwohl Größe und Datum gleich geblieben sind: %ls."
+
+#, c-format
+msgid ""
+" %lld file is on a disk that does not note when a file is changed (exFAT, FAT32) and was only compared by size and date: a change that keeps both is found when BRODALF reads the file again, within about a month."
+msgid_plural ""
+" %lld files are on a disk that does not note when a file is changed (exFAT, FAT32) and were only compared by size and date: a change that keeps both is found when BRODALF reads the file again, some at each scan and all within about a month."
+msgstr[0] ""
+" %lld Datei liegt auf einem Datenträger, der nicht vermerkt, wann eine Datei geändert wird (exFAT, FAT32), und wurde nur nach Größe und Datum verglichen: Eine Änderung, die beides beibehält, wird gefunden, wenn BRODALF die Datei wieder liest, spätestens nach etwa einem Monat."
+msgstr[1] ""
+" %lld Dateien liegen auf einem Datenträger, der nicht vermerkt, wann eine Datei geändert wird (exFAT, FAT32), und wurden nur nach Größe und Datum verglichen: Eine Änderung, die beides beibehält, wird gefunden, wenn BRODALF die Datei wieder liest, einige bei jedem Scan und alle innerhalb von etwa einem Monat."
+
+#, c-format
 msgid " %lld backup root could not be found."
 msgid_plural " %lld backup roots could not be found."
 msgstr[0] " %lld Quellordner wurde nicht gefunden."
@@ -4813,13 +4866,24 @@ msgstr[1] ""
 " %lld Quellordner enthalten an ihrem Ort nicht ihre Dateien, daher wurde nichts darin als gelöscht markiert."
 
 #, c-format
-msgid " %lld backup root was not where it was and was found by its files."
+msgid ""
+" %lld backup root was not where it was and was found by its disk or its files; the log says where."
 msgid_plural ""
-" %lld backup roots were not where they were and were found by their files."
+" %lld backup roots were not where they were and were found by their disks or their files; the log says where."
 msgstr[0] ""
-" %lld Quellordner war nicht mehr dort, wo er war, und wurde an seinen Dateien erkannt."
+" %lld Quellordner war nicht mehr an seinem Ort und wurde an seinem Datenträger oder seinen Dateien erkannt; das Protokoll sagt, wo."
 msgstr[1] ""
-" %lld Quellordner waren nicht mehr dort, wo sie waren, und wurden an ihren Dateien erkannt."
+" %lld Quellordner waren nicht mehr an ihrem Ort und wurden an ihren Datenträgern oder ihren Dateien erkannt; das Protokoll sagt, wo."
+
+#, c-format
+msgid ""
+" At %lld backup root's folder another disk is plugged in now, which may hold an older copy of it, so nothing in it was marked deleted or backed up."
+msgid_plural ""
+" At %lld backup roots' folders another disk is plugged in now, which may hold older copies of them, so nothing in them was marked deleted or backed up."
+msgstr[0] ""
+" Dort, wo %lld Quellordner lag, ist jetzt ein anderer Datenträger angeschlossen, auf dem eine ältere Kopie davon liegen kann; deshalb wurde nichts darin als gelöscht markiert oder gesichert."
+msgstr[1] ""
+" Dort, wo %lld Quellordner lagen, sind jetzt andere Datenträger angeschlossen, auf denen ältere Kopien davon liegen können; deshalb wurde nichts darin als gelöscht markiert oder gesichert."
 
 #, c-format
 msgid " %lld backup root's old folder is back: say which one to back up."
@@ -5950,6 +6014,10 @@ msgstr "   - eine ältere Version liegt auf %ls"
 msgid "   - not on this PC"
 msgstr "   - nicht auf diesem PC"
 
+msgid "   - another disk is there now, not the one it was on"
+msgstr ""
+"   - dort ist jetzt ein anderer Datenträger, nicht der, auf dem er lag"
+
 msgid "   - its folder holds other files, or none"
 msgstr "   - dort liegen andere Dateien oder keine"
 
@@ -6530,6 +6598,12 @@ msgid ""
 "Files a program changed through memory (some databases and scientific programs do), as Windows' change journal did not go back to the scan before. Tools > Check files for damage... reads every file and finds them."
 msgstr ""
 "Dateien, die ein Programm über den Arbeitsspeicher geändert hat (manche Datenbanken und wissenschaftliche Programme tun das), da das Änderungsjournal von Windows nicht bis zum Scan davor zurückreichte. „Extras > Dateien auf Schäden prüfen...“ liest jede Datei und findet sie."
+
+#, c-format
+msgid ""
+"Changes that keep a file's size and date. This disk (exFAT, FAT32) does not note when a file is changed, so only reading the file shows them: each scan reads some files again, and every file within about a month. The last scan did not read %ls of %ls again. Tools > Check files for damage... reads them all now."
+msgstr ""
+"Änderungen, die Größe und Datum einer Datei beibehalten. Dieser Datenträger (exFAT, FAT32) vermerkt nicht, wann eine Datei geändert wird; nur beim Lesen der Datei fallen sie auf: Jeder Scan liest einige Dateien erneut, und jede innerhalb von etwa einem Monat. Der letzte Scan hat %ls von %ls nicht erneut gelesen. „Extras > Dateien auf Schäden prüfen...“ liest sie alle jetzt."
 
 msgid ""
 "This database file is in this backup root. BRODALF leaves it out of the root's backups: every backup puts a copy of it on the drive instead."
@@ -7805,6 +7879,22 @@ msgstr[1] ""
 "Sie sind noch in ihren Ordnern, werden aber nicht mehr gesichert. Verfolgen Sie sie weiter oder vergessen Sie sie; um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
 
 #, c-format
+msgid "%lld file changed, but its date did not"
+msgid_plural "%lld files changed, but their dates did not"
+msgstr[0] "%lld Datei hat sich geändert, ihr Datum aber nicht"
+msgstr[1] "%lld Dateien haben sich geändert, ihr Datum aber nicht"
+
+#, c-format
+msgid ""
+"%ls. Some programs keep a file's date when they change it (tag editors, encrypted containers): then all is well. If you did not change it, the disk may be failing. The next backup copies it as it is now, and its contents before stay as an earlier version: to get that back, select the file on the Restore tab."
+msgid_plural ""
+"%ls. Some programs keep a file's date when they change it (tag editors, encrypted containers): then all is well. If you did not change them, the disk may be failing. The next backup copies them as they are now, and their contents before stay as earlier versions: to get one back, select the file on the Restore tab."
+msgstr[0] ""
+"%ls. Manche Programme behalten das Datum einer Datei bei, wenn sie sie ändern (Tag-Editoren, verschlüsselte Container): Dann ist alles in Ordnung. Haben Sie sie nicht geändert, geht vielleicht der Datenträger kaputt. Die nächste Sicherung kopiert sie, wie sie jetzt ist, und ihr vorheriger Inhalt bleibt als frühere Version erhalten: Um ihn zurückzuholen, wählen Sie die Datei auf der Registerkarte „Wiederherstellung“ aus."
+msgstr[1] ""
+"%ls. Manche Programme behalten das Datum einer Datei bei, wenn sie sie ändern (Tag-Editoren, verschlüsselte Container): Dann ist alles in Ordnung. Haben Sie sie nicht geändert, geht vielleicht der Datenträger kaputt. Die nächste Sicherung kopiert sie, wie sie jetzt sind, und ihr vorheriger Inhalt bleibt als frühere Version erhalten: Um ihn zurückzuholen, wählen Sie die Datei auf der Registerkarte „Wiederherstellung“ aus."
+
+#, c-format
 msgid "The restore of %ls is not finished"
 msgstr "Die Wiederherstellung von %ls ist nicht fertig"
 
@@ -7848,6 +7938,19 @@ msgid "Other choices..."
 msgstr "Weitere Möglichkeiten..."
 
 #, c-format
+msgid "%ls: another disk is there now"
+msgstr "%ls: Dort ist jetzt ein anderer Datenträger"
+
+#, c-format
+msgid ""
+"The disk plugged in at %ls is not the one this backup root was on, so the folder there may be an older copy of it. Nothing is marked deleted, and nothing in it is backed up. Plug in the disk it was on (any drive letter will do), or say that its files are on this disk now."
+msgstr ""
+"Der unter %ls angeschlossene Datenträger ist nicht der, auf dem dieser Quellordner lag. Der Ordner dort kann also eine ältere Kopie davon sein. Nichts ist als gelöscht markiert, und nichts darin wird gesichert. Schließen Sie den Datenträger an, auf dem er lag (der Laufwerksbuchstabe ist egal), oder geben Sie an, dass seine Dateien jetzt auf diesem Datenträger liegen."
+
+msgid "Where is it now?..."
+msgstr "Neuen Ort angeben..."
+
+#, c-format
 msgid "%ls does not hold its files"
 msgstr "Die Dateien von %ls sind nicht dort"
 
@@ -7860,9 +7963,6 @@ msgstr[0] ""
 "Sein Ordner ist da, aber %lld Datei, die BRODALF darin kennt, fehlt. Nichts wird als gelöscht markiert. Kein Laufwerk hat eine Kopie von einer seiner Dateien, daher lassen sie sich nicht wiederherstellen: Geben Sie an, wo sie jetzt sind."
 msgstr[1] ""
 "Sein Ordner ist da, aber %lld Dateien, die BRODALF darin kennt, fehlen. Nichts wird als gelöscht markiert. Kein Laufwerk hat eine Kopie von einer seiner Dateien, daher lassen sie sich nicht wiederherstellen: Geben Sie an, wo sie jetzt sind."
-
-msgid "Where is it now?..."
-msgstr "Neuen Ort angeben..."
 
 #, c-format
 msgid ""
@@ -10582,6 +10682,10 @@ msgid "\"%ls\" does not hold its files"
 msgstr "Die Dateien von „%ls“ sind nicht dort"
 
 #, c-format
+msgid "Another disk is where \"%ls\" was"
+msgstr "Wo „%ls“ war, ist ein anderer Datenträger"
+
+#, c-format
 msgid "\"%ls\" cannot be reached on the network"
 msgstr "„%ls“ ist im Netzwerk nicht erreichbar"
 
@@ -10618,6 +10722,12 @@ msgstr[0] ""
 "%ls ist da, aber %lld der %lld Dateien, die BRODALF darin kennt, fehlt, daher ist es vielleicht ein anderer Ordner mit demselben Namen. Nichts wird als gelöscht markiert. Wenn die Dateien anderswo sind, wählen Sie, wo. Um sie zurückzubekommen, stellen Sie sie von Ihren Sicherungslaufwerken wieder her."
 msgstr[1] ""
 "%ls ist da, aber %lld der %lld Dateien, die BRODALF darin kennt, fehlen, daher ist es vielleicht ein anderer Ordner mit demselben Namen. Nichts wird als gelöscht markiert. Wenn die Dateien anderswo sind, wählen Sie, wo. Um sie zurückzubekommen, stellen Sie sie von Ihren Sicherungslaufwerken wieder her."
+
+#, c-format
+msgid ""
+"%ls is there, but on another disk than the one this backup root was on, so it may be an older copy of it. Nothing in it is marked deleted or backed up. If you have the disk it was on, plug it in and scan: any drive letter will do. If its files are on this disk now, because it is a new one, say so here."
+msgstr ""
+"%ls ist da, aber auf einem anderen Datenträger als dem, auf dem dieser Quellordner lag. Es kann also eine ältere Kopie davon sein. Nichts darin wird als gelöscht markiert oder gesichert. Wenn Sie den Datenträger haben, auf dem er lag, schließen Sie ihn an und scannen Sie: Der Laufwerksbuchstabe ist egal. Liegen seine Dateien jetzt auf diesem Datenträger, weil er neu ist, geben Sie das hier an."
 
 #, c-format
 msgid ""
@@ -10728,6 +10838,21 @@ msgid ""
 msgstr ""
 "Warten, bis er erreichbar ist\n"
 "BRODALF fragt nicht mehr nach diesem Quellordner. Sobald die Netzwerkfreigabe wieder erreichbar ist, nimmt der nächste Scan ihn wie gewohnt auf."
+
+msgid ""
+"Skip it until its own disk is plugged in\n"
+"BRODALF stops asking about this backup root. Once the disk is back, the next scan backs it up as usual."
+msgstr ""
+"Überspringen, bis sein eigener Datenträger angeschlossen ist\n"
+"BRODALF fragt nicht mehr nach diesem Quellordner. Sobald der Datenträger wieder da ist, nimmt der nächste Scan ihn wie gewohnt auf."
+
+#, c-format
+msgid ""
+"Its files are on this disk now\n"
+"BRODALF backs up %ls from now on. Files that are not there are listed first, not taken for deleted."
+msgstr ""
+"Seine Dateien liegen jetzt auf diesem Datenträger\n"
+"BRODALF sichert ab jetzt %ls. Dateien, die dort fehlen, werden erst aufgelistet und nicht für gelöscht gehalten."
 
 #, c-format
 msgid ""
@@ -10872,9 +10997,9 @@ msgstr "Welcher Ordner ist „%ls“?"
 
 #, c-format
 msgid ""
-"When %ls was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. %ls is back and holds the files too. Only one of the two is backed up: changes made in the other are not."
+"When its folder was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
 msgstr ""
-"Als %ls nicht da war, hat BRODALF die Dateien dieses Quellordners in %ls gefunden und sichert jetzt diesen Ordner. %ls ist wieder da und enthält die Dateien ebenfalls. Nur einer der beiden wird gesichert: Änderungen im anderen nicht."
+"Als sein Ordner nicht da war, hat BRODALF die Dateien dieses Quellordners in %ls gefunden und sichert seitdem diesen Ordner. Der Ordner, in dem er vorher lag, ist wieder da, unter %ls. Nur einer der beiden wird gesichert: Änderungen im anderen nicht."
 
 #, c-format
 msgid ""
@@ -14224,6 +14349,14 @@ msgstr ""
 #, c-format
 msgid ""
 "\r\n"
+"Left out: backup root %ls, because another disk is there now than the one it was on, and may hold an older copy of it. Plug in its disk, or say that its files are on this disk now, then scan."
+msgstr ""
+"\r\n"
+"Außen vor: der Quellordner %ls, weil dort jetzt ein anderer Datenträger ist als der, auf dem er lag, und darauf eine ältere Kopie davon liegen kann. Schließen Sie seinen Datenträger an, oder geben Sie an, dass seine Dateien jetzt auf diesem liegen, und scannen Sie dann."
+
+#, c-format
+msgid ""
+"\r\n"
 "Left out: backup root %ls, because it was pointed at a folder where its files are not as they were. Point it at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."
 msgstr ""
 "\r\n"
@@ -16290,6 +16423,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"They are in %d backup roots (%ls) where other disks are plugged in now than the ones they were on. Plug in their disks, or say that their files are on these disks now, then scan."
+msgstr ""
+"Sie liegen in %d Quellordnern (%ls), an deren Ort jetzt andere Datenträger angeschlossen sind als die, auf denen sie lagen. Schließen Sie deren Datenträger an, oder geben Sie an, dass ihre Dateien jetzt auf diesen liegen, und scannen Sie dann."
+
+#, c-format
+msgid ""
 "They are in %d backup roots that are there again (%ls): scan them first."
 msgstr ""
 "Sie liegen in %d Quellordnern, die wieder da sind (%ls): Scannen Sie sie zuerst."
@@ -16325,6 +16464,16 @@ msgstr[0] ""
 "Sie ist in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Stellen Sie sie wieder her, oder geben Sie an, wo sie jetzt sind."
 msgstr[1] ""
 "Sie sind in %ls (%ls), den der letzte Scan zurückgehalten hat: Die meisten seiner Dateien waren nicht in seinem Ordner. Stellen Sie sie wieder her, oder geben Sie an, wo sie jetzt sind."
+
+#, c-format
+msgid ""
+"It is in %ls (%ls), where another disk is plugged in now than the one it was on. Plug in its disk, or say that its files are on this disk now, then scan."
+msgid_plural ""
+"They are in %ls (%ls), where another disk is plugged in now than the one it was on. Plug in its disk, or say that its files are on this disk now, then scan."
+msgstr[0] ""
+"Sie liegt in %ls (%ls), und dort ist jetzt ein anderer Datenträger angeschlossen als der, auf dem der Quellordner lag. Schließen Sie seinen Datenträger an, oder geben Sie an, dass seine Dateien jetzt auf diesem liegen, und scannen Sie dann."
+msgstr[1] ""
+"Sie liegen in %ls (%ls), und dort ist jetzt ein anderer Datenträger angeschlossen als der, auf dem der Quellordner lag. Schließen Sie seinen Datenträger an, oder geben Sie an, dass seine Dateien jetzt auf diesem liegen, und scannen Sie dann."
 
 #, c-format
 msgid "It is in %ls (%ls), which is there again: scan it first."
@@ -17155,6 +17304,10 @@ msgstr "Scan abgeschlossen: %ls wurde vielleicht von Ransomware getroffen"
 #, c-format
 msgid "Scan finished, but %ls does not hold its files"
 msgstr "Scan abgeschlossen, aber die Dateien von %ls sind nicht dort"
+
+#, c-format
+msgid "Scan finished, but another disk is where %ls was"
+msgstr "Scan fertig, aber wo %ls war, ist ein anderer Datenträger"
 
 #, c-format
 msgid "Scan finished, but %ls cannot be found"

@@ -1038,6 +1038,15 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r7_u2_cut
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u2_cut.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u2-cut)
+            # Another disk at the drive letter of a backup root; and disks that
+            # keep no change times (FAT32, exFAT), whose files are read again in
+            # turns.
+            add_test(NAME r8_w2_roots
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w2_roots.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r8-w2-roots)
+            add_test(NAME r8_w2_turns
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w2_turns.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r8-w2-turns)
             # A restore into the backup root itself that is not finished: the
             # files not back yet are not deleted ones.
             add_test(NAME r4_n1_restore

@@ -1,0 +1,71 @@
+made 200000 110.84537386894226
+$ brodalf-cli new C:\PC\db\x.brodalf C:\PC\Home
+will back up C:\PC\Home
+created C:\PC\db\x.brodalf (database 3d15bfc3-e22d-454f-8ebd-2026b9b153b7)
+scan it next:  brodalf-cli scan C:\PC\db\x.brodalf
+[exit 0]
+
+   took 0.1 s
+
+$ brodalf-cli scan C:\PC\db\x.brodalf
+  scanning C:\PC\Home
+scanned 200000 files in 2021 folders: 200000 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+   took 9.2 s
+
+$ brodalf-cli scan C:\PC\db\x.brodalf
+  scanning C:\PC\Home
+scanned 200000 files in 2021 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+   took 1.4 s
+
+$ brodalf-cli drive C:\PC\db\x.brodalf Z:\ Nt
+set up Z:\ as "Nt"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\PC\db\x.brodalf Z:\ write
+[exit 0]
+
+   took 1.1 s
+
+$ brodalf-cli drive C:\PC\db\x.brodalf Y:\ Ex
+set up Y:\ as "Ex"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\PC\db\x.brodalf Y:\ write
+[exit 0]
+
+   took 1.1 s
+
+$ brodalf-cli backup C:\PC\db\x.brodalf Z:\
+backup: 200000 copied (14 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200000 of 200000 files, 14 MB of 14 MB, on "Nt"; 200000 written, not read back yet
+backup 2: [....................]   0%  0 of 200000 files, 0 bytes of 14 MB
+  # read back from the drive, + written but not read back yet: verify C:\PC\db\x.brodalf "Nt" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+this is as of the scan of 2026-12-27 18:11: files changed since are not in it (backup --scan scans first)
+[exit 0]
+
+   took 104.3 s
+
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\main.py", line 14, in <module>
+    T("backup",DB,N.root,timeout=500); T("backup",DB,X.root,timeout=500)
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 4, in T
+    t=time.time(); r=cli(*a,**k); print(f"   took {time.time()-t:.1f} s\n",flush=True); return r
+                     ^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 31, in cli
+    r = subprocess.run([CLI, *map(str, a)], input=(inp.encode() if inp is not None else None),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\subprocess.py", line 1630, in _communicate
+    raise TimeoutExpired(self.args, orig_timeout)
+subprocess.TimeoutExpired: Command '['D:\\a\\BRODALF\\BRODALF\\app\\brodalf-cli.exe', 'backup', 'C:\\PC\\db\\x.brodalf', 'Y:\\']' timed out after 500 seconds
+time is up

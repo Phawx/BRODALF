@@ -13,7 +13,7 @@ def put(p,b=None,tag="v"):
 def files(root):
     r={}
     for q in Path(root).rglob("*"):
-        if q.is_file(): r[str(q.relative_to(root)).replace("\\","/")]=sha(q.read_bytes())
+        if q.is_file() and not q.name.startswith("family"): r[str(q.relative_to(root)).replace("\\","/")]=sha(q.read_bytes())
     return r
 def step(name,fn):
     print(f"\n======== {name}",flush=True)
@@ -68,43 +68,56 @@ def compare(where,exp,label):
         if g!=s: bad.append((p,"missing" if g is None else ("older v%d"%REC[p].index(g) if g in REC.get(p,[]) else "FOREIGN")))
     print(f"#### compare {label}: {len(exp)} expected, {len(bad)} not right",bad[:30]); return bad
 
-def base():
-    for i in range(24): put(f"Documents/{rng.choice(['','Letters/','Tax 2025/'])}d{i}.txt")
-    for i in range(20): put(f"Pictures/{rng.choice(['2020/','2021/'])}p{i}.jpg")
+
 DB=H/"family.brodalf"; nd=[0]
-def lose():
+def reset():
+    global REC
+    nd[0]+=1; REC.clear()
+    if H.exists(): os.rename(H,f"C:/gone{nd[0]}")
+    H.mkdir(); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
+def newpc():
     nd[0]+=1; os.rename(H,f"C:/lost{nd[0]}"); H.mkdir(); shutil.rmtree(Path(os.environ["LOCALAPPDATA"])/"BRODALF",ignore_errors=True)
-def P(end): return [k for k in REC if k.split("/")[-1]==end][0]
-def recover_gui(app,l): app.menu("File->Recover the database from a backup drive..."); walk(app,l,18,save="C:\\Home\\family.brodalf")
-def fin(app,l):
-    app.close(); cli("status",DB); cli("need",DB); print("have:",sorted(files(H)))
-def story1():
-    global red,blue
-    base(); red=Drive("Red"); blue=Drive("Blue",fs="exfat")
-    cli("new",DB,H/"Documents",H/"Pictures"); cli("drive",DB,red.root,"Red"); cli("drive",DB,blue.root,"Blue")
-    cli("backup",DB,"--plugged","--scan"); blue.unplug()
-    for i in(0,1,2): put(P(f"d{i}.txt"))
-    cli("backup",DB,"--plugged","--scan"); red.unplug(); blue.plug()
-    for i in(1,3,4): put(P(f"d{i}.txt"))
-    put("Documents/new1.txt"); put("Pictures/2021/new2.jpg")
-    q=P("d7.txt"); os.unlink(H/q); REC.pop(q); q=P("p5.jpg"); nq=q.replace("p5","beach"); os.rename(H/q,H/nq); REC[nq]=REC.pop(q)
-    cli("backup",DB,"--plugged","--scan"); blue.unplug(); final={p:v[-1] for p,v in REC.items()}
-    lose(); red.plug(); app=App()
-    step("1 recover",lambda: recover_gui(app,"s1rec")); step("c",lambda: compare(H,final,"s1 Red only"))
-    step("1 plug blue",lambda: (blue.plug(),time.sleep(5),walk(app,"s1blue",16))); step("c",lambda: compare(H,final,"s1 Blue plugged, defaults"))
-    fin(app,"s1")
-def enc(ps,ren=False):
-    for p in ps:
-        b=rng.randbytes(4000)
-        if ren: (H/p).unlink(); (H/(p+".locked")).write_bytes(b)
-        else: (H/p).write_bytes(b)
-def story2():
-    """ransomware: 9 files, backed up; then all the rest, held back; the PC is wiped"""
-    global DB
-    for v in (red,blue): v.plug() if not os.path.exists(v.root) else None
-    good={p:v[-1] for p,v in REC.items()}; cli("scan",DB); cli("catch-up",DB); cli("backup",DB,"--plugged","--scan"); compare(H,good,"s2 before")
-    blue.unplug(); ps=sorted(good); rng.shuffle(ps); enc(ps[:9]); cli("backup",DB,"--plugged","--scan"); time.sleep(2); enc(ps[9:16]); cli("backup",DB,"--plugged","--scan"); enc(ps[16:],True); cli("backup",DB,"--plugged","--scan")
-    lose(); app=App(); step("2 recover",lambda: recover_gui(app,"s2rec")); step("c",lambda: compare(H,good,"s2 Red, defaults"))
-    step("2 plug blue",lambda: (blue.plug(),time.sleep(5),walk(app,"s2blue",16))); step("c",lambda: compare(H,good,"s2 Blue plugged"))
-    fin(app,"s2")
-step("story1",story1); step("story2",story2)
+def recover_gui(app,l,pref=()): app.menu("File->Recover the database from a backup drive..."); walk(app,l,18,save="C:\\Home\\family.brodalf",pref=pref)
+def enc(ps):
+    for p in ps: (H/p).write_bytes(rng.randbytes(5000))
+def sixty(n):
+    for i in range(n): put(f"Documents/d{i}.txt")
+    for i in range(n): put(f"Pictures/p{i}.jpg")
+AS=[("as they were before","Restore everything as it was before"),("as they were before","Restore the files as they were before"),("as they were before","Restore them as they were"),("Take the files as they were before","Take the files as they were before")]
+def A():
+    """12 of 60 encrypted and backed up, 2 more, backed up; new PC, window"""
+    reset(); sixty(30); good={p:v[-1] for p,v in REC.items()}; ps=sorted(good); rng.shuffle(ps)
+    red=Drive("Red"); cli("new",DB,H/"Documents",H/"Pictures"); cli("drive",DB,red.root,"Red"); cli("backup",DB,"--plugged","--scan"); time.sleep(3)
+    enc(ps[:12]); cli("backup",DB,"--plugged","--scan"); time.sleep(3); enc(ps[12:14]); print("tail",ps[12:14]); cli("backup",DB,"--plugged","--scan"); time.sleep(2)
+    newpc(); app=App()
+    step("A recover",lambda: recover_gui(app,"Arec",AS)); step("c",lambda: compare(H,good,"A after recover+restore as before"))
+    step("A bring up",lambda: (app.button("Bring them up to date"),walk(app,"Abring",12,pref=AS))); step("c",lambda: compare(H,good,"A after Bring them up to date"))
+    step("A bring up 2",lambda: (app.button("Bring them up to date"),walk(app,"Abring2",12,pref=AS))); step("c",lambda: compare(H,good,"A after Bring them up to date, again"))
+    app.close(); cli("status",DB); red.unplug()
+def B():
+    """a backup runs as the attack begins (9 files), then the rest; same PC, window"""
+    reset(); sixty(60); good={p:v[-1] for p,v in REC.items()}; ps=sorted(good); rng.shuffle(ps)
+    red=Drive("Grey"); cli("new",DB,H/"Documents",H/"Pictures"); cli("drive",DB,red.root,"Grey"); cli("backup",DB,"--plugged","--scan"); time.sleep(3)
+    enc(ps[:9]); cli("backup",DB,"--plugged","--scan"); time.sleep(3); enc(ps[9:100]); print("head",ps[:9])
+    app=App(DB,wait=6); step("B open",lambda: walk(app,"Bopen",6,pref=[("ransomware","Leave")]))
+    def rest(l,b):
+        app.keys("^6"); time.sleep(1); dump(app,app.win,l+"tab"); app.button(b)
+        walk(app,l,10,pref=AS)
+    step("B restore changed",lambda: rest("Brest","Restore the changed files as they were")); step("c",lambda: [print(r) or compare(r,good,"B "+str(r)) for r in [H]+[q for q in Path("C:/").iterdir() if q.is_dir() and "estore" in q.name]+[q for q in H.iterdir() if q.is_dir()]])
+    app.close(); print("dirs",[str(q) for q in Path("C:/").iterdir()],[str(q) for q in H.iterdir()]); red.unplug()
+def C():
+    """Green small and full; Blue has the newest; both PC and Blue gone"""
+    reset(); big=lambda n: b"PK\3\4"+rng.randbytes(n<<20)
+    for i in range(10): put(f"Documents/d{i}.txt")
+    put("Documents/thesis.docx",big(40))
+    for i in range(3): put(f"Pictures/p{i}.jpg",b"\xff\xd8\xff\xe0"+rng.randbytes(20<<20))
+    v1={p:v[-1] for p,v in REC.items()}
+    g=Drive("Green",mb=330); b=Drive("Blue",mb=2000); cli("new",DB,H/"Documents",H/"Pictures"); cli("option",DB,"reserve_mb","100"); cli("drive",DB,g.root,"Green"); cli("drive",DB,b.root,"Blue")
+    cli("backup",DB,"--plugged","--scan"); 
+    for i in range(3,8): put(f"Pictures/p{i}.jpg",b"\xff\xd8\xff\xe0"+rng.randbytes(20<<20))
+    cli("backup",DB,"--plugged","--scan"); put("Documents/thesis.docx",big(45)); put("Documents/d1.txt"); cli("backup",DB,"--plugged","--scan"); b.unplug()
+    newpc(); app=App(); step("C recover",lambda: recover_gui(app,"Crec"))
+    print("thesis there:",(H/"Documents/thesis.docx").exists()); step("C bring",lambda: (app.button("Bring them up to date"),walk(app,"Cbring",10)))
+    step("C tab",lambda: (app.keys("^6"),dump(app,app.win,"Ctab6"),app.keys("^1"),dump(app,app.win,"Ctab1")))
+    print("thesis there:",(H/"Documents/thesis.docx").exists()); app.close(); cli("restore",DB,H); cli("search",DB,"thesis")
+step("A",A); step("B",B); step("C",C)

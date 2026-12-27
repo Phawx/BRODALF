@@ -3,7 +3,7 @@ from setup import *
 def sha(b): return hashlib.sha256(b).hexdigest()
 def story(seed):
     r=random.Random(seed); root=Path(f"C:/s{seed}"); D=root/"Docs"; db=root/"my.brodalf"; bad=[]
-    drv={n:Drive(f"{n}{seed}",fs=fs,mb=500) for n,fs in (("Red","ntfs"),("Blue",r.choice(["exfat","fat32","ntfs"])))}
+    drv={n:Drive(f"{n}{seed}",fs=fs,mb=1300) for n,fs in (("Red","ntfs"),("Blue",r.choice(["exfat","fat32","ntfs"])))}
     on={n:True for n in drv}
     def plug(names):
         for n in drv:
@@ -41,7 +41,7 @@ def story(seed):
     plug(["Red","Blue"])
     for j,(t,s) in enumerate(snaps):
         out=root/f"o{j}"; c,o=cli("restore",db,out,"--before",t,quiet=True); chk(f"before#{j}",s,tree(out),c,o)
-        if bad: print(o)
+        if bad and len(bad)<30: print(o)
     want=snaps[-1][1]; os.rename(D,root/"Lost"); os.rename(db,root/"lost.brodalf")
     a,b=r.sample(["Red","Blue"],2); plug([a]); cli("recover",drv[a].root,db,quiet=True); cli("restore",db,D,quiet=True)
     busy=None; fs=files()
@@ -60,6 +60,6 @@ def story(seed):
     print("STORY",seed,"first",a,"BAD" if bad else "ok"); [print("   !!!",x) for x in bad[:20]]
     for d in drv.values(): d.delete()
 T=time.time()
-for s in range(1,12):
-    if time.time()-T>480: break
+for s in range(1,40):
+    if time.time()-T>900: break
     f=lambda s=s: story(s); f.__name__=f"story{s}"; step(f)

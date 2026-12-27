@@ -4124,6 +4124,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (what == BD_COPY_UNREADABLE) stats->read_errors = 1;
             }
             bd_says_what why = BD_SAYS_NOTHING;
+            int left = 0; /* as it was */
             if (what < BD_COPY_UNREADABLE) {
                 char *root = bd_connected_root(cat, media_id), *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
                 if (dir && !asked_says++) says = bd_drive_says_open(cat, media_id, dir);
@@ -4136,6 +4137,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 what = BD_COPY_NOT_ITS_PLACE;
                 if (why == BD_SAYS_OTHER) bd_logf(log, log_ctx, "not damaged, BRODALF has backed up other contents there since: %s", shown);
             } else if (why != BD_SAYS_NOTHING) {
+                left = (bd_drive_says_unread(says) & BD_SAYS_NOT_NOW) != 0;
                 stats->untold++;
                 what = BD_COPY_MISSING;
                 bd_logf(log, log_ctx, "not as this database knows it, so newer or damaged: %s", shown);
@@ -4147,7 +4149,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                                       : place ? "could not be read from the extra place: %s" : "could not be read from the drive: %s", shown);
             } else if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
             else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
-            if (bd_copy_marks_add(&marks, copy_id, media_id, what, hashed && what == BD_COPY_BAD) != 0) {
+            if (!left && bd_copy_marks_add(&marks, copy_id, media_id, what, hashed && what == BD_COPY_BAD) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
                 break;
             }
@@ -4199,6 +4201,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
      * U100). */
     if (s == BD_OK && stats->untold)
         bd_logf(log, log_ctx, unread & BD_SAYS_LOCKED ? "which of them are newer, a copy of the database there tells once its passphrase is given"
+                              : unread & BD_SAYS_NOT_NOW ? "which of them are newer could not be told now: a copy of the database there could not be unpacked. Is there room for temporary files on this PC?"
                                                       : "which of them are newer cannot be told: a copy of the database there, which knew, cannot be read");
     /* The other contents may be a version whose copy no list had. */
     if (s == BD_OK && stats->replaced) bd_unlisted_look(cat, media_id, log, log_ctx);

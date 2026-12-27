@@ -647,6 +647,15 @@ msgid ""
 msgstr ""
 
 msgid ""
+"Which of them are newer could not be told now: the copy of the database on the drive could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+
+#, c-format
+msgid ""
+"What is on %ls could not be held against the copy of the database there, which could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+
+msgid ""
 "Which of them are newer cannot be told: the copy of the database on the drive, which knew, cannot be read."
 msgstr ""
 

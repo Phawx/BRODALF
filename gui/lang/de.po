@@ -723,6 +723,17 @@ msgstr ""
 "Welche davon neuer sind, sagt die Kopie der Datenbank auf dem Laufwerk, sobald ihre Passphrase eingegeben ist."
 
 msgid ""
+"Which of them are newer could not be told now: the copy of the database on the drive could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+"Welche davon neuer sind, ließ sich jetzt nicht sagen: Die Kopie der Datenbank auf dem Laufwerk ließ sich nicht entpacken. Ist auf diesem PC Platz für temporäre Dateien?"
+
+#, c-format
+msgid ""
+"What is on %ls could not be held against the copy of the database there, which could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+"Was auf %ls ist, ließ sich nicht mit der Kopie der Datenbank dort vergleichen, weil sie sich nicht entpacken ließ. Ist auf diesem PC Platz für temporäre Dateien?"
+
+msgid ""
 "Which of them are newer cannot be told: the copy of the database on the drive, which knew, cannot be read."
 msgstr ""
 "Welche davon neuer sind, lässt sich nicht sagen: Die Kopie der Datenbank auf dem Laufwerk, die es wusste, ist nicht lesbar."

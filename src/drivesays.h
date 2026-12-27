@@ -30,7 +30,7 @@ bd_drive_says *bd_drive_says_open(bd_catalog *cat, int64_t media_id, const char 
 void bd_drive_says_close(bd_drive_says *d);
 int bd_drive_says_lists(const bd_drive_says *d);
 /* Copies there that cannot be opened: */
-enum { BD_SAYS_LOCKED = 1, BD_SAYS_DAMAGED = 2 };
+enum { BD_SAYS_LOCKED = 1, BD_SAYS_DAMAGED = 2, BD_SAYS_NOT_NOW = 4 /* no room among the temp files, say: what they explain is left as it is */ };
 int bd_drive_says_unread(const bd_drive_says *d);
 /* A list to ask, with the drive's number in it. */
 sqlite3 *bd_drive_says_db(const bd_drive_says *d, int list, int64_t *media_id, int *encrypted);

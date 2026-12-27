@@ -120,7 +120,8 @@ bd_drive_says *bd_drive_says_open(bd_catalog *cat, int64_t media_id, const char 
             if (rc == BD_PF_OK && side_begin(s, bd_pf_db(s->look.pf), uuid) == 0) d->n++;
             else {
                 if (rc == BD_PF_NEEDS_KEY || rc == BD_PF_WRONG_KEY) d->unread |= BD_SAYS_LOCKED;
-                else if (rc != BD_PF_OK) d->unread |= BD_SAYS_DAMAGED;
+                else if (rc == BD_PF_DAMAGED || (rc == BD_PF_IO && strncmp(rep.text, "the copy", 8) == 0)) d->unread |= BD_SAYS_DAMAGED; /* as bd_take_in tells */
+                else if (rc != BD_PF_OK) d->unread |= BD_SAYS_NOT_NOW;
                 side_end(s);
             }
         }

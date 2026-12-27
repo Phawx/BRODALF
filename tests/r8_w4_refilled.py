@@ -151,7 +151,7 @@ class PC:
     def take_in(self, env={}):
         out = self.run("take-in", self.db, self.red, env=env)
         if "no drive has" in out or "no version" in out:
-            raise Wrong("taking in says that something is on no drive")
+            raise Wrong("taking in says that something is on no drive:\n" + out)
         self.run("catch-up", self.db)
         self.run("scan", self.db)
 

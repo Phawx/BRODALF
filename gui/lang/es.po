@@ -724,6 +724,17 @@ msgstr ""
 "La copia de la base de datos que hay en la unidad dirá cuáles son más nuevos cuando se introduzca su frase de contraseña."
 
 msgid ""
+"Which of them are newer could not be told now: the copy of the database on the drive could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+"Ahora no se ha podido saber cuáles son más nuevos: la copia de la base de datos que hay en la unidad no se ha podido descomprimir. ¿Hay espacio para archivos temporales en este PC?"
+
+#, c-format
+msgid ""
+"What is on %ls could not be held against the copy of the database there, which could not be unpacked. Is there room for temporary files on this PC?"
+msgstr ""
+"No se ha podido comparar lo que hay en %ls con la copia de la base de datos que hay allí, porque no se ha podido descomprimir. ¿Hay espacio para archivos temporales en este PC?"
+
+msgid ""
 "Which of them are newer cannot be told: the copy of the database on the drive, which knew, cannot be read."
 msgstr ""
 "No se puede saber cuáles son más nuevos: la copia de la base de datos que hay en la unidad, que lo sabía, no se puede leer."

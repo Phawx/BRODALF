@@ -214,7 +214,7 @@ static int count_copy(looker *k, int64_t id, const char *rel, int is, const char
                 k->may_gone++;
                 look_beside(k, rel);
             } else k->may_other++;
-            return marks ? bd_copy_marks_add(marks, id, k->media_id, BD_COPY_MISSING, 0) : 0;
+            return marks && !(bd_drive_says_unread(k->says) & BD_SAYS_NOT_NOW) ? bd_copy_marks_add(marks, id, k->media_id, BD_COPY_MISSING, 0) : 0;
         }
     }
     k->f.looked++;
@@ -473,7 +473,7 @@ static void look_inside(looker *k, int want, int64_t max_ms, bd_copy_marks *mark
         if (wrong && bd_drive_says_unread(k->says) && (hash[0] || !sealed)) { /* one that opens is BRODALF's */
             if (sealed) k->untold++;
             else k->may_other++;
-            if (marks) bd_copy_marks_add(marks, v[i].id, k->media_id, BD_COPY_MISSING, 0);
+            if (marks && !(bd_drive_says_unread(k->says) & BD_SAYS_NOT_NOW)) bd_copy_marks_add(marks, v[i].id, k->media_id, BD_COPY_MISSING, 0);
             free(path);
             continue;
         }
@@ -720,7 +720,10 @@ static void say_look(const looker *k, const char *label, int hit, int news, bd_l
                 label, gone + sized + wrong, (long long)k->f.looked);
         return;
     }
-    if (k->f.untold && (bd_drive_says_unread(k->says) & BD_SAYS_LOCKED))
+    if (k->f.untold && (bd_drive_says_unread(k->says) & BD_SAYS_NOT_NOW))
+        bd_logf(log, log_ctx, "what is on \"%s\" could not be held against the copy of the database there, which could not be unpacked: is there room for temporary files on "
+                              "this PC?", label);
+    else if (k->f.untold && (bd_drive_says_unread(k->says) & BD_SAYS_LOCKED))
         bd_logf(log, log_ctx, "copies on \"%s\" are not as this database knows them: they may be newer or damaged, which the copy of the database on the drive tells once "
                               "its passphrase is given. Until then they do not count, and nothing there is moved or written over", label);
     else if (k->f.untold)

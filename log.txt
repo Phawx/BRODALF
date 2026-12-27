@@ -1,0 +1,136 @@
+
+===== click =====
+$ brodalf-cli backup C:\w\tkhide\my.brodalf Z:\ --scan
+note: drive "Red" has a newer copy of this database, written 2026-12-27 00:41: it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\w\tkhide\my.brodalf Red
+  scanning C:\w\tkhide\pc\docs
+scanned 8 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  "Red" already had a different copy of this database at revision 15: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own
+backup: 1 copied (19 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 103 bytes of 103 bytes, on "Red"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\tkhide\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\tkhide\my.brodalf
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 00:41): it knows backups that this one does not.
+This one does not know the last backup of 2 files there (0 new, 2 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\w\tkhide\my.brodalf Red
+0 of 8 files (0 bytes) have no copy yet
+[exit 0]
+
+windows: [('BRODALF', 'BrodalfMain')]
+clicking Recover it
+shot tkhide-lines
+shot tkhide-offer
+clicking Bring in what this drive knows
+shot tkhide-after0
+shot tkhide-after1
+shot tkhide-after2
+shot tkhide-after3
+shot tkhide-after4
+shot tkhide-after5
+  id=125 Button enabled=True 'Bring in what it knows'
+  id=160 Button enabled=True '3 more warnings'
+  id=102 Edit enabled=True "12:41:40 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 12:41 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n12:41:40 AM   the drive Red (Z:) holds version 15 of this database, saved 12/27/2026 12:41 AM, of another line of it (a copy of it used apart, such as the database before an earlier recovery). It was saved before the copy opened, so it was not used, whatever its version.\r\n12:41:40 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n12:41:40 AM   6 whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up.\r\n12:41:40 AM   6 of them were edited after the scan before that backup: the drive has them newer than that copy knew.\r\n12:41:43 AM   1 backup drive is plugged in.\r\n12:41:43 AM   Red is plugged in.\r\n12:41:45 AM   Scanning C:\\w\\tkhide\\pc\\docs\r\n12:41:45 AM   Backup root C:\\w\\tkhide\\pc\\docs cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n12:41:45 AM   1 backup root could not be found; nothing in it was marked deleted.\r\n12:41:45 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n"
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'It is somewhere else: choose where...'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Restore it from my backup drives...'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Leave it for now'
+clicking Leave it for now
+shot tkhide-left
+  id=125 Button enabled=True 'Where is it now?...'
+  id=160 Button enabled=True '1 more warning'
+  id=102 Edit enabled=True "12:41:40 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 12:41 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n12:41:40 AM   the drive Red (Z:) holds version 15 of this database, saved 12/27/2026 12:41 AM, of another line of it (a copy of it used apart, such as the database before an earlier recovery). It was saved before the copy opened, so it was not used, whatever its version.\r\n12:41:40 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n12:41:40 AM   6 whole files on the drive were not in that copy's list, as a backup to it was cut off. They count as backed up.\r\n12:41:40 AM   6 of them were edited after the scan before that backup: the drive has them newer than that copy knew.\r\n12:41:43 AM   1 backup drive is plugged in.\r\n12:41:43 AM   Red is plugged in.\r\n12:41:45 AM   Scanning C:\\w\\tkhide\\pc\\docs\r\n12:41:45 AM   Backup root C:\\w\\tkhide\\pc\\docs cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n12:41:45 AM   1 backup root could not be found; nothing in it was marked deleted.\r\n12:41:45 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n12:41:52 AM   Scanning C:\\w\\tkhide\\pc\\docs\r\n12:41:52 AM   Backup root C:\\w\\tkhide\\pc\\docs cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n12:41:52 AM   1 backup root could not be found; nothing in it was marked deleted.\r\n12:41:52 AM   Scan finished with 1 problem. The open database knows now what Red knew: 4 backups and 2 versions of files more. No file on this PC or on a drive was changed. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n"
+$ brodalf-cli restore C:\w\tkhide\w.brodalf C:\w\tkhide\rw
+"Red" is plugged in at Z:\
+restoring into C:\w\tkhide\rw (the files go straight in, in their folders)
+restore: 8 restored (105 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+o1.txt: lost PC 'file 1 first' restored 'file 1 week 5'
+o2.txt: lost PC 'file 2 first' restored 'file 2 week 5'
+o3.txt: lost PC 'file 3 first' restored 'file 3 first'
+
+===== enter =====
+$ brodalf-cli backup C:\w\enhide\my.brodalf Y:\ --scan
+note: drive "Red" has a newer copy of this database, written 2026-12-27 00:42: it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\w\enhide\my.brodalf Red
+  scanning C:\w\enhide\pc\docs
+scanned 8 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  "Red" already had a different copy of this database at revision 15: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own
+backup: 1 copied (19 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  8 of 8 files, 103 bytes of 103 bytes, on "Red"; 8 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\enhide\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\enhide\my.brodalf
+note: drive "Red" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2026-12-27 00:42): it knows backups that this one does not.
+This one does not know the last backup of 2 files there (0 new, 2 changed since).
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\w\enhide\my.brodalf Red
+0 of 8 files (0 bytes) have no copy yet
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+not found: Recover it
+shot enhide-lines
+shot enhide-offer
+shot enhide-after0
+shot enhide-after1
+shot enhide-after2
+shot enhide-after3
+shot enhide-after4
+shot enhide-after5
+  id=102 Edit enabled=True ''
+[#32770] 'Enter the passphrase'
+  id=1010 Static enabled=True 'This database is encrypted. Enter its passphrase to open it.'
+  id=1011 Edit enabled=True ''
+  id=1110 Button enabled=True 'Show'
+  id=1111 Static enabled=True ''
+  id=1 Button enabled=True 'OK'
+  id=2 Button enabled=True 'Cancel'
+not found: Leave it for now
+shot enhide-left
+  id=102 Edit enabled=True ''
+[#32770] 'Enter the passphrase'
+  id=1010 Static enabled=True 'This database is encrypted. Enter its passphrase to open it.'
+  id=1011 Edit enabled=True ''
+  id=1110 Button enabled=True 'Show'
+  id=1111 Static enabled=True ''
+  id=1 Button enabled=True 'OK'
+  id=2 Button enabled=True 'Cancel'
+did not close by itself
+$ brodalf-cli restore C:\w\enhide\w.brodalf C:\w\enhide\rw
+brodalf: there is no database at C:\w\enhide\w.brodalf.
+If you lost it, recover it from a backup drive:  brodalf-cli recover <drive folder> C:\w\enhide\w.brodalf
+To start a new one:  brodalf-cli new C:\w\enhide\w.brodalf <folder to back up>
+[exit 1]
+
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\story.py", line 7, in step
+    try: return f(*a)
+                ^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 78, in take
+    a.close(); cli("restore",w,top/"rw"); show(top,"rw"); r.delete()
+                                          ^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 52, in show
+    for i in (1,2,3): print(f"o{i}.txt: lost PC {(top/f'lost-pc/docs/o{i}.txt').read_text()!r} restored {(top/out/f'o{i}.txt').read_text()!r}",flush=True)
+                                                                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\w\\enhide\\rw\\o1.txt'

@@ -42,3 +42,41 @@ def dump(app,name):
                 t=c.window_text()
                 if t: print("   uia",c.friendly_class_name(),repr(t[:400]))
         except Exception as e: print("uia:",e)
+def dlgtext(app):
+    r=[]
+    for d in app.dialogs():
+        try:
+            ts=[(c.friendly_class_name(),c.window_text()) for c in app.uia(d).descendants()]
+        except Exception as e: ts=[("err",str(e))]
+        r.append((d,[(k,t) for k,t in ts if t and k not in("TreeItem","ScrollBar","Thumb","Image")]))
+    return r
+def show(app,name):
+    app.shot(name)
+    for d,t in dlgtext(app):
+        print("DIALOG",repr(d.window_text()),d.class_name())
+        for k,x in t[:60]: print("    ",k,repr(x[:900]))
+    try: print("LOG tail:",app.win.child_window(control_id=102).window_text()[-1500:] if False else [c.window_text() for c in app.win.descendants() if c.control_id()==102][0][-1800:])
+    except Exception as e: print("log:",e)
+    try: print("HEADER uia:",[c.window_text() for c in app.uia().descendants() if c.friendly_class_name() in("Static","Button","Text","Hyperlink") and c.window_text()][:60])
+    except Exception as e: print("hdr:",e)
+def press(app,*names):
+    """press the first of these buttons found in the front dialog, else in the main window"""
+    for d in app.dialogs()+[app.win]:
+        try: cs=[c for c in app.uia(d).descendants() if c.friendly_class_name() in("Button","RadioButton","CheckBox")]
+        except Exception: continue
+        for n in names:
+            for c in cs:
+                if c.window_text().replace("&","").startswith(n) and c.is_enabled():
+                    print("PRESS",repr(c.window_text()),"in",repr(d.window_text()))
+                    try: c.invoke()
+                    except Exception:
+                        try: c.click()
+                        except Exception: c.click_input()
+                    time.sleep(2.5); return True
+    print("NOT FOUND",names); return False
+def idle(app,t=60):
+    end=time.time()+t
+    while time.time()<end:
+        time.sleep(1.5)
+        ts=[c.window_text() for c in app.win.descendants() if c.is_visible()]
+        if app.dialogs() or not any(x.replace("&","").startswith(("Stop","Pause")) for x in ts): return

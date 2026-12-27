@@ -50,7 +50,7 @@ def tree(top):
 
 
 class PC:
-    def __init__(self, name, red="plain", blue="plain", files=60):
+    def __init__(self, name, red="plain", blue="plain", files=60, stick=False):
         self.t = os.path.join(WORK, name)
         shutil.rmtree(self.t, ignore_errors=True)
         for d in ("pc/Docs", "home", "tmp", "state", "Red", "off"):
@@ -65,6 +65,8 @@ class PC:
                         BRODALF_TEST_VOLUMES=self.red + ";" + self.blue, BRODALF_TEST_HW=";".join(hw))
         if red != "plain" or blue != "plain":
             self.env.update(SECRET)
+        if stick:
+            self.red_is("", "1111-AAAA")
         for i in range(files):
             self.write("doc%d.txt" % i, 200 + 7 * i)
         self.run("new", self.db, self.docs)
@@ -96,6 +98,11 @@ class PC:
                 if word in told and word not in but:
                     raise Wrong("%s says: %s" % (args[0], word))
         return out
+
+    def red_is(self, serial, volume):
+        """What the disk of Red says of itself."""
+        parts = [x for x in self.env["BRODALF_TEST_HW"].split(";") if not x.startswith(self.red + "=")]
+        self.env["BRODALF_TEST_HW"] = ";".join(parts + ["%s=Stick|%s|1000000000000|%s|sRed|" % (self.red, serial, volume)])
 
     def away(self, drive):
         os.rename(self.p(drive), self.p("off", drive))
@@ -290,6 +297,42 @@ def two_pcs(pc):
         raise Wrong("files on a PC changed")
 
 
+def formatted_stick(pc):
+    """A disk with no serial number, which formatting gave another volume."""
+    pc.red_is("", "2222-BBBB")
+    pc.lost_pc()
+    never(pc.run("need", pc.db), "different disk", "cloning")
+    never(pc.run("drives", pc.db), "do not count")
+    pc.take_in()
+    pc.all_there()
+    pc.whole_after()
+
+
+def formatted_stick_locked(pc):
+    """The same, and the passphrase that tells so comes later."""
+    pc.red_is("", "2222-BBBB")
+    pc.work()
+    pc.refill()
+    for k in SECRET:
+        pc.env.pop(k, None)
+    pc.lose()
+    pc.here("Red")
+    pc.run("need", pc.db)
+    pc.env.update(SECRET)
+    pc.take_in()
+    never(pc.run("drives", pc.db), "do not count")
+    pc.all_there()
+    pc.whole_after()
+
+
+def cloned_stick(pc):
+    """A copy of the refilled disk on another one is told as before."""
+    pc.red_is("", "2222-BBBB")
+    pc.lost_pc()
+    pc.red_is("", "3333-CCCC")
+    says(pc.run("need", pc.db), "do not count until")
+
+
 # ---- what is wrong with one is told
 
 def hit(pc, rename):
@@ -454,7 +497,8 @@ for f in (take_in_first, look_first, check_first, backup_first, restored_first, 
         if kind != "plain" and f in (ransomware_only_new, damaged_one):
             continue  # they pick files by their names
         STORIES.append((f, kind, kind if f in (two_pcs, check_first) else "plain"))
-STORIES += [(ransomware_renames, "plain", "plain"), (no_passphrase, "enc", "plain"), (no_passphrase, "hide", "plain"), (no_passphrase_ransomware, "enc", "plain")]
+STORIES += [(ransomware_renames, "plain", "plain"), (no_passphrase, "enc", "plain"), (no_passphrase, "hide", "plain"), (no_passphrase_ransomware, "enc", "plain"), (formatted_stick, "plain", "plain"),
+            (formatted_stick, "hide", "plain"), (formatted_stick_locked, "enc", "plain"), (cloned_stick, "plain", "plain")]
 
 
 def main():
@@ -465,7 +509,7 @@ def main():
             continue
         pc = None
         try:
-            pc = PC(name, red, blue)
+            pc = PC(name, red, blue, stick="stick" in name)
             f(pc)
         except (Wrong, subprocess.TimeoutExpired) as e:
             print("==== %s: %s" % (name, e))

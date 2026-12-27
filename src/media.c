@@ -432,6 +432,26 @@ static int same_text_nocase(const char *a, const char *b)
     return *a == *b;
 }
 
+/* The drive was set up again as wiped, or used on, on this disk, by another
+ * copy of this database, whose own copy on it knows the disk: formatted, a
+ * disk with no serial number says another volume. No clone has that, as the
+ * copy on it is from the disk it was made of. */
+static int disk_known_there(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *now)
+{
+    char *dir = bd_media_catalog_dir(cat, root);
+    bd_drive_says *says = dir ? bd_drive_says_open(cat, media_id, dir) : NULL;
+    int is = 0;
+    for (int i = 1; i < bd_drive_says_lists(says) && !is; i++) {
+        int64_t media;
+        int sealed;
+        sqlite3 *db = bd_drive_says_db(says, i, &media, &sealed);
+        is = bd_disk_read_by(db, "main", media, now);
+    }
+    bd_drive_says_close(says);
+    free(dir);
+    return is;
+}
+
 /* Which disk the drive at root is on now (disks.c), told to the log when it
  * is another one than at its last reading. */
 static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, bd_log_fn log, void *log_ctx)
@@ -442,6 +462,10 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
     char *root = bd_connected_root(cat, media_id);
     if (bd_disk_resolve(cat, media_id, 0, root, hw, 1, &w) == BD_OK && known && (w.moved || w.other_case)) {
         bd_disk_ident_of(hw, &now);
+        if (w.moved && root && disk_known_there(cat, media_id, root, &now)) {
+            free(root);
+            return;
+        }
         char *label = bd_media_label_of(cat, media_id);
         const char *name = label ? label : "?";
         if (w.other_case)

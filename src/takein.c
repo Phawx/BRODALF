@@ -448,6 +448,17 @@ static int media_due(taking *k, int64_t id)
     return 0;
 }
 
+/* Whether the drive is the disk it was is in doubt here alone: theirs knows
+ * it on the disk it is on now. */
+static void disk_settled(taking *k)
+{
+    char sql[96];
+    bd_disk_ident now;
+    if (!bd_drive_stands(k->cat, k->drive, BD_STAND_OTHER_DISK) || bd_drive_stands(k->cat, k->drive, BD_STAND_HIT | BD_STAND_TWICE | BD_STAND_OLDER) || !bd_disk_last(k->cat, k->drive, &now)) return;
+    snprintf(sql, sizeof(sql), "SELECT t FROM temp.take_media WHERE m=%lld", (long long)k->drive);
+    if (bd_disk_read_by(k->cat->db, "theirs", one(k->cat, sql), &now)) bd_drive_doubt_over(k->cat, k->drive);
+}
+
 static int media_facts(bd_catalog *cat)
 {
     char sql[2600];
@@ -2240,6 +2251,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
             s = fails(&k);
         if (s == BD_OK) s = files_take(&k);
         k.drive = drive[0] ? bd_media_id_for_uuid(cat, drive) : 0;
+        if (s == BD_OK && k.drive) disk_settled(&k);
         if (s == BD_OK) s = copies_take(&k);
         if (s == BD_OK && (versions_order(&k) != 0 || marks_take(&k) != 0 || bd_behind_marks_tidy(cat) != 0)) s = fails(&k);
         if (s == BD_OK) stats->jobs = one(cat, "SELECT COUNT(*) FROM temp.take_jobs j JOIN main.jobs x ON x.id=j.m WHERE j.added AND x.kind='backup'");

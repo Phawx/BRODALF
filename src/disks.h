@@ -56,6 +56,9 @@ void bd_disk_forget(bd_catalog *cat, int64_t media_id);
 int bd_serial_shared(bd_catalog *cat, const bd_disk_ident *ident);
 /* The last reading of a drive: 1, 0 when it was never read. */
 int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out);
+/* The database schema of db, another copy of this one, had the drive (its
+ * number there) on this very disk at its last reading: 1. */
+int bd_disk_read_by(sqlite3 *db, const char *schema, int64_t media_id, const bd_disk_ident *now);
 
 /* How a drive stands. Several can hold at once. */
 enum {

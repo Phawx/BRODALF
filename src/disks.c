@@ -265,6 +265,24 @@ int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out)
     return got;
 }
 
+int bd_disk_read_by(sqlite3 *db, const char *schema, int64_t media_id, const bd_disk_ident *now)
+{
+    char sql[160];
+    sqlite3_stmt *q;
+    bd_disk_ident it;
+    int is = 0;
+    snprintf(sql, sizeof(sql), "SELECT model, serial, volume_serial, table_id, disk_bytes FROM %s.media_hardware WHERE media_id=?", schema);
+    if (sqlite3_prepare_v2(db, sql, -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        memset(&it, 0, sizeof(it));
+        col_ident(q, 0, &it);
+        is = bd_disk_compare(&it, now, 1) >= BD_DISK_VOLUME;
+    }
+    sqlite3_finalize(q);
+    return is;
+}
+
 /* it's serial number is one that several of the disks read have. */
 static int shared_among(const known_disks *k, const bd_disk_ident *it)
 {

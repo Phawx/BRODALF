@@ -645,7 +645,10 @@ static int known_here(bd_catalog *cat)
 /* SQL: contents v of a file of root src came with a change of many files at once
  * (temp.change_job, bd_change_jobs); and node n was gone from its folder after a
  * job of one, whatever became of it here. */
-#define OF_CHANGE(v, src) "EXISTS(SELECT 1 FROM temp.change_job cj WHERE cj.job=" v ".first_job AND cj.src IN (0," src "))"
+#define OF_CHANGE(v, src) "(NOT " NEW_AND_WHOLE(v) " AND EXISTS(SELECT 1 FROM temp.change_job cj WHERE cj.job=" v ".first_job AND cj.src IN (0," src ")))"
+/* A file that is new and has a type, or is text: the person made it while the
+ * change went on. */
+#define NEW_AND_WHOLE(v) "(" v ".version_no=1 AND COALESCE(" v ".looks,0) IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) "))"
 #define WENT_IN(n)                                                                                          \
     "EXISTS(SELECT 1 FROM past gp JOIN temp.change_job cj ON cj.job=gp.from_job AND cj.src IN (0," n ".source_id) WHERE gp.node_id=" n ".id" \
     " AND gp.state&" BD_STR(BD_PAST_DELETED) "<>0)"
@@ -1491,11 +1494,9 @@ static bd_status catch_up_root(bd_catalog *cat, int64_t source_id, const char *r
  * history keeps what was. */
 static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, int64_t before_ms, int64_t *files)
 {
-    /* ev: the changes asked about. v: the last version the file had that did
-     * not come with one of them, rather one that a drive has; or what it began
-     * with, found by a scan that found others encrypted, if that still looked
-     * like something. */
-#define EV_OF(v, n) "EXISTS(SELECT 1 FROM temp.undo_job uj WHERE uj.job=" v ".first_job AND uj.src IN (0," n ".source_id))"
+    /* undo_job: the jobs of the changes asked about. v: the last version the
+     * file had that did not come with one of them, rather one that a drive has. */
+#define EV_OF(v, n) "(NOT " NEW_AND_WHOLE(v) " AND EXISTS(SELECT 1 FROM temp.undo_job uj WHERE uj.job=" v ".first_job AND uj.src IN (0," n ".source_id)))"
 #define KEPT(cond) "(SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND " cond " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1)"
 #define SCOPE "(?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
     static const char *const DO[] = {
@@ -1510,8 +1511,7 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "   WHERE d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND " SCOPE
         "  UNION SELECT o.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN past gp ON gp.node_id=n.id AND gp.state&" BD_STR(BD_PAST_DELETED) "<>0 JOIN temp.change_job o ON o.job=gp.from_job"
         "   AND o.src IN (0,n.source_id) WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND " SCOPE ") END",
-        "INSERT INTO temp.undo SELECT n.id, COALESCE(" KEPT("NOT " EV_OF("ov", "n") " AND " BD_SQL_RESTORABLE_OWN("ov.id")) "," KEPT("NOT " EV_OF("ov", "n")) ","
-        "   (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.version_no=1 AND ov.looks<=" BD_STR(LOOKS_KNOWN) " AND cv.looks>" BD_STR(LOOKS_KNOWN) ")), n.deleted<>0,"
+        "INSERT INTO temp.undo SELECT n.id, COALESCE(" KEPT("NOT " EV_OF("ov", "n") " AND " BD_SQL_RESTORABLE_OWN("ov.id")) "," KEPT("NOT " EV_OF("ov", "n")) "), n.deleted<>0,"
         "   EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id)"
         "  FROM nodes n JOIN versions cv ON cv.id=n.current_version_id"
         "  WHERE n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " SCOPE

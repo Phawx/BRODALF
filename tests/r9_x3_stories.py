@@ -15,7 +15,11 @@ files are brought up to date, by what BRODALF says at each step.
    the way back that is offered no encrypted file is on the new PC, and each
    file hit is there as it was before, if a drive ever had it so.
 
-Run as  r9_x3_stories.py <brodalf-cli-hw> <empty work folder> [seed | first-last]... [--keep]
+With --files each story has an attack, with the first and the last few files too
+few for a warning and the person's own work in the same scans; and in the end
+every file is in its newest good state, or named.
+
+Run as  r9_x3_stories.py <brodalf-cli-hw> <empty work folder> [seed | first-last]... [--files] [--keep]
 """
 import os
 import random

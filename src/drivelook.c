@@ -132,6 +132,8 @@ int bd_copy_there(const char *dir, const char *rel, int64_t stored_size)
 
 typedef struct { looker *k; const char *folder; int seen; } beside_walk;
 
+static int head_is(const char *path, int magic);
+
 static int beside_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     beside_walk *b = ctx;
@@ -145,8 +147,14 @@ static int beside_cb(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_reset(k->known);
         sqlite3_bind_int64(k->known, 1, k->media_id);
         sqlite3_bind_text(k->known, 2, path, -1, SQLITE_STATIC);
-        if (sqlite3_step(k->known) == SQLITE_DONE && !bd_drive_says_listed(k->says, path)) k->f.strangers++;
+        int listed = sqlite3_step(k->known) != SQLITE_DONE || bd_drive_says_listed(k->says, path);
         sqlite3_reset(k->known);
+        /* A list that cannot be read may have it: what begins as an encrypted
+         * copy of BRODALF's is one. */
+        char *at = !listed && bd_drive_says_unread(k->says) ? bd_sprintf("%s%s", k->dir, path) : NULL;
+        if (at) listed = head_is(at, 1) == 0;
+        free(at);
+        if (!listed) k->f.strangers++;
     }
     free(path);
     return 0;
@@ -637,7 +645,7 @@ static int look_apart(looker *k, bd_copy_marks *marks)
             char *path = bd_sprintf("%s%s", k->dir, rel);
             bd_stat_t st;
             int rc = path ? bd_stat_ex(path, &st) : -1;
-            if (rc >= 0 && (rc == 1 || (st.is_file && (theirs || st.size != size)))) {
+            if (rc >= 0 && (rc == 1 || (st.is_file && (st.size != size || (theirs && sqlite3_column_int64(t, 1) == size))))) {
                 bd_says_what w = bd_drive_says_why(k->says, 0, path, rel, hash, written, sqlite3_column_int64(m, 5), sqlite3_column_int(m, 6) || k->encrypted, rc ? NULL : &st, &k->reads);
                 if (w == BD_SAYS_OTHER || w == BD_SAYS_GONE) bad = bd_copy_marks_add(marks, sqlite3_column_int64(m, 2), k->media_id, BD_COPY_NOT_ITS_PLACE, 0) != 0;
             }

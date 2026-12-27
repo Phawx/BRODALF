@@ -18,6 +18,11 @@ drives, under its own name or still a temp name: the last version of each file,
 where it is on any of them; else an older one that is; and a file of which no
 drive has any is named until the person says that it is gone.
 
+In a third of them a drive was wiped or emptied before that and filled again to
+its end, and the database is recovered from another one first, whose list of
+that drive is out of date. No copy on a drive is ever called damaged, or
+replaced by ransomware: none is.
+
 In some of them the database is put back from an earlier copy of it on the lost
 PC, and goes on as a line of its own beside the other one's copies on the
 drives; the passphrase is changed on the way; and on the new PC a part of the
@@ -45,7 +50,8 @@ CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 NUMS = [int(a) for a in sys.argv[3:] if a.isdigit()]
 FIXTURE = os.path.join(os.path.dirname(CLI), "cli_fixture")
 KILL = os.path.join(os.path.dirname(CLI), "libkill_at_rename.so")
-SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + [180, 286]
+FOUND = [180, 286, 389, 407, 426]  # stories that found something, as they were
+SEEDS = [n for a, b in zip(NUMS[::2], NUMS[1::2]) for n in range(a, b)] or list(range(40)) + FOUND
 KEEP = "--keep" in sys.argv
 
 
@@ -83,6 +89,7 @@ def is_copy(name, temps=False):
 
 class Story:
     def __init__(self, seed):
+        self.seed = seed
         self.on_drives = {}
         self.r3 = random.Random("cut %d" % seed)  # for the backups cut off before the loss
         self.cut_story = self.r3.random() < 0.7
@@ -96,6 +103,7 @@ class Story:
         self.change_secret = self.r5.random() < 0.5
         self.gone_said = False  # the person said that what is missing is gone
         self.r4 = random.Random("refill %d" % seed)  # drives filled again, and files edited after the scan
+        self.r6 = random.Random("full refill %d" % seed)  # a drive emptied and filled again to its end, and an older one at hand first
         self.refilled = None  # a drive that was: the database is recovered from it
         self.r = random.Random(seed)
         self.r2 = random.Random("more %d" % seed)  # for steps added later: the others stay as they were
@@ -154,6 +162,9 @@ class Story:
             out = f.read().decode("utf-8", "replace")
         self.say("%s[%d]" % (out.replace(self.t + "/", ""), code))
         self.told |= {w.strip().split(" was never backed up there")[0] for w in out.splitlines() if " was never backed up there" in w}
+        for word in ("looks hit by ransomware", "damaged on drive", "is damaged: it no longer", "are damaged: they no longer", "repaired:"):
+            if word in out:
+                raise Wrong("%s says: %s" % (args[0], word))
         if code == -signal.SIGKILL:
             self.killed += 1
         elif ok and code not in ok:
@@ -269,6 +280,9 @@ class Story:
             to = self.r.sample(range(self.n_drives), self.r.randint(1, self.n_drives - 1))
             self.back_up(to)
             self.on_the_way()
+        self.older = None
+        if self.r6.random() < 0.35 and self.seed not in FOUND:
+            self.fill_again()
         self.last = {}
         for root in self.roots:
             self.last.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
@@ -280,6 +294,19 @@ class Story:
         plain, sizes = set(ever), {sealed(len(v)) for v in ever}
         self.temps = {at: v for at, v in self.copies(temps=True).items() if at not in self.held
                       and (len(v) in sizes if self.kinds[int(at[0][1:])] else v in plain)}
+
+    def fill_again(self):
+        """A drive is wiped, or its files are deleted by hand, and filled again to
+        its end; the database is then recovered from another one first, which
+        knows nothing of that."""
+        i = self.r6.randrange(self.n_drives)
+        self.older = self.r6.choice([x for x in range(self.n_drives) if x != i])
+        for _ in range(self.r6.randint(0, 6)):
+            self.change()
+        self.seen()
+        self.wipe(i, self.r6)
+        self.back_up([i])
+        self.say("(filled again: D%d)" % i)
 
     def on_the_way(self):
         if self.lines and self.image is None and self.r5.random() < 0.5:
@@ -324,7 +351,10 @@ class Story:
     def empty(self, i):
         """The drive is wiped and set up again, or its files are deleted by hand."""
         self.refilled = i
-        if self.r4.random() < 0.6:
+        self.wipe(i, self.r4)
+
+    def wipe(self, i, r):
+        if r.random() < 0.6:
             shutil.rmtree(self.drive(i) + "/BRODALF")
             self.run("drive", self.db, self.drive(i), "--wiped", "D%d" % i, "--yes")
             return
@@ -561,6 +591,8 @@ class Story:
         first = r.randrange(self.n_drives)
         if self.refilled is not None:
             first = self.refilled
+        if self.older is not None:
+            first = self.older
         for i in range(self.n_drives):
             if i != first:
                 os.rename(self.drive(i), self.p("off/d%d" % i))
@@ -635,9 +667,7 @@ class Story:
             raise Wrong("not as they were backed up last:\n" + "\n".join("  %s: %s, should be %s" % (k, short(v), short(want[k])) for k, v in sorted(wrong.items())))
         left = {name for kind, name, _, _ in s if kind == "parted3"}
         for k in left:
-            # (One that was there by itself, renamed over another on the lost PC:
-            # the databases of the two drives tell differently which file it is.)
-            if k in self.last and not (k in self.back and any(self.last[k] in old for n, old in self.names.items() if n != k)):
+            if k in self.last:
                 raise Wrong("%s is said to be deleted, and was not" % k)
         for k in now:
             if k in want or k in left:
@@ -655,9 +685,6 @@ class Story:
             # by itself has it already, and the one it was before has the
             # same contents, under the name it had. Neither is a loss.
             if now[k] in self.names.get(k, set()) | {self.last.get(b) for b in self.back} and any(now.get(b) == now[k] == self.last[b] for b in self.back):
-                continue
-            # Its later name was taken by the file that was there by itself.
-            if now[k] in self.names.get(k, ()) and any(now.get(b) == self.last[b] and self.names.get(b, set()) & self.names[k] for b in self.back):
                 continue
             if self.image and now[k] in {v for old in self.names.values() for v in old}:
                 continue
@@ -711,10 +738,9 @@ class Story:
             for i in range(self.n_drives):
                 self.run("check", self.db, self.drive(i))
         known = {(m, p) for m, p in self.sql("SELECT m.label, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id WHERE c.state='ok'")}
-        if self.image:
-            # A drive that was emptied, and that the lines tell of otherwise:
-            # what is not what they say is there counts as damaged.
-            known |= {(m, p) for m, p in self.sql("SELECT m.label, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id WHERE c.state='bad'")}
+        bad = self.sql("SELECT m.label, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id WHERE c.state='bad'")
+        if bad:
+            raise Wrong("said to be damaged: %s" % bad)
         now = self.copies()
         for at, data in self.held.items():
             if now.get(at) != data:

@@ -808,6 +808,18 @@ static int unsettled_here(taking *k, int64_t node, int kind)
  * move by anyone. */
 static int name_unsettled(taking *k, int64_t node) { return unsettled_here(k, node, BD_PARTED_NAME); }
 
+/* It has its place here only because it could not get theirs when an earlier
+ * copy was taken in: another file had that. s: how it was here. */
+static int held_here(taking *k, const story *s)
+{
+    size_t i = s->n;
+    while (i > 1 && same_place(&s->v[i - 1], &s->v[i - 2])) i--;
+    if (i < 2) return 0;
+    char sql[128];
+    snprintf(sql, sizeof(sql), "SELECT kind='take-in' FROM main.jobs WHERE id=%lld", (long long)s->v[i - 1].job);
+    return one(k->cat, sql) == 1;
+}
+
 /* ... or that it is here still though deleted in the other place: nobody put it
  * there. */
 static int left_over(taking *k, int64_t node) { return unsettled_here(k, node, BD_PARTED_DELETED); }
@@ -1671,7 +1683,13 @@ static bd_status file_take(taking *k, int64_t id, int is_dir)
     }
     int64_t was_older = unread == BD_UNREAD_OLDER_NO && t_moved ? older_here(k, node) : 0; /* before the row says otherwise */
     if (was_older < 0) goto fail;
+    /* What had the place then may leave it now. */
+    if (how != HOW_BESIDE && !t_moved && t_did.alike && there(&now) && !same_place(&here, &now) && held_here(k, &m)) t_moved = 1, m_moved = 0;
     int moves = how != HOW_BESIDE && t_moved && !m_moved && !same_place(&here, &now), renamed = 0;
+    /* Deleted there, and nobody looked here yet: the place it has here is one
+     * that a scan of another folder gave it by its contents, and those may be
+     * another file's there. That one is to have the place. */
+    if (how != HOW_BESIDE && t_gone && unknown && !m_changed && !same_place(&here, &now)) moves = 1;
     int64_t at = moves ? node_at(k, now.root, now.rel, 0) : 0;
     if (moves && !not_here && !(here.root != now.root || place_wanted(k, here.root, here.rel, id) || (at && at != node))) moves = 0, renamed = 1;
     if (how != HOW_BESIDE && t_moved && !m_moved) { /* the name it was to get before that */

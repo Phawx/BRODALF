@@ -314,7 +314,7 @@ bd_says_what bd_drive_says_why(bd_drive_says *d, int list, const char *path, con
             if (own.size != r.size) return BD_SAYS_OTHER;
             int theirs = same_date(st->mtime_ns, r.mtime_ns), ours = same_date(st->mtime_ns, own.mtime_ns);
             if (theirs != ours ? theirs : r.news > news) return BD_SAYS_OTHER;
-            continue;
+            return BD_SAYS_NOTHING;
         }
         if (!st && (r.is || s->emptied_ms > written_ms)) return BD_SAYS_GONE;
         if (st && r.is && r.version) {
@@ -324,18 +324,18 @@ bd_says_what bd_drive_says_why(bd_drive_says *d, int list, const char *path, con
             sized |= plain >= 0 && ask_version(s, VERSION_SIZED, r.version, plain, NULL);
         }
     }
-    if (agrees) return BD_SAYS_NOTHING; /* it was there, says who knows, and is not */
+    if (agrees && !st) return BD_SAYS_NOTHING; /* it was there, says who knows, and is not */
     if (st) {
         if (sealed && !d->cat->have_key) {
             int head = sealed_head(path);
             return head ? BD_SAYS_UNTOLD : BD_SAYS_NOTHING;
         }
         bd_says_what w = d->n > 1 ? read_it(d, b, path, rel, st->size, sealed) : BD_SAYS_NOTHING;
-        if (w == BD_SAYS_MORE) w = sized && b && !b->strange ? BD_SAYS_OTHER : BD_SAYS_NOTHING;
+        if (w == BD_SAYS_MORE) w = sized && !agrees && b && !b->strange ? BD_SAYS_OTHER : BD_SAYS_NOTHING;
         else if (w == BD_SAYS_NOTHING && b) b->strange = 1;
         if (w != BD_SAYS_NOTHING) return w;
         /* Only BRODALF with this key writes one that opens. */
         if (d->unread && sealed && sealed_head(path) == 1) return BD_SAYS_UNTOLD;
     }
-    return d->unread ? BD_SAYS_PERHAPS : BD_SAYS_NOTHING;
+    return d->unread && !agrees ? BD_SAYS_PERHAPS : BD_SAYS_NOTHING;
 }

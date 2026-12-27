@@ -998,7 +998,8 @@ that reads:
    of ransomware.
 
 Listing 200,000 files in 10,000 folders took 0.25 s with the folders in memory
-(ext4, NTFS), about 1 s cold on ext4 and 3.5 s cold on NTFS. A hard disk seeks
+(ext4, NTFS) and 0.65 s on exFAT; cold, on virtual disks, about 1 s on ext4, 3.5 s
+on NTFS and 2.5 s on exFAT. A hard disk seeks
 for most folders: at 6 to 12 ms each, 10,000 of them would take one to two
 minutes there (reckoned, not measured). A backup
 looks through each drive before its first file, with progress (phase `look`)

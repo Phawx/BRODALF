@@ -967,8 +967,8 @@ only by a check.
 The same look is made when a drive is plugged in, if its folders are listed
 within a second and a half. On a drive with very many folders, or a slow one,
 only a few dozen copies are looked for then, and all of them when one of these
-is not right. Going through 10,000 folders takes about a quarter of a second
-once Windows has them in memory and a few seconds on a drive just plugged in; a
+is not right. Going through 10,000 folders takes less than a second once
+Windows has them in memory and a few seconds on a drive just plugged in; a
 slow USB hard disk may need a minute or two. When it takes a while, the
 progress shows how far it is, and you can stop it: nothing is marked or copied
 then.

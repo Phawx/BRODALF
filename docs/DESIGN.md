@@ -493,7 +493,7 @@ encrypted contents are; compressed ones of an unknown type look so too. No file
 is read for it alone. A version *turned* when it was text or
 of a known type and is neither, or had a structure and is noise. An editor, a tagger,
 a converter or a checkout turns none. Where both were noise it cannot be told; then
-it takes a quarter of all files as well, as for the warning before a backup.
+it takes a tenth of all files as well.
 
 ### Changes at once that nobody was asked about
 

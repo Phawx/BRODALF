@@ -55,6 +55,8 @@ def attacked(name, way, waves, kind="plain", accept=False, types=None):
         pc.days(1)
     pc.want.pop("d0/stays.txt", None)
     pc.hit_n = sum(waves[:-1]) if not accept else sum(waves)
+    if types:  # contents that never had a type: the first wave is named as an earlier scan's
+        pc.hit_n = waves[-2]
     pc.lose_pc()
     return pc
 

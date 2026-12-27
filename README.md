@@ -437,7 +437,9 @@ A file or folder that is not on this PC (its backup root is not here, or it
 was deleted from its folder) and that no plugged-in drive holds is drawn
 faded, the way Explorer shows a file kept offline, and its name is grey;
 deleted ones are also struck through. A backup root that is not on this PC
-has a red cross on its icon. So a database opened on a PC with none of its
+has a red cross on its icon. What a line you added leaves out of backups
+reads **Left out** and is grey; its details name the line and the list it is on.
+So a database opened on a PC with none of its
 files and no drive plugged in still shows every file and folder, faded,
 with the drives each one is on: plug one in and what it holds comes back
 to full colour. A folder's status says how many of its files are on a
@@ -1214,7 +1216,12 @@ stays left out, again and again, when a line of yours says its name
 system says about it (so on the same disk), says where it is now, and
 changes the root's own line that names it. Where a line for that name in
 any folder (`Private/`) or a line for every root left it out, the root's
-own list gets a new line for it; take that line off to back it up. While
+own list gets a new line for it. That line goes with the one it came from:
+take `Private/` off its list, or reset the list, and the folder is backed up
+again under the name it has now, however often it was renamed. A line you
+wrote yourself stays. If a line of a root's own list still leaves something
+out that the line you took off left out before, BRODALF names it and the line
+when the list is saved. While
 the file is still at its old path too, the new one is a second name of it
 (a hard link) and is backed up. Moved into another backup root, it is backed
 up there: that is where files go that are to be backed up. A name with a wildcard (`*.part`, `*.wip`)
@@ -1231,7 +1238,8 @@ until then; `scan --gone` is not the way on here, since its files are not
 gone. Of a file that is newly left out the
 scan says that it is left out by a skip rule, not that it was deleted; it
 shows among the deleted files, with its copies, for you to keep or forget
-(once the rule is gone, the scan says it is no longer left out).
+(once the rule is gone, the scan says it is no longer left out, and it is
+backed up like any other file).
 Until you forget it, a restore brings it back as it was when the rule began
 (see Restoring). Each scan looks whether the left-out files it knows are
 still there, by their names alone; one that is gone counts as deleted from then on,

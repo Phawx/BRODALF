@@ -4,8 +4,8 @@
 looks   the drives plugged in are looked at again after every job and when the
         window is activated; the headline is worked out again as the clock
         moves on.
-old     every way to start a backup asks the same question about an old scan,
-        and the headline and cards are not plain green over one.
+old     the headline and cards are not plain green over an old scan (every
+        way to start a backup scans first: r8_w1_gui.py).
 times   one helper turns a time into local time, by the rules of its own day.
 wiped   Files at risk, the plug-in question and the header know a wiped drive.
 roots   a root that ransomware renamed is said so with the restore first, is
@@ -48,9 +48,7 @@ if main.count("bd_media_look_all(") < 2:
 has(main, "main.c", "ID_CLOCK_TIMER", "WM_TIMECHANGE", "clock_look(", "look_soon(")
 
 # ---- old
-has(func("backup_previewed"), "backup_previewed", "ask_scan_first(")
-has(func("backup_all_previewed"), "backup_all_previewed", "ask_scan_first(")
-has(main, "main.c", "f->risk.files_at_risk == 0 && scan_is_old(f->oldest_scan_ms)", "int64_t old_scan = j->kind == JOB_BACKUP ? bd_oldest_scan_ms(g_cat) : 0;")
+has(main, "main.c", "f->risk.files_at_risk == 0 && scan_is_old(f->oldest_scan_ms)")
 
 # ---- times
 for old in ("FileTimeToLocalFileTime", "localtime("):

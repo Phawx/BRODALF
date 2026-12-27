@@ -77,8 +77,7 @@ words = body("recovered_words")
 has("recovered_words", words, "f->n_missing + f->n_waiting", "g_recovered_looked", "f->risk.files_at_risk > 0")
 if "g_recovered_note" in main:
     bad("the note on a recovered database is written once and kept")
-has("the Back up menu", main, "nothing to copy: %lld backup roots are left out until they are back (%ls free)",
-    "!pv.last_scan_ms && !pv.roots_left_out")
+has("the Back up menu", main, "nothing to copy: %lld backup roots are left out until they are back (%ls free)")
 if 'T(L"up to date (%ls free)")' in main:
     bad("a drive is up to date when nothing was scanned")
 

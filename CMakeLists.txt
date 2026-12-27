@@ -945,6 +945,13 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m1-cli $<TARGET_FILE:r1_e5_clock>)
             add_test(NAME r1_e5_gui
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # Every backup the person starts looks for changes first, and what
+            # is said of the files says as of when.
+            add_test(NAME r8_w1_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w1_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME r8_w1_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r8_w1_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r8-w1-cli)
             # The second fix round after 0.26.0, group i: the window app's
             # headline, details, recovery and restores.
             add_test(NAME gui_text_026i

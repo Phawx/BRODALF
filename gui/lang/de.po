@@ -5516,12 +5516,6 @@ msgid ""
 msgstr ""
 "Falls die Änderung vieler Dateien nicht von Ihnen war: „Geänderte Dateien wiederherstellen, wie sie waren...“ auf der Registerkarte „Wiederherstellung“ bringt sie so zurück, wie sie vor %ls waren."
 
-#, c-format
-msgid ""
-" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."
-msgstr ""
-" Kopiert wurden Ihre Dateien, wie der Scan %ls sie gefunden hat: Was sich seither geändert hat, ist nicht dabei. Scannen Sie und sichern Sie dann erneut."
-
 msgid "Stopped. The test data written so far was removed again."
 msgstr ""
 "Abgebrochen. Die bis dahin geschriebenen Testdaten wurden wieder entfernt."
@@ -9384,25 +9378,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The last scan was %ls. A backup copies what that scan found: files you added or changed since then are not in it."
-msgstr ""
-"Der letzte Scan war %ls. Eine Sicherung kopiert, was dieser Scan gefunden hat: Dateien, die Sie seither hinzugefügt oder geändert haben, sind nicht dabei."
-
-msgid "Scan first, then back up"
-msgstr "Erst scannen, dann sichern"
-
-msgid ""
-"Back up without a new scan\n"
-"What is new or changed since then waits for the next scan."
-msgstr ""
-"Ohne neuen Scan sichern\n"
-"Was seither neu oder geändert ist, wartet auf den nächsten Scan."
-
-msgid "Scan your backup roots first?"
-msgstr "Zuerst Ihre Quellordner scannen?"
-
-#, c-format
-msgid ""
 "%lld file to back up is in a folder you chose to encrypt. Enter the passphrase to back it up too. Without it, everything else is backed up and it waits for the passphrase."
 msgid_plural ""
 "%lld files to back up are in folders you chose to encrypt. Enter the passphrase to back them up too. Without it, everything else is backed up and they wait for the passphrase."
@@ -9482,19 +9457,6 @@ msgstr[0] ""
 msgstr[1] ""
 "Trotzdem sichern: %lld Dateien, %ls auf %ls\n"
 "Die Kopien auf dem Laufwerk bleiben erhalten."
-
-#, c-format
-msgid ""
-"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on %ls."
-msgstr ""
-"Ihre Quellordner wurden noch nicht gescannt, daher kennt BRODALF keine Dateien, die auf %ls gesichert werden könnten."
-
-msgid ""
-"Back up anyway\n"
-"Only the database is saved to the drive."
-msgstr ""
-"Trotzdem sichern\n"
-"Nur die Datenbank wird auf dem Laufwerk gespeichert."
 
 #, c-format
 msgid ""
@@ -11172,16 +11134,6 @@ msgstr[0] ""
 "Alle angeschlossenen Laufwerke nacheinander (%ls): %lld Datei zu kopieren"
 msgstr[1] ""
 "Alle angeschlossenen Laufwerke nacheinander (%ls): %lld Dateien zu kopieren"
-
-#, c-format
-msgid ""
-"Scan first, then back up to every plugged-in drive (the last scan was %ls)"
-msgstr ""
-"Erst scannen, dann auf alle angeschlossenen Laufwerke sichern (der letzte Scan war %ls)"
-
-#, c-format
-msgid "Scan first, then back up (the last scan was %ls)"
-msgstr "Erst scannen, dann sichern (der letzte Scan war %ls)"
 
 msgid "Another drive or folder..."
 msgstr "Anderes Laufwerk oder Ordner..."
@@ -14405,12 +14357,6 @@ msgid "A backup root is not scanned yet, so not all its files are counted."
 msgstr ""
 "Ein Quellordner ist noch nicht gescannt, daher sind nicht alle seine Dateien gezählt."
 
-#, c-format
-msgid ""
-"This drive is up to date as of the scan %ls: the next backup to it copies nothing."
-msgstr ""
-"Dieses Laufwerk ist aktuell laut dem Scan %ls: Die nächste Sicherung darauf kopiert nichts."
-
 msgid "This drive is up to date: the next backup to it copies nothing."
 msgstr ""
 "Dieses Laufwerk ist aktuell: Die nächste Sicherung darauf kopiert nichts."
@@ -14492,14 +14438,6 @@ msgstr[0] ""
 " %lld Datei ist 4 GB oder größer und passt nicht auf dieses Laufwerk, weil es FAT32 ist; formatieren Sie es als exFAT oder NTFS, um sie hier zu sichern."
 msgstr[1] ""
 " %lld Dateien sind 4 GB oder größer und passen nicht auf dieses Laufwerk, weil es FAT32 ist; formatieren Sie es als exFAT oder NTFS, um sie hier zu sichern."
-
-#, c-format
-msgid ""
-"\r\n"
-"It copies what the scans found; the oldest scan of your backup roots was %ls."
-msgstr ""
-"\r\n"
-"Kopiert wird, was die Scans gefunden haben; ältester Scan Ihrer Quellordner: %ls."
 
 msgid ""
 "\r\n"
@@ -15475,18 +15413,6 @@ msgstr[1] "%ls: von %lld Dateien %lld geändert und %lld gelöscht\n"
 msgid "%ls: %lld of %lld files changed\n"
 msgstr "%ls: %lld von %lld Dateien geändert\n"
 
-msgid ""
-"Back up anyway\n"
-"Only the database is saved to the drives."
-msgstr ""
-"Trotzdem sichern\n"
-"Nur die Datenbank wird auf den Laufwerken gespeichert."
-
-msgid ""
-"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on your drives."
-msgstr ""
-"Ihre Quellordner wurden noch nicht gescannt, daher kennt BRODALF keine Dateien, die auf Ihre Laufwerke gesichert werden könnten."
-
 #, c-format
 msgid ""
 "Since their copies were made:\n"
@@ -16170,22 +16096,6 @@ msgstr[0] ""
 "Der letzte Scan war %ls und fand %ls Datei. Was seither neu oder geändert ist, zeigt erst der nächste Scan. Letzte Sicherung %ls."
 msgstr[1] ""
 "Der letzte Scan war %ls und fand %ls Dateien. Was seither neu oder geändert ist, zeigt erst der nächste Scan. Letzte Sicherung %ls."
-
-#, c-format
-msgid "Every file has %d copies, in %d different places"
-msgstr "Jede Datei hat %d Kopien an %d getrennten Orten"
-
-#, c-format
-msgid "Every file has %d copy"
-msgid_plural "Every file has %d copies"
-msgstr[0] "Jede Datei hat %d Kopie"
-msgstr[1] "Jede Datei hat %d Kopien"
-
-#, c-format
-msgid "%ls file. Last backup %ls; last scan %ls."
-msgid_plural "%ls files. Last backup %ls; last scan %ls."
-msgstr[0] "%ls Datei. Letzte Sicherung %ls; letzter Scan %ls."
-msgstr[1] "%ls Dateien. Letzte Sicherung %ls; letzter Scan %ls."
 
 #, c-format
 msgid " Copies on %ls are not read back yet."
@@ -17117,11 +17027,6 @@ msgstr "Erneut auf %ls sichern"
 
 msgid "Back up again"
 msgstr "Erneut sichern"
-
-msgid ""
-"BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far found. Scan again when you can."
-msgstr ""
-"BRODALF kennt womöglich noch nicht alle neuen oder geänderten Dateien: Eine Sicherung kopiert jetzt, was die bisherigen Scans gefunden haben. Scannen Sie erneut, sobald es geht."
 
 msgid "Setting up the drive failed"
 msgstr "Das Einrichten des Laufwerks ist fehlgeschlagen"
@@ -18852,3 +18757,71 @@ msgstr[1] ""
 #, c-format
 msgid "Scan finished, but another disk is where %ls was"
 msgstr "Scan fertig, aber wo %ls war, ist ein anderer Datenträger"
+
+#, c-format
+msgid ""
+" This is as of the scan %ls: what changed since then goes into the next backup."
+msgstr ""
+" Stand ist der Scan %ls: Was sich seither geändert hat, kommt in die nächste Sicherung."
+
+msgid "Looking for changes in your backup roots, then backing up..."
+msgstr ""
+"Ihre Quellordner werden auf Änderungen durchgesehen, dann wird gesichert..."
+
+#, c-format
+msgid ""
+"The last whole scan was %ls. A backup now copies what is known from then: some of what you added or changed since is not in it."
+msgstr ""
+"Der letzte vollständige Scan war %ls. Eine Sicherung kopiert jetzt, was von damals bekannt ist: Manches, was Sie seither hinzugefügt oder geändert haben, fehlt darin."
+
+msgid ""
+"Back up without a new scan\n"
+"What is new or changed since then waits for the next backup."
+msgstr ""
+"Ohne neuen Scan sichern\n"
+"Was seither neu oder geändert ist, wartet auf die nächste Sicherung."
+
+msgid "The scan was stopped, so nothing was backed up"
+msgstr "Der Scan wurde abgebrochen, darum wurde nichts gesichert"
+
+#, c-format
+msgid ""
+"This drive is up to date as of the scan %ls. A backup to it looks for newer changes first."
+msgstr ""
+"Dieses Laufwerk ist aktuell laut dem Scan %ls. Eine Sicherung darauf sucht zuerst nach neueren Änderungen."
+
+#, c-format
+msgid ""
+"\r\n"
+"This is as of the scan %ls. The backup looks for newer changes first."
+msgstr ""
+"\r\n"
+"Stand: Scan %ls. Die Sicherung sucht zuerst nach neueren Änderungen."
+
+#, c-format
+msgid "Up to date as of %ls"
+msgstr "Aktuell, Stand %ls"
+
+#, c-format
+msgid "Every file has %d copies, in %d different places, as of the scan %ls"
+msgstr "Jede Datei hat %d Kopien an %d getrennten Orten, Stand: Scan %ls"
+
+#, c-format
+msgid "Every file has %d copy, as of the scan %ls"
+msgid_plural "Every file has %d copies, as of the scan %ls"
+msgstr[0] "Jede Datei hat %d Kopie, Stand: Scan %ls"
+msgstr[1] "Jede Datei hat %d Kopien, Stand: Scan %ls"
+
+#, c-format
+msgid "%ls file. Last backup %ls."
+msgid_plural "%ls files. Last backup %ls."
+msgstr[0] "%ls Datei. Letzte Sicherung %ls."
+msgstr[1] "%ls Dateien. Letzte Sicherung %ls."
+
+msgid "Nothing was backed up. "
+msgstr "Es wurde nichts gesichert. "
+
+msgid ""
+"BRODALF may not know about every new or changed file yet: scan again when you can. A backup scans first by itself."
+msgstr ""
+"BRODALF kennt womöglich noch nicht alle neuen oder geänderten Dateien: Scannen Sie erneut, sobald es geht. Eine Sicherung scannt von selbst zuerst."

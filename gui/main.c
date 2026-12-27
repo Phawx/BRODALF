@@ -365,8 +365,7 @@ enum {
     ID_MENU_DRIVE_BASE = 1000, /* + media id, for the drive popup menus */
     ID_DRIVE_ACT_BASE = 20000, /* + media id * 8 + action, for the Local backups menu */
     ID_MENU_OTHER = 900,
-    ID_MENU_EVERY = 901, /* Back up...: every plugged-in drive */
-    ID_MENU_SCAN_FIRST = 902 /* Back up...: scan first (the last scan is old), then back up */
+    ID_MENU_EVERY = 901 /* Back up...: every plugged-in drive */
 };
 
 enum {
@@ -1806,12 +1805,23 @@ static int64_t days_ago(int64_t ms)
     return day_number(&now) - day_number(&then);
 }
 
-/* A backup copies what the last scan found. Once that scan is this old, files
- * added or changed since are most likely missing from it: every way to
- * start a backup offers to scan first, and nothing is plainly called up to
- * date. The one test for it, for both. */
-#define SCAN_OLD_MS (4 * 3600 * 1000LL)
+/* All that is known of the files is as the last scan found them. So every
+ * backup the person starts looks for changes first (scan_then), and what is
+ * said of the files says as of when. Past this age nothing is green any
+ * more: a state nobody has looked at lately. */
+#define SCAN_OLD_MS (3600 * 1000LL)
 static int scan_is_old(int64_t scan_ms) { return bd_is_old(scan_ms, SCAN_OLD_MS); }
+
+/* A scan that took longer than SCAN_QUICK_MS and ended less than
+ * SCAN_FRESH_MS ago is not done again for the next backup, while BRODALF
+ * stayed the program in front (scan_is_fresh). */
+#define SCAN_QUICK_MS 10000
+#define SCAN_FRESH_MS 60000
+/* A backup that ends this long after its scan began says as of when it is. */
+#define SCAN_SAID_MS 10000
+static ULONGLONG g_scan_ended; /* GetTickCount64 as the last whole scan ended; 0 none with this database */
+static int64_t g_scan_took;    /* how long it took */
+static int g_left_app;         /* another program was in front since it began */
 
 static wchar_t g_cat_path[MAX_PATH * 2];
 
@@ -2097,7 +2107,7 @@ static const wchar_t *const g_local_cols[6] = {N_(L"Drive"), N_(L"State"), N_(L"
                                                N_(L"Space"), N_(L"Health"), N_(L"Last checked")};
 
 static void register_page_class(void);
-static void cmd_backup_all(int offer_scan);
+static void cmd_backup_all(void);
 static void cmd_backup_at(HWND anchor);
 static void cmd_add_place(void);
 static void toggle_star_selected(void);
@@ -3181,8 +3191,9 @@ typedef struct job {
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
-    int64_t then_backup; /* scan: then back up to this drive */
-    int then_all;       /* scan: then back up to every plugged-in drive */
+    struct job *after;  /* scan: what follows once it ended well, a chain by next: the backup it looks for changes for */
+    int no_scan;        /* backup: no scan went before it (without_scan), so it says as of when it is */
+    int64_t took_ms;    /* scan: how long it took */
     int64_t new_ids[16]; /* drives: drives connected by this job */
     int n_new;
     int64_t many[16];   /* backup: several drives and extra places in one job */
@@ -3313,7 +3324,6 @@ typedef struct preview_read {
     bd_status st[16];
     bd_backup_preview_info pv[16];
     job *b;          /* start_backup: the backup it starts */
-    int offer_scan;
     int asked_key;   /* start_backup: the passphrase was asked for already */
     int changes_ok;  /* start_backup: the changed files are the user's own */
     int places, left_out; /* cmd_backup_all */
@@ -3321,8 +3331,9 @@ typedef struct preview_read {
     int left_same;        /* ... all for being on the disk of another drive (job.many_left_same) */
 } preview_read;
 
-static void start_backup(job *b, int offer_scan);
-static int g_scan_answered; /* drive_action: the offer to scan first was made and turned down already */
+static void start_backup(job *b);
+static void scan_then(job *next);
+static int root_count(void);
 static int damaged_id_ui(const char *root8);
 static int same_root8(const char *a, const char *b);
 static void add_disk_at(char *root);
@@ -4471,6 +4482,7 @@ typedef struct {
     int uncounted; /* its copies, or some of them, do not count (bd_media_info.uncounted): never a green tick (U167) */
     int roots_unread; /* "up to date" only for what the last scan could read: a backup root was not (U174) */
     int scan_old;     /* "up to date" only as of a scan that is old (scan_is_old): no green tick */
+    int as_of;        /* "up to date" as of the last scan: the tooltip says that what is newer is not on it */
     int test_wait;    /* its test data waits to be read back: nothing is backed up to it (U167) */
     int64_t total, freeb, held;
 } hd_card;
@@ -4701,6 +4713,11 @@ static void job_free(job *j)
     free(j->report);
     if (j->pr) job_free(j->pr->b);
     free(j->pr);
+    while (j->after) {
+        job *n = j->after->next;
+        job_free(j->after);
+        j->after = n;
+    }
     free(j->many_lines);
     free(j->failed_why);
     free(j);
@@ -7920,9 +7937,8 @@ static DWORD WINAPI worker(LPVOID arg)
     bd_status s = BD_OK;
     wchar_t size[64];
 
-    /* How old what a backup copies from is, as it starts. */
-    int64_t old_scan = j->kind == JOB_BACKUP ? bd_oldest_scan_ms(g_cat) : 0;
-    if (!scan_is_old(old_scan)) old_scan = 0;
+    /* The scan a backup copies from, as it starts. */
+    int64_t as_of = j->kind == JOB_BACKUP ? bd_oldest_scan_ms(g_cat) : 0;
     switch (j->kind) {
     case JOB_DRIVES: {
         int gone = bd_media_look_all(g_cat); /* unplugged, formatted or emptied since */
@@ -7961,7 +7977,9 @@ static DWORD WINAPI worker(LPVOID arg)
                                                                                              : bd_behind_keep(g_cat, 0);
             if (s != BD_OK) break;
         }
+        ULONGLONG began = GetTickCount64();
         s = bd_scan_ex(g_cat, &so, &st, job_log, j);
+        j->took_ms = (int64_t)(GetTickCount64() - began);
         if (s != BD_OK && took[0]) post_text(WM_APP_LOG, took); /* else the summary says it */
         bd_behind now;
         if (bd_behind_get(g_cat, 0, &now) == BD_OK) j->parted = now.both + now.renamed + now.deleted;
@@ -8983,10 +9001,10 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, L" %ls", j->way_back);
         }
     }
-    if (s == BD_OK && old_scan) { /* what changed since is on no drive: not left for the person to find out */
+    if (s == BD_OK && as_of && (j->no_scan || bd_is_old(as_of, SCAN_SAID_MS))) { /* what changed since is on no drive: not left for the person to find out */
         wchar_t when[96];
-        friendly_time(old_scan, when, 96);
-        say(j, T(L" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."), when);
+        friendly_time(as_of, when, 96);
+        say(j, T(L" This is as of the scan %ls: what changed since then goes into the next backup."), when);
     }
     if (s == BD_ERR_DRIVE_GONE || s == BD_ERR_IO || s == BD_ERR_NOT_FOUND) {
         /* A drive the job used went: which, and whether it was unplugged,
@@ -9316,6 +9334,14 @@ static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(
 
 static void log_append(const wchar_t *text);
 
+static int app_in_front(void)
+{
+    DWORD pid = 0;
+    HWND f = GetForegroundWindow();
+    if (f) GetWindowThreadProcessId(f, &pid);
+    return pid == GetCurrentProcessId();
+}
+
 static void start_next_job(void)
 {
     if (g_busy || g_ui_depth || !g_queue || g_session_end) return;
@@ -9331,6 +9357,7 @@ static void start_next_job(void)
     j->next_media = g_next_media;
     j->next_rows = g_tab == TAB_NEXT;
     j->changes = bd_catalog_changes(g_cat);
+    if (j->kind == JOB_SCAN) g_left_app = !app_in_front();
     InterlockedExchange(&g_stopping, 0);
     g_running_kind = j->kind;
     hold_begin();
@@ -9339,6 +9366,7 @@ static void start_next_job(void)
      * save of a change made in the window does not. */
     if (j->kind != JOB_REFRESH) show_read_back(0);
     const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Checking files for damage that shows no error: reading every file again...")
+                          : j->after ? T(L"Looking for changes in your backup roots, then backing up...")
                           : j->kind == JOB_COMPRESS && !j->compress_on ? T(L"Making the copies on the drive whole again...")
                           : j->kind == JOB_REFRESH && j->pr ? T(L"Working out what to back up...")
                           : j->kind == JOB_REFRESH && !j->saving ? T(L"Updating the figures for your drives and files...")
@@ -9489,10 +9517,12 @@ static void enqueue(job *j)
     if (j->kind == JOB_SCAN && !j->catch_up && !j->take_from) /* those do more than a scan */
         for (job *q = g_queue; q; q = q->next)
             if (q->kind == JOB_SCAN && q->bitrot >= j->bitrot) {
-                if (j->then_backup && !q->then_backup) q->then_backup = j->then_backup;
+                job **end = &q->after;
+                while (*end) end = &(*end)->next;
+                *end = j->after;
+                j->after = NULL;
                 q->after_open |= j->after_open;
                 q->saves_for |= j->saves_for;
-                q->then_all |= j->then_all;
                 q->from_shadow |= j->from_shadow;
                 q->in_use_only &= j->in_use_only; /* a whole scan reads the files in use too */
                 job_free(j);
@@ -17597,7 +17627,7 @@ static void cmd_risk(void)
     job *j = new_job(JOB_BACKUP);
     if (!j) return;
     j->media_id = g_risk_pick;
-    start_backup(j, 1);
+    start_backup(j);
 }
 
 /* ---- Drives: checks, backups, what happens after ---------------------------- */
@@ -17902,7 +17932,7 @@ static void after_test(const job *j)
         job *b = new_job(JOB_BACKUP);
         if (b) {
             b->media_id = j->media_id;
-            start_backup(b, 1);
+            start_backup(b);
         }
     }
 }
@@ -18222,39 +18252,102 @@ static int g_key_asked;
 
 static void backup_previewed(job *p);
 
+/* The last scan took a while and ended moments ago, and the person has been
+ * in BRODALF since, so it is not done again: a second drive right after the
+ * first. The backup says as of when it is (job.no_scan). A quick one is done
+ * again: a program may have written files all the same. */
+static int scan_is_fresh(void)
+{
+    return g_scan_ended && !g_left_app && g_scan_took > SCAN_QUICK_MS && GetTickCount64() - g_scan_ended < SCAN_FRESH_MS;
+}
+
+/* No scan goes before next (a backup, or the reading of what it would copy). */
+static void without_scan(job *next)
+{
+    next->no_scan = 1;
+    if (next->pr && next->pr->b) next->pr->b->no_scan = 1;
+}
+
+/* Every backup the person starts comes through here: it copies what the last
+ * scan found, so the backup roots are scanned first, and next (the backup,
+ * or the reading of what it would copy) follows that scan. When the scan is
+ * stopped, not without asking (after_stopped_scan). Takes next. */
+static void scan_then(job *next)
+{
+    if (!clean_first()) { job_free(next); return; }
+    job *s = scan_is_fresh() || !root_count() ? NULL : new_job(JOB_SCAN);
+    if (!s) {
+        without_scan(next);
+        enqueue(next);
+        return;
+    }
+    s->after = next;
+    enqueue(s);
+}
+
+/* What waited for the scan j. */
+static void run_after(job *j)
+{
+    while (j->after) {
+        job *n = j->after;
+        j->after = n->next;
+        n->next = NULL;
+        /* "These changes are mine" was said of those known before it. */
+        if (n->pr && j->scan_changed + j->scan_deleted > 0) n->pr->changes_ok = 0;
+        enqueue(n);
+    }
+}
+
+/* The scan before a backup was stopped: the backup only on the person's
+ * word, as it would copy what an earlier scan found. */
+static void after_stopped_scan(job *j)
+{
+    int64_t scan_ms = bd_oldest_scan_ms(g_cat);
+    if (!j->after || g_close_after || !scan_ms) return;
+    wchar_t when[96], text[700];
+    friendly_time(scan_ms, when, 96);
+    swprintf(text, 700, T(L"The last whole scan was %ls. A backup now copies what is known from then: some of what you added or changed since is not in it."),
+             when);
+    TASKDIALOG_BUTTON b[1] = {{620, T(L"Back up without a new scan\nWhat is new or changed since then waits for the next backup.")}};
+    if (ask_links(T(L"The scan was stopped, so nothing was backed up"), text, b, 1, IDCLOSE) != 620) return;
+    for (job *n = j->after; n; n = n->next) without_scan(n);
+    run_after(j);
+}
+
 /* What a backup to b's drive would copy is read on the worker, then
- * backup_previewed asks about it. Takes b. */
-static void backup_preview_later(job *b, int offer_scan, int asked_key, int changes_ok)
+ * backup_previewed asks about it. Takes b. scan: look for changes first. */
+static void backup_preview_later(job *b, int scan, int asked_key, int changes_ok)
 {
     job *p = new_job(JOB_REFRESH);
     preview_read *pr = p ? calloc(1, sizeof(preview_read)) : NULL;
     if (!pr) { /* as when it cannot be read */
         free(p);
-        enqueue(b);
+        if (scan) scan_then(b);
+        else enqueue(b);
         return;
     }
     pr->n = 1;
     pr->ids[0] = b->media_id;
     pr->b = b;
-    pr->offer_scan = offer_scan;
     pr->asked_key = asked_key;
     pr->changes_ok = changes_ok;
     p->pr = pr;
     p->then = backup_previewed;
-    enqueue(p);
+    if (scan) scan_then(p);
+    else enqueue(p);
 }
 
-/* Back up to a drive. It starts straight away: what it will copy is shown
- * all the time beside the Back up button. Only two things ask first: many
- * files changed at once (what ransomware looks like), and nothing scanned
- * yet. Takes b (a JOB_BACKUP with media_id, or root for a BRODALF drive
- * picked by folder). offer_scan 0 right after the scan the user asked for.
- * What it would copy is read on the worker first (backup_previewed). */
-static void start_backup(job *b, int offer_scan)
+/* Back up to a drive. It starts straight away, with a scan first
+ * (scan_then): what it will copy is shown all the time beside the Back up
+ * button. Only one thing asks first: many files changed at once (what
+ * ransomware looks like). Takes b (a JOB_BACKUP with media_id, or root for a
+ * BRODALF drive picked by folder). What it would copy is read on the worker
+ * after the scan (backup_previewed). */
+static void start_backup(job *b)
 {
     if (!b) return;
     if (!clean_first()) { job_free(b); return; }
-    if (b->label) { enqueue(b); return; } /* a new drive: there is nothing on it yet */
+    if (b->label) { scan_then(b); return; } /* a new drive: there is nothing on it yet */
     if (!b->media_id && b->root) {
         int64_t id = 0;
         bd_status cs = bd_media_connect(g_cat, b->root, &id, NULL, NULL);
@@ -18289,36 +18382,7 @@ static void start_backup(job *b, int offer_scan)
         job_free(b);
         return;
     }
-    backup_preview_later(b, offer_scan, g_key_asked, g_changes_ok && g_changes_ok == b->media_id);
-}
-
-/* A backup copies what the last scan found, which was a while ago
- * (scan_is_old): asked once, whichever button or menu started it. 621 scan
- * first, 620 back up as it is, else not now. */
-static int ask_scan_first(int64_t scan_ms)
-{
-    wchar_t when[96], text[700];
-    friendly_time(scan_ms, when, 96);
-    swprintf(text, 700, T(L"The last scan was %ls. A backup copies what that scan found: files you added or changed since then are not in it."),
-             when);
-    TASKDIALOG_BUTTON b[2] = {{621, T(L"Scan first, then back up")},
-                              {620, T(L"Back up without a new scan\nWhat is new or changed since then waits for the next scan.")}};
-    TASKDIALOGCONFIG tc;
-    memset(&tc, 0, sizeof(tc));
-    tc.cbSize = sizeof(tc);
-    tc.hwndParent = g_main;
-    tc.hInstance = g_inst;
-    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
-    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
-    tc.pszWindowTitle = APP_NAME;
-    tc.pszMainInstruction = T(L"Scan your backup roots first?");
-    tc.pszContent = text;
-    tc.cButtons = 2;
-    tc.pButtons = b;
-    tc.nDefaultButton = 621;
-    int r = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &r, NULL, NULL))) r = 620;
-    return r;
+    backup_preview_later(b, 1, g_key_asked, g_changes_ok && g_changes_ok == b->media_id);
 }
 
 /* What start_backup's drive would copy is read: ask about it, if need be. */
@@ -18327,14 +18391,14 @@ static void backup_previewed(job *p)
     preview_read *pr = p->pr;
     job *b = pr->b;
     pr->b = NULL; /* it is ours now */
-    int offer_scan = pr->offer_scan, asked_key = pr->asked_key;
+    int asked_key = pr->asked_key;
     wchar_t name[600];
     media_name(b->media_id, name, 600);
     media_one o;
     media_get(b->media_id, 0, &o);
     for (int first = 1;; first = 0) {
         /* Asked again: what it copies now, read on the worker again. */
-        if (!first) { backup_preview_later(b, offer_scan, asked_key, pr->changes_ok); return; }
+        if (!first) { backup_preview_later(b, 0, asked_key, pr->changes_ok); return; }
         bd_backup_preview_info pv = pr->pv[0];
         if (pr->st[0] != BD_OK) { enqueue(b); return; }
         /* Files in folders set to be encrypted need the passphrase, even
@@ -18355,79 +18419,59 @@ static void backup_previewed(job *p)
             pv.mass_change = 0;
             mass_change_said(1, 0);
         }
-        int unscanned = !pv.last_scan_ms && !pv.roots_left_out && offer_scan; /* not roots that are not there */
-        if (offer_scan && scan_is_old(pv.last_scan_ms)) {
-            int r = ask_scan_first(pv.last_scan_ms);
-            job *s = r == 621 ? new_job(JOB_SCAN) : NULL;
-            if (s) {
-                s->then_backup = b->media_id;
-                enqueue(s);
-            }
-            if (r != 620) { job_free(b); return; }
-            offer_scan = 0;
-        }
-        if (!pv.mass_change && !unscanned) { enqueue(b); return; }
-        if (pv.mass_change) mass_change_said(0, b->media_id);
+        if (!pv.mass_change) { enqueue(b); return; }
+        mass_change_said(0, b->media_id);
         wtext t = {NULL, 0, 0};
         TASKDIALOG_BUTTON btn[3];
         int nbtn = 2;
         wchar_t title[700], unplug[300];
-        if (pv.mass_change) {
-            swprintf(title, 700, T(L"Many files changed since the last backup. Back up to %ls?"), name);
-            if (pv.held_everywhere && pv.held_deleted > 0)
-                wadd(&t, TN(pv.held_deleted, L"Of the %lld files whose copies on your drives were up to date, %lld have changed since and %lld "
-                                             L"was deleted.",
-                            L"Of the %lld files whose copies on your drives were up to date, %lld have changed since and %lld "
-                            L"were deleted."),
-                     (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
-            else if (pv.held_everywhere)
-                wadd(&t, T(L"%lld of the %lld files whose copies on your drives were up to date have changed since."),
-                     (long long)pv.held_changed, (long long)pv.files_held);
-            else if (pv.held_deleted > 0)
-                wadd(&t, TN(pv.held_deleted, L"Of the %lld files whose copies on this drive were up to date, %lld have changed since and %lld "
-                                             L"was deleted.",
-                            L"Of the %lld files whose copies on this drive were up to date, %lld have changed since and %lld "
-                            L"were deleted."),
-                     (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
-            else
-                wadd(&t, T(L"%lld of the %lld files whose copies on this drive were up to date have changed since."),
-                     (long long)pv.held_changed, (long long)pv.files_held);
-            if (pv.held_everywhere)
-                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup "
-                                   L"drives now, and plug one in only once this PC is clean; then restore them.\n\nThis drive holds few or "
-                                   L"none of your files yet, so backing up now would put the changed files on it and count them toward your "
-                                   L"copies."));
-            else
-                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup "
-                                   L"drives now, and plug one in only once this PC is clean; then restore them.\n\nBacking up overwrites "
-                                   L"nothing: the copies already on the drive stay as they are and the changed files go alongside them."));
-            if (pv.held_deleted > 0) wadd(&t, L" %ls", T(g_accept_deletions));
-            btn[0].nButtonID = 622;
-            btn[0].pszButtonText = T(L"Show the changed files");
-            if (unplug_choice(unplug, COUNT_OF(unplug))) {
-                btn[1].nButtonID = 623;
-                btn[1].pszButtonText = unplug;
-                nbtn = 3;
-            }
-            btn[nbtn - 1].nButtonID = 620;
-            {
-                /* What "anyway" copies. */
-                static wchar_t anyway[400];
-                wchar_t size[64], *dl = widen(o.label);
-                format_bytes(pv.bytes_to_copy, size, 64);
-                swprintf(anyway, 400, TN(pv.files_to_copy, L"Back up anyway: %lld file, %ls to %ls\nThe copies already on the drive are kept.",
-                                         L"Back up anyway: %lld files, %ls to %ls\nThe copies already on the drive are kept."),
-                         (long long)pv.files_to_copy, size, dl && *dl ? dl : name);
-                free(dl);
-                btn[nbtn - 1].pszButtonText = anyway;
-            }
-        } else {
-            swprintf(title, 700, T(L"Scan your backup roots first?"));
-            wadd(&t, T(L"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on %ls."), name);
-            btn[0].nButtonID = 621;
-            btn[0].pszButtonText = T(L"Scan first, then back up");
-            btn[1].nButtonID = 620;
-            btn[1].pszButtonText = T(L"Back up anyway\nOnly the database is saved to the drive.");
+        swprintf(title, 700, T(L"Many files changed since the last backup. Back up to %ls?"), name);
+        if (pv.held_everywhere && pv.held_deleted > 0)
+            wadd(&t, TN(pv.held_deleted, L"Of the %lld files whose copies on your drives were up to date, %lld have changed since and %lld "
+                                         L"was deleted.",
+                        L"Of the %lld files whose copies on your drives were up to date, %lld have changed since and %lld "
+                        L"were deleted."),
+                 (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
+        else if (pv.held_everywhere)
+            wadd(&t, T(L"%lld of the %lld files whose copies on your drives were up to date have changed since."),
+                 (long long)pv.held_changed, (long long)pv.files_held);
+        else if (pv.held_deleted > 0)
+            wadd(&t, TN(pv.held_deleted, L"Of the %lld files whose copies on this drive were up to date, %lld have changed since and %lld "
+                                         L"was deleted.",
+                        L"Of the %lld files whose copies on this drive were up to date, %lld have changed since and %lld "
+                        L"were deleted."),
+                 (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
+        else
+            wadd(&t, T(L"%lld of the %lld files whose copies on this drive were up to date have changed since."),
+                 (long long)pv.held_changed, (long long)pv.files_held);
+        if (pv.held_everywhere)
+            wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup "
+                               L"drives now, and plug one in only once this PC is clean; then restore them.\n\nThis drive holds few or "
+                               L"none of your files yet, so backing up now would put the changed files on it and count them toward your "
+                               L"copies."));
+        else
+            wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files. If you did not change them, unplug your backup "
+                               L"drives now, and plug one in only once this PC is clean; then restore them.\n\nBacking up overwrites "
+                               L"nothing: the copies already on the drive stay as they are and the changed files go alongside them."));
+        if (pv.held_deleted > 0) wadd(&t, L" %ls", T(g_accept_deletions));
+        btn[0].nButtonID = 622;
+        btn[0].pszButtonText = T(L"Show the changed files");
+        if (unplug_choice(unplug, COUNT_OF(unplug))) {
+            btn[1].nButtonID = 623;
+            btn[1].pszButtonText = unplug;
+            nbtn = 3;
+        }
+        btn[nbtn - 1].nButtonID = 620;
+        {
+            /* What "anyway" copies. */
+            static wchar_t anyway[400];
+            wchar_t size[64], *dl = widen(o.label);
+            format_bytes(pv.bytes_to_copy, size, 64);
+            swprintf(anyway, 400, TN(pv.files_to_copy, L"Back up anyway: %lld file, %ls to %ls\nThe copies already on the drive are kept.",
+                                     L"Back up anyway: %lld files, %ls to %ls\nThe copies already on the drive are kept."),
+                     (long long)pv.files_to_copy, size, dl && *dl ? dl : name);
+            free(dl);
+            btn[nbtn - 1].pszButtonText = anyway;
         }
         TASKDIALOGCONFIG tc;
         memset(&tc, 0, sizeof(tc));
@@ -18437,27 +18481,18 @@ static void backup_previewed(job *p)
         tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
         tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
         tc.pszWindowTitle = APP_NAME;
-        tc.pszMainIcon = pv.mass_change ? TD_WARNING_ICON : NULL;
+        tc.pszMainIcon = TD_WARNING_ICON;
         tc.pszMainInstruction = title;
         tc.pszContent = t.p ? t.p : L"";
         tc.cButtons = (UINT)nbtn;
         tc.pButtons = btn;
-        tc.nDefaultButton = pv.mass_change ? 622 : 621;
+        tc.nDefaultButton = 622;
         int pressed = IDCANCEL;
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
         free(t.p);
         if (pressed == 620) {
-            if (pv.mass_change) mass_change_said(1, 0);
+            mass_change_said(1, 0);
             enqueue(b);
-            return;
-        }
-        if (pressed == 621) {
-            job *s = new_job(JOB_SCAN);
-            if (s) {
-                s->then_backup = b->media_id;
-                enqueue(s);
-            }
-            job_free(b);
             return;
         }
         if (pressed == 623) unplug_drives_ui();
@@ -18534,7 +18569,7 @@ static void after_backup(job *j)
             job *b = new_job(JOB_BACKUP);
             if (b) {
                 b->media_id = other_id;
-                start_backup(b, 0);
+                start_backup(b);
             }
         }
         return;
@@ -19239,7 +19274,7 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     if (!j) return 1;
     j->root = xstrdup(root8);
     j->erased_id = id;
-    enqueue(j);
+    scan_then(j);
     return 1;
 }
 
@@ -22121,7 +22156,6 @@ typedef struct {
     int count, greyed_lost, usable;
     int64_t to_copy;     /* backup menus: files every usable drive would get, together */
     wchar_t names[400];  /* and their names, in the order they are backed up */
-    int64_t oldest_scan; /* backup menus: the oldest scan the drives' backups copy from */
 } menu_ctx;
 
 /* One drive in the Back up or Check menu, saying what choosing it does:
@@ -22245,9 +22279,6 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
     }
     swprintf(text, 600, L"%ls: %ls%ls\t%ls", l, what, m->hide_names ? T(L", encrypted, names hidden") : m->encrypted ? T(L", encrypted") : L"",
              root ? root : L"");
-    if (backup && !m->lost_ms && !left_why && !m->secondary && g && g->has_pv && g->pv.last_scan_ms > 0 &&
-        (!c->oldest_scan || g->pv.last_scan_ms < c->oldest_scan))
-        c->oldest_scan = g->pv.last_scan_ms;
     if (!m->lost_ms && !(backup && (nothing_fits || left_why))) {
         c->usable++;
         size_t len = wcslen(c->names);
@@ -22264,10 +22295,7 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
 }
 
 /* Returns a media id, 0 for "another drive or folder", -1 if cancelled.
- * allow_other 2 also offers every plugged-in drive at once: -2, and when
- * the last scan is old, to scan first and then back up to them: -3. */
-static int g_scan_offered; /* the menu choose_drive just showed offered to scan first: what was picked instead is not asked about again */
-
+ * allow_other 2 also offers every plugged-in drive at once: -2. */
 static int64_t choose_drive(HWND button, int allow_other)
 {
     menu_ctx c;
@@ -22287,18 +22315,6 @@ static int64_t choose_drive(HWND button, int allow_other)
         AppendMenuW(c.menu, MF_SEPARATOR, 0, NULL);
         AppendMenuW(c.menu, MF_STRING, ID_MENU_EVERY, every);
     }
-    g_scan_offered = allow_other == 2 && c.usable && scan_is_old(c.oldest_scan);
-    if (g_scan_offered) {
-        /* Files changed since then are copied as the scan found them, or
-         * not at all: an offer to scan first, never a scan by itself. */
-        wchar_t when[96], first[400];
-        friendly_time(c.oldest_scan, when, 96);
-        swprintf(first, 400, c.usable >= 2 ? T(L"Scan first, then back up to every plugged-in drive (the last scan was %ls)")
-                                           : T(L"Scan first, then back up (the last scan was %ls)"),
-                 when);
-        AppendMenuW(c.menu, MF_SEPARATOR, 0, NULL);
-        AppendMenuW(c.menu, MF_STRING, ID_MENU_SCAN_FIRST, first);
-    }
     if (allow_other) {
         if (c.count) AppendMenuW(c.menu, MF_SEPARATOR, 0, NULL);
         AppendMenuW(c.menu, MF_STRING, ID_MENU_OTHER, T(L"Another drive or folder..."));
@@ -22313,7 +22329,6 @@ static int64_t choose_drive(HWND button, int allow_other)
     DestroyMenu(c.menu);
     if (cmd == ID_MENU_OTHER) return 0;
     if (cmd == ID_MENU_EVERY) return -2;
-    if (cmd == ID_MENU_SCAN_FIRST) return -3;
     if (cmd >= ID_MENU_DRIVE_BASE) return cmd - ID_MENU_DRIVE_BASE;
     return -1;
 }
@@ -22844,7 +22859,7 @@ static int id_missing_choice(job *j, int64_t id, int aside, const bd_unnamed_dri
     free(j->location);
     j->label = j->location = NULL;
     j->erased_id = id;
-    enqueue(j);
+    scan_then(j);
     return 1;
 }
 
@@ -23170,7 +23185,7 @@ static void add_disk_at_ex(char *root, int id_aside)
                     free(j->location);
                     j->label = j->location = NULL;
                     j->erased_id = wiped;
-                    enqueue(j);
+                    scan_then(j);
                     return;
                 }
             }
@@ -23192,7 +23207,7 @@ static void add_disk_at_ex(char *root, int id_aside)
                     free(j->location);
                     j->label = j->location = NULL;
                     j->erased_id = wiped;
-                    enqueue(j);
+                    scan_then(j);
                     return;
                 }
                 if (!j->label || !bd_media_named(g_cat, j->label, 0)) break;
@@ -23223,12 +23238,13 @@ static void add_disk_at_ex(char *root, int id_aside)
                     j->test_step = 1;
                 }
             }
-            enqueue(j);
+            if (j->kind == JOB_BACKUP) scan_then(j);
+            else enqueue(j);
             return;
         }
     }
     /* A drive BRODALF already knows, picked by folder. */
-    start_backup(j, 1);
+    start_backup(j);
 }
 
 static void cmd_check(void)
@@ -26618,7 +26634,7 @@ static void drive_action(int64_t id, int action)
             job *j = new_job(JOB_BACKUP);
             if (j) {
                 j->media_id = id;
-                start_backup(j, !g_scan_answered);
+                start_backup(j);
             }
         }
     } else if (action == 1) {
@@ -26732,7 +26748,7 @@ static void menu_command(int cmd)
     case ID_M_EXPORT: cmd_export(); break;
     case ID_M_SETTINGS: cmd_settings(); break;
     case ID_M_BACKUP: cmd_backup(); break;
-    case ID_M_BACKUP_ALL: cmd_backup_all(1); break;
+    case ID_M_BACKUP_ALL: cmd_backup_all(); break;
     case ID_M_CHECK: cmd_check(); break;
     case ID_M_ADD_PLACE: cmd_add_place(); break;
     case ID_M_STAR: toggle_star_selected(); break;
@@ -27786,15 +27802,7 @@ static void after_scan(job *j)
         g_gone_left_out = no_copy[1];
         update_drives_label();
     }
-    if (j->then_backup) {
-        /* The user chose to scan first: show what the backup does now. */
-        job *b = new_job(JOB_BACKUP);
-        if (b) {
-            b->media_id = j->then_backup;
-            start_backup(b, 0);
-        }
-    }
-    if (j->then_all) cmd_backup_all(0);
+    run_after(j); /* the backup it looked for changes for */
 }
 
 /* ---- Search ------------------------------------------------------------- */
@@ -29643,7 +29651,7 @@ static void fill_next(void)
                     else if (f && f->has_risk && f->risk.roots_not_scanned > 0)
                         wadd(&t, L"%ls", T(L"A backup root is not scanned yet, so not all its files are counted."));
                 } else
-                    wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
+                    wadd(&t, T(L"This drive is up to date as of the scan %ls. A backup to it looks for newer changes first."), when);
             } else if (pv.files_to_copy == 0)
                 wadd(&t, T(L"This drive is up to date: the next backup to it copies nothing."));
             else if (adds_nothing)
@@ -29690,8 +29698,8 @@ static void fill_next(void)
                             L"exFAT or NTFS to back them up here."),
                      (long long)pv.files_too_big);
             if (pv.last_scan_ms) {
-                format_time_ms(pv.last_scan_ms, when, 64);
-                wadd(&t, T(L"\r\nIt copies what the scans found; the oldest scan of your backup roots was %ls."), when);
+                friendly_time(pv.last_scan_ms, when, 64);
+                if (pv.files_to_copy) wadd(&t, T(L"\r\nThis is as of the scan %ls. The backup looks for newer changes first."), when);
             } else if (!pv.roots_left_out)
                 wadd(&t, T(L"\r\nYour backup roots have not been scanned yet, so there is nothing to copy. Press Scan now."));
             if (pv.roots_left_out > 0) bd_list_roots_left_out(g_cat, 0, left_out_line_cb, &t, NULL);
@@ -31738,27 +31746,17 @@ static void cmd_place_limit(int64_t id)
     }
 }
 
-static void cmd_backup_all(int offer_scan);
+static void cmd_backup_all(void);
 static void backup_all_previewed(job *p);
 
 /* Back up...: pick a drive, every plugged-in drive, or another one. */
 static void cmd_backup_at(HWND anchor)
 {
     int64_t id = choose_drive(anchor, 2);
-    if (id == -2) { cmd_backup_all(!g_scan_offered); return; }
-    if (id == -3) {
-        job *s = new_job(JOB_SCAN);
-        if (s) {
-            s->then_all = 1;
-            enqueue(s);
-        }
-        return;
-    }
+    if (id == -2) { cmd_backup_all(); return; }
     if (id < 0) return;
     if (id == 0) { add_disk(); return; }
-    g_scan_answered = g_scan_offered;
     drive_action(id, 0);
-    g_scan_answered = 0;
 }
 
 /* A drive left out of a backup to every drive: named, with why, in the log
@@ -31773,8 +31771,8 @@ static void left_out_line(wchar_t *left, size_t cap, const drive_snap *d, const 
 }
 
 /* Back up to every plugged-in drive and extra place, one after another or
- * all at once (the parallel_copies option). */
-static void cmd_backup_all(int offer_scan)
+ * all at once (the parallel_copies option), after one scan for all of them. */
+static void cmd_backup_all(void)
 {
     if (!clean_first()) return;
     drive_list dl = load_drives();
@@ -31884,7 +31882,7 @@ static void cmd_backup_all(int offer_scan)
         swprintf(j->many_left, 600, L"%ls", left);
         j->many_left_same = !tested && same == elsewhere;
         g_key_asked = 1;
-        start_backup(j, offer_scan);
+        start_backup(j);
         g_key_asked = 0;
         return;
     }
@@ -31899,12 +31897,11 @@ static void cmd_backup_all(int offer_scan)
     pr->n = n;
     pr->places = places;
     pr->left_out = left_out;
-    pr->offer_scan = offer_scan;
     swprintf(pr->left, 600, L"%ls", left);
     pr->left_same = !tested && same == elsewhere;
     p->pr = pr;
     p->then = backup_all_previewed;
-    enqueue(p);
+    scan_then(p);
 }
 
 /* What a backup to every plugged-in drive would copy is read: ask about
@@ -31913,16 +31910,13 @@ static void backup_all_previewed(job *p)
 {
     const preview_read *pr = p->pr;
     const int64_t *ids = pr->ids;
-    int n = pr->n, places = pr->places, left_out = pr->left_out, offer_scan = pr->offer_scan;
-    /* The same two questions a backup to one drive asks. */
-    int unscanned = 0;
-    int64_t first_changed = 0, oldest = 0;
+    int n = pr->n, places = pr->places, left_out = pr->left_out;
+    /* The same question a backup to one drive asks. */
+    int64_t first_changed = 0;
     wtext changed = {NULL, 0, 0};
     for (int i = 0; i < n; i++) {
         bd_backup_preview_info pv = pr->pv[i];
         if (pr->st[i] != BD_OK) continue;
-        if (!pv.last_scan_ms && !pv.roots_left_out) unscanned = 1;
-        else if (!oldest || pv.last_scan_ms < oldest) oldest = pv.last_scan_ms;
         if (pv.mass_change) {
             wchar_t name[600];
             media_name(ids[i], name, 600);
@@ -31946,46 +31940,6 @@ static void backup_all_previewed(job *p)
             else
                 wadd(&changed, T(L"%ls: %lld of %lld files changed\n"), name, (long long)pv.held_changed, (long long)pv.files_held);
         }
-    }
-    if (unscanned && offer_scan) {
-        /* The same three answers a backup to one drive gives, by name: not
-         * Windows' Yes, No and Cancel, where No and Cancel read alike (UX review 17). */
-        TASKDIALOG_BUTTON sb[2] = {{621, T(L"Scan first, then back up")},
-                                   {620, T(L"Back up anyway\nOnly the database is saved to the drives.")}};
-        TASKDIALOGCONFIG sc;
-        memset(&sc, 0, sizeof(sc));
-        sc.cbSize = sizeof(sc);
-        sc.hwndParent = g_main;
-        sc.hInstance = g_inst;
-        sc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
-        sc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
-        sc.pszWindowTitle = APP_NAME;
-        sc.pszMainInstruction = T(L"Scan your backup roots first?");
-        sc.pszContent = T(L"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on your drives.");
-        sc.cButtons = 2;
-        sc.pButtons = sb;
-        sc.nDefaultButton = 621;
-        int r = IDCANCEL;
-        if (FAILED(task_dialog(&sc, &r, NULL, NULL))) r = IDCANCEL;
-        if (r != 620 && r != 621) { free(changed.p); return; }
-        if (r == 621) {
-            job *s = new_job(JOB_SCAN);
-            if (s) {
-                s->then_all = 1;
-                enqueue(s);
-            }
-            free(changed.p);
-            return;
-        }
-    }
-    if (offer_scan && !unscanned && scan_is_old(oldest)) {
-        int r = ask_scan_first(oldest);
-        job *s = r == 621 ? new_job(JOB_SCAN) : NULL;
-        if (s) {
-            s->then_all = 1;
-            enqueue(s);
-        }
-        if (r != 620) { free(changed.p); return; }
     }
     /* The same question a backup to one drive asks, with the same way to
      * look at the changed files before anything is copied. */
@@ -32052,6 +32006,7 @@ static void backup_all_previewed(job *p)
     if (!j) return;
     memcpy(j->many, ids, sizeof(int64_t) * (size_t)n);
     j->n_many = n;
+    j->no_scan = p->no_scan;
     j->many_places = places;
     swprintf(j->many_left, 600, L"%ls", pr->left);
     j->many_left_same = pr->left_same;
@@ -32153,7 +32108,7 @@ static void page_command(int id, int code)
         else cmd_backup_at(CTL(ID_NEXT_BACKUP));
         break;
     case ID_NEXT_ALL:
-    case ID_LOCAL_ALL: cmd_backup_all(1); break;
+    case ID_LOCAL_ALL: cmd_backup_all(); break;
     case ID_NEXT_CHANGED: if (g_next_media && show_changed(g_next_media)) back_up_changes(g_next_media); break;
     case ID_NEXT_RISK:
     case ID_LOCAL_RISK: cmd_risk(); break;
@@ -32408,6 +32363,22 @@ static int roots_unread_now(void)
     return f->n_missing + (f->has_risk ? (int)f->risk.roots_not_scanned : 0) + (f->away_files > 0 ? f->away_roots : 0) + (f->us.folders > 0);
 }
 
+/* "Up to date", and as of when: the last scan's time of day, as it is less
+ * than SCAN_OLD_MS ago. */
+static void up_to_date_chip(hd_card *c)
+{
+    wchar_t at[64] = L"";
+    SYSTEMTIME st;
+    if (!g_figs || g_figs->oldest_scan_ms <= 0) {
+        swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
+        return;
+    }
+    c->as_of = 1;
+    local_time_of(g_figs->oldest_scan_ms, &st);
+    if (!GetTimeFormatEx(fmt_locale(), TIME_NOSECONDS, &st, NULL, at, 64)) swprintf(at, 64, L"%02d:%02d", st.wHour, st.wMinute);
+    swprintf(c->chip, 120, T(L"Up to date as of %ls"), at);
+}
+
 static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
 {
     c->tone = TONE_NEUTRAL;
@@ -32441,9 +32412,12 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
                  * more goes there until it is raised (critique 0.25.0, W14). */
                 c->tone = TONE_WARN;
                 swprintf(c->chip, 120, L"%ls", T(L"Over its limit"));
+            } else if (g_figs && scan_is_old(g_figs->oldest_scan_ms)) {
+                c->scan_old = c->as_of = 1;
+                swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
             } else {
                 c->tone = TONE_SAFE;
-                swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
+                up_to_date_chip(c);
             }
         } else {
             swprintf(c->chip, 120, L"%ls", T(L"Found"));
@@ -32543,11 +32517,11 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             c->tone = TONE_WARN;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
         } else if (g_figs && scan_is_old(g_figs->oldest_scan_ms)) {
-            c->scan_old = 1;
+            c->scan_old = c->as_of = 1;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date as of the last scan"));
         } else {
             c->tone = TONE_SAFE;
-            swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
+            up_to_date_chip(c);
         }
         return;
     }
@@ -32632,7 +32606,7 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
                                      L"%lld folders could not be looked into at the last scan, so what is new or changed in them is not counted."),
                      (long long)f->us.folders);
     }
-    if (c->scan_old) {
+    if (c->as_of) {
         friendly_time(g_figs->oldest_scan_ms, a, 96);
         tip_line(c->tip, 900, T(L"The last scan was %ls: what is new or changed since then is not on it."), a);
     }
@@ -33394,19 +33368,20 @@ static void header_refresh(void)
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
     } else if (f->risk.files_at_risk == 0) {
+        /* As of when in the line itself: what changed since is not known. */
+        wchar_t lb[96], ls[96];
+        friendly_time(f->oldest_scan_ms, ls, 96);
         g_verdict_tone = TONE_SAFE;
         g_verdict_glyph = GLYPH_CHECK;
         if (g_target_places > 1)
-            swprintf(g_verdict, 400, T(L"Every file has %d copies, in %d different places"), g_target_copies, g_target_places);
+            swprintf(g_verdict, 400, T(L"Every file has %d copies, in %d different places, as of the scan %ls"), g_target_copies, g_target_places, ls);
         else
-            swprintf(g_verdict, 400, TN(g_target_copies, L"Every file has %d copy", L"Every file has %d copies"), g_target_copies);
-        wchar_t lb[96], ls[96];
+            swprintf(g_verdict, 400, TN(g_target_copies, L"Every file has %d copy, as of the scan %ls", L"Every file has %d copies, as of the scan %ls"),
+                     g_target_copies, ls);
         friendly_time(g_last_backup_ms, lb, 96);
-        friendly_time(f->last_scan_ms, ls, 96);
         wchar_t ct[COUNT_CAP];
-        swprintf(g_verdict_sub, 600, TN(f->risk.files_total, L"%ls file. Last backup %ls; last scan %ls.",
-                                        L"%ls files. Last backup %ls; last scan %ls."),
-                 count_str(f->risk.files_total, ct), lb, ls);
+        swprintf(g_verdict_sub, 600, TN(f->risk.files_total, L"%ls file. Last backup %ls.", L"%ls files. Last backup %ls."),
+                 count_str(f->risk.files_total, ct), lb);
         /* Green counts copies whose checksums were right as they were
          * written; what was never read back since is said beside it, with
          * the check that does it (UX review 4). */
@@ -36422,9 +36397,9 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
         swprintf(g_jp_title, 600, L"%ls", T(g_job_stop_title[k]));
         if (j->kind == JOB_SCAN) {
             /* What a stopped scan leaves, said here, where it can be closed. */
-            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls",
-                     T(L"BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far "
-                       L"found. Scan again when you can."));
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls%ls",
+                     j->after ? T(L"Nothing was backed up. ") : L"",
+                     T(L"BRODALF may not know about every new or changed file yet: scan again when you can. A backup scans first by itself."));
             g_jp_act[0] = JA_SCAN;
             SetWindowTextW(g_jp_btn[0], T(L"Scan now"));
         }
@@ -38180,6 +38155,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             clock_look(0);
         }
         break; /* activating it sets the focus on the window: WM_SETFOCUS passes it on */
+    case WM_ACTIVATEAPP:
+        if (!wp) g_left_app = 1;
+        break;
     case WM_SETFOCUS: {
         HWND f = usable(g_focus) ? g_focus : usable(g_focus_job) && !g_busy ? g_focus_job : NULL;
         if (!f) f = g_tab == TAB_DB && usable(g_tree) ? g_tree : g_tabs;
@@ -38750,6 +38728,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         int stopping = g_stopping != 0, look_again = j->look_again;
+        if (j->kind == JOB_SCAN && j->status == BD_OK && !j->in_use_only) {
+            g_scan_ended = GetTickCount64();
+            g_scan_took = j->took_ms;
+        }
         /* A drive test that was stopped is marked on its card until it
          * runs again (UX review 13). */
         if (j->kind == JOB_TEST && j->media_id) test_stopped_mark(j->media_id, j->status == BD_ERR_CANCELLED);
@@ -38887,6 +38869,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (stopping) {
             /* Nothing follows a job the user stopped. What a stopped scan
              * leaves the backup working from, the job panel says (jp_result). */
+            if (j->after) after_stopped_scan(j);
         } else if (job_alarm(j)) {
             if (GetWindowTextLengthW(g_search) > 0) run_search();
         } else {
@@ -38940,6 +38923,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 show_job_problems(j, headline);
             }
             if (GetWindowTextLengthW(g_search) > 0) run_search();
+            /* A scan that failed is said; what is known is backed up all the same. */
+            if (j->after && j->status != BD_OK) run_after(j);
             if (j->set_up_full && j->status == BD_OK) warn_no_room(hwnd, j);
             else if (j->kind == JOB_DRIVES) after_drives(j);
             else if (j->kind == JOB_SCAN && j->status == BD_OK) after_scan(j);
@@ -39343,6 +39328,8 @@ static void close_database(void)
     g_cat = NULL;
     memset(g_page_filled, 0, sizeof(g_page_filled));
     g_cat_path[0] = 0;
+    g_scan_ended = 0;
+    g_scan_took = 0;
     g_ntest_stopped = 0;
     g_nroots_asked = 0;
     g_db_root_id = 0;
@@ -39685,7 +39672,7 @@ static int try_open(const wchar_t *path)
 
 /* The same work once more, for a job that lost the database under it; NULL
  * for one that is not begun again by itself. */
-static job *job_copy(const job *j)
+static job *job_copy(job *j)
 {
     if (j->kind == JOB_RESTORE) return j->damaged_path ? NULL : restore_job_copy(j);
     if (j->from_shadow || (j->kind != JOB_BACKUP && j->kind != JOB_CHECK && j->kind != JOB_VERIFY && j->kind != JOB_SCAN &&
@@ -39707,8 +39694,8 @@ static job *job_copy(const job *j)
     r->many_places = j->many_places;
     r->bitrot = j->bitrot;
     r->after_open = j->after_open;
-    r->then_backup = j->then_backup;
-    r->then_all = j->then_all;
+    r->after = j->after;
+    j->after = NULL;
     r->catch_up = j->catch_up;
     r->take_from = j->take_from;
     r->take_secret = xstrdup(j->take_secret);

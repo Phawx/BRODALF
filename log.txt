@@ -1,0 +1,197 @@
+
+######## letter_taken ()
+$ brodalf-cli scan C:\w\lt.brodalf
+  scanning Z:\Photos
+  note: Windows' change journal is off on the disk Z:\Photos is on: files a program changes through memory (some databases and scientific programs do) are found there only by a scan that reads every file (scan --bitrot)
+scanned 100 files in 3 folders: 100 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+== the real disk is unplugged; the old one gets the letter Z
+windows: [('BRODALF', '#32770'), ('lt.brodalf - BRODALF', 'BrodalfMain')]
+shot lt-1-en
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Where is it now?...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '2 items   ·   Not on this PC: restore it from the drives its copies are on', 'Show what went wrong', "5:19:44 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:19:44 AM   1 backup drive is plugged in.\r\n5:19:44 AM   Blue is plugged in.\r\n5:19:44 AM   At Z:\\Photos there is another disk now than the one this backup root was on, so the folder there may be an older copy of it. It was left as it was: nothing was marked deleted or backed up. Plug in the disk it was on, or if its files are on this disk now, say so with Change where a backup root is: Z:\\Photos\r\n5:19:44 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. At 1 backup root's folder another disk is plugged in now, which may hold an older copy of it, so nothing in it was marked deleted or backed up.\r\n", 'Database: lt.brodalf']
+  dialog: BRODALF ['Skip it until its own disk is plugged in', 'Its files are on this disk now', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now'] ['MainInstructionIcon', 'Another disk is where "Photos" was', 'Z:\\Photos is there, but on another disk than the one this backup root was on, so it may be an older copy of it. Nothing in it is marked deleted or backed up. If you have the disk it was on, plug it in and scan: any drive letter will do. If its files are on this disk now, because it is a new one, say so here.', 'Skip it until its own disk is plugged in', 'Its files are on this disk now', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now', 'Close']
+ok   window says it is another disk
+did not close by itself
+windows: [('BRODALF', '#32770'), ('lt.brodalf - BRODALF', 'BrodalfMain')]
+shot lt-1-de
+  window says: ['&Jetzt scannen', 'Laufwerk &prüfen...', '&Wiederherstellen...', '&Laufwerke...', '&Einstellungen...', '&Gefährdete Dateien (keine)...', 'Neuen Ort angeben...', 'Quellordner hinzufügen...', 'Mit Stern markieren', 'Verschlüsseln...', 'Was ausgelassen wird...', '2 Elemente   ·   Nicht auf diesem PC: Stellen Sie es von den Laufwerken mit seinen Kopien wieder her', 'Anzeigen, was schiefgegangen ist', 'Protokoll ausblenden', '05:20:13   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.\r\n05:20:13   1 Sicherungslaufwerk ist angeschlossen.\r\n05:20:13   Blue ist angeschlossen.\r\n05:20:13   Unter Z:\\Photos ist jetzt ein anderer Datenträger als der, auf dem dieser Quellordner lag. Der Ordner dort kann also eine ältere Kopie davon sein. Er wurde gelassen, wie er war: Nichts wurde als gelöscht markiert oder gesichert. Schließen Sie den Datenträger an, auf dem er lag, oder geben Sie, wenn seine Dateien jetzt auf diesem liegen, das mit „Speicherort eines Quellordners ändern“ an: Z:\\Photos\r\n05:20:13   Scan mit 1 Problem abgeschlossen. Scan abgeschlossen: 0 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen. Dort, wo 1 Quellordner lag, ist jetzt ein anderer Datenträger angeschlossen, auf dem eine ältere Kopie davon liegen kann; deshalb wurde nichts darin als gelöscht markiert oder gesichert.\r\n', 'Datenbank: lt.brodalf']
+  dialog: BRODALF ['Überspringen, bis sein eigener Datenträger angeschlossen ist', 'Seine Dateien liegen jetzt auf diesem Datenträger', 'Er ist woanders: Ort wählen...', 'Von meinen Sicherungslaufwerken wiederherstellen...', 'Vorerst so lassen'] ['MainInstructionIcon', 'Wo „Photos“ war, ist ein anderer Datenträger', 'Z:\\Photos ist da, aber auf einem anderen Datenträger als dem, auf dem dieser Quellordner lag. Es kann also eine ältere Kopie davon sein. Nichts darin wird als gelöscht markiert oder gesichert. Wenn Sie den Datenträger haben, auf dem er lag, schließen Sie ihn an und scannen Sie: Der Laufwerksbuchstabe ist egal. Liegen seine Dateien jetzt auf diesem Datenträger, weil er neu ist, geben Sie das hier an.', 'Überspringen, bis sein eigener Datenträger angeschlossen ist', 'Seine Dateien liegen jetzt auf diesem Datenträger', 'Er ist woanders: Ort wählen...', 'Von meinen Sicherungslaufwerken wiederherstellen...', 'Vorerst so lassen', 'Close']
+did not close by itself
+windows: [('BRODALF', '#32770'), ('lt.brodalf - BRODALF', 'BrodalfMain')]
+shot lt-1-es
+  window says: ['Ana&lizar ahora', 'Hacer &copia de seguridad...', 'Com&probar unidad...', '&Restaurar...', 'Con&figuración...', 'Archivos &en riesgo (ninguno)...', '¿Dónde está ahora?...', 'Añadir carpeta de origen...', 'Qué excluir...', '2 elementos   ·   No está en este PC: restáuralo desde las unidades donde están sus copias', 'Mostrar qué salió mal', 'Ocultar el registro', '5:20:42   Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses "Hacer copia de seguridad".\r\n5:20:43   1 unidad de copia de seguridad está conectada.\r\n5:20:43   Blue está conectada.\r\n5:20:43   En Z:\\Photos hay ahora un disco distinto de aquel en el que estaba esta carpeta de origen, así que la carpeta que hay ahí puede ser una copia más antigua. Se dejó como estaba: nada se marcó como eliminado ni se copió. Conecta el disco en el que estaba o, si sus archivos están ahora en este disco, indícalo con "Cambiar la ubicación de una carpeta de origen": Z:\\Photos\r\n5:20:43   Análisis: terminó con 1 problema. Análisis: terminado. 0 archivos. Desde el último análisis: 0 nuevos, 0 cambiados, 0 movidos o renombrados, 0 eliminados; 0 bytes leídos. Donde estaba 1 carpeta de origen hay ahora otro disco, que puede tener una copia más antigua de ella, así que nada de su contenido se marcó como eliminado ni se copió.\r\n', 'Base de datos: lt.brodalf']
+  dialog: BRODALF ['Omitirla hasta que se conecte su propio disco', 'Sus archivos están ahora en este disco', 'Está en otro sitio: elegir dónde...', 'Restaurarla desde mis unidades de copia de seguridad...', 'Dejarla por ahora'] ['MainInstructionIcon', 'Donde estaba "Photos" hay otro disco', 'Z:\\Photos está ahí, pero en un disco distinto de aquel en el que estaba esta carpeta de origen, así que puede ser una copia más antigua. Nada de su contenido se marca como eliminado ni se copia. Si tienes el disco en el que estaba, conéctalo y analiza: sirve cualquier letra de unidad. Si sus archivos están ahora en este disco porque es nuevo, indícalo aquí.', 'Omitirla hasta que se conecte su propio disco', 'Sus archivos están ahora en este disco', 'Está en otro sitio: elegir dónde...', 'Restaurarla desde mis unidades de copia de seguridad...', 'Dejarla por ahora', 'Close']
+did not close by itself
+$ brodalf-cli scan C:\w\lt.brodalf
+  backup root Z:\Photos is on another disk now than the one it was on, so the folder there may be an older copy of it: left as it was (nothing marked deleted, nothing backed up). Plug in the disk it was on, or if its files are on this disk now, point the root at Z:\Photos with root-move
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root: another disk is there now than the one it was on, and may hold an older copy of it.
+Nothing was marked deleted or backed up. Plug in its disk, or if the files are on this disk now, say so with
+root-move and the same folder (roots shows which)
+[exit 2]
+
+ok   scan says another disk, exit 2
+$ brodalf-cli backup C:\w\lt.brodalf X:\ --scan
+  backup root Z:\Photos is on another disk now than the one it was on, so the folder there may be an older copy of it: left as it was (nothing marked deleted, nothing backed up). Plug in the disk it was on, or if its files are on this disk now, point the root at Z:\Photos with root-move
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root: another disk is there now than the one it was on, and may hold an older copy of it.
+Nothing was marked deleted or backed up. Plug in its disk, or if the files are on this disk now, say so with
+root-move and the same folder (roots shows which)
+
+  backup root Z:\Photos is left out of this backup: another disk is there now than the one it was on, and may hold an older copy of it
+backup: nothing to back up
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  100 of 100 files, 298 KB of 298 KB, on "Blue"; 100 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 2]
+
+ok   backup --scan exit 2
+$ brodalf-cli need C:\w\lt.brodalf
+0 of 100 files (0 bytes) have no copy yet
+backup root Photos (Z:\Photos): another disk is there now than the one it was on. The folder on it may be an
+older copy, so it is left out of backups, and nothing in the backup root is backed up, new files included. Plug in
+its disk, under any drive letter, and scan. If its files are on this disk now (a new disk, say):
+  brodalf-cli root-move C:\w\lt.brodalf Photos Z:\Photos
+(restore puts them back from the drives)
+[exit 2]
+
+$ brodalf-cli status C:\w\lt.brodalf
+Blue  [plugged in at X:\]
+  up to date:    100 files (298 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-27 05:21: 0 copied
+  last check:    never
+  database copy: revision 9, written 2026-12-27 05:21
+  database:      3 copies of the database (67 KB; the newest 24 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 100 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  100 of 100 files, 298 KB of 298 KB, on "Blue"; 100 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+backup root Photos (Z:\Photos): another disk is there now than the one it was on, and may hold an older copy of
+it, so it is left out of backups. Plug in its disk (a scan finds it under any drive letter), or if its files are
+on this disk now:  brodalf-cli root-move C:\w\lt.brodalf Photos Z:\Photos
+[exit 0]
+
+$ brodalf-cli roots C:\w\lt.brodalf
+Photos                    100 files 298 KB     scanned 2026-12-27 05:19 Z:\Photos  [another disk is there now, not the one it was on: left out of backups]
+                     files changed through memory are found only by a scan that reads every file (scan --bitrot):
+                     Windows' change journal is off on its disk
+[exit 0]
+
+$ brodalf-cli restore C:\w\lt.brodalf C:\w\ltout --drive X:\
+connected X:\ as "Blue"
+restoring into C:\w\ltout (the files go straight in, in their folders)
+restore: 100 restored (298 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+ok   restored as on the real disk: 100 of 100
+== the window open while the real disk comes back under another letter
+windows: [('BRODALF', '#32770'), ('lt.brodalf - BRODALF', 'BrodalfMain')]
+shot lt-2-before-back
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Where is it now?...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '2 items   ·   Not on this PC: restore it from the drives its copies are on', 'Show what went wrong', "5:21:13 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:21:13 AM   1 backup drive is plugged in.\r\n5:21:13 AM   Blue is plugged in.\r\n5:21:13 AM   At Z:\\Photos there is another disk now than the one this backup root was on, so the folder there may be an older copy of it. It was left as it was: nothing was marked deleted or backed up. Plug in the disk it was on, or if its files are on this disk now, say so with Change where a backup root is: Z:\\Photos\r\n5:21:13 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. At 1 backup root's folder another disk is plugged in now, which may hold an older copy of it, so nothing in it was marked deleted or backed up.\r\n", 'Database: lt.brodalf']
+  no button Not now
+W:\Photos True
+shot lt-3-real-back-window-open
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', "5:21:13 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:21:13 AM   1 backup drive is plugged in.\r\n5:21:13 AM   Blue is plugged in.\r\n5:21:13 AM   At Z:\\Photos there is another disk now than the one this backup root was on, so the folder there may be an older copy of it. It was left as it was: nothing was marked deleted or backed up. Plug in the disk it was on, or if its files are on this disk now, say so with Change where a backup root is: Z:\\Photos\r\n5:21:13 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. At 1 backup root's folder another disk is plugged in now, which may hold an older copy of it, so nothing in it was marked deleted or backed up.\r\n5:21:35 AM   1 backup drive is plugged in.\r\n5:21:35 AM   Backup root Z:\\Photos is now at E:\\Photos: its disk is there now.\r\n5:21:35 AM   Scanning E:\\Photos\r\n5:21:35 AM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root was not where it was and was found by its disk or its files; the log says where.\r\n5:21:40 AM   1 backup drive is plugged in.  (×2)\r\n5:21:40 AM   Backup root E:\\Photos is now at W:\\Photos: its disk is there now.\r\n5:21:40 AM   Scanning W:\\Photos\r\n5:21:40 AM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root was not where it was and was found by its disk or its files; the log says where.\r\n", 'Database: lt.brodalf']
+$ brodalf-cli roots C:\w\lt.brodalf
+Photos                    100 files 298 KB     scanned 2026-12-27 05:21 W:\Photos
+                     files changed through memory are found only by a scan that reads every file (scan --bitrot):
+                     Windows' change journal is off on its disk
+[exit 0]
+
+ok   the open window followed the disk
+$ brodalf-cli backup C:\w\lt.brodalf X:\ --scan
+  scanning W:\Photos
+scanned 110 files in 4 folders: 10 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 10 copied (30 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  110 of 110 files, 328 KB of 328 KB, on "Blue"; 110 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\lt.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok   everything on the real disk is backed up
+$ brodalf-cli roots C:\w\lt.brodalf
+Photos                    110 files 328 KB     scanned 2026-12-27 05:21 W:\Photos
+                     files changed through memory are found only by a scan that reads every file (scan --bitrot):
+                     Windows' change journal is off on its disk
+[exit 0]
+
+ok   root follows its disk to its new letter
+windows: [('lt.brodalf - BRODALF', 'BrodalfMain')]
+shot lt-4-after
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '5:21:58 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:21:58 AM   1 backup drive is plugged in.\r\n5:21:58 AM   Blue is plugged in.\r\n5:21:58 AM   Scanning W:\\Photos\r\n5:21:58 AM   Scan done: 110 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n', 'Database: lt.brodalf']
+
+######## adopted ()
+windows: [('BRODALF', '#32770'), ('ad.brodalf - BRODALF', 'BrodalfMain')]
+shot ad-1-away
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Where is it now?...', 'Add another drive...', 'Restore it...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '100 items   ·   Not on this PC: restore it from the drives its copies are on', 'Show what went wrong', '5:22:25 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:22:25 AM   1 backup drive is plugged in.\r\n5:22:25 AM   Blue is plugged in.\r\n5:22:25 AM   Backup root V:\\Photos is not where it was, and the disk it was on is not plugged in. U:\\Photos holds its files (64 of the 64 checked), but on another disk, so it may be a copy. Plug in the disk it was on, or if the backup root is there now, say so.\r\n5:22:25 AM   Scanning V:\\Photos\r\n5:22:25 AM   Backup root V:\\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n5:22:25 AM   1 backup root could not be found; nothing in it was marked deleted.\r\n5:22:25 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.\r\n', 'Database: ad.brodalf']
+  dialog: BRODALF ['Skip it until the disk is plugged in', 'Use U:\\Photos', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now'] ['MainInstructionIcon', 'Plug in the disk with "Photos"', 'V:\\Photos is on V:, and no disk is plugged in as V: now. Plug that disk in and scan again. Nothing in it is marked deleted.', 'Skip it until the disk is plugged in', 'Use U:\\Photos', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now', 'Close']
+did not close by itself
+$ brodalf-cli scan C:\w\ad.brodalf
+  backup root V:\Photos is not where it was, and the disk it was on is not plugged in. U:\Photos holds its files (64 of 64 checked), but on another disk, so it may be a copy of the root: plug in its disk, or if the root is there now, point it there
+  scanning V:\Photos
+  backup root V:\Photos is not reachable; skipped (nothing marked deleted)
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root was not found and was left as it was: plug in its drive, or say where
+it is now with root-move (roots shows which)
+[exit 2]
+
+$ brodalf-cli roots C:\w\ad.brodalf
+Photos                    100 files 298 KB     scanned 2026-12-27 05:22 V:\Photos  [not found: left out of backups]
+                     its files are in U:\Photos (64 of 64 checked): root-move points it there
+                     files changed through memory are found only by a scan that reads every file (scan --bitrot):
+                     Windows' change journal is off on its disk
+[exit 0]
+
+ok   root was not moved to the copy
+== the person says yes, the copy is the root now
+$ brodalf-cli root-move C:\w\ad.brodalf Photos U:\Photos
+Photos is at U:\Photos now; it keeps its name, versions and copies (scan next)
+[exit 0]
+
+$ brodalf-cli scan C:\w\ad.brodalf
+  scanning U:\Photos
+scanned 100 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+ok   scan of the copy
+the backup drive has the letter V now
+$ brodalf-cli scan C:\w\ad.brodalf
+  backup root U:\Photos was in another folder before, and that is plugged in or there again: S:\Photos. Only U:\Photos is backed up. If S:\Photos is the real one, point the root back there
+  scanning U:\Photos
+scanned 100 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root was in another folder before, and that folder is back: only one of the two is backed
+up. With root-move, point each root at the one that is real, the old folder or where it is now (the log
+says which)
+[exit 2]
+
+ok   scan says the old folder is back, reorganised, at S:\Photos
+windows: [('BRODALF', '#32770'), ('ad.brodalf - BRODALF', 'BrodalfMain')]
+shot ad-2-back
+  window says: ['&Check drive...', 'Files at ris&k (none)...', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', "5:23:06 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:23:06 AM   1 backup drive is plugged in.\r\n5:23:06 AM   Blue is plugged in.\r\n5:23:06 AM   Backup root U:\\Photos was in another folder before, and that is plugged in or there again: S:\\Photos. Only U:\\Photos is backed up. If S:\\Photos is the real one, point the backup root back there.\r\n5:23:06 AM   Scanning U:\\Photos\r\n5:23:06 AM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root's old folder is back: say which one to back up.\r\n", 'Database: ad.brodalf']
+  dialog: BRODALF ['Back up S:\\Photos', 'Keep backing up U:\\Photos', 'Not now'] ['MainInstructionIcon', 'Which folder is "Photos"?', 'BRODALF backs up U:\\Photos for this backup root, since its folder was not there. The folder it was in before is there again, at S:\\Photos. Only one of the two is backed up: changes made in the other are not.', 'Back up S:\\Photos', 'Keep backing up U:\\Photos', 'Not now', 'Close']
+ok   the window goes back to the real folder
+shot ad-3-answered
+  window says: ['&Check drive...', 'Files at ris&k (10)...', 'Back up to Blue', 'Add another drive...', 'Add backup root...', 'Encrypt it...', 'What to leave out...', '5:23:06 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:23:06 AM   1 backup drive is plugged in.\r\n5:23:06 AM   Blue is plugged in.\r\n5:23:06 AM   Backup root U:\\Photos was in another folder before, and that is plugged in or there again: S:\\Photos. Only U:\\Photos is backed up. If S:\\Photos is the real one, point the backup root back there.\r\n5:23:06 AM   Scanning U:\\Photos\r\n5:23:06 AM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root\'s old folder is back: say which one to back up.\r\n5:23:20 AM   Backup root "Photos" is now at S:\\Photos\r\n5:23:20 AM   Scanning S:\\Photos\r\n5:23:20 AM   Backup root S:\\Photos is now the folder above the one it was, S:\\Photos\\sorted. Its stars, folders set to be encrypted and left-out files go with its files.\r\n5:23:20 AM   Moved or renamed; their copies are kept: 50 files from Photos to Photos\\sorted\r\n5:23:20 AM   Scan done: 110 files. Since the last scan: 10 new, 0 changed, 50 moved or renamed, 0 deleted; 178 KB read.\r\n', 'Database: ad.brodalf']
+$ brodalf-cli backup C:\w\ad.brodalf V:\ --scan
+  scanning S:\Photos
+scanned 110 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 10 copied (30 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  110 of 110 files, 328 KB of 328 KB, on "Blue"; 110 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\ad.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok   all of the real folder backed up
+
+FAILS: []

@@ -6,6 +6,7 @@ def esc(k=4):
         if S["app"].dialogs(): S["app"].keys("{ESC}"); time.sleep(1)
 def enc(b): return hashlib.sha256(b).digest()*(len(b)//32+1)
 def red_blue():
+    S["d"].unplug(); S["app"].close(); time.sleep(2); wipe_pc()
     S["red"]=Drive("Red",mb=1300); S["blue"]=Drive("Blue",mb=1300); G={f"doc {i}.docx":f"document {i} ".encode()*50 for i in range(120)}
     for p,b in G.items(): w(DOCS/p,b,20)
     cli("new",DB,DOCS,quiet=True); cli("drive",DB,S["red"].root,"Red",quiet=True); cli("drive",DB,S["blue"].root,"Blue",quiet=True)
@@ -30,8 +31,7 @@ def blue():
     idle(app); time.sleep(4); sh("as-before"); diff(S["want"],tree(DOCS),"as they were before the change")
     esc(); app.keys("^6"); time.sleep(1.5); sh("restore-tab"); app.close(); time.sleep(2)
 def waves():
-    for d in("red","blue"): S[d].unplug()
-    wipe_pc(); S["d"]=Drive("Green",mb=1300); G={f"doc {i}.docx":f"document {i} ".encode()*50 for i in range(240)}
+    wipe_pc() if PC.exists() else os.makedirs(PC); S["d"]=Drive("Green",mb=1300); G={f"doc {i}.docx":f"document {i} ".encode()*50 for i in range(240)}
     for p,b in G.items(): w(DOCS/p,b,20)
     cli("new",DB,DOCS,quiet=True); cli("drive",DB,S["d"].root,"Green",quiet=True); cli("backup",DB,"--plugged","--scan"); S["want"]=tree(DOCS)
     ks=list(G)
@@ -40,7 +40,7 @@ def waves():
         cli("backup",DB,S["d"].root,"--scan")
     S["d"].unplug(); wipe_pc(); S["d"].plug()
 def rec():
-    app=S["app"]=App(None,wait=6); app.menu("File->Recover the database from a backup drive..."); time.sleep(3)
+    app=S["app"]=App(None,wait=6); sh("begin"); esc(); time.sleep(1); app.menu("File->Recover the database from a backup drive..."); time.sleep(3)
     press(app,"Recover it"); time.sleep(2); app.keys("{ENTER}"); time.sleep(5); sh("waves-recovered")
 def as_last():
     rec(); app=S["app"]; press(app,"Restore it from my backup drives"); time.sleep(1); sh("waves-asked")
@@ -50,4 +50,4 @@ def as_before():
     rec(); app=S["app"]; press(app,"Restore it from my backup drives"); time.sleep(1)
     press(app,"Restore it as it was before"); time.sleep(1); press(app,"Back where it was"); idle(app); time.sleep(4); sh("waves-as-before"); esc(); sh("waves-before-window")
     diff(S["want"],tree(DOCS),"as before"); cli("scan",DB); cli("need",DB); diff(S["want"],tree(DOCS),"as before, in the end")
-for s in (red_blue,recover_red,blue,waves,as_last,as_before): step(s)
+for s in (waves,as_last,as_before,red_blue,recover_red,blue): step(s)

@@ -1026,6 +1026,14 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u1-cut)
             # ... also under a temp name, and what the backup read again after
             # the scan; never a copy that was damaged or changed there.
+            # What no drive has in its last version, with part of the folder on
+            # the new PC already; and any copy of the database there is.
+            add_test(NAME r7_u3_back
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_back.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-back)
+            add_test(NAME r7_u3_lines
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)
             add_test(NAME r7_u2_cut
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u2_cut.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u2-cut)

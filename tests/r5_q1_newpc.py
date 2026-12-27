@@ -15,7 +15,14 @@ Some of those drives were wiped or emptied before and are being filled again,
 and some files are edited between the scan and the backup, which copies them as
 they are then. What must come back is held against what is really whole on the
 drives, under its own name or still a temp name: the last version of each file,
-where it is on any of them.
+where it is on any of them; else an older one that is; and a file of which no
+drive has any is named until the person says that it is gone.
+
+In some of them the database is put back from an earlier copy of it on the lost
+PC, and goes on as a line of its own beside the other one's copies on the
+drives; the passphrase is changed on the way; and on the new PC a part of the
+files is there again before BRODALF is, as OneDrive brings them, or as somebody
+copied them.
 
 After every step: nothing is claimed that is not so. At the end, whatever the
 order was: every file is as the lost PC's last backup had it, a file that is
@@ -76,10 +83,16 @@ def is_copy(name, temps=False):
 
 class Story:
     def __init__(self, seed):
+        self.on_drives = {}
         self.r3 = random.Random("cut %d" % seed)  # for the backups cut off before the loss
         self.cut_story = self.r3.random() < 0.7
         self.kinds = {}  # of a drive: "" plain, "enc", "hide"
         self.free = set()  # files whose last version is on no drive: they may be absent, or older
+        self.r5 = random.Random("back %d" % seed)  # files that are on the new PC before the database is; another line; the passphrase
+        self.lines = self.r5.random() < 0.3
+        self.image = None
+        self.change_secret = self.r5.random() < 0.5
+        self.gone_said = False  # the person said that what is missing is gone
         self.r4 = random.Random("refill %d" % seed)  # drives filled again, and files edited after the scan
         self.refilled = None  # a drive that was: the database is recovered from it
         self.r = random.Random(seed)
@@ -252,6 +265,7 @@ class Story:
             self.seen()
             to = self.r.sample(range(self.n_drives), self.r.randint(1, self.n_drives - 1))
             self.back_up(to)
+            self.on_the_way()
         self.last = {}
         for root in self.roots:
             self.last.update({root + "/" + k: v for k, v in tree(self.p("pc", root)).items()})
@@ -263,6 +277,25 @@ class Story:
         plain, sizes = set(ever), {sealed(len(v)) for v in ever}
         self.temps = {at: v for at, v in self.copies(temps=True).items() if at not in self.held
                       and (len(v) in sizes if self.kinds[int(at[0][1:])] else v in plain)}
+
+    def on_the_way(self):
+        if self.lines and self.image is None and self.r5.random() < 0.5:
+            self.image = self.p("tmp", "image")
+            shutil.copy(self.db, self.image)
+            self.say("(the database is copied)")
+        elif self.image and os.path.exists(self.image) and self.r5.random() < 0.6:
+            os.replace(self.image, self.db)
+            for end in ("-wal", ".lock"):
+                if os.path.exists(self.db + end):
+                    os.unlink(self.db + end)
+            self.say("(the database is put back from that copy)")
+        if self.change_secret and any(self.kinds.values()) and self.r5.random() < 0.4:
+            self.change_secret = False
+            if self.image and os.path.exists(self.image):
+                return  # two databases, each with a passphrase of its own, are another story
+            self.env["BRODALF_NEW_PASSPHRASE"] = "another-horse-10"
+            self.run("passphrase", self.db)
+            self.env["BRODALF_PASSPHRASE"] = "another-horse-10"
 
     # ---- backups cut off before the loss
 
@@ -390,11 +423,15 @@ class Story:
         now = self.now()
         for kind, name, unread, other in rows:
             root = name.split("/", 1)[0]
+            # (Of two lines of the database one may say that a file changed in both.)
+            if self.image and kind == "parted1":
+                continue
             if not os.path.isdir(self.where[root]) and (kind != "file" or unread == "5"):
                 raise Wrong("%s: %s %s, and the folder is not on this PC" % (name, kind, unread))
             # (What came by hand from a drive whose database is not known here
-            # yet can be newer than all that is known.)
-            if kind == "parted1" and name not in self.mine and self.by_hand <= self.taken:
+            # yet can be newer than all that is known.
+            # So can what was there by itself.)
+            if kind == "parted1" and name not in self.mine and self.by_hand <= self.taken and not (name in self.back and len(self.taken) < self.n_drives):
                 raise Wrong("%s is said to be changed here and elsewhere, and nobody changed it here" % name)
             if not self.steady or root in unsure:  # nobody looked at that folder yet
                 continue
@@ -485,7 +522,7 @@ class Story:
             self.stuck |= {w for w in out.split() if w.endswith(".brodalf-older")} if "Move that away and do this again" in out else set()
             # All of its files gone at once: the scan asks before it believes that.
             self.ahead |= not self.by_hand <= self.taken
-            self.only_older = "the restore brings an older one: run it again" in out
+            self.only_older = "back only as an older version" in out
             self.unsure = any(x in " ".join(out.split()) for x in ("was left as it was", "were left as they were"))
 
     def plug(self, i):
@@ -502,6 +539,15 @@ class Story:
         self.say("---- a new PC")
         self.where = {root: self.p("pc", root) for root in self.roots}
         self.mine = {}
+        self.back = set()
+        if self.r5.random() < 0.45:
+            for root in self.roots:
+                if self.r5.random() < 0.7:
+                    share = self.r5.choice((0.3, 0.6, 0.9))
+                    self.back |= {k for k in sorted(self.last) if k.startswith(root + "/") and self.r5.random() < share}
+            for k in sorted(self.back):
+                self.write(self.p("pc", k), self.last[k])
+            self.say("there again by themselves: " + ", ".join(sorted(self.back)))
         self.restored = self.steady = False
         first = r.randrange(self.n_drives)
         if self.refilled is not None:
@@ -509,7 +555,8 @@ class Story:
         for i in range(self.n_drives):
             if i != first:
                 os.rename(self.drive(i), self.p("off/d%d" % i))
-        self.plugged, self.taken = {first}, {first}
+        # (With two lines of the database, the drive knows more than was opened.)
+        self.plugged, self.taken = {first}, set() if self.image else {first}
         self.run("recover", self.drive(first), self.db)
         steps = ["take-in", "take-in", "restore", "restore", "scan", "scan", "catch-up", "backup", "plug"]
         steps += [x for x, chance in (("root-move", 0.3), ("by hand", 0.2), ("edit", 0.25), ("scan", 0.5), ("catch-up", 0.5)) if r.random() < chance]
@@ -560,6 +607,7 @@ class Story:
             for x in ("restore", "scan", "catch-up", "scan"):
                 self.step(x)
             if self.unsure:  # as few of them are on any drive
+                self.gone_said = True
                 self.run("scan", self.db, *[x for root in self.roots for x in ("--gone", root)])
                 self.step("catch-up")
                 self.step("scan")
@@ -567,6 +615,12 @@ class Story:
         # Edited here, and renamed on the lost PC: the edit is not lost.
         for k in [k for k in wrong if k in self.mine and self.mine[k] in now.values()]:
             del wrong[k]
+        # Changed in both lines of the database: which is the later one it does not
+        # know. The one is here, the other named.
+        both = {name for kind, name, _, _ in s if kind == "parted1"} if self.image else set()
+        wrong = {k: v for k, v in wrong.items() if k not in both}
+        # Or each line gave the name to another file: both are here.
+        wrong = {k: v for k, v in wrong.items() if not (self.image and want[k] in now.values())}
         if wrong:
             raise Wrong("not as they were backed up last:\n" + "\n".join("  %s: %s, should be %s" % (k, short(v), short(want[k])) for k, v in sorted(wrong.items())))
         left = {name for kind, name, _, _ in s if kind == "parted3"}
@@ -594,7 +648,8 @@ class Story:
             for x in ("restore", "catch-up", "scan"):
                 self.step(x)
             return self.end()
-        behind = [x for x in s if x[2] in ("5", "6") or x[0] == "parted2"]
+        self.older_or_named(now, s)
+        behind = [x for x in s if x[2] == "5" or (x[2] == "6" and x[1] not in self.free) or x[0] == "parted2"]
         if behind:
             raise Wrong("still said to be behind: %s" % behind)
         self.versions()
@@ -609,8 +664,28 @@ class Story:
                     out["D%d" % i, name] = v
         return out
 
+    def older_or_named(self, now, rows):
+        """Of files whose last contents are on no drive: an older version that is
+        whole on one is there; one that none has any of is named."""
+        live = {x[1]: x[2] for x in rows if x[0] == "file"}
+        for k in sorted(self.free):
+            if k not in self.last or k in now or k in self.mine or self.killed or self.gone_said:
+                continue
+            others = {v for n, old in self.names.items() if n != k for v in old}
+            if self.names.get(k, set()) & others:
+                continue  # it was another file's before, or is
+            if any(self.whole(v) for v in self.names.get(k, ())):
+                raise Wrong("%s is not there, and a drive has an older version of it" % k)
+            if live.get(k) != "6":
+                raise Wrong("%s is not there, was never backed up, and is not named" % k)
+
     def versions(self):
         """Each copy that was on a drive when the PC was lost is in the database."""
+        if self.image:
+            # Two contents that the lines say are at one place: neither counts
+            # until a check looked.
+            for i in range(self.n_drives):
+                self.run("check", self.db, self.drive(i))
         known = {(m, p) for m, p in self.sql("SELECT m.label, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id WHERE c.state='ok'")}
         now = self.copies()
         for at, data in self.held.items():

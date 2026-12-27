@@ -1474,7 +1474,11 @@ static int reads_known(taking *k, int theirs, story *s, const story *other)
             if (k->read[theirs][x].job == s->v[i].job) r = &k->read[theirs][x];
         if (!r) continue;
         const job_list *l = theirs ? &k->mine : &k->theirs;
-        int64_t seen = other->v[other->n - 1].job, ms = 0;
+        /* Since when it has the contents it has: that its date or its name
+         * became another one, on a new PC say, is no other contents. */
+        size_t at_last = other->n - 1;
+        while (at_last && there(&other->v[at_last]) && there(&other->v[at_last - 1]) && other->v[at_last - 1].version == other->v[at_last].version) at_last--;
+        int64_t seen = other->v[at_last].job, ms = 0;
         if (theirs) {
             for (size_t x = l->n; x-- > 0 && !ms;)
                 if (l->v[x].to <= seen) ms = l->v[x].ms;
@@ -1915,9 +1919,15 @@ static bd_status copies_take(taking *k)
         if (v <= 0) continue;
         if (mine) {
             /* Two contents at one place: the one found last is the one that
-             * can be there. When both say theirs is, neither counts until a
-             * backup or a check looked. */
+             * can be there. When both say theirs is, neither counts until
+             * the drive was gone through again: at once, when it is plugged in. */
             missing = ok && mine_ok;
+            if (missing) {
+                char due[128];
+                snprintf(due, sizeof(due), "INSERT OR REPLACE INTO main.settings(key, value) VALUES('unlisted_due:%lld','1')", (long long)media);
+                if ((bad = bd_exec(cat, due) != 0) != 0) break;
+                k->st->look_again = 1;
+            }
             if (sqlite3_column_int64(q, 8) <= sqlite3_column_int64(q, 9)) {
                 sqlite3_bind_int64(worse, 1, mine);
                 if (missing) bad = done(worse) != 0;

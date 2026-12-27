@@ -1570,6 +1570,13 @@ date. Where these fit no version, or more than one, it is read and told by its c
 is told gets a row: written, not read back yet; what was read counts as read
 back. The drive is flushed first.
 
+Place, size and date do not show that the data is there: a stick that calls data written before it is
+leaves zeros in it when the power goes. So the files made last on the drive are read whatever
+those say (`late_pick`): the newest up to 128 MiB and 8192 files, which is two groups of a backup
+(`SYNC_BYTES`, `GROUP_FILES`), so the time has a bound. One bigger than what is left of that is passed over.
+One that is not right matches no version, and the next backup copies the file again beside it. How
+many were not read (`bd_unlisted.unread`) is said each time, with `verify --unread`.
+
 - *Under a temp name.* Told by its checksum alone. Whole, it is flushed and gets the name
   a backup would give it, or, where a file has that, the one alongside: never over a
   file. Where the version has a good copy there already, it stays a leftover. A file of
@@ -1582,13 +1589,16 @@ back. The drive is flushed first.
   copy of the database from a backup's end is there. A file whose checksum is on that list
   becomes a version of its file with that date: the last one, unless the database
   knows a later one, and then between the others.
-- *Contents of no version, and on no list.* On an encrypted drive, what opens with the
-  key was written by BRODALF: at the place of a file and later than its last version, it
-  becomes the last version in a database just recovered. On a plain drive anyone can have
-  written it (a person, a program, ransomware), so it is never taken in. It is counted
+- *Contents of no version, and on no list.* Never taken in. On a plain drive anyone can have
+  written it (a person, a program, ransomware). On an encrypted drive BRODALF did, but in any
+  backup that this database does not know: a later one, or one of another line of it. Which is the
+  newest cannot be told from the files, and a cut-off backup's own are on the list. It is counted
   (`unlisted:<drive>` in `settings`) and named with the file whose place it has
-  (table `unlisted_files`), in `status`, `leftovers` and the window, until
-  it is gone or the person says it is dealt with (`bd_unlisted_seen`).
+  (table `unlisted_files`; with hidden names the numbers past the last one known are tried, three past the
+  last found), in `status`, `leftovers` and the window, until
+  it is gone or the person says it is dealt with (`bd_unlisted_seen`). Where the drive has a copy of the
+  database that knows more, that is what is said to be done first. A restore of a file
+  whose place such a one has ends with 2.
 
 A version from the list goes straight into the database only where the files on the PC cannot be older
 than it: in a recovery, in the database that ran that backup, or where the file here has these contents.
@@ -1624,9 +1634,8 @@ only reads keeps the rows it added (`src/looked.c`); a version that has a row
 of another state waits for one that writes.
 
 Until every drive that is not lost was gone through, a version without a copy may
-still be on one. So a file waits then (`MAY_HAVE_COPY` in `src/behind.c`,
-`bd_behind.unlisted`), and a take-in brings versions without copies too, which it
-else leaves out.
+still be on one. So a file waits for its last version then (`MAY_BE_ON_A_DRIVE` in `src/behind.c`,
+`bd_behind.unlisted`), also when an older one was brought meanwhile.
 
 `tests/r7_u1_cut.py`, `tests/r7_u2_cut.py`, `tests/r5_q1_newpc.py` (random stories, most with the last
 backups cut, some to a drive that was wiped or emptied, or of files edited after the scan) and the scenarios `backup-pc-lost`, `encrypted-backup-pc-lost`,
@@ -1928,8 +1937,13 @@ their place), contents by checksum.
   has now, or belongs in another root, its row goes to the new place, as not here; the file under
   the old name is an older one of the file that has the name now, or one still
   here though it is gone from there.
-- Versions that no drive has are left out, unless a drive may have them that was
-  not gone through yet ([files no list names](#files-no-list-names)).
+- A file that no drive has in any version is left out, unless a drive may have it that was
+  not gone through yet ([files no list names](#files-no-list-names)), or its folder was not looked
+  into here yet: then it is a file of the lost PC. A file whose last version no drive
+  has, but an older one, gets that last version as its last one all the same, so that what is brought in its place is
+  named as older. Either is named in the log.
+- Two contents that the two say are at one place on a drive: neither counts, and the drive is gone
+  through again for what is there.
 - Copies, drives with what was found of them, stars and folders set to be
   encrypted: those of both. Settings and skip lists are this database's; a root
   that it did not have comes with its own.
@@ -1970,7 +1984,11 @@ makes. Only what those changed was found on this PC; what a take-in, a restore,
 a catch-up or a recovery wrote never is. When a scan ends, each file it
 changed is held against how it was before the first of them. One that is now an
 older version, or missing, is not brought up to date yet: its row is again as it was backed up
-last, and `nodes.unread` says `BD_UNREAD_OLDER` or `BD_UNREAD_MISSING`. Older
+last, and `nodes.unread` says `BD_UNREAD_OLDER` or `BD_UNREAD_MISSING`. That
+goes by what is here alone, not by which versions have a copy: a database from
+the start of a backup knows versions that never got one, and that says nothing
+about the person. Only a file that is here in an older version, with no later one on a
+drive, is taken as it is, and the log names it. Older
 are the file's own earlier versions, and what a file that had this name before
 had in it; contents known from any other file only are a change made here.
 After a whole scan only the files marked are looked at so (`look_waits`); one
@@ -2006,13 +2024,21 @@ folder they are in, or some files of one) notes the files it was asked for in
 the table `restore_waits` and saves that before it writes the first one
 (`restore_waits_note`). When it ends, however it ends, `bd_waits_settle` looks
 where each belongs: one that is there waits no more, one that is not and that
-a drive has is marked `BD_UNREAD_MISSING`. After a restore that was killed the
+a drive has, or that waited before, is marked `BD_UNREAD_MISSING`. After a restore that was killed the
 next scan does that first. The scan leaves those not here yet, and the folders
 they are in, as they are, and still finds every other file that was deleted. A
 file stops waiting when a scan, a restore or `bd_catch_up` finds or puts it
 there, or when the person says that it is gone (`bd_behind_keep`,
-`bd_source_accept_gone`). One whose last version no drive has, but an older
-one, waits too (`bd_behind.only_older`): only the restore brings that.
+`bd_source_accept_gone`).
+
+What is brought to a file that waits is what a restore gives: the last version,
+or where no drive has that, the last one that a drive has (`BD_SQL_RESTORE_VERSION`; which was
+last when goes by `versions.current_seq`, which is set again by the file's history after a scan
+took an older one for its last). `bd_list_behind` says which (`bd_behind_last`) and lists those first.
+Once the older one is there it is the file's version, as of an `edit` job; while a drive that was not gone
+through may have the last one, the file goes on waiting for that instead.
+What is here is never replaced by something older. One that no drive has in any version
+(`bd_behind.no_copy`) waits, named, until it is put there or the person says that it is gone.
 
 What a person has to settle, and not BRODALF, is in the table `parted`: a file
 changed here from an older version than its last (`BD_PARTED_CONTENTS`, with the
@@ -2025,16 +2051,18 @@ itself once it no longer says anything. Names that wait for one another are
 given in turn. A file deleted there gives way where a folder is to come: it is
 put aside like an older version; one worked on here stays, and the folder waits.
 Files so deleted, once they are gone here too, are no news, and do not count
-when a scan asks whether a folder is still the root. A file that waits for a version that no
-drive has a good copy of any more waits for nothing: the next scan takes it as
-it is and says so.
+when a scan asks whether a folder is still the root.
 `tests/r2_h1_behind.c` tries it on random PCs. `tests/r5_q1_newpc.py` loses
 random PCs with two or three drives and goes through recover, take-in,
 root-move, scan, restore, catch-up and backup on the new one in random orders,
 some killed: every file ends as the lost PC's last backup had it, nothing false
 is said on the way, and the database knows every version that a drive holds. In
 most of them the last backups before the loss are cut off, and the files must come
-back that are whole on some drive, under a temp name too.
+back that are whole on some drive, under a temp name too, else an older version that is; in some, part of
+the files is on the new PC before the database is, or the lost PC's database was put back from an earlier copy
+and went on as a line of its own. `tests/r7_u3_lines.py` recovers from any copy of the database on a drive,
+of either of two lines and with the passphrase of then, and holds that no file comes back as a version which that
+copy does not know. `tests/r7_u3_back.py` has the single cases.
 
 ## Copies wanted and full copies
 

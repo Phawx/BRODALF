@@ -1294,12 +1294,19 @@ so.
 ended), whole files can be on the drive that no list names yet. BRODALF looks
 for them once: when the database is recovered from the drive, when what the
 drive knows is brought in, and else when the drive is next plugged in. Those
-that are a version of a file it knows count as backed up, written and not read
-back yet; so do those still named `.brodalf-tmp`, which get their proper names.
+that are a version of a file it knows count as backed up; so do those still
+named `.brodalf-tmp`, which get their proper names. A drive that loses power can
+lose what it was sent last, although it had said that it was written, and leave a file
+with the right name, size and date and zeros in it. So the files written last are read
+first, up to 128 MB of them (seconds; about half a minute on a slow stick), and one that is
+not right does not count. Of the others BRODALF says how many were not read yet, and how
+to have them read back (`verify --unread`, **Check drive...**).
 A file that you edited between the scan and its copy comes back as it was
 copied. Files that match no version, and that no backup noted there, are never
-taken for yours, as a person or ransomware may have changed them: recover,
-restore, `check`, `need` and `status` say how many there are and where, and
+taken for yours, as a person or ransomware may have changed them, or they are from
+backups that this database does not know, and it cannot tell which is the newest: recover,
+restore, `check`, `need` and `status` say how many there are and where, that a copy of
+the database on the drive knows more, where one does (bring that in first), and
 `leftovers` and **Show them** in the window name each with the file whose place
 it has, until
 you say that you have dealt with them (`catch-up --keep`; in the window
@@ -1332,8 +1339,16 @@ from a drive plugged in just then; otherwise it stays beside, and BRODALF says
 so and why. When the drives plugged in have only encrypted copies of some, it
 asks for the passphrase, as a restore does; without it those stay as they are,
 and BRODALF says how many wait for it. A file that is open in another program, is a link, or was never
-backed up as it is now is left alone. If they are
-right as they are, say so there (`catch-up --keep`). The same goes for a
+backed up as it is now is left alone.
+
+When the last backup of the lost PC was cut off, the database can know a file in
+contents that never got to a drive. Then the last version that a drive has is
+brought, BRODALF names the file and says that it is an older version, and
+`catch-up` ends with 2, as a restore does. A file that no drive has in any version
+is named as never backed up, for as long as it is not there, until you say that it is gone.
+Neither is ever taken for one that you deleted.
+
+If the files are right as they are, say so there (`catch-up --keep`). The same goes for a
 backup root you point at another folder.
 
 A file changed in both places is named: yours stays, is backed up as it is,

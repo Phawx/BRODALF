@@ -2186,6 +2186,8 @@ typedef struct {
     int64_t files_unsure;  /* how many files there now came or changed around it and always looked like noise, or like nothing
                               known (an encrypted vault): whether it hit them cannot be told (BD_CHANGE_UNSURE) */
     int few;               /* bd_few_turned */
+    int by_scans;          /* it did not encrypt: which files are of it is not known, so all that its scans found are taken for that,
+                              and all that the smaller ones before did, which may have been the person's work */
 } bd_mass_past;
 /* Those there were, newest first, at most cap; *n: how many. Those within a
  * week of one another are one. Only those of which files that source_id (0:

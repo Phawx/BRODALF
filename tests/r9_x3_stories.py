@@ -216,6 +216,140 @@ def story(seed):
         expect("%s holds nothing from nowhere" % p, b in lost or b in bad or any(b in v for v in pc.past.values()))
 
 
+NOISY = (".bin", ".sav")  # what they were cannot be told from what they are
+
+
+def newest(what, pc, good, got, said, bad):
+    """Every file in its newest good state, or named."""
+    for p in sorted(good):
+        have, named = got.get(p), "Docs/%s" % p in said
+        if have == good[p] or (good[p] not in pc.held and have not in bad):
+            continue  # what no drive has, its database need not know either
+        if p.endswith(NOISY) and named:
+            pc.unsure += 1
+            continue
+        raise Wrong("%s: %s is %s, not in its newest good state%s%s" % (
+            what, p, "missing" if have is None else "encrypted" if have in bad else "older" if have in pc.past.get(p, ()) else "something else",
+            "" if good[p] in pc.held else " (which no drive has)", "" if named else ", and not named"))
+    left = [p for p, b in got.items() if b in bad and "Docs/%s" % p not in said]
+    expect("%s: no encrypted file: %s" % (what, left[:5]), not left)
+
+
+def files_story(seed):
+    r = random.Random(seed * 7 + 3)
+    kinds = [r.choice(("plain", "plain", "enc", "hide")) for _ in range(2)]
+    pc = PC(CLI, WORK, "f%d" % seed, red=kinds[0], blue=kinds[1], seed=seed)
+    yield pc
+    pc.attack, pc.yes, pc.past, pc.held, pc.unsure, pc.told, pc.bad = True, 0, {}, set(), 0, False, 0
+    types = ("txt", "jpg", "docx", "pdf", "mp3", "c", "png", "csv") + r.choice(((), (), ("bin",), ("bin", "sav")))
+    pc.fill(r.randint(30, 160), folders=r.randint(2, 8), types=types)
+    pc.begin()
+    pc.run("backup", pc.db, "--plugged", "--scan")
+
+    def know():
+        for p, b in tree(pc.docs).items():
+            if b not in pc.past.setdefault(p, []):
+                pc.past[p].append(b)
+
+    know()
+    pc.held |= set(tree(pc.docs).values())
+    for _ in range(r.randint(0, 3)):
+        pc.days(r.randint(1, 9))
+        ordinary(pc, r)
+        backup(pc, r, ["Red", "Blue"])
+    pc.days(r.choice((1, 6, 20)))
+    good, bad = tree(pc.docs), set()  # good: each file as the person had it last
+    order = sorted(good)
+    r.shuffle(order)
+    way = r.choice(("inplace", "rename"))
+    few = r.random() < .15
+    head = r.choice(([], [1], [2], [1, 2], [5], [9]))
+    body = [r.randint(3, 9)] if few else r.choice(([12], [12, 14], [int(.4 * len(order))], [int(.15 * len(order)) + 10], [len(order)]))
+    tail = [] if few else r.choice(([], [1], [2], [1, 1], [2, 1], [4]))
+    if few:
+        head = []
+    first, refused, hits = True, False, 0
+    for n in head + body + tail:
+        now, order = order[:n], order[n:]
+        now = [p for p in now if p in good]
+        if not now:
+            continue
+        pc.hit(now, way)
+        hits += len([p for p in now if not p.endswith(NOISY)])  # of which that they are encrypted can be told
+        after = tree(pc.docs)
+        fresh = {after[p if way == "inplace" else p + ".locked"] for p in now}
+        bad |= fresh
+        if r.random() < .75:  # the person works on, and the same scan finds it
+            for p in r.sample(order, min(len(order), r.randint(1, 5))):
+                good[p] = contents(r, p.rsplit(".", 1)[-1])
+                pc.write(p, good[p])
+            for i in range(r.randint(0, 2)):
+                e = r.choice(("txt", "jpg", "docx", "bin"))
+                p = "%s/own%d-%d.%s" % (os.path.dirname(r.choice(sorted(good))), len(order), i, e)
+                good[p] = contents(r, e)
+                pc.write(p, good[p])
+        know()
+        pc.run("scan", pc.db, ok=(0, 2))
+        pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
+        to = ["Red", "Blue"] if first else [r.choice(("Red", "Blue"))] if r.random() < .4 else ["Red", "Blue"]
+        first = False
+        pc.run("backup", pc.db, *(pc.at[d] for d in to), ok=(0, 2, 5))
+        if pc.code == 5:
+            if r.random() < .5:
+                refused = True
+                break
+            pc.run("backup", pc.db, *(pc.at[d] for d in to), "--accept-changes", ok=(0, 2))
+            pc.yes += 1
+        pc.held |= set(tree(pc.docs).values())
+        pc.days(r.choice((.05, .5, 1, 5)))
+    pc.bad = hits
+    for p in [p for p in pc.past if p.endswith(".locked")]:
+        pc.past.pop(p)
+    here = refused and r.random() < .6
+    if here:
+        got, said = pc.restored("--before-change")
+        newest("restore --before-change on the same PC", pc, good, got, said, bad)
+        got, said = pc.restored("--changed")
+        seen = pc.run("changed", pc.db)
+        there = tree(pc.docs)
+        # What is as the person had it is there; all else comes with it.
+        newest("restore --changed and what is there", pc, good, {**{p: b for p, b in there.items() if b not in bad}, **got}, said + seen, bad)
+        over = [p for p in got if p in good and there.get(p) == good[p] and got[p] != good[p] and "Docs/%s" % p not in said]
+        expect("restore --changed gives no older version of the person's own work: %s" % over[:5], not over)
+        pc.told = True
+        return
+    pc.days(1)
+    pc.lose_pc()
+    one, other = r.sample(("Red", "Blue"), 2)
+    alone = r.random() < .5
+    if alone:
+        pc.away(other)
+    said = pc.run("recover", pc.at[one], pc.db)
+    pc.told = bool(SAYS.search(said))
+    how = r.choice(("change", "change", "date", "plain"))
+    date = BEFORE.search(said)
+    if how == "plain" or not (date or "--before-change" in said):
+        out, words = pc.restored()
+        expect("a restore that brings encrypted files is no plain success", pc.code == 2 or not bad & set(out.values()) or pc.yes or hits < 3)
+        said += words
+        pc.told |= "NOTE: " in words
+        if "--before-change" not in words:
+            how = "none"
+    more = {"change": ("--before-change",), "plain": ("--before-change",), "date": ("--before", date[1] if date else ""), "none": ()}[how if how != "date" or date else "change" if "--before-change" in said else "none"]
+    said += pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
+    if alone:
+        pc.back(other)
+        said += pc.run("take-in", pc.db, other)
+    said += pc.run("scan", pc.db, ok=(0, 2)) + pc.run("catch-up", pc.db, ok=(0, 2))
+    if "catch-up %s --before-change" % pc.db in said:
+        said += pc.run("catch-up", pc.db, "--before-change", ok=(0, 2))
+    said += pc.run("scan", pc.db, ok=(0, 2)) + pc.run("catch-up", pc.db, ok=(0, 2))
+    if hits < 3 and not more:  # one or two files: said by nobody
+        bad = set()
+        good = {p: b for p, b in good.items() if tree(pc.docs).get(p) == b}
+    newest("in the end (%s)" % how, pc, good, tree(pc.docs), said, bad)
+
+
 def main():
     seeds = []
     for a in sys.argv[3:]:
@@ -227,7 +361,7 @@ def main():
     for seed in seeds or range(8):
         pcs = []
         try:
-            for pc in story(seed):
+            for pc in (files_story if "--files" in sys.argv else story)(seed):
                 pcs.append(pc)
             pc = pcs[-1]
             if pc.attack:

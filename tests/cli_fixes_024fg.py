@@ -184,7 +184,7 @@ if want("U28"):
         os.remove(os.path.join(r, nm))
     expect(0, "U28: scan warns", "scan", db, out="WARNING")
     o, _ = expect(0, "U28: G1 takes the change", "backup", db, "G1", "--accept-changes", out="--before")
-    line = [l for l in o.splitlines() if "--before" in l]
+    line = [l for l in o.splitlines() if '--before "' in l]
     when = line[0].split('--before "')[1].rstrip('"') if line else ""
     os.rename(g1, g1 + "-away")
     want_ = {nm: "contents of %s" % nm for nm in names(59)}

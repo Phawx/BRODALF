@@ -6257,8 +6257,8 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
 {
     static const char WAITS[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "deleted=0 AND ev IS 0 AND v IS NOT NULL FROM ("
-        "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, COALESCE(ch.how," BD_STR(CHANGE_HIT) ") AS how, CASE WHEN ch.id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BD_SQL_BEFORE_CHANGE("n") " END AS v,"
-        "  " BACK_LAST " AS last, CASE WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR ch.how=" BD_STR(CHANGE_UNSURE) ") THEN " BD_SQL_JOB_MS("ch.job") " END AS at_ms"
+        "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN ch.id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BD_SQL_BEFORE_CHANGE("n") " END AS v,"
+        "  " BACK_LAST " AS last, CASE WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " END AS at_ms"
         " FROM (SELECT DISTINCT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")) c CROSS JOIN nodes n ON n.id=c.node_id"
         "  LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") LEFT JOIN temp.change_ev e ON e.ev=0"
         "  WHERE n.is_dir=0)";
@@ -6267,7 +6267,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
         " WHERE e.ev=0 AND e.encrypts AND n.is_dir=0 AND n.deleted=0 AND cv.id NOT IN (SELECT id FROM temp.change_ver)";
     static const char UNDO[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "v IS NOT NULL FROM ("
-        "SELECT n.id AS id, COALESCE(ch.how," BD_STR(CHANGE_HIT) ") AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") " AS at_ms"
+        "SELECT n.id AS id, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") " AS at_ms"
         " FROM " BD_CHANGE_FROM " LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id WHERE n.is_dir=0 AND " BD_SQL_HIT_NOW("n") ")";
     int mode = restore_mode(opts), rc = 0;
     *by_scans = 1;

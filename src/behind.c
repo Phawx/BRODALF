@@ -1503,7 +1503,7 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "  UNION SELECT cv.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_ver cv ON cv.id=d.version_id WHERE d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND " SCOPE
         "  UNION SELECT cw.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_went cw ON cw.node_id=n.id WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND " SCOPE ") WHERE ?3=0",
         "INSERT INTO temp.undo SELECT n.id, " BD_SQL_BEFORE_CHANGE("n") ", n.deleted<>0, EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id),"
-        "   n.deleted=0 AND EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.id=n.current_version_id AND cv.how=" BD_STR(CHANGE_UNSURE) ")"
+        "   " BD_SQL_UNSURE_IN("n")
         "  FROM nodes n WHERE n.is_dir=0 AND n.left_out=0 AND n.current_version_id IS NOT NULL AND " BD_SQL_ACTIVE("n") " AND " SCOPE
         "   AND CASE WHEN n.deleted THEN EXISTS(SELECT 1 FROM temp.change_went cw JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE cw.node_id=n.id AND cw.job>=cp.from_job AND cw.job=" BD_SQL_WENT_AT("n") ")"
         "    ELSE " FROM_PICKED("n.current_version_id") " AND (" BD_SQL_BEHIND("n") " OR EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id)) END AND ?3=?3",

@@ -697,6 +697,8 @@ int64_t bd_change_since(bd_catalog *cat);
     "  AND cw.job>=cp.from_job AND cw.job=" BD_SQL_WENT_AT(n) ") OR " BD_SQL_HOLDS_HIT(n) ") ELSE " BD_SQL_HOLDS_HIT(n) " END)"
 #define BD_SQL_HOLDS_HIT(n)                                                                                        \
     "EXISTS(SELECT 1 FROM temp.change_ver ch JOIN temp.change_pick cp ON cp.ev=ch.ev WHERE ch.id=" n ".current_version_id AND ch.job>=cp.from_job AND ch.how<>" BD_STR(CHANGE_KEPT) ")"
+/* SQL: ... and it cannot be told of node n, or of a version it held in between. */
+#define BD_SQL_UNSURE_IN(n) "EXISTS(SELECT 1 FROM temp.change_ver uv WHERE uv.node_id=" n ".id AND uv.how=" BD_STR(CHANGE_UNSURE) ")"
 /* SQL: the files that a change picked may have left as they are now. */
 #define BD_CHANGE_FROM                                                                                            \
     "(SELECT node_id AS id FROM temp.change_ver WHERE ev IN (SELECT ev FROM temp.change_pick) UNION SELECT node_id FROM temp.change_went WHERE ev IN (SELECT ev FROM temp.change_pick)) hf" \

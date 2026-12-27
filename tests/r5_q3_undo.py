@@ -200,7 +200,7 @@ clock = 21 * DAY
 encrypt(range(60), 0x22)
 run("scan", "f.brodalf")
 run("backup", "f.brodalf", p("A"), p("B"), "--accept-changes", code=0)
-d = dates(run("changed", "f.brodalf", code=0))
+d = list(dict.fromkeys(dates(run("changed", "f.brodalf", code=0))))
 if len(d) != 2:
     bad("two changes three weeks apart give %r" % d)
 else:

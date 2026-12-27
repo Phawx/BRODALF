@@ -2043,6 +2043,12 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
         say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_UNSURE);
     }
     if (!p->few) fprintf(to, "or every file as it was at that time, with nothing newer:\n  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
+    if (!p->earlier_ms) return;
+    fprintf(to, "That is from before an earlier scan too, %swhich found %s changed or gone:\nransomware can begin that way.%s\n", p->by_scans ? "in the week before, " : "",
+            count_of(p->files_earlier, "file", "files"), p->by_scans ? " If that was you, this leaves out only the later change:" : "");
+    if (!p->by_scans) return;
+    before_words(p->changed_ms, when, sizeof(when));
+    fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
 }
 
 /* The changes of many files that were backed up: when, and the way back.
@@ -2065,10 +2071,6 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
         else printf("%s changed or gone by the scan of %s, more than usual, and %s backed up like that. Your\n"
                "drives still hold %s as before. ",
                count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", it);
-        if (p[i].earlier_ms) {
-            format_day(p[i].earlier_ms, day, sizeof(day));
-            printf("%s changed or gone in scans before that, from %s on: ransomware can\nbegin that way, so they count too. ", count_of(p[i].files_earlier, "more file was", "more files were"), day);
-        }
         printf("If you did not make that change, this brings those files back as they\n"
                "were before it, and every other file as it was last; nothing is overwritten:\n");
         say_way_back(stdout, cat, source_id, rel, &p[i], !i);
@@ -2106,7 +2108,13 @@ static int say_few(bd_catalog *cat, int64_t source_id, const char *rel, int plan
  * changed since, and that change did not, is in it as it was then too. */
 static void say_own_as_then(bd_catalog *cat, int64_t source_id, const char *rel, int64_t before_ms)
 {
-    int64_t own = 0;
+    int64_t own = 0, unsure = 0;
+    bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_UNSURE, NULL, NULL, &unsure);
+    if (unsure && !g_json) {
+        printf("%s changed around a change of many files, and it cannot be told whether that hit %s: look at %s", count_of(unsure, "file was", "files were"), unsure == 1 ? "it" : "them",
+               unsure == 1 ? "it" : "them");
+        say_change_names(stdout, cat, before_ms, source_id, rel, BD_CHANGE_UNSURE);
+    }
     if (bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_OWN, NULL, NULL, &own) != BD_OK || !own) return;
     if (g_json) {
         j_int("files_of_yours_newer", own);
@@ -9074,6 +9082,12 @@ static void hit_json(bd_catalog *cat, int64_t source_id, const char *rel)
     j_str("before_change", when);
 }
 
+static int not_deleted_cb(void *ctx, const bd_changed_info *c)
+{
+    *(int64_t *)ctx -= c->deleted != 0;
+    return 0;
+}
+
 /* What is in a restore that no backup follows any more, and what the drives
  * hold that is not in it: neither may be missed. plan: before it runs. */
 static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro, int plan)
@@ -9092,7 +9106,8 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
     int64_t deleted = 0;
     if ((!ro->before_ms || ro->before_change) && !ro->changed_only && !ro->with_deleted && !ro->deleted_only && bd_restore_plan_counts(cat, source_id, rel, NULL, &gone, NULL, NULL, &dc) == BD_OK) {
         deleted = dc.files - dc.files_no_copy;
-        if (bd_restore_hit_get(cat, source_id, rel, &h) == BD_OK) deleted -= h.gone;
+        if (ro->before_change) bd_list_change_files(cat, ro->before_ms, source_id, rel, BD_CHANGE_HIT, not_deleted_cb, &deleted, NULL);
+        else if (bd_restore_hit_get(cat, source_id, rel, &h) == BD_OK) deleted -= h.gone;
         if (deleted < 0) deleted = 0;
     }
     if (ro->changed_only || ro->before_change || bd_restore_went_get(cat, source_id, rel, ro->before_ms, &w) != BD_OK) memset(&w, 0, sizeof(w));

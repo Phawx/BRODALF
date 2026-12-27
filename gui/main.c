@@ -1702,6 +1702,16 @@ static void drive_size_words(int64_t n, char *out, size_t cap)
 /* A date and time on the sheet, and a count, as the window shows them
  * (critique 0.26.0, 103). */
 static void format_time_ms(int64_t ms, wchar_t *out, size_t n);
+/* Since when files are left out of backups: "since 12/26/2026 9:34 PM". */
+static void left_out_since(const bd_restore_left_out *lo, wchar_t *out, size_t cap)
+{
+    wchar_t first[96], last[96];
+    format_time_ms(lo->first_ms, first, 96);
+    format_time_ms(lo->last_ms, last, 96);
+    if (wcscmp(first, last) == 0) swprintf(out, cap, T(L"since %ls"), first);
+    else swprintf(out, cap, T(L"the first since %ls, the last since %ls"), first, last);
+}
+
 static void drive_time_words(int64_t ms, char *out, size_t cap)
 {
     wchar_t w[160];
@@ -3197,6 +3207,7 @@ typedef struct job {
     int put_back_end;    /* ... how that went (PUT_BACK_*) */
     wchar_t put_back_where[MAX_PATH * 2]; /* ... the folder the good copy was restored into first */
     char *put_back_tmp;  /* ... that folder while the restore runs, which the engine's lines name as the file's own folder */
+    int no_left_out;    /* restore: without the files a skip rule leaves out */
     int with_deleted;   /* restore: the files deleted from it too, as they were last seen */
     int keep_both;      /* restore: beside a file already where one goes, as "name (restored <day>).ext" */
     char beside_as[600]; /* restore: the name the first file restored beside another got, as the log says it (W18) */
@@ -3318,6 +3329,7 @@ static int pc_unclean(void);
 static int clean_first(void);
 static int clean_ask(void);
 static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first);
+static int ask_links_as(const wchar_t *icon, const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first);
 static void unplug_drives_ui(void);
 static void alarm_what(wchar_t *out, size_t cap);
 static int alarm_ui(const wchar_t *head, const wchar_t *what, int64_t root);
@@ -4503,7 +4515,7 @@ static int64_t g_gone_new; /* files gone from the backup roots since the user la
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
 static int64_t g_gone_no_good; /* of g_gone_no_copy, backed up once, but every copy was found damaged or missing (critique 0.26.0, 60) */
-static int64_t g_gone_left_out; /* files newly left out by a skip rule, still in their folders (U142) */
+static int64_t g_gone_left_out; /* files newly left out by a skip rule (U142) */
 
 /* A job the database's last session left cut short by a power cut, a
  * crash or a forced end (bd_catalog_job_cut), as found when the database
@@ -8005,6 +8017,10 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
                       L" %lld files are now left out by a skip rule: they are still in their folders, no longer backed up."),
                 (long long)st.files_left_out);
+        if (st.files_left_out_gone)
+            say(j, TN(st.files_left_out_gone, L" Of the deleted files, a skip rule had left out %lld: your drives hold it as it was when that began.",
+                      L" Of the deleted files, a skip rule had left out %lld: your drives hold them as they were when that began."),
+                (long long)st.files_left_out_gone);
         if (st.files_in_use) say(j, TN(st.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)st.files_in_use);
         if (st.files_online_only)
             say(j, TN(st.files_online_only, L" %lld online-only cloud file was left alone (not downloaded).",
@@ -8574,6 +8590,7 @@ static DWORD WINAPI worker(LPVOID arg)
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = j->deleted;
         ro.with_deleted = j->with_deleted;
+        ro.without_left_out = j->no_left_out;
         ro.keep_both = j->keep_both;
         ro.changed_only = j->undo_changes;
         ro.before_ms = j->before_ms;
@@ -8762,6 +8779,29 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(rs.files_conflict, L" %lld file left alone because another file was already there: nothing was overwritten.",
                       L" %lld files left alone because another file was already there: nothing was overwritten."),
                 (long long)rs.files_conflict);
+        if (rs.files_left_out_there)
+            say(j, TN(rs.files_left_out_there, L" %lld file that a skip rule leaves out was there already, other than the backup: it was left as it is.",
+                      L" %lld files that a skip rule leaves out were there already, other than the backup: they were left as they are."),
+                (long long)rs.files_left_out_there);
+        if (!j->version_id && !j->n_picks) {
+            bd_restore_left_out lo;
+            bd_restore_went went;
+            wchar_t since[200];
+            if (bd_restore_left_out_get(g_cat, j->source_id, j->rel, &ro, &lo) == BD_OK && lo.files) {
+                left_out_since(&lo, since, 200);
+                say(j, ro.without_left_out ? TN(lo.files, L" Not in it, as you chose: %lld file that a skip rule leaves out of backups (%ls). Your drives still hold it as it was then.",
+                                                L" Not in it, as you chose: %lld files that a skip rule leaves out of backups (%ls). Your drives still hold them as they were then.")
+                                           : TN(lo.files, L" With them %lld file that a skip rule leaves out of backups (%ls): it comes back as it was then.",
+                                                L" With them %lld files that a skip rule leaves out of backups (%ls): they come back as they were then."),
+                    (long long)lo.files, since);
+            }
+            if (!j->undo_changes && bd_restore_went_get(g_cat, j->source_id, j->rel, j->before_ms, &went) == BD_OK && went.files)
+                say(j, TN(went.files, L" Not in it: %lld file that was there in the week before, and gone from its folder by then. Your drives still hold it: "
+                                      L"Restore deleted files... on the Tools menu lists it.",
+                          L" Not in it: %lld files that were there in the week before, and gone from their folders by then. Your drives still hold them: "
+                          L"Restore deleted files... on the Tools menu lists them."),
+                    (long long)went.files);
+        }
         /* Its newest contents were backed up, but no copy of them is good:
          * not "never backed up" (U71). */
         int64_t older_never = rs.files_older_version - rs.files_older_damaged - rs.files_older_retired - rs.files_older_unread;
@@ -9864,7 +9904,7 @@ typedef struct {
     int unread; /* no scan has read it as it is now, and why (bd_unread_why); a folder the scan could not list */
     int efs;              /* files: Windows encrypts it, see bd_node_info */
     int64_t data_bytes;   /* files with holes: the bytes that are data; -1 none */
-    int left_out;         /* BD_STATE_DELETED, but left out by a skip rule and still in its folder (U142) */
+    int left_out;         /* BD_STATE_DELETED, but left out by a skip rule, not deleted (U142) */
     int version_no, version_count;
 } node_ref;
 
@@ -9990,7 +10030,7 @@ static const wchar_t *state_suffix(const bd_node_info *n, const char *label)
     if (!n->is_dir && n->online_only == 2) return T(L"changed in the cloud, newest version not backed up");
     if (!n->is_dir && n->online_only == 1) return T(L"online-only, not on this PC");
     if (n->state != BD_STATE_DELETED && unread_note(n->unread)) return unread_note(n->unread);
-    if (n->left_out) return T(L"left out by a skip rule, still in its folder");
+    if (n->left_out) return T(L"left out by a skip rule, no longer backed up");
     if (n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_OFFLINE)) return NULL;
     if (n->state == BD_STATE_OFFLINE && label) return NULL; /* "on <drive>" says it */
     const wchar_t *tip = says_of(n->state)->tip;
@@ -10310,7 +10350,7 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->data_bytes = c->info.data_bytes;
     r->left_out = c->info.state == BD_STATE_DELETED && c->info.left_out;
     if (c->label && *c->label && c->info.state == BD_STATE_OFFLINE) r->drive = widen(c->label);
-    /* Left out by a skip rule: still in its folder, on this PC (U142). */
+    /* Left out by a skip rule: in its folder at the last scan (U142). */
     r->away = parent->away || (c->info.state == BD_STATE_DELETED && !r->left_out);
     set_ghost(r);
     set_marks(r);
@@ -10965,7 +11005,7 @@ static void files_place(const node_ref *folder)
         size_t n = wcslen(info);
         if (folder->state == BD_STATE_DELETED && folder->left_out)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls",
-                     T(L"Left out by a skip rule: still on this PC, no longer backed up; its copies are kept"));
+                     T(L"Left out by a skip rule: no longer backed up; its copies are kept"));
         else if (folder->state == BD_STATE_DELETED)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Deleted from its folder; its copies are kept"));
         else if (folder->away) {
@@ -13009,8 +13049,8 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
-               r->left_out ? T(L"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its "
-                               L"copies.")
+               r->left_out ? T(L"Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it "
+                               L"was then.")
                            : says ? T(says) : L"");
     if (r->state == BD_STATE_SAME || (r->state == BD_STATE_DELETED && !r->is_dir)) {
         char path[2048], on[600];
@@ -13035,9 +13075,9 @@ static void show_detail(void)
     }
     if (r->away)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
-               r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
+               r->state == BD_STATE_DELETED && !r->left_out ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
     else if (r->left_out)
-        kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls", T(L"Yes: still in its folder, left out by a skip rule"));
+        kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls", T(L"It was in its folder at the last scan; a skip rule leaves it out"));
     if (r->is_dir && r->files_total > 0) {
         wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
         kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%ls of %ls have a copy on a plugged-in drive"), count_str(r->files_available, c1),
@@ -13301,8 +13341,8 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
                    L"%ls    %lld deleted from their folders, still kept on it\r\n"),
              indent, (long long)(ms.deleted_kept - ms.left_out_kept)); /* U81 */
     if (ms.left_out_kept)
-        wadd(t, TN(ms.left_out_kept, L"%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n",
-                   L"%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"),
+        wadd(t, TN(ms.left_out_kept, L"%ls    %lld left out by a skip rule, still kept on it\r\n",
+                   L"%ls    %lld left out by a skip rule, still kept on it\r\n"),
              indent, (long long)ms.left_out_kept);
     if (ms.old_versions) {
         format_bytes(ms.old_bytes, a, 64);
@@ -14465,8 +14505,8 @@ static void update_drives_label(void)
                 warn_button(w, 0, WA_DELETED, 0, L"%ls", TN(n, L"Review it...", L"Review them..."));
             }
         }
-        /* Files a skip rule now leaves out: not deleted, still in their
-         * folders, no longer backed up (U142). */
+        /* Files a skip rule now leaves out: not deleted, no longer backed
+         * up (U142). */
         if (g_gone_left_out > 0) {
             wchar_t key[80];
             raw_swprintf(key, 80, L"leftout:%lld", (long long)g_gone_left_out);
@@ -14475,10 +14515,10 @@ static void update_drives_label(void)
                 long long n = (long long)g_gone_left_out;
                 swprintf(w->title, 200, TN(n, L"%lld file is now left out by a skip rule", L"%lld files are now left out by a skip rule"), n);
                 swprintf(w->text, 900, L"%ls",
-                         TN(n, L"It is still in its folder, but no longer backed up. Keep tracking it or forget it; to back it up again, "
-                               L"take the rule away in What to leave out.",
-                            L"They are still in their folders, but no longer backed up. Keep tracking them or forget them; to back them "
-                            L"up again, take the rule away in What to leave out."));
+                         TN(n, L"It was not deleted, but it is no longer backed up. Your drives keep it as it was, and a restore brings it back "
+                               L"like that, unless you forget it. To back it up again, take the rule away in What to leave out.",
+                            L"They were not deleted, but they are no longer backed up. Your drives keep them as they were, and a restore brings "
+                            L"them back like that, unless you forget them. To back them up again, take the rule away in What to leave out."));
                 warn_button(w, 0, WA_DELETED, 0, L"%ls", TN(n, L"Review it...", L"Review them..."));
             }
         }
@@ -17920,6 +17960,7 @@ static job *restore_job_copy(const job *j)
     r->dest = xstrdup(j->dest);
     r->deleted = j->deleted;
     r->with_deleted = j->with_deleted;
+    r->no_left_out = j->no_left_out;
     r->keep_both = j->keep_both;
     r->version_id = j->version_id;
     r->undo_changes = j->undo_changes;
@@ -18471,6 +18512,7 @@ static void pending_from_job(const job *j)
     g_pending.source_id = j->source_id;
     g_pending.ro.deleted_only = j->deleted;
     g_pending.ro.with_deleted = j->with_deleted;
+    g_pending.ro.without_left_out = j->no_left_out;
     g_pending.ro.keep_both = j->keep_both;
     g_pending.ro.changed_only = j->undo_changes;
     g_pending.ro.before_ms = j->before_ms;
@@ -18586,6 +18628,7 @@ static void after_restore(job *j)
     bd_restore_opts ro;
     memset(&ro, 0, sizeof(ro));
     ro.with_deleted = j->with_deleted;
+    ro.without_left_out = j->no_left_out;
     ro.keep_both = j->keep_both;
     ro.changed_only = j->undo_changes;
     ro.before_ms = j->before_ms;
@@ -18741,6 +18784,7 @@ static void continue_restore(void)
     r->dest = xstrdup(g_pending.dest);
     r->deleted = g_pending.ro.deleted_only;
     r->with_deleted = g_pending.ro.with_deleted;
+    r->no_left_out = g_pending.ro.without_left_out;
     r->keep_both = g_pending.ro.keep_both;
     r->undo_changes = g_pending.ro.changed_only;
     r->before_ms = g_pending.ro.before_ms;
@@ -23341,8 +23385,8 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
         if (p[i].earlier_ms) {
             format_time_ms(p[i].earlier_ms, was, 160);
             wadd(&t, L" ");
-            wadd(&t, TN(p[i].files_earlier, L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that.",
-                        L"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
+            wadd(&t, TN(p[i].files_earlier, L"%lld more had changed or was gone by the scan of %ls: ransomware can begin that way, so this goes back to before that.",
+                        L"%lld more had changed or were gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
                  (long long)p[i].files_earlier, was);
         }
         if (what == 2 && p[i].files_later) {
@@ -23388,6 +23432,53 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
     if (r < 4320 || r >= 4320 + n) return 0;
     *before = p[r - 4320].before_ms;
     return 1;
+}
+
+/* Near a change of many files, going back to *before: files there in the week
+ * before that were gone by then, as when ransomware begins with a few, are not
+ * in it. Whether to go back to before they went. 1, or 0 no restore. */
+static int ask_went_before(int64_t source_id, const char *rel, int64_t *before)
+{
+    bd_restore_went w;
+    if (bd_restore_went_get(g_cat, source_id, rel, *before, &w) != BD_OK || !w.files_back) return 1;
+    wchar_t title[300], text[900], keep[300], more[300], was[160], went[160];
+    format_time_ms(*before, was, 160);
+    format_time_ms(w.before_ms, went, 160);
+    swprintf(title, 300, TN(w.files, L"%lld file was gone before that already", L"%lld files were gone before that already"), (long long)w.files);
+    swprintf(text, 900, TN(w.files, L"It was there in the week before, and gone from its folder before %ls: deleted, or renamed and changed. "
+                                    L"Your drives still hold it.\n\nThat is ordinary when you deleted it. Ransomware can begin with a few files too.",
+                           L"They were there in the week before, and gone from their folders before %ls: deleted, or renamed and changed. "
+                           L"Your drives still hold them.\n\nThat is ordinary when you deleted them. Ransomware can begin with a few files too."), was);
+    swprintf(keep, 300, TN(w.files, L"As it was before %ls\nWithout that file.", L"As it was before %ls\nWithout those files."), was);
+    if (w.files_back == w.files)
+        swprintf(more, 300, TN(w.files, L"As it was before %ls\nWith that file. What is newer than that is not in it.",
+                               L"As it was before %ls\nWith those files. What is newer than that is not in it."), went);
+    else
+        swprintf(more, 300, TN(w.files_back, L"As it was before %ls\nWith %lld of them. What is newer than that is not in it.",
+                               L"As it was before %ls\nWith %lld of them. What is newer than that is not in it."), went, (long long)w.files_back);
+    TASKDIALOG_BUTTON b[2] = {{4340, keep}, {4341, more}};
+    int r = ask_links(title, text, b, 2, 4340);
+    if (r == 4341) *before = w.before_ms;
+    return r == 4340 || r == 4341;
+}
+
+/* The files of a restore that a skip rule leaves out of backups: chosen to be
+ * left out, not deleted, so they come back too unless the person says no.
+ * 1 with them (or there are none), 2 without, 0 no restore. */
+static int ask_left_out(int64_t source_id, const char *rel, const bd_restore_opts *ro)
+{
+    bd_restore_left_out lo;
+    if (bd_restore_left_out_get(g_cat, source_id, rel, ro, &lo) != BD_OK || !lo.files) return 1;
+    wchar_t title[300], text[900], since[200], size[64];
+    left_out_since(&lo, since, 200);
+    format_bytes(lo.bytes, size, 64);
+    swprintf(title, 300, TN(lo.files, L"Also restore %lld file that you chose to leave out of backups?", L"Also restore %lld files that you chose to leave out of backups?"), (long long)lo.files);
+    swprintf(text, 900, TN(lo.files, L"It was not deleted: a skip rule leaves it out of backups (%ls). Your drives hold it as it was then, and it comes back like that (%ls).",
+                           L"They were not deleted: a skip rule leaves them out of backups (%ls). Your drives hold them as they were then, and they come back like that (%ls)."),
+             since, size);
+    TASKDIALOG_BUTTON b[2] = {{4350, TN(lo.files, L"Restore it too", L"Restore them too")}, {4351, T(L"Only the files that are backed up now")}};
+    int r = ask_links_as(NULL, title, text, b, 2, 4350);
+    return r == 4350 ? 1 : r == 4351 ? 2 : 0;
 }
 
 /* Restore what is selected in the tree (or everything, with whole set, or
@@ -23543,6 +23634,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
         if (!as) return 0;
         if (as == 1) return restore_selection_as(1, 0, 1, 0);
         if (as == 3 && !ask_mass_past(r->source_id, rel, whole && !source_id ? 0 : 1, &before)) return 0;
+        if (before && !ask_went_before(r->source_id, rel, &before)) return 0;
     }
     ro.before_ms = before;
     if (changed) {
@@ -23554,7 +23646,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
     } else if (whole || r->is_dir) {
         bd_restore_opts gone_only;
         memset(&gone_only, 0, sizeof(gone_only));
-        gone_only.deleted_only = 1;
+        gone_only.deleted_only = gone_only.without_left_out = 1;
         bd_restore_counts dc;
         int64_t gone = 0;
         bd_status gs = restore_plan_wait(r->source_id, rel, NULL, &gone_only, NULL, NULL, &dc);
@@ -23578,6 +23670,11 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
             if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, TN(gone, L"Restore it too", L"Restore them too"), T(L"Only the files there now")) == IDYES)
                 ro.with_deleted = 1;
         }
+    }
+    if (!changed && (whole || (r->is_dir && r->state != BD_STATE_DELETED))) {
+        int with = ask_left_out(r->source_id, rel, &ro);
+        if (!with) return 0;
+        ro.without_left_out = with == 2;
     }
     /* With one root its files go straight into the folder chosen; with
      * several, each root gets a folder of its own there. */
@@ -23642,13 +23739,13 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
         int64_t none = rc.files_no_copy;
         /* The files copied from a drive: not those left alone or compared
          * where they go, nor those no drive holds. */
-        int64_t from_drives = rc.files - none - rc.files_to_compare - rc.files_in_the_way - rc.files_link;
+        int64_t from_drives = rc.files - none - rc.files_to_compare - rc.files_in_the_way - rc.files_left_out_there - rc.files_link;
         wchar_t older[600];
         version_note(whole ? NULL : r, older, 600);
         wchar_t held[500] = L"";
         if (changed) held_not_in_words(held, 500);
         if (!(p.n > 1 || p.any_offline || none || others || older[0] || rc.files_older || rc.files_to_compare || rc.files_checked ||
-              rc.files_in_the_way || rc.files_link || held[0]))
+              rc.files_in_the_way || rc.files_left_out_there || rc.files_link || held[0]))
             break; /* nothing to ask */
         wtext msg = {NULL, 0, 0};
         if (p.t.p)
@@ -23676,6 +23773,10 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
                           L"\n%lld other files are already where restored files would go. BRODALF never overwrites them: unless you "
                           L"tick Keep both, they are left alone and listed on the Restore tab, to compare.\n"),
                  (long long)rc.files_in_the_way);
+        if (rc.files_left_out_there)
+            wadd(&msg, TN(rc.files_left_out_there, L"\n%lld file that a skip rule leaves out is there already, other than the backup: it is left as it is.\n",
+                          L"\n%lld files that a skip rule leaves out are there already, other than the backup: they are left as they are.\n"),
+                 (long long)rc.files_left_out_there);
         if (rc.files_to_compare)
             wadd(&msg, TN(rc.files_to_compare, L"\n%lld file of the same size is already where it goes: the restore compares it with its "
                                                L"backup, and leaves it as it is when it is the same.\n",
@@ -23741,6 +23842,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
     j->rel = xstrdup(rel);
     j->dest = dest;
     j->with_deleted = ro.with_deleted;
+    j->no_left_out = ro.without_left_out;
     j->keep_both = ro.keep_both;
     j->put_back = back == 1;
     j->from_ok = 1;
@@ -23986,7 +24088,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     /* Not deleted: a skip rule leaves it out (U142). */
     if (d->left_out) {
         size_t fl = wcslen(file);
-        swprintf(file + fl, 1200 - fl, L"  (%ls)", T(L"left out by a skip rule, still in its folder"));
+        swprintf(file + fl, 1200 - fl, L"  (%ls)", T(L"left out by a skip rule"));
     }
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
@@ -24213,14 +24315,14 @@ static void deleted_fill(HWND dlg)
         if (all_left_out) {
             size_t tl = wcslen(text);
             swprintf(text + tl, 700 - tl, L" %ls",
-                     TN(total, L"It is still in its folder. To back it up again, take the rule away in What to leave out.",
-                        L"They are still in their folders. To back them up again, take the rule away in What to leave out."));
+                     TN(total, L"A restore of its folder brings it back as it was then. To back it up again, take the rule away in What to leave out.",
+                        L"A restore of their folders brings them back as they were then. To back them up again, take the rule away in What to leave out."));
         } else if (g_del_left_out > 0) {
             size_t tl = wcslen(text);
             swprintf(text + tl, 700 - tl,
-                     TN(g_del_left_out, L" %lld of them is not deleted but left out by a skip rule: it is still in its folder. "
+                     TN(g_del_left_out, L" %lld of them is not deleted but left out by a skip rule: a restore of its folder brings it back. "
                                         L"To back it up again, take the rule away in What to leave out.",
-                        L" %lld of them are not deleted but left out by a skip rule: they are still in their folders. "
+                        L" %lld of them are not deleted but left out by a skip rule: a restore of their folders brings them back. "
                         L"To back them up again, take the rule away in What to leave out."),
                      (long long)g_del_left_out);
         }
@@ -24252,8 +24354,8 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_DEL_FILES) {
-            /* Left out by a skip rule, still in its folder: there is
-             * nothing to put back, but the rule can go (U142). */
+            /* Left out by a skip rule, not deleted: the rule can go
+             * (U142). */
             int out = deleted_all_left_out(dlg);
             if (out) {
                 deleted_back_up_again(dlg, out);
@@ -25804,8 +25906,8 @@ static void lost_impact_text(int64_t id, wtext *t)
     /* Files a skip rule leaves out are not deleted (critique 0.25.0, 39). */
     wadd(t, TN(li.deleted - li.left_out, L" and %ls deleted file.", L" and %ls deleted files."), count_str(li.deleted - li.left_out, c2));
     if (li.left_out)
-        wadd(t, TN(li.left_out, L" It also holds %ls file left out by a skip rule, still in its folder.",
-                   L" It also holds %ls files left out by a skip rule, still in their folders."),
+        wadd(t, TN(li.left_out, L" It also holds %ls file left out by a skip rule.",
+                   L" It also holds %ls files left out by a skip rule."),
              count_str(li.left_out, c2));
     wadd(t, L" %ls", T(L"A backup copies only the current versions of files still in their folders, so these are never backed up "
                        L"again: without it, each has one copy fewer."));
@@ -35872,6 +35974,12 @@ static HRESULT CALLBACK ask_links_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LON
 /* A task dialog with command links and Close; the button pressed. */
 static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first)
 {
+    return ask_links_as(TD_WARNING_ICON, head, text, b, n, first);
+}
+
+/* With another icon than that of a warning, or none (NULL). */
+static int ask_links_as(const wchar_t *icon, const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON *b, int n, int first)
+{
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -35880,7 +35988,7 @@ static int ask_links(const wchar_t *head, const wchar_t *text, TASKDIALOG_BUTTON
     tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
     tc.dwCommonButtons = TDCBF_CLOSE_BUTTON;
     tc.pszWindowTitle = APP_NAME;
-    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainIcon = icon;
     tc.pszMainInstruction = head;
     tc.pszContent = text;
     tc.cButtons = (UINT)n;

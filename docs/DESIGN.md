@@ -82,7 +82,8 @@ cut one did not) and after the user last accepted a change
 (`alarms.accepted_job`), so ordinary deletions do not add up over weeks;
 over every drive, after the last one that went through to any drive holding
 the file, but one found in a mass change as long as a drive holding it has
-not taken it in (`GONE_COUNTS`). One a skip rule left out never counts.
+not taken it in (`GONE_COUNTS`). One a skip rule left out never counts, nor when a
+scan finds it gone later.
 That is for the warning alone: `restore --changed` also brings back the
 files deleted earlier, until they are marked as seen or a change is
 accepted (`GONE_COMES_BACK`), and `changed` and the window's list name them
@@ -413,8 +414,15 @@ A mass change that was accepted stays in `alarms` with the jobs that found it
 yet records it first. `bd_list_mass_past` lists them for as long as the drives
 hold 10 or more files as they were before it that are otherwise now: those
 within a week of one another as one, each with the date for a restore
-(`before_ms`), which is from before the scans in the week before that rewrote
-fewer files at once, picked as `bd_list_earlier_burst` picks them.
+(`before_ms`), which is from before the scans in the week before that hit
+fewer files at once (`past_earlier`): that rewrote them, picked as
+`bd_list_earlier_burst` picks them, or that found files gone and as many new ones
+in the same folder, as when ransomware puts `<name>.locked` in the place of each.
+Files gone with nothing in their place count only where the change itself was
+mostly such; files moved, or whose contents another file has, never
+(`WENT_CTE`, over `past`). For a restore to any date within a week of an alarm,
+`bd_restore_went_get` counts by the same query the files that went in the week
+before that date and are not back by then, and gives the date from before the first went.
 `changed_only` with `before_ms` brings back only the files that were there
 then and are gone or hold something else now, but for those that changed again
 later (`then_later_fill`, `bd_list_changed_later`): `past` says at which job a
@@ -1395,7 +1403,19 @@ stands for folders, except in a line `Folder/**/name`, which is the name
 the root for `**/name`: `add --take-in` writes a taken-in root's name rules
 that way. A list is at most 16 KB (`SKIP_MAX`); a longer one is refused
 whole. A file that a list newly
-leaves out is marked deleted, for the user to keep tracking or forget.
+leaves out is marked `deleted` and `left_out`, for the user to keep tracking or
+forget. Until then a restore of anything it was in brings it back, as it was backed
+up last (`RESTORE_WHERE`; one that no drive has a good copy of is not in it, as
+nobody waits for it), unless `without_left_out` is set;
+`bd_restore_left_out_get` says how many there are and since when. With `before_ms`
+that goes by `past.state`. Another file at its place is not counted as a
+conflict (`files_left_out_there`), as no backup followed it. A walk does not meet
+what is left out, so at the end of a scan `look_left_out` looks for the names of
+these files, a folder that is gone once for all in it: one that is gone is a
+deleted file from then on (`left_out=0`), marked as seen, so that it is no part of
+a mass change; one that is there again is left out again. What a restore has yet to
+bring back is in `restore_waits` and is not looked for. No view says that a left-out
+file is in its folder but the scan that just saw it.
 
 What a scan leaves out it keeps in `left_out_items`: a key of the path (no
 name in the clear), the file system's own number for it with when it was
@@ -2265,7 +2285,7 @@ copies stay on the drives). A file that comes back clears its mark.
 `deleted_only` brings back only deleted files, each as it was last seen: from
 its own copy, or from another file's with the same contents (`same_as`, which
 the list names too). One with no good copy is counted and named as in any
-restore; only one a skip rule leaves out, still in its folder, is not.
+restore; only one a skip rule leaves out is not.
 
 A scan takes a file for unchanged when its size, modified time and change
 time (`nodes.ctime_ns`) are those it had when it was read. A change time that

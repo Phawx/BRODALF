@@ -585,7 +585,7 @@ if want("55") or want("57"):
         bad("57: need --json: %r" % j)
     expect(0, "55: leave one out", "skip", db, "--root", "R", "--add", "/R000.txt")
     expect(0, "55: scan", "scan", db)
-    expect(0, "55: at-risk", "at-risk", db, out="1 file left out by a skip rule (still in its folder) is kept on drives")
+    expect(0, "55: at-risk", "at-risk", db, out="1 file left out by a skip rule is kept on drives")
 
 # ---- 42, o34, o38, o46 -------------------------------------------------------------------------------
 if want("42"):

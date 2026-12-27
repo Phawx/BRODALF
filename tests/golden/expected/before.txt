@@ -2089,6 +2089,8 @@ $ restore-plan
 plug these in, in this order:
   1. Blue: 14 files (19 KB)  [connected]
 14 files to restore, 0 with no copy anywhere
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --json
@@ -2112,7 +2114,9 @@ $ restore-plan --json
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 1
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2121,6 +2125,8 @@ $ restore-plan --root Docs
 plug these in, in this order:
   1. Blue: 7 files (1.1 KB)  [connected]
 7 files to restore, 0 with no copy anywhere
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --root Docs --json
@@ -2144,7 +2150,9 @@ $ restore-plan --root Docs --json
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 1
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2176,7 +2184,9 @@ $ restore-plan --deleted --json
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2208,6 +2218,9 @@ $ restore-plan --before 2100-01-01 --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 0,
+ "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
  "no_copy": []
@@ -2399,6 +2412,9 @@ $ restore-plan --before <today> --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 0,
+ "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
  "no_copy": []
@@ -2433,6 +2449,9 @@ $ restore-plan --before <today> --json
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 0,
+ "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
  "no_copy": []

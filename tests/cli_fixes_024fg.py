@@ -441,7 +441,7 @@ if want("U142"):
     expect(0, "U142: rule for a folder", "skip", cat, "--root", "R", "--add", "/raw/")
     os.remove(os.path.join(src, "gone.txt"))
     expect(None, "U142: scan", "scan", cat)
-    left = "[left out by a skip rule: still in its folder, no longer backed up]"
+    left = "[left out by a skip rule, no longer backed up]"
     o, _ = expect(0, "U142: tree", "tree", cat)
     for line in o.splitlines():
         for name in ("img3.jpg", "raw/", "r1.txt"):

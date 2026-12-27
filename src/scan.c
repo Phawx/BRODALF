@@ -7610,6 +7610,108 @@ static void say_kind_changed(bd_catalog *cat, bd_log_fn log, void *log_ctx)
     sqlite3_finalize(q);
 }
 
+/* ---- Files left out, and whether they are still there ------------------------
+ *
+ * The walk does not meet what a skip rule leaves out, so of the files it was
+ * begun for the catalog said "still in its folder" for ever. A look at each
+ * name, in the roots this scan went through whole: one that is gone was
+ * deleted, and what drives hold of it is all there is. It counts as seen
+ * (deleted_ack): the user had put it aside, so it is no part of many files
+ * deleted at once. One that is there again (restored) is left out as before.
+ * What a restore has yet to bring back is neither. 0, or -1. */
+typedef struct { int64_t id; int gone, now; } left_out_row;
+
+static int look_left_out_of(bd_catalog *cat, int64_t src, const char *root, int64_t job, bd_scan_stats *stats)
+{
+    sqlite3_stmt *q, *u = NULL, *g = NULL;
+    left_out_row *v = NULL;
+    size_t n = 0, cap = 0;
+    char *dir = NULL;
+    int dir_gone = 0, ok = 1;
+    bd_stat_t st;
+    if (bd_stat(root, &st) != 0 || !st.is_dir) return 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.left_out, EXISTS(SELECT 1 FROM past p WHERE p.node_id=n.id AND p.to_job=?2 AND p.state&" BD_STR(BD_PAST_DELETED) "=0)"
+                                    " FROM kinds k CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=k.id WHERE k.source_id=?1 AND k.situation&" BD_STR(BD_PAST_DELETED)
+                                    " AND n.deleted<>0 AND (n.left_out<>0 OR EXISTS(SELECT 1 FROM past p WHERE p.node_id=n.id AND p.state&" BD_STR(BD_PAST_LEFT_OUT) "))"
+                                    " AND NOT EXISTS(SELECT 1 FROM restore_waits w WHERE w.node_id=n.id) ORDER BY n.rel_path", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, src);
+    sqlite3_bind_int64(q, 2, job);
+    while (ok && bd_row(cat, q)) {
+        const char *rel = (const char *)sqlite3_column_text(q, 1);
+        char *full = rel ? bd_path_join(root, rel) : NULL, *up = rel ? bd_rel_dirname(rel) : NULL;
+        if (!full || !up) {
+            ok = 0;
+        } else {
+            /* Of a folder that is gone, each file is. */
+            if (!dir || strcmp(dir, up) != 0) {
+                char *at = *up ? bd_path_join(root, up) : NULL;
+                dir_gone = at && bd_stat_ex(at, &st) == 1;
+                free(at);
+                free(dir);
+                dir = up;
+                up = NULL;
+            }
+            int rc = dir_gone ? 1 : bd_stat_ex(full, &st), out = sqlite3_column_int(q, 2) != 0;
+            int gone = rc == 1 || (rc == 0 && !st.is_file);
+            if (out ? gone : rc == 0 && !gone) {
+                if (n == cap) {
+                    size_t c = cap ? cap * 2 : 64;
+                    left_out_row *more = realloc(v, c * sizeof(*v));
+                    if (more) { v = more; cap = c; }
+                    else ok = 0;
+                }
+                if (ok) {
+                    v[n].id = sqlite3_column_int64(q, 0);
+                    v[n].gone = gone;
+                    v[n++].now = sqlite3_column_int(q, 3);
+                }
+            }
+        }
+        free(full);
+        free(up);
+    }
+    free(dir);
+    sqlite3_finalize(q);
+    /* Not when the root's disk went while they were looked for. */
+    if (ok && n && bd_stat(root, &st) == 0 && st.is_dir) {
+        int64_t gone = 0;
+        ok = sqlite3_prepare_v2(cat->db, "UPDATE nodes SET left_out=?2, deleted_ack=CASE WHEN ?2 THEN deleted_ack ELSE 1 END WHERE id=?1", -1, &u, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.scan_gone(node_id) VALUES(?)", -1, &g, NULL) == SQLITE_OK;
+        for (size_t i = 0; ok && i < n; i++) {
+            sqlite3_reset(u);
+            sqlite3_bind_int64(u, 1, v[i].id);
+            sqlite3_bind_int(u, 2, !v[i].gone);
+            ok = sqlite3_step(u) == SQLITE_DONE;
+            if (!v[i].gone) continue;
+            sqlite3_reset(g);
+            sqlite3_bind_int64(g, 1, v[i].id);
+            sqlite3_step(g);
+            gone++;
+            if (v[i].now && stats->files_left_out > 0) stats->files_left_out--; /* the rule and the deletion came between two scans */
+        }
+        stats->files_deleted += gone;
+        stats->files_left_out_gone += gone;
+    }
+    sqlite3_finalize(u);
+    sqlite3_finalize(g);
+    free(v);
+    return ok ? 0 : -1;
+}
+
+static int look_left_out(bd_catalog *cat, int64_t job, bd_scan_stats *stats)
+{
+    sqlite3_stmt *q;
+    int rc = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT s.id, s.path FROM root_scans r JOIN sources s ON s.id=r.source_id WHERE r.job_id=?1 AND r.whole<>0", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, job);
+    while (rc == 0 && bd_row(cat, q))
+        if (sqlite3_column_text(q, 1)) rc = look_left_out_of(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), job, stats);
+    sqlite3_finalize(q);
+    return rc;
+}
+
 bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     int64_t reads = cat ? cat->reads_failed : 0;
@@ -7849,6 +7951,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             } else if (m == BD_OK && moves_left && bd_setting_del(cat, "moves_left") != 0) {
                 m = BD_ERR_DB;
             }
+            if (m == BD_OK && look_left_out(cat, job, stats) != 0) m = bd_fail_db(cat, "look for the files left out");
             if (m == BD_OK && bd_behind_scan_end(cat, stats, log, log_ctx) != 0) m = bd_fail_db(cat, "record the files not brought up to date yet");
             if (m == BD_OK && bd_commit(cat) == 0) {
                 say_kind_changed(cat, log, log_ctx);

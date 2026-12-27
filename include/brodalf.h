@@ -803,12 +803,16 @@ typedef struct {
      * holding their files (bd_source_old_place): the user should say which
      * is the real one. */
     int64_t roots_back;
-    /* Files the catalog had that a skip rule leaves out now: still in their
-     * folder, no longer backed up. Not in files_deleted, though they are
+    /* Files the catalog had that a skip rule leaves out since this scan: still
+     * in their folder, no longer backed up. Not in files_deleted, though they are
      * marked deleted in the catalog like files gone from their folder, for
      * the user to keep or forget (bd_list_deleted), with their versions and
      * copies. */
     int64_t files_left_out;
+    /* Of files_deleted, those a skip rule had left out before: a scan looks
+     * whether they are still there by their names alone. They count as
+     * marked as seen (bd_deleted_ack). */
+    int64_t files_left_out_gone;
     /* Files deleted from their folder that are back in it with contents
      * BRODALF has (put back from a drive, say): not in files_new, as the
      * same checksum is no new file (critique 0.22.0, 30). */
@@ -2068,9 +2072,9 @@ typedef struct {
     int64_t changed_ms;    /* when the scan began that first found it */
     int64_t files;         /* how many files it changed or deleted ... */
     int64_t files_deleted; /* ... and of those, deleted */
-    int64_t earlier_ms;    /* a scan in the week before had found fewer files rewritten at once, as when
+    int64_t earlier_ms;    /* a scan in the week before had found fewer files changed at once, as when
                               ransomware begins: when the first such began; 0 none did */
-    int64_t files_earlier; /* how many those scans found */
+    int64_t files_earlier; /* how many those scans found rewritten, or gone with others in their place */
     int64_t files_back;    /* how many files changed_only with before_ms brings back, of source_id and rel_prefix */
     int64_t files_later;   /* and how many it leaves out, as they changed again after (bd_list_changed_later) */
 } bd_mass_past;
@@ -2482,6 +2486,8 @@ typedef struct {
     int64_t files_came_since; /* of files_no_copy: they came with a change of many files at once (bd_restore_hit) */
     int64_t files_no_room;    /* of files_cannot_write: their disk had no room for them (bd_list_restore_no_room) */
     int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
+    int64_t files_left_out_there; /* files a skip rule leaves out of backups, where another file is already: left alone, and
+                                     no conflict, as no backup followed them (with keep_both they go beside it) */
     int64_t drive_gone;       /* with BD_ERR_DRIVE_GONE: the drive the restore read from when it went; else 0 */
 } bd_restore_stats;
 
@@ -2524,6 +2530,12 @@ typedef struct {
     /* With the files there now, also those deleted from their folder,
      * each as it was when last seen. */
     int with_deleted;
+    /* Without the files a skip rule leaves out of backups (or did at
+     * before_ms). They were not deleted, and drives hold them as they were
+     * when the rule began: a restore of anything they are in brings them
+     * back like that, unless this is set (bd_restore_left_out_get says how
+     * many). Not looked at with changed_only. */
+    int without_left_out;
     /* When another file is already where one goes, write this one beside
      * it as "name (restored 2026-11-27).ext" (the day of the restore; a
      * number after the day if that is taken too) instead of leaving it
@@ -2599,7 +2611,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 /* What the database knows under a root (0: all) and path ("" or NULL: all of
  * it), to say why a restore matched no file there (0.25.0 critique, 43). */
 typedef struct {
-    int64_t files, files_deleted; /* files known there, deleted ones included; and of those, deleted from their folder */
+    int64_t files, files_deleted; /* files known there, deleted ones included; and of those, deleted from their folder (not those a skip rule leaves out) */
     int64_t first_seen_ms;        /* when the first contents of any of them were found; 0 none */
     int64_t roots_not_scanned;    /* active roots with no finished scan */
 } bd_restore_nothing;
@@ -2706,6 +2718,8 @@ typedef struct {
     int64_t files_older;      /* of files, those a restore brings back only as an older version: the newest (or, with
                                  before_ms, the one current then) was never backed up or has no good copy (critique
                                  0.25.0, 42) */
+    int64_t files_left_out_there; /* of files, left alone: files a skip rule leaves out of backups, where another file
+                                 is already (bd_restore_stats.files_left_out_there) */
     int64_t copies_untried;   /* copies found missing, damaged or unreadable before that the plan did not read again, for want of
                                  time or of the passphrase: the restore does, so it may bring back more, or newer, than this says */
     int64_t bytes_holes;      /* with dest_root: of the steps' bytes, holes that take no room there (critique 0.26.0, 32) */
@@ -2717,6 +2731,28 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
  * it would give: each by "<root name>/<path>", the place it would go. */
 bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
                                   int (*fn)(void *ctx, const char *path), void *ctx);
+
+/* Of the files a restore brings back, or would without
+ * opts->without_left_out: those a skip rule leaves out of backups, so that
+ * they come back as they were when it began to. */
+typedef struct {
+    int64_t files, bytes;
+    int64_t first_ms, last_ms; /* when the scans began since which they are left out: the first, and the last */
+} bd_restore_left_out;
+bd_status bd_restore_left_out_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts,
+                                  bd_restore_left_out *out);
+
+/* For a restore of the files as they were before_ms, near a change of many
+ * files at once (within a week of it): the files there in the week before
+ * that date that were gone from their folders by then (deleted, or renamed
+ * with other contents, not moved), so that they are not in what it gives,
+ * while drives hold them. All 0 when there are none, or no such change. */
+typedef struct {
+    int64_t files;
+    int64_t before_ms;  /* a restore of the files as they were before this gives files_back of them */
+    int64_t files_back; /* the others came after it, and were gone again; one with deleted_only gives them */
+} bd_restore_went;
+bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_restore_went *out);
 
 /* A file whose contents now have no copy of their own to restore from, while
  * another file with the same contents has one (it was copied or renamed and

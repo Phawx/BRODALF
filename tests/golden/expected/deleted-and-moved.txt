@@ -625,7 +625,7 @@ $ at-risk
 goal: 2 copies in 2 places
 2 of 9 files are short of it (138 bytes)
 4 deleted files are kept on drives, 0 of them with fewer than 2 copies
-2 files left out by a skip rule (still in their folders) are kept on drives, 2 of them with fewer than 2 copies
+2 files left out by a skip rule are kept on drives, 2 of them with fewer than 2 copies
 1 older version is kept on drives, with at least 2 copies
   1 copy in 1 place: Docs/letter.txt/inside.txt (12 bytes)
   1 copy in 1 place: Docs/work/notes.md (126 bytes)
@@ -713,7 +713,7 @@ $ at-risk --all
 goal: 2 copies in 2 places
 2 of 9 files are short of it (138 bytes)
 4 deleted files are kept on drives, 0 of them with fewer than 2 copies
-2 files left out by a skip rule (still in their folders) are kept on drives, 2 of them with fewer than 2 copies
+2 files left out by a skip rule are kept on drives, 2 of them with fewer than 2 copies
 1 older version is kept on drives, with at least 2 copies
   1 copy in 1 place: Docs/letter.txt/inside.txt (12 bytes)
   1 copy in 1 place: Docs/work/notes.md (126 bytes)
@@ -1220,13 +1220,13 @@ $ deleted
 [exit 0]
   Docs/budget.csv (300 bytes), last seen <today>: Blue, Red
 * Docs/letter.txt (180 bytes), last seen <today>: Blue, Red
-* Docs/scratch/a.bak (1 byte): left out by a skip rule, still in its folder, no longer backed up; Blue
-* Docs/scratch/b.bak (1 byte): left out by a skip rule, still in its folder, no longer backed up; Blue
+* Docs/scratch/a.bak (1 byte): left out by a skip rule, no longer backed up; as it was <today>: Blue
+* Docs/scratch/b.bak (1 byte): left out by a skip rule, no longer backed up; as it was <today>: Blue
 * Docs/very short lived.txt (16 bytes), last seen <today>: on no drive (it was never backed up)
 * Photos/2020/beach.jpg (2.7 KB), last seen <today>: Blue, Red
 * Photos/2020/hills.jpg (3.5 KB), last seen <today>: Blue, Red
 (* not marked as seen yet)
-some are not deleted but left out by a skip rule, still in their folder: to back them up again,
+some are not deleted but left out by a skip rule. A restore brings them back as they were then; to back them up again,
 take the rule away (brodalf-cli skip <W>/my.brodalf shows the rules)
 restore the 4 that have a copy with restore --deleted; the 1 never backed up cannot be
 brought back. Keep them listed with deleted-ack, or stop tracking them with deleted-forget
@@ -1367,13 +1367,13 @@ $ deleted --json
 $ deleted --new
 [exit 0]
 * Docs/letter.txt (180 bytes), last seen <today>: Blue, Red
-* Docs/scratch/a.bak (1 byte): left out by a skip rule, still in its folder, no longer backed up; Blue
-* Docs/scratch/b.bak (1 byte): left out by a skip rule, still in its folder, no longer backed up; Blue
+* Docs/scratch/a.bak (1 byte): left out by a skip rule, no longer backed up; as it was <today>: Blue
+* Docs/scratch/b.bak (1 byte): left out by a skip rule, no longer backed up; as it was <today>: Blue
 * Docs/very short lived.txt (16 bytes), last seen <today>: on no drive (it was never backed up)
 * Photos/2020/beach.jpg (2.7 KB), last seen <today>: Blue, Red
 * Photos/2020/hills.jpg (3.5 KB), last seen <today>: Blue, Red
 (* not marked as seen yet)
-some are not deleted but left out by a skip rule, still in their folder: to back them up again,
+some are not deleted but left out by a skip rule. A restore brings them back as they were then; to back them up again,
 take the rule away (brodalf-cli skip <W>/my.brodalf shows the rules)
 restore the 3 that have a copy with restore --deleted; the 1 never backed up cannot be
 brought back. Keep them listed with deleted-ack, or stop tracking them with deleted-forget
@@ -1929,8 +1929,8 @@ Docs  (<W>/Docs)  6 of 6 available
      letter.txt/  (1 of 1 available)
        inside.txt
      scratch/  (0 of 0 available)
- -     a.bak  [left out by a skip rule: still in its folder, no longer backed up]
- -     b.bak  [left out by a skip rule: still in its folder, no longer backed up]
+ -     a.bak  [left out by a skip rule, no longer backed up]
+ -     b.bak  [left out by a skip rule, no longer backed up]
      work/  (3 of 3 available)
        old/  (2 of 2 available)
          2019.md
@@ -2199,7 +2199,12 @@ $ restore-plan
 [exit 0]
 plug these in, in this order:
   1. Red: 9 files (8.1 KB)  [connected]
-9 files to restore, 0 with no copy anywhere
+  2. Blue: 2 files (2 bytes)  [connected]
+11 files to restore, 0 with no copy anywhere
+among them 2 files (2 bytes) that a skip rule leaves out of backups since <today>:
+they come back as they were then, or not at all with --without-left-out
+not in it: 4 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --json
@@ -2215,15 +2220,28 @@ $ restore-plan --json
    "files_need_passphrase": 0,
    "failed_drive_test": false,
    "counts": true
+  },
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 2,
+   "bytes": 2,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
- "files": 9,
+ "files": 11,
  "files_gone_in_change": 0,
  "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 2,
+ "left_out_since_ms": <now>,
+ "files_deleted_not_in_it": 4
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2231,7 +2249,12 @@ $ restore-plan --root Docs
 [exit 0]
 plug these in, in this order:
   1. Red: 6 files (429 bytes)  [connected]
-6 files to restore, 0 with no copy anywhere
+  2. Blue: 2 files (2 bytes)  [connected]
+8 files to restore, 0 with no copy anywhere
+among them 2 files (2 bytes) that a skip rule leaves out of backups since <today>:
+they come back as they were then, or not at all with --without-left-out
+not in it: 2 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --root Docs --json
@@ -2247,15 +2270,28 @@ $ restore-plan --root Docs --json
    "files_need_passphrase": 0,
    "failed_drive_test": false,
    "counts": true
+  },
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 2,
+   "bytes": 2,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
- "files": 6,
+ "files": 8,
  "files_gone_in_change": 0,
  "files_came_in_change": 0,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 2,
+ "left_out_since_ms": <now>,
+ "files_deleted_not_in_it": 2
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2264,6 +2300,8 @@ $ restore-plan --deleted
 plug these in, in this order:
   1. Blue: 6 files (6.7 KB)  [connected]
 7 files to restore, 1 with no copy anywhere
+among them 2 files (2 bytes) that a skip rule leaves out of backups since <today>:
+they come back as they were then, or not at all with --without-left-out
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
 $ restore-plan --deleted --json
@@ -2287,7 +2325,10 @@ $ restore-plan --deleted --json
  "files_no_copy": 1,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 2,
+ "left_out_since_ms": <now>,
+ "files_deleted_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2295,7 +2336,10 @@ $ restore-plan --before 2100-01-01
 [exit 0]
 plug these in, in this order:
   1. Red: 9 files (8.1 KB)  [connected]
-9 files to restore, 0 never backed up as they were then
+  2. Blue: 2 files (2 bytes)  [connected]
+11 files to restore, 0 never backed up as they were then
+among them 2 files (2 bytes) that a skip rule leaves out of backups since <today>:
+they come back as they were then, or not at all with --without-left-out
 every file comes back as the scan of <today> found it
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -2312,13 +2356,27 @@ $ restore-plan --before 2100-01-01 --json
    "files_need_passphrase": 0,
    "failed_drive_test": false,
    "counts": true
+  },
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 2,
+   "bytes": 2,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false,
+   "counts": true
   }
  ],
- "files": 9,
+ "files": 11,
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
  "files_older_version": 0,
+ "files_left_out": 2,
+ "left_out_since_ms": <now>,
+ "files_deleted_not_in_it": 0,
+ "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
  "no_copy": []
@@ -2681,7 +2739,9 @@ $ restore-plan --deleted --path Photos/2020 --json
  "files_no_copy": 0,
  "files_retired": 0,
  "files_no_good_copy": 0,
- "files_older_version": 0
+ "files_older_version": 0,
+ "files_left_out": 0,
+ "files_deleted_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 

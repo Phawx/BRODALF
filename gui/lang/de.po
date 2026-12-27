@@ -5951,9 +5951,6 @@ msgstr "in der Cloud geändert, neueste Version nicht gesichert"
 msgid "online-only, not on this PC"
 msgstr "nur online, nicht auf diesem PC"
 
-msgid "left out by a skip rule, still in its folder"
-msgstr "durch eine Ausschlussregel ausgelassen, noch in ihrem Ordner"
-
 #, c-format
 msgid "%ls of %ls on a plugged-in drive, %ls not backed up"
 msgstr "%ls von %ls auf einem angeschlossenen Laufwerk, %ls nicht gesichert"
@@ -6063,11 +6060,6 @@ msgid "%d item"
 msgid_plural "%d items"
 msgstr[0] "%d Element"
 msgstr[1] "%d Elemente"
-
-msgid ""
-"Left out by a skip rule: still on this PC, no longer backed up; its copies are kept"
-msgstr ""
-"Durch eine Ausschlussregel ausgelassen: noch auf diesem PC, wird nicht mehr gesichert; die Kopien bleiben erhalten"
 
 msgid "Deleted from its folder; its copies are kept"
 msgstr "Aus seinem Ordner gelöscht; die Kopien bleiben erhalten"
@@ -6513,11 +6505,6 @@ msgstr "Nicht bekannt: Der letzte Scan konnte nicht hineinsehen."
 msgid "No files in it yet, so nothing to back up."
 msgstr "Noch keine Dateien darin, daher gibt es nichts zu sichern."
 
-msgid ""
-"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its copies."
-msgstr ""
-"Durch eine Ausschlussregel ausgelassen: noch in Ihrem Ordner, wird aber nicht mehr gesichert. BRODALF verfolgt die Kopien weiterhin."
-
 msgid "The same contents"
 msgstr "Derselbe Inhalt"
 
@@ -6549,9 +6536,6 @@ msgstr "Nein: Es wurde aus seinem Ordner gelöscht"
 
 msgid "No: its backup root is not on this PC now"
 msgstr "Nein: Sein Quellordner ist gerade nicht auf diesem PC"
-
-msgid "Yes: still in its folder, left out by a skip rule"
-msgstr "Ja: noch in seinem Ordner, durch eine Ausschlussregel ausgelassen"
 
 #, c-format
 msgid "%ls of %ls have a copy on a plugged-in drive"
@@ -6816,16 +6800,6 @@ msgid_plural "%ls    %lld deleted from their folders, still kept on it\r\n"
 msgstr[0] "%ls    %lld aus ihrem Ordner gelöscht, darauf aber noch aufbewahrt\r\n"
 msgstr[1] ""
 "%ls    %lld aus ihren Ordnern gelöscht, darauf aber noch aufbewahrt\r\n"
-
-#, c-format
-msgid ""
-"%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n"
-msgid_plural ""
-"%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"
-msgstr[0] ""
-"%ls    %lld durch eine Ausschlussregel ausgelassen (noch in ihrem Ordner), darauf aber noch aufbewahrt\r\n"
-msgstr[1] ""
-"%ls    %lld durch eine Ausschlussregel ausgelassen (noch in ihren Ordnern), darauf aber noch aufbewahrt\r\n"
 
 #, c-format
 msgid "%ls    %lld older version kept on it (%ls)\r\n"
@@ -7869,15 +7843,6 @@ msgid "%lld file is now left out by a skip rule"
 msgid_plural "%lld files are now left out by a skip rule"
 msgstr[0] "%lld Datei wird jetzt durch eine Ausschlussregel ausgelassen"
 msgstr[1] "%lld Dateien werden jetzt durch eine Ausschlussregel ausgelassen"
-
-msgid ""
-"It is still in its folder, but no longer backed up. Keep tracking it or forget it; to back it up again, take the rule away in What to leave out."
-msgid_plural ""
-"They are still in their folders, but no longer backed up. Keep tracking them or forget them; to back them up again, take the rule away in What to leave out."
-msgstr[0] ""
-"Sie ist noch in ihrem Ordner, wird aber nicht mehr gesichert. Verfolgen Sie sie weiter oder vergessen Sie sie; um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
-msgstr[1] ""
-"Sie sind noch in ihren Ordnern, werden aber nicht mehr gesichert. Verfolgen Sie sie weiter oder vergessen Sie sie; um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
 
 #, c-format
 msgid "The restore of %ls is not finished"
@@ -11874,16 +11839,6 @@ msgstr[1] ""
 "%lld Dateien waren geändert oder verschwunden, als BRODALF am %ls scannte, mehr als üblich, und wurden so gesichert."
 
 #, c-format
-msgid ""
-"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
-msgid_plural ""
-"%lld more had changed by the scan of %ls: ransomware can begin that way, so this goes back to before that."
-msgstr[0] ""
-"%lld weitere hatte sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
-msgstr[1] ""
-"%lld weitere hatten sich schon beim Scan vom %ls geändert: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
-
-#, c-format
 msgid "%lld file that you changed again or deleted after it is left out: "
 msgid_plural "%lld files that you changed again or deleted after it are left out: "
 msgstr[0] ""
@@ -12323,25 +12278,6 @@ msgid ""
 "Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted)."
 msgstr ""
 "Stellen Sie alle wieder her, oder wählen Sie einige aus (Strg+A für alle aufgeführten), um sie wiederherzustellen, als gesehen zu markieren (sie bleiben wiederherstellbar) oder zu vergessen (BRODALF verfolgt sie nicht mehr; auf den Laufwerken wird nichts gelöscht)."
-
-msgid ""
-"It is still in its folder. To back it up again, take the rule away in What to leave out."
-msgid_plural ""
-"They are still in their folders. To back them up again, take the rule away in What to leave out."
-msgstr[0] ""
-"Sie ist noch in ihrem Ordner. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
-msgstr[1] ""
-"Sie sind noch in ihren Ordnern. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
-
-#, c-format
-msgid ""
-" %lld of them is not deleted but left out by a skip rule: it is still in its folder. To back it up again, take the rule away in What to leave out."
-msgid_plural ""
-" %lld of them are not deleted but left out by a skip rule: they are still in their folders. To back them up again, take the rule away in What to leave out."
-msgstr[0] ""
-" %lld davon ist nicht gelöscht, sondern durch eine Ausschlussregel ausgelassen: Sie ist noch in ihrem Ordner. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
-msgstr[1] ""
-" %lld davon sind nicht gelöscht, sondern durch eine Ausschlussregel ausgelassen: Sie sind noch in ihren Ordnern. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
 
 msgid "Last seen"
 msgstr "Zuletzt gesehen"
@@ -12970,15 +12906,6 @@ msgid " and %ls deleted file."
 msgid_plural " and %ls deleted files."
 msgstr[0] " und %ls gelöschte Datei."
 msgstr[1] " und %ls gelöschte Dateien."
-
-#, c-format
-msgid " It also holds %ls file left out by a skip rule, still in its folder."
-msgid_plural ""
-" It also holds %ls files left out by a skip rule, still in their folders."
-msgstr[0] ""
-" Es enthält auch %ls durch eine Ausschlussregel ausgelassene Datei, die noch in ihrem Ordner ist."
-msgstr[1] ""
-" Es enthält auch %ls durch eine Ausschlussregel ausgelassene Dateien, die noch in ihren Ordnern sind."
 
 msgid ""
 "A backup copies only the current versions of files still in their folders, so these are never backed up again: without it, each has one copy fewer."
@@ -18540,3 +18467,235 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#, c-format
+msgid "since %ls"
+msgstr "seit %ls"
+
+#, c-format
+msgid "the first since %ls, the last since %ls"
+msgstr "die erste seit %ls, die letzte seit %ls"
+
+#, c-format
+msgid ""
+" Of the deleted files, a skip rule had left out %lld: your drives hold it as it was when that began."
+msgid_plural ""
+" Of the deleted files, a skip rule had left out %lld: your drives hold them as they were when that began."
+msgstr[0] ""
+" Von den gelöschten Dateien hatte eine Ausschlussregel %lld ausgelassen: Ihre Laufwerke haben sie so, wie sie bei deren Beginn war."
+msgstr[1] ""
+" Von den gelöschten Dateien hatte eine Ausschlussregel %lld ausgelassen: Ihre Laufwerke haben sie so, wie sie bei deren Beginn waren."
+
+#, c-format
+msgid ""
+" %lld file that a skip rule leaves out was there already, other than the backup: it was left as it is."
+msgid_plural ""
+" %lld files that a skip rule leaves out were there already, other than the backup: they were left as they are."
+msgstr[0] ""
+" %lld Datei, die eine Ausschlussregel auslässt, war schon da, mit anderem Inhalt als in der Sicherung: Sie blieb, wie sie ist."
+msgstr[1] ""
+" %lld Dateien, die eine Ausschlussregel auslässt, waren schon da, mit anderem Inhalt als in der Sicherung: Sie blieben, wie sie sind."
+
+#, c-format
+msgid ""
+" Not in it, as you chose: %lld file that a skip rule leaves out of backups (%ls). Your drives still hold it as it was then."
+msgid_plural ""
+" Not in it, as you chose: %lld files that a skip rule leaves out of backups (%ls). Your drives still hold them as they were then."
+msgstr[0] ""
+" Nicht dabei, wie von Ihnen gewählt: %lld Datei, die eine Ausschlussregel von Sicherungen auslässt (%ls). Ihre Laufwerke haben sie noch so, wie sie damals war."
+msgstr[1] ""
+" Nicht dabei, wie von Ihnen gewählt: %lld Dateien, die eine Ausschlussregel von Sicherungen auslässt (%ls). Ihre Laufwerke haben sie noch so, wie sie damals waren."
+
+#, c-format
+msgid ""
+" With them %lld file that a skip rule leaves out of backups (%ls): it comes back as it was then."
+msgid_plural ""
+" With them %lld files that a skip rule leaves out of backups (%ls): they come back as they were then."
+msgstr[0] ""
+" Darunter %lld Datei, die eine Ausschlussregel von Sicherungen auslässt (%ls): Sie kommt so zurück, wie sie damals war."
+msgstr[1] ""
+" Darunter %lld Dateien, die eine Ausschlussregel von Sicherungen auslässt (%ls): Sie kommen so zurück, wie sie damals waren."
+
+#, c-format
+msgid ""
+" Not in it: %lld file that was there in the week before, and gone from its folder by then. Your drives still hold it: Restore deleted files... on the Tools menu lists it."
+msgid_plural ""
+" Not in it: %lld files that were there in the week before, and gone from their folders by then. Your drives still hold them: Restore deleted files... on the Tools menu lists them."
+msgstr[0] ""
+" Nicht dabei: %lld Datei, die in der Woche davor noch da war und zu diesem Zeitpunkt nicht mehr in ihrem Ordner. Ihre Laufwerke haben sie noch: „Gelöschte Dateien wiederherstellen...“ im Menü „Extras“ zeigt sie."
+msgstr[1] ""
+" Nicht dabei: %lld Dateien, die in der Woche davor noch da waren und zu diesem Zeitpunkt nicht mehr in ihren Ordnern. Ihre Laufwerke haben sie noch: „Gelöschte Dateien wiederherstellen...“ im Menü „Extras“ zeigt sie."
+
+msgid "left out by a skip rule, no longer backed up"
+msgstr "durch eine Ausschlussregel ausgelassen, nicht mehr gesichert"
+
+msgid "Left out by a skip rule: no longer backed up; its copies are kept"
+msgstr ""
+"Durch eine Ausschlussregel ausgelassen: wird nicht mehr gesichert; die Kopien bleiben erhalten"
+
+msgid ""
+"Left out by a skip rule, so no longer backed up. BRODALF keeps its copies, and a restore brings it back as it was then."
+msgstr ""
+"Durch eine Ausschlussregel ausgelassen, daher nicht mehr gesichert. BRODALF behält die Kopien, und eine Wiederherstellung bringt die Datei so zurück, wie sie damals war."
+
+msgid "It was in its folder at the last scan; a skip rule leaves it out"
+msgstr ""
+"Beim letzten Scan war sie in ihrem Ordner; eine Ausschlussregel lässt sie aus"
+
+#, c-format
+msgid "%ls    %lld left out by a skip rule, still kept on it\r\n"
+msgid_plural "%ls    %lld left out by a skip rule, still kept on it\r\n"
+msgstr[0] ""
+"%ls    %lld durch eine Ausschlussregel ausgelassen, dort noch erhalten\r\n"
+msgstr[1] ""
+"%ls    %lld durch eine Ausschlussregel ausgelassen, dort noch erhalten\r\n"
+
+msgid ""
+"It was not deleted, but it is no longer backed up. Your drives keep it as it was, and a restore brings it back like that, unless you forget it. To back it up again, take the rule away in What to leave out."
+msgid_plural ""
+"They were not deleted, but they are no longer backed up. Your drives keep them as they were, and a restore brings them back like that, unless you forget them. To back them up again, take the rule away in What to leave out."
+msgstr[0] ""
+"Sie wurde nicht gelöscht, wird aber nicht mehr gesichert. Ihre Laufwerke behalten sie so, wie sie war, und eine Wiederherstellung bringt sie so zurück, außer Sie vergessen sie. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
+msgstr[1] ""
+"Sie wurden nicht gelöscht, werden aber nicht mehr gesichert. Ihre Laufwerke behalten sie so, wie sie waren, und eine Wiederherstellung bringt sie so zurück, außer Sie vergessen sie. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
+
+#, c-format
+msgid ""
+"%lld more had changed or was gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgid_plural ""
+"%lld more had changed or were gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
+msgstr[0] ""
+"%lld weitere hatte sich schon beim Scan vom %ls geändert oder war weg: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
+msgstr[1] ""
+"%lld weitere hatten sich schon beim Scan vom %ls geändert oder waren weg: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
+
+#, c-format
+msgid "%lld file was gone before that already"
+msgid_plural "%lld files were gone before that already"
+msgstr[0] "%lld Datei war schon davor weg"
+msgstr[1] "%lld Dateien waren schon davor weg"
+
+#, c-format
+msgid ""
+"It was there in the week before, and gone from its folder before %ls: deleted, or renamed and changed. Your drives still hold it.\n"
+"\n"
+"That is ordinary when you deleted it. Ransomware can begin with a few files too."
+msgid_plural ""
+"They were there in the week before, and gone from their folders before %ls: deleted, or renamed and changed. Your drives still hold them.\n"
+"\n"
+"That is ordinary when you deleted them. Ransomware can begin with a few files too."
+msgstr[0] ""
+"In der Woche davor war sie noch da, vor %ls aber nicht mehr in ihrem Ordner: gelöscht, oder umbenannt und geändert. Ihre Laufwerke haben sie noch.\n"
+"\n"
+"Haben Sie sie gelöscht, ist das normal. Aber auch Ransomware kann mit wenigen Dateien anfangen."
+msgstr[1] ""
+"In der Woche davor waren sie noch da, vor %ls aber nicht mehr in ihren Ordnern: gelöscht, oder umbenannt und geändert. Ihre Laufwerke haben sie noch.\n"
+"\n"
+"Haben Sie sie gelöscht, ist das normal. Aber auch Ransomware kann mit wenigen Dateien anfangen."
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
+"Without that file."
+msgid_plural ""
+"As it was before %ls\n"
+"Without those files."
+msgstr[0] ""
+"So, wie es vor %ls war\n"
+"Ohne diese Datei."
+msgstr[1] ""
+"So, wie es vor %ls war\n"
+"Ohne diese Dateien."
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
+"With that file. What is newer than that is not in it."
+msgid_plural ""
+"As it was before %ls\n"
+"With those files. What is newer than that is not in it."
+msgstr[0] ""
+"So, wie es vor %ls war\n"
+"Mit dieser Datei. Was neuer ist, ist nicht dabei."
+msgstr[1] ""
+"So, wie es vor %ls war\n"
+"Mit diesen Dateien. Was neuer ist, ist nicht dabei."
+
+#, c-format
+msgid ""
+"As it was before %ls\n"
+"With %lld of them. What is newer than that is not in it."
+msgid_plural ""
+"As it was before %ls\n"
+"With %lld of them. What is newer than that is not in it."
+msgstr[0] ""
+"So, wie es vor %ls war\n"
+"Mit %lld davon. Was neuer ist, ist nicht dabei."
+msgstr[1] ""
+"So, wie es vor %ls war\n"
+"Mit %lld davon. Was neuer ist, ist nicht dabei."
+
+#, c-format
+msgid "Also restore %lld file that you chose to leave out of backups?"
+msgid_plural "Also restore %lld files that you chose to leave out of backups?"
+msgstr[0] ""
+"Auch %lld Datei wiederherstellen, die Sie von Sicherungen ausgelassen haben?"
+msgstr[1] ""
+"Auch %lld Dateien wiederherstellen, die Sie von Sicherungen ausgelassen haben?"
+
+#, c-format
+msgid ""
+"It was not deleted: a skip rule leaves it out of backups (%ls). Your drives hold it as it was then, and it comes back like that (%ls)."
+msgid_plural ""
+"They were not deleted: a skip rule leaves them out of backups (%ls). Your drives hold them as they were then, and they come back like that (%ls)."
+msgstr[0] ""
+"Sie wurde nicht gelöscht: Eine Ausschlussregel lässt sie von Sicherungen aus (%ls). Ihre Laufwerke haben sie so, wie sie damals war, und so kommt sie zurück (%ls)."
+msgstr[1] ""
+"Sie wurden nicht gelöscht: Eine Ausschlussregel lässt sie von Sicherungen aus (%ls). Ihre Laufwerke haben sie so, wie sie damals waren, und so kommen sie zurück (%ls)."
+
+msgid "Only the files that are backed up now"
+msgstr "Nur die Dateien, die jetzt gesichert werden"
+
+#, c-format
+msgid ""
+"\n"
+"%lld file that a skip rule leaves out is there already, other than the backup: it is left as it is.\n"
+msgid_plural ""
+"\n"
+"%lld files that a skip rule leaves out are there already, other than the backup: they are left as they are.\n"
+msgstr[0] ""
+"\n"
+"%lld Datei, die eine Ausschlussregel auslässt, ist schon da, mit anderem Inhalt als in der Sicherung: Sie bleibt, wie sie ist.\n"
+msgstr[1] ""
+"\n"
+"%lld Dateien, die eine Ausschlussregel auslässt, sind schon da, mit anderem Inhalt als in der Sicherung: Sie bleiben, wie sie sind.\n"
+
+msgid "left out by a skip rule"
+msgstr "durch eine Ausschlussregel ausgelassen"
+
+msgid ""
+"A restore of its folder brings it back as it was then. To back it up again, take the rule away in What to leave out."
+msgid_plural ""
+"A restore of their folders brings them back as they were then. To back them up again, take the rule away in What to leave out."
+msgstr[0] ""
+"Eine Wiederherstellung ihres Ordners bringt sie so zurück, wie sie damals war. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
+msgstr[1] ""
+"Eine Wiederherstellung ihrer Ordner bringt sie so zurück, wie sie damals waren. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
+
+#, c-format
+msgid ""
+" %lld of them is not deleted but left out by a skip rule: a restore of its folder brings it back. To back it up again, take the rule away in What to leave out."
+msgid_plural ""
+" %lld of them are not deleted but left out by a skip rule: a restore of their folders brings them back. To back them up again, take the rule away in What to leave out."
+msgstr[0] ""
+" %lld davon ist nicht gelöscht, sondern durch eine Ausschlussregel ausgelassen: Eine Wiederherstellung ihres Ordners bringt sie zurück. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
+msgstr[1] ""
+" %lld davon sind nicht gelöscht, sondern durch eine Ausschlussregel ausgelassen: Eine Wiederherstellung ihrer Ordner bringt sie zurück. Um sie wieder zu sichern, entfernen Sie die Regel unter „Was ausgelassen wird“."
+
+#, c-format
+msgid " It also holds %ls file left out by a skip rule."
+msgid_plural " It also holds %ls files left out by a skip rule."
+msgstr[0] ""
+" Außerdem hat es %ls Datei, die durch eine Ausschlussregel ausgelassen wird."
+msgstr[1] ""
+" Außerdem hat es %ls Dateien, die durch eine Ausschlussregel ausgelassen werden."

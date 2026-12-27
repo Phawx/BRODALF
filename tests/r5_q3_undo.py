@@ -138,7 +138,7 @@ time.sleep(1.1)
 between = tree(p("pc", "docs"))
 encrypt(range(14, 60))
 run("backup", "f.brodalf", p("A"), "--scan", code=5)
-out = run("backup", "f.brodalf", p("A"), "--accept-changes", code=0, has=["14 files changed:"])
+out = run("backup", "f.brodalf", p("A"), "--accept-changes", code=0, has=["14 files changed or gone:"])
 d = dates(out)
 if len(d) != 2:
     bad("the backup gives %r, not two dates" % d)

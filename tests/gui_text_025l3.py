@@ -165,13 +165,13 @@ for f in held:
         check("33", msg, errs + lines, "only one backup root", lacks="Stop backing up")
 
 # ---- 39: files a skip rule leaves out, not called deleted.
-for pair in (("%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n",
-              "%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"),
+for pair in (("%ls    %lld left out by a skip rule, still kept on it\r\n",
+              "%ls    %lld left out by a skip rule, still kept on it\r\n"),
              ("%lld file left out by a skip rule", "%lld files left out by a skip rule"),
              (" %lld file left out by a skip rule is kept too (%lld short of the goal).",
               " %lld files left out by a skip rule are kept too (%lld short of the goal)."),
-             (" It also holds %ls file left out by a skip rule, still in its folder.",
-              " It also holds %ls files left out by a skip rule, still in their folders.")):
+             (" It also holds %ls file left out by a skip rule.",
+              " It also holds %ls files left out by a skip rule.")):
     if pair not in TN:
         bad("39: no TN(%r, ...)" % pair[0])
     translated("39", pair)

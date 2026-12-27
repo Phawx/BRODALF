@@ -4608,7 +4608,7 @@ static int g_nwarn_hidden;
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
 enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT, JA_ACCEPT_OLD,
-       JA_CONTINUE, JA_SET_UP_AGAIN, JA_RESTORE_ROOT, JA_UNDO_PAST };
+       JA_CONTINUE, JA_SET_UP_AGAIN, JA_RESTORE_ROOT, JA_UNDO_PAST, JA_PAST_MINE };
 static int g_jp_file_line; /* the running job has named a file */
 static int g_jp_unsaved; /* the job panel says the database could not be written after the job */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
@@ -4629,6 +4629,7 @@ static HFONT g_font_semi, g_font_title;
 
 static void header_refresh(void);
 static void jp_refresh_actions(void);
+static void past_mine(void);
 static void header_layout(void);
 static void warn_layout(void);
 static void warn_tooltips(void);
@@ -35593,9 +35594,7 @@ static void warn_action(int row, int k)
     case WA_BEHIND: ask_behind(); break;
     case WA_UNDO_PAST: cmd_restore_changed(); break;
     case WA_PAST_MINE:
-        if (bd_mass_past_mine(g_cat) == BD_OK) ui_save();
-        if (g_figs) g_figs->n_past = 0;
-        update_drives_label();
+        past_mine();
         break;
     case WA_LACKS_DONE:
         if (bd_recover_lacks_done(g_cat) == BD_OK) ui_save();
@@ -36656,6 +36655,16 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
                                      L"Restored, with %lld files as a change of many files at once left them"), (long long)j->as_change);
         g_jp_act[0] = JA_UNDO_PAST;
         SetWindowTextW(g_jp_btn[0], T(L"Restore them as they were..."));
+    } else if (j->kind == JOB_SCAN && !j->bitrot && !j->n_took && !j->n_problems && g_figs && g_figs->n_past && g_figs->past.files_back > 0 && !g_figs->parted.change_ms) {
+        /* It found the files as the change left them, right after a restore
+         * brought them, say: nothing to be green about before the person says. */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, TN(g_figs->past.files_back, L"Scan finished, with %lld file as a change of many files at once left it",
+                                     L"Scan finished, with %lld files as a change of many files at once left them"), (long long)g_figs->past.files_back);
+        g_jp_act[0] = JA_UNDO_PAST;
+        SetWindowTextW(g_jp_btn[0], T(L"Restore them as they were..."));
+        g_jp_act[1] = JA_PAST_MINE;
+        SetWindowTextW(g_jp_btn[1], T(L"I made that change"));
     } else if (j->n_problems > 0) {
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));
@@ -36781,6 +36790,24 @@ static void jp_saved(void)
     jp_restore_from(&g_jp_ok);
 }
 
+/* The person says that the many files changed at once were theirs. */
+static void past_mine(void)
+{
+    if (!g_cat) return;
+    if (bd_mass_past_mine(g_cat) == BD_OK) ui_save();
+    if (g_figs) g_figs->n_past = 0;
+    if (g_jp_act[1] == JA_PAST_MINE && g_jp_state == JP_PROBLEM) { /* the scan's end asked too */
+        g_jp_state = JP_OK;
+        swprintf(g_jp_title, 600, L"%ls", T(g_job_done_title[JOB_SCAN]));
+        for (int i = 0; i < 2; i++) {
+            g_jp_act[i] = JA_NONE;
+            SetWindowTextW(g_jp_btn[i], L"");
+        }
+        layout();
+    }
+    update_drives_label();
+}
+
 static void jp_action(int k)
 {
     if (k < 0 || k > 1) return;
@@ -36841,6 +36868,9 @@ static void jp_action(int k)
         break;
     case JA_UNDO_PAST:
         if (g_cat) cmd_restore_changed();
+        break;
+    case JA_PAST_MINE:
+        past_mine();
         break;
     case JA_RESTORE_ROOT:
         if (g_cat) restore_selection(1, g_jp_arg[k]);

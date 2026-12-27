@@ -15205,6 +15205,14 @@ msgid_plural "Restored, with %lld files as a change of many files at once left t
 msgstr[0] ""
 msgstr[1] ""
 
+#, c-format
+msgid ""
+"Scan finished, with %lld file as a change of many files at once left it"
+msgid_plural ""
+"Scan finished, with %lld files as a change of many files at once left them"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Show the damaged files"
 msgstr ""
 

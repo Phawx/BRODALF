@@ -17676,6 +17676,16 @@ msgstr[0] ""
 msgstr[1] ""
 "Restaurado, con %lld archivos como los dejó un cambio de muchos a la vez"
 
+#, c-format
+msgid ""
+"Scan finished, with %lld file as a change of many files at once left it"
+msgid_plural ""
+"Scan finished, with %lld files as a change of many files at once left them"
+msgstr[0] ""
+"Análisis terminado, con %lld archivo como lo dejó un cambio de muchos a la vez"
+msgstr[1] ""
+"Análisis terminado, con %lld archivos como los dejó un cambio de muchos a la vez"
+
 msgid "Show the damaged files"
 msgstr "Mostrar los archivos dañados"
 

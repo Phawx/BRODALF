@@ -72,6 +72,7 @@ class PC:
 
     def begin(self):
         self.run("new", self.db, self.docs)
+        self.run("option", self.db, "reserve_mb", "1")  # the disk the tests run on may be nearly full
         for d in ("Red", "Blue"):
             self.run("drive", self.db, self.at[d], d, "--new", *KINDS[self.kinds[d]])
 

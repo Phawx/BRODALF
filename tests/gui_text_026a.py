@@ -65,7 +65,7 @@ has(body("not_read_cb"), "not_read_cb", "25", "BD_UNREAD_NOT_YET")
 has(body("roots_unread_now"), "roots_unread_now", "1", "f->us.folders")
 
 # ---- 9 -----------------------------------------------------------------------------
-has(main, "the engine's messages", "9", '{"left out still under its new name: %p (the line %p left it out before)',
+has(main, "the engine's messages", "9", '{"left out still under its new name: %p (the line %p left it out before; once',
     '{"%p was left out by the line %p under another name, so it is not backed up')
 
 # ---- 19, 60, 61 ----------------------------------------------------------------------

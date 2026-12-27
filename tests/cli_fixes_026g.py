@@ -315,7 +315,8 @@ if want("g13"):
         if line not in o.split():
             bad("g13: not in the list: %s" % line)
     o, _ = expect(0, "g13: nothing of it is known", "tree", db)
-    if "x.txt" in o or "y.txt" in o:
+    # The tree names what is left out, and nothing in it.
+    if " x.txt" in o or " y.txt" in o or [x for x in o.splitlines() if ("key.txt" in x or "Priv" in x) and "left out by a skip rule, not backed up" not in x]:
         bad("g13: backed up: %s" % o)
 
 # ---- g14: only on a drive marked lost: said so by the plan, and no slower with every file ------------------

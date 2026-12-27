@@ -1219,9 +1219,9 @@ any folder (`Private/`) or a line for every root left it out, the root's
 own list gets a new line for it. That line goes with the one it came from:
 take `Private/` off its list, or reset the list, and the folder is backed up
 again under the name it has now, however often it was renamed. A line you
-wrote yourself stays. If a line of a root's own list still leaves something
-out that the line you took off left out before, BRODALF names it and the line
-when the list is saved. While
+wrote yourself stays. If another line still leaves out something that the
+line you took off left out before, BRODALF names it and that line when the list
+is saved. While
 the file is still at its old path too, the new one is a second name of it
 (a hard link) and is backed up. Moved into another backup root, it is backed
 up there: that is where files go that are to be backed up. A name with a wildcard (`*.part`, `*.wip`)

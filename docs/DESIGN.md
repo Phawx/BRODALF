@@ -1481,8 +1481,8 @@ A line added so is kept with the line it came from and the list that one is on
 takes the origin off (`bd_skip_list_set`, `bd_source_skip_set`, a reset too), it goes
 with it; one the person writes on the list as well is theirs from then on. Every save
 of a list notes for `bd_skip_list_told` which lines went too, and what is still left
-out by another line of the root's own list although the line taken off left it out: the command line and
-the window say so at once. A line whose origin is not known (`?`) is never
+out by another line, on either list, although the line taken off left it out: the
+command line and the window say so at once. A line whose origin is not known (`?`) is never
 taken off, only named so.
 
 `deleted`, `deleted_ack` and `left_out` belong together: the last two mean something

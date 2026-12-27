@@ -9974,6 +9974,8 @@ bd_status bd_list_restore_no_copy(bd_catalog *cat, int64_t source_id, const char
     return s;
 }
 
+#define LEFT_OUT_ROWS " LEFT JOIN versions v ON v.id=" RESTORE_VERSION " WHERE n.is_dir=0 AND " LEFT_OUT_OF_BACKUPS " AND" RESTORE_WHERE " AND ?3=?3"
+
 bd_status bd_restore_left_out_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const bd_restore_opts *opts, bd_restore_left_out *out)
 {
     bd_restore_opts all;
@@ -9995,11 +9997,11 @@ bd_status bd_restore_left_out_get(bd_catalog *cat, int64_t source_id, const char
     int64_t reads = cat->reads_failed;
     bd_status s = BD_OK;
     /* Left out since: the job that ended the last time it was backed up. */
-    if (restore_tables_begin(cat, &t, &all, 0) != 0 || !(in = restore_tables_pick(cat, &t, source_id, prefix, &all)) ||
+    if (restore_tables_begin(cat, &t, &all, -1) != 0 || !(in = restore_tables_pick(cat, &t, source_id, prefix, &all)) ||
         restore_prepare(cat, &t, "SELECT COUNT(*), SUM(size), MIN(ms), MAX(ms) FROM (SELECT v.size AS size, (SELECT j.started_ms FROM jobs j"
                                  " WHERE j.id=COALESCE((SELECT MAX(p.to_job) FROM past p WHERE p.node_id=n.id AND p.state&" BD_STR(BD_PAST_DELETED) "=0"
                                  "  AND (?7<=0 OR p.to_job<=(SELECT job FROM temp.then_job))), n.since)) AS ms FROM ",
-                        " LEFT JOIN versions v ON v.id=" RESTORE_VERSION " WHERE n.is_dir=0 AND " LEFT_OUT_OF_BACKUPS " AND" RESTORE_WHERE " AND ?3=?3)", &q) != 0) {
+                        then ? LEFT_OUT_ROWS ")" : LEFT_OUT_ROWS " AND n.kind IN (SELECT id FROM kinds WHERE situation&" BD_STR(BD_PAST_LEFT_OUT) "))", &q) != 0) {
         s = bd_fail_db(cat, "count the files left out of backups");
     } else {
         sqlite3_bind_int64(q, 1, source_id);

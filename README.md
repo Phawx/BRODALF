@@ -684,8 +684,8 @@ that went through count, so what you delete week by week never adds up to
 a warning; a backup that was refused did not go through, so files that go
 missing over several scans in a row do add up. Once you say the change is
 yours (**Back up these changes**, or `--accept-changes`) its deletions are
-settled for every drive. Files a skip rule leaves out are still in their
-folder and never count. A smaller change than that is backed up without a
+settled for every drive. Files a skip rule leaves out never count, not even
+when you delete them later. A smaller change than that is backed up without a
 question, as any other edit is.
 
 A backup never fills a drive to the last byte: it leaves room for the
@@ -1199,10 +1199,13 @@ scan), so a left-out file never reaches a drive under its new name, not
 even one still at its old path in the new folder. Every backup, `need`,
 `at-risk`, `roots` and the **Next backup** tab name the root as left out
 until then; `scan --gone` is not the way on here, since its files are not
-gone. A file that is newly left out is still in its folder, so the
-scan says it is now left out by a skip rule, not that it was deleted; it
+gone. Of a file that is newly left out the
+scan says that it is left out by a skip rule, not that it was deleted; it
 shows among the deleted files, with its copies, for you to keep or forget
-(once the rule is gone, the scan says it is no longer left out),
+(once the rule is gone, the scan says it is no longer left out).
+Until you forget it, a restore brings it back as it was when the rule began
+(see Restoring). Each scan looks whether the left-out files it knows are
+still there, by their names alone; one that is gone counts as deleted from then on,
 and `deleted` names the command that shows the rule (`skip --root NAME` for
 a root's own list); drive details count such files apart from deleted ones.
 `skip --add` can be given more than once, and a line that would leave
@@ -1260,6 +1263,13 @@ So it does when the newest is only on a drive marked lost or broken. When no
 drive holds a file itself but one holds the same contents under another
 name, those are restored. A restore also runs when the disk the database is
 on is full or read-only: it then says that what it notes is not kept.
+Files that a skip rule leaves out now, and that a drive holds from before, are
+part of what is restored: they come back as they were when the rule began, and
+BRODALF says how many they are and since when they are left out. The window asks
+first whether you want them too; `--without-left-out` restores without them, and
+says so. One that is there already is left as it is, whatever is in it now.
+A restore does not bring back files that you deleted from their folders before: the window
+asks about them, and the command line says how many there are.
 **Restore deleted files** brings back deleted files as they were
 last seen, all of them (**Restore all...**) or those you select (Ctrl+A
 selects every one). One that no drive holds is named, and the command line
@@ -1280,9 +1290,14 @@ as they were...** brings back only those that the change hit. Files you edited
 or wrote anew after it was backed up are your own later work: they are left out,
 and named.
 Changes within a week of one another are taken as one, and when an earlier
-scan in the week before had found fewer files changed at once, it goes back
+scan in the week before had found fewer files changed at once, or replaced by
+files with other names, it goes back
 to before that one too: ransomware can begin that way. On the command line
 `changed`, `restore` and `restore-plan` give the `--before` date to use.
+A restore to a date within a week of such a change also says how many files that were
+there in the week before that date were gone by then, and offers the date before they
+went: that may have been you, or the first few files of an attack. Files that were
+moved, or whose contents are there under another name, are not among them.
 
 On the command line `restore --before` gives every file as the last scan or
 backup before a date found it: under the name it had then, with its contents
@@ -1567,6 +1582,7 @@ brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # e
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there
+brodalf-cli restore family.brodalf D:\restored --without-left-out   # not the files a skip rule leaves out of backups now
 brodalf-cli recover E:\ D:\new.brodalf --recovery-key  # open the copy with the recovery key
 brodalf-cli passphrase family.brodalf --drive E:\ --drive F:\   # change it, and put copies with it on E: and F:
 brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --wiped "Blue WD 4TB"   # wiped: the same drive again

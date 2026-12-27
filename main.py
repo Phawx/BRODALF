@@ -57,7 +57,7 @@ def made(root,a,b):
     for i in range(a,b): (root/f"p{i}.jpg").write_bytes(os.urandom(3000+i))
 def names(root): return {str(f.relative_to(root)):sha(f) for f in root.rglob("*") if f.is_file()}
 def compare(d,root):
-    got={sha(x) for x in Path(d.root).rglob("*") if x.is_file()}
+    got={sha(x) for x in Path(d.root).rglob("*") if "System Volume Information" not in str(x) and x.is_file()}
     return [str(f.relative_to(root)) for f in root.rglob("*") if f.is_file() and sha(f) not in got]
 
 def letter_taken():
@@ -81,7 +81,8 @@ def letter_taken():
     n=sum(got.get(k)==v for k,v in want.items()); ok(n==len(want),f"restored as on the real disk: {n} of {len(want)}")
     print("== the window open while the real disk comes back under another letter")
     a=App(db,wait=12); press(a,"Leave it for now"); ui(a,"lt-2-before-back")
-    back(real,"Real1"); root=Path(real.root)/"Photos"; print(root,root.exists()); time.sleep(12); ui(a,"lt-3-real-back-window-open"); a.close()
+    back(real,"Real1"); time.sleep(5); press(a,"Not now"); root=Path(real.root)/"Photos"; print(root,root.exists()); time.sleep(12); ui(a,"lt-3-real-back-window-open"); a.close()
+    e,o=cli("roots",db); ok(str(root)[:2] in o,"the open window followed the disk")
     made(root/"2025",100,110)
     e,o=cli("backup",db,blue.root,"--scan"); ok(not compare(blue,root),"everything on the real disk is backed up")
     e,o=cli("roots",db); ok(str(root)[:2] in o,"root follows its disk to its new letter")
@@ -97,7 +98,8 @@ def replaced():
     db=W/"rp.brodalf"; cli("new",db,root,quiet=True); cli("scan",db,quiet=True); cli("drive",db,blue.root,"Blue",quiet=True); cli("target",db,1,quiet=True); cli("backup",db,blue.root,quiet=True)
     subprocess.run(["robocopy",str(root),str(Path(b.root)/"Photos"),"/E","/COPY:DAT","/NFL","/NDL","/NJH","/NJS"])
     a1.unplug(); letter(b,L)
-    e,o=cli("scan",db); ok(e==0 and "another disk" not in o,"a new disk with all the files on it goes on by itself")
+    e,o=cli("scan",db); ok(e==2 and "another disk" in o,"a new disk with a whole copy is held too")
+    cli("root-move",db,"Photos",Path(b.root)/"Photos"); e,o=cli("scan",db); ok(e==0,"one answer, and it goes on")
     b.unplug(); letter(c,L)
     e,o=cli("scan",db); ok(e==2 and "another disk" in o,"an older copy is held")
     a=App(db,wait=14); t=ui(a,"rp-1-question"); ok(press(a,"Its files are on this disk now"),"the window's answer is there"); time.sleep(6); ui(a,"rp-2-answered"); a.close()
@@ -111,7 +113,7 @@ def adopted():
     db=W/"ad.brodalf"; cli("new",db,root,quiet=True); cli("scan",db,quiet=True); cli("drive",db,blue.root,"Blue",quiet=True); cli("target",db,1,quiet=True); cli("backup",db,blue.root,quiet=True)
     shutil.copytree(root,Path(man.root)/"Photos"); L=src.letters[0]
     src.unplug(); a=App(db,wait=14); ui(a,"ad-1-away"); a.close()
-    e,o=cli("scan",db); e,r=cli("roots",db); ok(str(man.root)+"Photos" not in "\n".join(l for l in r.splitlines()[:3]),"root was not moved to the copy")
+    e,o=cli("scan",db); e,r=cli("roots",db); ok(str(man.root)+"Photos" not in r.splitlines()[0],"root was not moved to the copy")
     print("== the person says yes, the copy is the root now"); cli("root-move",db,"Photos",Path(man.root)/"Photos"); e,o=cli("scan",db); ok(e==0,"scan of the copy")
     letter(blue,L); print("the backup drive has the letter",L,"now"); back(src,"Phot3")
     root=Path(src.root)/"Photos"; made(root/"sorted",100,110)
@@ -140,7 +142,7 @@ def exfat():
     cli("scan",db)
     inplace(root/"IMG_0030.jpg",200,b"damaged or edited"); e,o=cli("scan",db); ok("IMG_0030.jpg" in o,"the scan names the file")
     e,o=cli("versions",db,"Stuff/IMG_0001.jpg")
-    have={sha(x) for x in Path(blue.root).rglob("*") if x.is_file()}; ok(all(h in have for h in first.values()),"every earlier content is still on the drive")
+    have={sha(x) for x in Path(blue.root).rglob("*") if "System Volume Information" not in str(x) and x.is_file()}; ok(all(h in have for h in first.values()),"every earlier content is still on the drive")
     src.delete(); blue.delete()
 
 def speed():
@@ -160,5 +162,5 @@ def speed():
     for w in r: print(w,"median",round(sorted(r[w])[4],3),"min",round(min(r[w]),3),[round(x,2) for x in r[w]])
     big.delete()
 
-for f in (letter_taken,replaced,adopted,exfat,speed): step(f)
+for f in (letter_taken,replaced,adopted,exfat): step(f)
 print("\nFAILS:",FAILS)

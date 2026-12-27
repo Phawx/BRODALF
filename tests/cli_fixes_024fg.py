@@ -441,11 +441,12 @@ if want("U142"):
     expect(0, "U142: rule for a folder", "skip", cat, "--root", "R", "--add", "/raw/")
     os.remove(os.path.join(src, "gone.txt"))
     expect(None, "U142: scan", "scan", cat)
-    left = "[left out by a skip rule, no longer backed up: "  # and the line that does it
+    left = "[left out by a skip rule, no longer backed up"
     o, _ = expect(0, "U142: tree", "tree", cat)
     for line in o.splitlines():
         for name in ("img3.jpg", "raw/", "r1.txt"):
-            if (" %s  " % name) in line and left not in line:
+            # With the line that does it; of what is in such a folder, the folder says it.
+            if (" %s  " % name) in line and left + ("]" if name == "r1.txt" else ": ") not in line:
                 bad("U142: tree line for %s: %r" % (name, line))
         if "gone.txt" in line and "[deleted" not in line:
             bad("U142: tree line for the deleted file: %r" % line)
@@ -462,7 +463,7 @@ if want("U142"):
             bad("U142: tree --json %s lacks left_out\n%s" % (name, o))
     if byname.get("gone.txt", {}).get("left_out"):
         bad("U142: tree --json marks the deleted file left out")
-    expect(0, "U142: search", "search", cat, "img3", out=left)
+    expect(0, "U142: search", "search", cat, "img3", out=left + "]")
     o, _ = expect(0, "U142: search --json", "search", cat, "img3", "--json")
     if not json.loads(o) or json.loads(o)[0].get("left_out") is not True:
         bad("U142: search --json lacks left_out\n" + o)

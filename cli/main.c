@@ -322,7 +322,7 @@ static const char g_usage_text[] =
          "                                             Résumé)\n"
          "  versions <database> <root> <path> [--drive DRIVE]...\n"
          "                                             every version of a file and its copies\n"
-         "  restore  <database> <dest> [--root NAME] [--path PATH] [--deleted | --changed | --before WHEN] [--keep-both] [--drive DRIVE]...\n"
+         "  restore  <database> <dest> [--root NAME] [--path PATH] [--deleted | --changed | --before WHEN] [--keep-both] [--without-left-out] [--drive DRIVE]...\n"
          "                                             restore files as they are now (or, with --deleted, the deleted\n"
          "                                             ones as last seen; with --changed, only the files a mass change\n"
          "                                             changed or deleted, as they were before it; with --before WHEN,\n"
@@ -330,7 +330,9 @@ static const char g_usage_text[] =
          "                                             a file whose newest contents were never\n"
          "                                             backed up comes back as the newest version that was; nothing is\n"
          "                                             overwritten (--keep-both: a file in the way gets the restored one\n"
-         "                                             beside it, as \"name (restored <day>).ext\"). --path takes a file\n"
+         "                                             beside it, as \"name (restored <day>).ext\"). Files a skip rule\n"
+         "                                             leaves out of backups that a drive holds come back as they were\n"
+         "                                             when it began to (not with --without-left-out). --path takes a file\n"
          "                                             or folder as search prints it (ROOT/PATH), or a path inside\n"
          "                                             --root. With one backup root, or --root, the files go straight\n"
          "                                             into <dest>; with several, each root's files go into a folder of\n"
@@ -338,7 +340,7 @@ static const char g_usage_text[] =
          "                                             need it\n"
          "  restore-version <database> <root> <path> <version> <dest folder> [--keep-both] [--drive DRIVE]...\n"
          "                                             restore one version of one file\n"
-         "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted | --changed | --before WHEN] [--keep-both] [--drive DRIVE]...\n"
+         "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted | --changed | --before WHEN] [--keep-both] [--without-left-out] [--drive DRIVE]...\n"
          "                                             which drives a restore needs, in order\n"
          "  export   <database> <file.csv> [--replace] [--yes]\n"
          "                                             every file and the drives holding it, for a spreadsheet; a file\n"
@@ -587,7 +589,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 /* The options that take none. */
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
-                                       "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
+                                       "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--without-left-out", "--remove",
                                        "--scan", "--help", "--anyway", "--changed", "--replace", "--key-in-backups",
                                        "--keep"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
@@ -628,9 +630,9 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"tree", "--drive"},
     {"search", "--drive"},
     {"versions", "--drive"},
-    {"restore", "--root --source --path --deleted --keep-both --drive --yes --changed --before"},
+    {"restore", "--root --source --path --deleted --keep-both --without-left-out --drive --yes --changed --before"},
     {"restore-version", "--keep-both --drive --yes"},
-    {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive --changed --before"},
+    {"restore-plan", "--root --source --path --dest --deleted --keep-both --without-left-out --drive --changed --before"},
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes --key-in-backups"},
     {"sheet", "--key-in-backups"},
@@ -1985,7 +1987,7 @@ static void say_way_back(FILE *to, const bd_mass_past *p)
     before_words(p->before_ms, when, sizeof(when));
     fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
     if (!p->earlier_ms) return;
-    fprintf(to, "That is from before an earlier scan too, in the week before, which found %s changed:\n"
+    fprintf(to, "That is from before an earlier scan too, in the week before, which found %s changed or gone:\n"
                 "ransomware can begin that way. If that was you, this leaves out only the later change:\n",
             count_of(p->files_earlier, "file", "files"));
     before_words(p->changed_ms, when, sizeof(when));
@@ -2018,6 +2020,7 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel)
 static int restore_choices(bd_catalog *cat, int argc, char **argv, bd_restore_opts *ro)
 {
     ro->changed_only = has_flag(argc, argv, "--changed");
+    ro->without_left_out = has_flag(argc, argv, "--without-left-out");
     const char *before = opt(argc, argv, "--before");
     if ((ro->changed_only != 0) + (before != NULL) + (ro->deleted_only != 0) > 1) {
         refuse(cat, "give one of --changed, --before and --deleted; nothing was restored");
@@ -5394,7 +5397,7 @@ static int print_search(void *ctx, const bd_search_info *r)
         printf("  [%s]  only an older version is on %s", bd_node_state_name(r->state), marked_older);
     else {
         if (!r->where[0] && !r->is_dir && retired_find(g_list_cat, 0, NULL, r->node_id, &rn)) retired_words(&rn, rw, sizeof(rw));
-        printf("  [%s]  %s", r->left_out ? "left out by a skip rule: still in its folder, no longer backed up" : bd_node_state_name(r->state),
+        printf("  [%s]  %s", r->left_out ? "left out by a skip rule, no longer backed up; a restore brings it back as it was then" : bd_node_state_name(r->state),
                r->where[0] ? marked : rw[0] ? rw : r->is_dir || !copies_known(g_list_cat, r->node_id) ? "(no copies)" : "(no good copy left)");
     }
     /* Found by its old name (U183). */
@@ -6496,8 +6499,8 @@ static void print_node(const tree_ctx *t, const bd_node_info *n)
         human_bytes(n->data_bytes, data, sizeof(data));
         printf("  (%s of data, the rest empty)", data);
     }
-    /* Not gone: in its folder, left out by a rule (U142). */
-    if (n->left_out) printf("  [left out by a skip rule: still in its folder, no longer backed up");
+    /* Not deleted: left out by a rule (U142). */
+    if (n->left_out) printf("  [left out by a skip rule, no longer backed up");
     else if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) {
         const char *more = state_where(t->cat, n->state, n->source_id, t->root, n->rel_path, n->is_dir, n->is_dir ? 0 : n->node_id, n->copies_on,
                                        n->copies_on_plugged && *n->copies_on_plugged, n->older_on, ", ", n->offline_media_label);
@@ -7595,16 +7598,16 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
     char size[32], when[32];
     human_bytes(d->size, size, sizeof(size));
     format_day(d->last_seen_ms, when, sizeof(when));
-    /* Not deleted: a skip rule leaves it out, and it is still in its
-     * folder (U142). */
+    /* Not deleted: a skip rule leaves it out (U142). Whether it is in its
+     * folder now, only the last scan knows. */
     /* A drive that failed the drive test is marked, as search marks it
      * (U113). */
     char drives[2048], older[2048];
     mark_failed_test_sep(d->drives, ", ", drives, sizeof(drives));
     mark_failed_test_sep(d->older_drives, ", ", older, sizeof(older));
     if (d->left_out) {
-        printf("%s %s/%s (%s): left out by a skip rule, still in its folder, no longer backed up; %s\n",
-               d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size,
+        printf("%s %s/%s (%s): left out by a skip rule, no longer backed up; as it was %s: %s\n",
+               d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size, when,
                d->drives[0] ? drives : d->older_drives[0] ? older : "on no drive");
         return 0;
     }
@@ -8253,8 +8256,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         printf("%s kept on drives, %s\n", count_of(del_kept, "deleted file is", "deleted files are"),
                few_of(del_kept, del_short, t.copies, fewer, sizeof(fewer)));
     if (st.left_out_kept)
-        printf("%s by a skip rule (still in %s) %s kept on drives, %s\n",
-               count_of(st.left_out_kept, "file left out", "files left out"), st.left_out_kept == 1 ? "its folder" : "their folders",
+        printf("%s by a skip rule %s kept on drives, %s\n",
+               count_of(st.left_out_kept, "file left out", "files left out"),
                st.left_out_kept == 1 ? "is" : "are", few_of(st.left_out_kept, st.left_out_short, t.copies, fewer, sizeof(fewer)));
     if (st.old_versions_kept)
         printf("%s kept on drives, %s\n", count_of(st.old_versions_kept, "older version is", "older versions are"),
@@ -8711,6 +8714,72 @@ static void hit_json(bd_catalog *cat, int64_t source_id, const char *rel)
     j_str("before_change", when);
 }
 
+/* What is in a restore that no backup follows any more, and what the drives
+ * hold that is not in it: neither may be missed. plan: before it runs. */
+static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro, int plan)
+{
+    bd_restore_left_out lo;
+    bd_restore_opts gone = {0};
+    bd_restore_counts dc;
+    bd_restore_hit h;
+    bd_restore_went w;
+    if (bd_restore_left_out_get(cat, source_id, rel, ro, &lo) != BD_OK) memset(&lo, 0, sizeof(lo));
+    /* Deleted from their folders: not those of a change of many files at
+     * once, which are said on their own. */
+    gone.deleted_only = gone.without_left_out = 1;
+    gone.picks = ro->picks;
+    gone.n_picks = ro->n_picks;
+    int64_t deleted = 0;
+    if (!ro->before_ms && !ro->changed_only && !ro->with_deleted && !ro->deleted_only && bd_restore_plan_counts(cat, source_id, rel, NULL, &gone, NULL, NULL, &dc) == BD_OK) {
+        deleted = dc.files - dc.files_no_copy;
+        if (bd_restore_hit_get(cat, source_id, rel, &h) == BD_OK) deleted -= h.gone;
+        if (deleted < 0) deleted = 0;
+    }
+    if (ro->changed_only || bd_restore_went_get(cat, source_id, rel, ro->before_ms, &w) != BD_OK) memset(&w, 0, sizeof(w));
+    char first[48], last[48], since[120], size[32], when[32];
+    before_words(w.before_ms, when, sizeof(when));
+    if (g_json) {
+        j_int(ro->without_left_out ? "files_left_out_not_in_it" : "files_left_out", lo.files);
+        if (lo.files) j_int("left_out_since_ms", lo.first_ms);
+        j_int("files_deleted_not_in_it", deleted);
+        if (!ro->before_ms) return;
+        j_int("files_gone_in_the_week_before", w.files);
+        if (w.files) j_str("before_they_went", when);
+        return;
+    }
+    if (lo.files) {
+        format_day(lo.first_ms, first, sizeof(first));
+        format_day(lo.last_ms, last, sizeof(last));
+        human_bytes(lo.bytes, size, sizeof(size));
+        if (strcmp(first, last) == 0) snprintf(since, sizeof(since), "since %s", first);
+        else snprintf(since, sizeof(since), "since between %s and %s", first, last);
+        int one = lo.files == 1;
+        if (ro->without_left_out)
+            printf("not in it: %s (%s) that a skip rule leaves out of backups %s, as you asked with\n--without-left-out; your drives hold %s as %s then\n",
+                   count_of(lo.files, "file", "files"), size, since, one ? "it" : "them", one ? "it was" : "they were");
+        else
+            printf("among them %s (%s) that a skip rule leaves out of backups %s:\n%s back as %s then%s\n",
+                   count_of(lo.files, "file", "files"), size, since, one ? "it comes" : "they come", one ? "it was" : "they were",
+                   plan ? ", or not at all with --without-left-out" : "");
+    }
+    if (deleted)
+        printf("not in it: %s deleted from %s before, which your drives still hold: --deleted\nrestores %s, and deleted lists %s\n",
+               count_of(deleted, "file", "files"), deleted == 1 ? "its folder" : "their folders", deleted == 1 ? "it" : "them", deleted == 1 ? "it" : "them");
+    if (w.files) {
+        printf("not in it: %s there in the week before, and gone from %s by then: deleted, or\nrenamed and changed. Your drives still hold %s. ",
+               count_of(w.files, "file that was", "files that were"), w.files == 1 ? "its folder" : "their folders", w.files == 1 ? "it" : "them");
+        if (w.files_back)
+            printf("If that was not you, this brings %s back too, with everything as it was then:\n  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n",
+                   w.files_back == w.files ? w.files == 1 ? "it" : "them" : count_of(w.files_back, "of them", "of them"), CATT("<database>"), when);
+        else
+            printf("\n");
+        if (w.files_back < w.files) printf("--deleted restores every file that was deleted%s\n", w.files_back ? ", the others too" : "");
+    }
+}
+
+/* What the restore was of: said with its result (print_restore_stats). */
+static const bd_restore_opts *g_rs_opts;
+
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
 {
     int conflicts = 0;
@@ -8739,6 +8808,8 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_before_burst", rs->files_before_burst);
         if (g_rs_before) say_then(cat, g_rs_source, 0, 0, 0);
         if (g_rs_nothing) j_str("nothing_to_restore", g_rs_nothing);
+        j_int("files_left_out_other_there", rs->files_left_out_there);
+        if (g_rs_opts) say_not_followed(cat, g_rs_source, g_rs_rel, g_rs_opts, 0);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
         J_END_ARR();
@@ -8795,6 +8866,10 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     if (g_rs_before)
         say_then(cat, g_rs_source, 0, rs->files_restored + rs->files_already_there - rs->files_older_version,
                  restore_left(rs) + rs->files_older_version);
+    if (g_rs_opts) say_not_followed(cat, g_rs_source, g_rs_rel, g_rs_opts, 0);
+    if (rs->files_left_out_there)
+        printf("%s left alone: a skip rule leaves %s out of backups, and what is there now is not what your drives hold\n",
+               count_of(rs->files_left_out_there, "file there was", "files there were"), rs->files_left_out_there == 1 ? "it" : "them");
     if (rs->files_beside)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",
@@ -10978,7 +11053,10 @@ static const char *nothing_why(bd_catalog *cat, int64_t source_id, const char *r
     bd_restore_nothing k;
     char day[48] = "";
     if (bd_restore_nothing_get(cat, source_id, rel, &k) != BD_OK) return "no file matches";
-    if (!k.files)
+    bd_restore_left_out lo;
+    if (ro->without_left_out && bd_restore_left_out_get(cat, source_id, rel, ro, &lo) == BD_OK && lo.files)
+        snprintf(why, sizeof(why), "a skip rule leaves out of backups every file%s that a drive holds (they come without --without-left-out)", under);
+    else if (!k.files)
         snprintf(why, sizeof(why), "%s", k.roots_not_scanned ? "no file is in the database yet: no scan has finished (scan finds the files)"
                                                             : "the scans found no file to restore");
     else if (ro->before_ms > 0 && k.first_seen_ms >= ro->before_ms) {
@@ -11369,6 +11447,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_missing_here", st.files_missing_here);
         lacks_json(cat);
         j_int("files_left_out", st.files_left_out);
+        j_int("files_left_out_gone", st.files_left_out_gone); /* of files_deleted */
         j_int("deleted_no_copy", st.deleted_no_copy);
         j_int("deleted_no_good_copy", st.deleted_no_good); /* of deleted_no_copy */
         j_int("deleted_older_version_only", st.deleted_older_only);
@@ -11480,12 +11559,18 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         }
         /* Still in their folders: a skip rule added since leaves them out
          * (critique 0.22.0, 26). */
+        if (st.files_left_out_gone)
+            printf("%s a skip rule leaves out %s gone from %s: listed as deleted now, and your drives keep what they hold of %s\n",
+                   count_of(st.files_left_out_gone, "file that", "files that"), st.files_left_out_gone == 1 ? "is" : "are",
+                   st.files_left_out_gone == 1 ? "its folder" : "their folders", st.files_left_out_gone == 1 ? "it" : "them");
         if (st.files_left_out)
             printf("%s now left out by a skip rule: still in %s folder%s, no longer backed up. The database keeps\n"
-                   "%s with %s copies: see %s with deleted, then keep %s (deleted-ack) or forget %s (deleted-forget)\n",
+                   "%s with %s copies, and a restore brings %s back as %s now. See %s with deleted, then keep\n"
+                   "%s (deleted-ack) or forget %s (deleted-forget)\n",
                    count_of(st.files_left_out, "file", "files"), st.files_left_out == 1 ? "its" : "their",
                    st.files_left_out == 1 ? "" : "s", st.files_left_out == 1 ? "it" : "them",
                    st.files_left_out == 1 ? "its" : "their", st.files_left_out == 1 ? "it" : "them",
+                   st.files_left_out == 1 ? "it is" : "they are", st.files_left_out == 1 ? "it" : "them",
                    st.files_left_out == 1 ? "it" : "them", st.files_left_out == 1 ? "it" : "them");
         report_in_use(cat, st.files_in_use);
         if (mass) mass_warning(cat);
@@ -12797,7 +12882,7 @@ static int run(int argc, char **argv)
             else {
                 /* The star is explained only when one is shown. */
                 if (ds.starred) puts("(* not marked as seen yet)");
-                /* Left out by a skip rule: still in their folder (U142). */
+                /* Left out by a skip rule (U142). */
                 /* The list that holds the rule: a root's own, or the one
                  * for every root (critique 0.25.0, 27). */
                 if (ds.left_out) {
@@ -12809,10 +12894,10 @@ static int run(int argc, char **argv)
                         snprintf(where, sizeof(where), "%s", CATT("brodalf-cli skip <database> --root <root>"));
                     else
                         snprintf(where, sizeof(where), "%s", CATT("brodalf-cli skip <database>"));
-                    printf("%s not deleted but left out by a skip rule, still in %s folder: to back %s up again,\n"
+                    printf("%s not deleted but left out by a skip rule. A restore brings %s back as %s then; to back %s up again,\n"
                            "take the rule away (%s shows the rules%s)\n",
                            ds.left_out == 1 ? "one is" : ds.left_out == count ? "they are" : "some are",
-                           ds.left_out == 1 ? "its" : "their", ds.left_out == 1 ? "it" : "them", where,
+                           ds.left_out == 1 ? "it" : "them", ds.left_out == 1 ? "it was" : "they were", ds.left_out == 1 ? "it" : "them", where,
                            ds.left_out_own && ds.left_out_own < ds.left_out ? CATT("; brodalf-cli skip <database> shows those for every root") : "");
                 }
                 /* A restore only for those it can bring back (U180). */
@@ -15608,6 +15693,7 @@ static int run(int argc, char **argv)
         g_rs_source = one ? 0 : source_id;
         g_rs_rel = one ? NULL : rel;
         g_rs_before = ro.before_ms;
+        g_rs_opts = one ? NULL : &ro;
         if (ro.changed_only) say_held_not_in(cat); /* and again at the end, with the result */
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
                           : bd_restore_ex(cat, source_id, rel, dest, &ro, &rs, log_line, NULL);
@@ -15723,7 +15809,7 @@ static int run(int argc, char **argv)
             freeb = bd_free_space_at(opt(argc, argv, "--dest"));
         }
         const int64_t left = plan_left(&counts, steps.sealed, ro.keep_both, freeb >= 0 && need > freeb);
-        const int64_t as_then = total + counts.files_checked - counts.files_older - left;
+        const int64_t as_then = total + counts.files_checked - counts.files_older - left - counts.files_left_out_there;
         if (g_json) {
             J_END_ARR();
             j_int("files", total);
@@ -15732,6 +15818,7 @@ static int run(int argc, char **argv)
             j_int("files_retired", counts.files_retired);
             j_int("files_no_good_copy", counts.files_no_good_copy);
             j_int("files_older_version", counts.files_older);
+            if (s == BD_OK) say_not_followed(cat, source_id, rel, &ro, 1);
             if (s == BD_OK && !total && !counts.files_checked)
                 j_str("nothing_to_restore", nothing_why(cat, source_id, rel, &ro, g_before_text));
             if (g_rs_before && say_then(cat, source_id, 1, as_then, left + counts.files_older)) problems = 1;
@@ -15743,6 +15830,7 @@ static int run(int argc, char **argv)
             if (opt(argc, argv, "--dest")) {
                 j_int("files_to_compare", counts.files_to_compare);
                 j_int("files_in_the_way", counts.files_in_the_way);
+                j_int("files_left_out_other_there", counts.files_left_out_there);
                 j_int("files_link", counts.files_link);
                 j_int("files_already_there", counts.files_checked);
                 j_int("bytes_needed", need);
@@ -15777,6 +15865,7 @@ static int run(int argc, char **argv)
                 printf("%s found damaged, missing or unreadable before %s not read again here, for want of time or of the passphrase: the restore\n"
                        "does so, and may bring back more, or newer, than this says\n", count_of(counts.copies_untried, "copy", "copies"),
                        counts.copies_untried == 1 ? "was" : "were");
+            say_not_followed(cat, source_id, rel, &ro, 1);
             if (!total && !counts.files_checked)
                 printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
             if (!ro.before_ms && !ro.deleted_only && (!total || !ro.changed_only)) say_mass_past(cat, source_id, rel);
@@ -15810,6 +15899,10 @@ static int run(int argc, char **argv)
                        counts.files_in_the_way == 1 ? "has" : "have", counts.files_in_the_way == 1 ? "it goes" : "they go",
                        counts.files_in_the_way == 1 ? (ro.keep_both ? "it is restored beside it" : "left alone and listed, or use --keep-both")
                                                     : (ro.keep_both ? "each is restored beside it" : "left alone and listed, or use --keep-both"));
+            if (counts.files_left_out_there)
+                printf("%lld of them %s left alone: a skip rule leaves %s out of backups, and there is another file where %s\n", (long long)counts.files_left_out_there,
+                       counts.files_left_out_there == 1 ? "is" : "are", counts.files_left_out_there == 1 ? "it" : "them",
+                       counts.files_left_out_there == 1 ? "it goes" : "they go");
             /* Left alone by the restore, so by the plan too (U112, U129). */
             if (counts.files_link)
                 printf("%lld of them would be left alone: on the way to where %s, a folder is a link or junction to another\n"

@@ -160,8 +160,8 @@ bd_status bd_waits_settle(bd_catalog *cat)
     waits_row *v = NULL;
     size_t n = 0, cap = 0;
     sqlite3_stmt *q, *mark = NULL, *older = NULL, *back = NULL, *drop = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.unread, n.source_id, s.path, n.deleted<>0 OR NOT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND "
-                                    BD_SQL_RESTORABLE_OWN("v.id") "), n.deleted FROM restore_waits w JOIN nodes n ON n.id=w.node_id JOIN sources s ON s.id=n.source_id ORDER BY n.source_id",
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.id, n.rel_path, n.unread, n.source_id, s.path, (n.deleted<>0 AND n.left_out=0) OR NOT EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND "
+                                    BD_SQL_RESTORABLE_OWN("v.id") "), n.deleted, n.left_out FROM restore_waits w JOIN nodes n ON n.id=w.node_id JOIN sources s ON s.id=n.source_id ORDER BY n.source_id",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files a restore has not brought back");
     int64_t root = 0;
@@ -182,7 +182,8 @@ bd_status bd_waits_settle(bd_catalog *cat)
         int waited = sqlite3_column_int(q, 2) >= BD_UNREAD_OLDER_NO && !sqlite3_column_int(q, 6);
         int there = file && !waited ? 1 : file ? waits_there(cat, sqlite3_column_int64(q, 0), at, &st) : sqlite3_column_int(q, 5) ? 2 : 0;
         free(at);
-        if (!file && waited) continue;
+        /* One a skip rule leaves out: that it waits is all there is to say. */
+        if (!file && (waited || (sqlite3_column_int(q, 7) && !there))) continue;
         if (there == 3 && sqlite3_column_int(q, 2) == BD_UNREAD_OLDER) continue;
         if (n == cap) {
             size_t c = cap ? cap * 2 : 256;
@@ -568,6 +569,7 @@ int bd_behind_scan_end(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, voi
     int64_t job = cat->job_top;
     /* Found there by this scan, so back. */
     static const char came[] = " FROM restore_waits WHERE node_id IN (SELECT n.id FROM nodes n WHERE n.unread<>" BD_STR(BD_UNREAD_MISSING_NO)
+                               " AND n.left_out=0"
                                " AND n.source_id IN (SELECT source_id FROM root_scans WHERE job_id=?1 AND whole<>0))";
     char sql[320];
     snprintf(sql, sizeof(sql), "SELECT EXISTS(SELECT 1%s)", came);

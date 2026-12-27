@@ -1,0 +1,142 @@
+######### format
+$ brodalf-cli drives C:/Work/my.brodalf
+Blue  (connected)
+  last seen: at Y:\
+  space:     1.5 GB free of 1.5 GB (read 2026-12-27 06:24); 512 MB kept free for the database
+  read back: 50 copies never read back yet (the oldest written 2026-12-27)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Bluefor 2AEE-75DB exFAT
+  copies:    50 (440 bytes)
+  database:  2 copies of the database (29 KB; the newest 19 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at Z:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-27 06:24); 512 MB kept free for the database
+  read back: 50 copies never read back yet (the oldest written 2026-12-27)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Redfor CCED-3E91 NTFS
+  copies:    50 (440 bytes)
+  database:  2 copies of the database (27 KB; the newest 17 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli need C:/Work/my.brodalf
+0 of 50 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+on the drive: ['System Volume Information']
+$ brodalf-cli need C:/Work/my.brodalf
+note: drive "Red" looks wiped: its disk was found at Z:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/Work/my.brodalf Z:\ --wiped Red
+50 of 50 files (440 bytes) have fewer than 2 copies in 2 places
+set the wiped drive up again as said above, then back up to it
+which files: brodalf-cli at-risk C:/Work/my.brodalf
+[exit 2]
+
+$ brodalf-cli status C:/Work/my.brodalf Red
+note: drive "Red" looks wiped: its disk was found at Z:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/Work/my.brodalf Z:\ --wiped Red
+Red
+  held, but not counted: 50 files (440 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-27 06:24: 50 copied
+  last check:    never
+  problems:      it looks wiped: its disk is there without its copies, so they do not count
+                 (brodalf-cli drive C:/Work/my.brodalf Z:\ --wiped Red sets it up again)
+[exit 0]
+
+windows: [('C:/Work/my.brodalf - BRODALF', 'BrodalfMain')]
+shot format-1
+shot format-2
+$ brodalf-cli need C:/Work/my.brodalf
+note: drive "Red" looks wiped: its disk was found at Z:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/Work/my.brodalf Z:\ --wiped Red
+50 of 50 files (440 bytes) have fewer than 2 copies in 2 places
+set the wiped drive up again as said above, then back up to it
+which files: brodalf-cli at-risk C:/Work/my.brodalf
+[exit 2]
+
+$ brodalf-cli status C:/Work/my.brodalf Red
+note: drive "Red" looks wiped: its disk was found at Z:\ without its copies, so they do
+not count. Set it up again as that drive, and the next backup copies its files to it:
+  brodalf-cli drive C:/Work/my.brodalf Z:\ --wiped Red
+Red
+  held, but not counted: 50 files (440 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-27 06:24: 50 copied
+  last check:    never
+  problems:      it looks wiped: its disk is there without its copies, so they do not count
+                 (brodalf-cli drive C:/Work/my.brodalf Z:\ --wiped Red sets it up again)
+[exit 0]
+
+######### repartition
+$ brodalf-cli drives C:/Work/my.brodalf
+Blue  (connected)
+  last seen: at W:\
+  space:     1.5 GB free of 1.5 GB (read 2026-12-27 06:25); 512 MB kept free for the database
+  read back: 50 copies never read back yet (the oldest written 2026-12-27)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Bluerep 7A01-DCA1 exFAT
+  copies:    50 (440 bytes)
+  database:  2 copies of the database (29 KB; the newest 19 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at X:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-27 06:25); 512 MB kept free for the database
+  read back: 50 copies never read back yet (the oldest written 2026-12-27)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Redrep 7A00-A580 NTFS
+  copies:    50 (440 bytes)
+  database:  2 copies of the database (27 KB; the newest 17 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli need C:/Work/my.brodalf
+0 of 50 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+on the drive: ['System Volume Information']
+$ brodalf-cli need C:/Work/my.brodalf
+0 of 50 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli status C:/Work/my.brodalf Red
+Red
+  up to date:    50 files (440 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-27 06:25: 50 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-27 06:25
+  database:      2 copies of the database (27 KB; the newest 17 KB), as counted 2026-12-27
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 50 copies written, not read back from the drive yet
+[exit 0]
+
+windows: [('C:/Work/my.brodalf - BRODALF', 'BrodalfMain')]
+shot repartition-1
+shot repartition-2
+$ brodalf-cli need C:/Work/my.brodalf
+0 of 50 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli status C:/Work/my.brodalf Red
+Red
+  up to date:    50 files (440 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-27 06:25: 50 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-27 06:25
+  database:      2 copies of the database (27 KB; the newest 17 KB), as counted 2026-12-27
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 50 copies written, not read back from the drive yet
+[exit 0]
+

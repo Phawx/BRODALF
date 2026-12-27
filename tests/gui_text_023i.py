@@ -63,9 +63,10 @@ for name, po in (("de", de), ("es", es)):
 # U96: no database open, no "on the same database".
 has(main, "tc.pszContent = can && g_cat ? w[1] : NULL;", "gui/main.c", "U96")
 
-# U144: About names the scan on opening as the one exception, in every language.
-has(main, "Apart from a scan when a database opens, it does nothing until you press a button.", "gui/main.c", "U144")
-has(readme, "That\nscan is the one thing BRODALF starts by itself", "README.md", "U144")
+# U144: About names what starts by itself, in every language: the scan on opening, and since the
+# window looks for changes when the person comes back to it, that one too.
+has(main, "Apart from a scan when a database opens or you come back to the window, it does nothing until you press a button.", "gui/main.c", "U144")
+has(readme, "Such\nscans are the one thing BRODALF starts by itself", "README.md", "U144")
 has(de, "Abgesehen von einem Scan beim Öffnen einer Datenbank", "de.po", "U144")
 has(es, "Aparte de un análisis al abrir una base de datos", "es.po", "U144")
 

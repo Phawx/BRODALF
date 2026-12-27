@@ -314,8 +314,9 @@ has:
   names the drive by the name you gave it in BRODALF, not by its Windows
   label.
 
-Opening a database starts a scan of the backup roots straight away. **That
-scan is the one thing BRODALF starts by itself**, because a backup is only
+Opening a database starts a scan of the backup roots straight away. **Such
+scans are the one thing BRODALF starts by itself** (it also looks for changes
+when you come back to its window, see below), because a backup is only
 as good as the last scan. The database is not tied to a computer: it keeps
 where each backup root was last, but a root is its files. If a root's
 folder is not there (another user name, another drive letter), BRODALF
@@ -542,10 +543,19 @@ first written in. To add or correct a language, see `gui/lang/` and
 
 ### Nothing else starts by itself
 
-Apart from the scan when a database opens, BRODALF does what you press, and
-only then. It schedules nothing, does not back up or check a drive because
-it was plugged in, and does not care what else runs on the PC. When a drive
-is plugged in it reads only the drive's `BRODALF.media` file, its free space
+Apart from the scan when a database opens, and a look for changes while it is
+open, BRODALF does what you press, and only then. When you come back to its
+window, or plug in a drive, more than two minutes after the last scan, it
+looks through your backup roots again, so that what the window says is not
+from before you went on working. It reads names, sizes and dates, and only
+what is new or changed; it copies nothing, asks nothing and turns nothing in
+the window off, and it stops at once when you press anything. It is left out
+when the last scan took longer than ten seconds, and never takes more than
+about a thirtieth of the time.
+
+BRODALF schedules nothing, does not back up or check a drive because
+it was plugged in, and does not care what else runs on the PC. Of a drive
+that is plugged in it reads only the drive's `BRODALF.media` file, its free space
 and its health data, so the tree can show what is reachable; when it was
 last seen moves on at the end of each job and each look for drives while
 it is plugged in. A plugged-in
@@ -587,7 +597,8 @@ seconds after its scan says as of when it is.
 The green line at the top says as of when too: "Every file has 2 copies, in
 2 different places, as of the scan today at 9:34". An hour after that scan it
 is no longer green, but "Every file known at the last scan has 2 copies",
-with **Scan now**.
+with **Scan now**; coming back to the window mostly renews it by itself (see
+Nothing else starts by itself).
 
 Nothing on a drive is ever overwritten or deleted, and nothing is moved
 except a copy a check found damaged (set aside under `.versions`, kept, so

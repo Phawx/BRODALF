@@ -5,6 +5,9 @@ scan nobody has repeated since the person worked on.
 scan    every backup the person starts goes through scan_then: no job of kind
         JOB_BACKUP is queued past it, but for one that follows a scan of its
         own, tries again what just ran, or was asked about after that scan.
+look    changes are looked for when the window comes to the front and when a
+        drive is plugged in, not while anything else runs, and what the person
+        presses ends it.
 as of   the green headline, the cards and the end of a backup say as of when.
 
 Run as  r8_w1_gui.py <source folder>
@@ -63,6 +66,16 @@ has("job_free", "job_free(j->after);")
 has("enqueue", "*end = j->after;")
 if "Scan your backup roots first?" in main:
     bad("a backup still asks whether to scan first")
+
+# ---- look
+has("look_try", "g_busy || g_ui_depth || g_queue", "GetLastInputInfo", "g_scan_took <= SCAN_QUICK_MS", "g_look_next")
+has("main_proc", "look_soon_again(0);", "look_soon_again(1);", "look_yield();", "look_done(j);")
+has("enqueue", "look_stop();")
+has("end_session", "look_stop();")
+if "if (g_look_on && look_input(&m)) look_yield();" not in code:
+    bad("what the person presses does not end a look for changes")
+if "set_busy(" in FUNCS.get("look_try", ""):
+    bad("a look for changes turns the window's buttons off")
 
 # ---- as of
 if not re.search(r"#define SCAN_OLD_MS \(3600 \* 1000LL\)", code):

@@ -30,7 +30,8 @@ its end is there; and the drive test's test files, which the owner said on
 a check found damaged, set aside whole under `.versions` so the good copy
 goes back to its place (approved in the 0.18.0 review), and a damaged drive
 ID file, kept as `BRODALF.media.damaged`; nothing is dropped from the database without the user's say; and
-nothing starts by itself except the scan when a database opens.
+nothing starts by itself except the scan when a database opens, and the
+window's look for changes while one is open (see Nothing automatic).
 
 ## Flow
 
@@ -39,8 +40,9 @@ nothing starts by itself except the scan when a database opens.
 2. A new database asks for its backup roots first (any number), then where
    to save the `.brodalf` file.
 3. Opening a database scans the backup roots: path, size, modified time and
-   a BLAKE3 checksum for every file. This scan is the one thing BRODALF
-   starts by itself. A root whose folder is not there is left as it was and
+   a BLAKE3 checksum for every file. This scan, and a look for changes when
+   the person comes back to the window, are all that BRODALF starts by
+   itself. A root whose folder is not there is left as it was and
    the user is asked where it is now; one that cannot be found is offered a
    restore from the drives instead.
 4. Show the ghost tree. Everything starts greyed out.
@@ -76,6 +78,19 @@ say as of when that scan was (`bd_oldest_scan_ms`), and an hour after it
 nothing is green (`SCAN_OLD_MS`). The command line's `backup` scans only
 with `--scan`; it, `need`, `at-risk`, `status`, `sets`, `pending` and
 `changed` name the scan they speak of once it is a minute old.
+
+The window looks for changes again (`look_try`, `look_worker`) when it comes
+to the front, or when one of its drives is plugged in: a whole `bd_scan_ex`,
+but no job of the person's. It starts only while nothing runs or waits, no
+dialog or menu is open and nothing was pressed for a second; two minutes and
+thirty times its own length after the last scan at the soonest, and only when
+that took ten seconds or less, so many files or a slow disk cost a thirtieth
+of the time at most. It sets `g_busy`, as the catalog is the worker's, but
+turns nothing off; whatever the person presses ends it first (`look_yield`,
+from the message loop), and it is tried again when they pause. A share that
+hangs shows the window as busy after 1.5 seconds. When nothing changed in the
+catalog only the times shown move on; else the figures are read again. It asks
+nothing: what it finds stands in the headline and the warnings.
 
 There is no preview window before a backup (answer 92). The GUI keeps one
 line beside its buttons up to date with `bd_backup_preview` for every

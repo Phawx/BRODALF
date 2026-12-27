@@ -11396,7 +11396,7 @@ msgstr ""
 msgid ""
 "BRODALF %ls\n"
 "\n"
-"Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. Apart from a scan when a database opens, it does nothing until you press a button.\n"
+"Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. Apart from a scan when a database opens or you come back to the window, it does nothing until you press a button.\n"
 "\n"
 "https://github.com/Phawx/BRODALF"
 msgstr ""
@@ -15056,6 +15056,14 @@ msgstr ""
 #, c-format
 msgid ""
 "The database could not be read to its end, so the lists here may leave something out. Close BRODALF and open it again; if this comes back, recover the database from a backup drive. (%ls)"
+msgstr ""
+
+msgid "Looking for changes..."
+msgstr ""
+
+#, c-format
+msgid ""
+"Looked for changes: %ls new, %ls changed, %ls deleted since the last scan."
 msgstr ""
 
 msgid "&Copy"

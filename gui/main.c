@@ -1809,6 +1809,13 @@ static int scan_is_old(int64_t scan_ms) { return bd_is_old(scan_ms, SCAN_OLD_MS)
 #define SCAN_FRESH_MS 60000
 /* A backup that ends this long after its scan began says as of when it is. */
 #define SCAN_SAID_MS 10000
+/* Changes are looked for by themselves (look_try) when the window comes to
+ * the front or a drive is plugged in, at the soonest this long after the last
+ * scan and after thirty times as long as that took; only when it was quick,
+ * and once the person has pressed nothing for a moment. */
+#define LOOK_AGAIN_MS 120000
+#define LOOK_REST 30
+#define LOOK_IDLE_MS 1000
 static ULONGLONG g_scan_ended; /* GetTickCount64 as the last whole scan ended; 0 none with this database */
 static int64_t g_scan_took;    /* how long it took */
 static int g_left_app;         /* another program was in front since it began */
@@ -3183,7 +3190,10 @@ typedef struct job {
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
     struct job *after;  /* scan: what follows once it ended well, a chain by next: the backup it looks for changes for */
     int no_scan;        /* backup: no scan went before it (without_scan), so it says as of when it is */
-    int64_t took_ms;    /* scan: how long it took */
+    int look;           /* refresh: a look for changes by itself (look_try) */
+    int64_t figs_changes; /* look: bd_catalog_changes as the figures the window shows were read */
+    int64_t scanned_ms; /* look, unchanged: when the roots were scanned now (bd_oldest_scan_ms) */
+    int64_t took_ms;    /* scan, look: how long the scan took */
     int64_t new_ids[16]; /* drives: drives connected by this job */
     int n_new;
     int64_t many[16];   /* backup: several drives and extra places in one job */
@@ -9320,11 +9330,22 @@ static void stop_job(void)
     jp_stopping();
 }
 
+static volatile LONG g_look_on;   /* a look for changes runs (look_try): g_busy, with nothing in the window turned off */
+static volatile LONG g_look_ends; /* ... and is to end now */
+
+static void look_stop(void)
+{
+    if (!g_look_on) return;
+    InterlockedExchange(&g_look_ends, 1);
+    bd_catalog_cancel(g_cat);
+}
+
 static int g_change_taken; /* many files changed at once were taken in (mass_change_said): the next backup says how to undo it */
 
 static void enqueue(job *j)
 {
     if (!j) return;
+    look_stop(); /* what the person asks for goes first */
     if (j->kind == JOB_BACKUP) {
         j->took_change = g_change_taken;
         g_change_taken = 0;
@@ -26433,7 +26454,7 @@ static void menu_command(int cmd)
     case ID_M_ABOUT: {
         wchar_t *v = widen(bd_version()), msg[700];
         swprintf(msg, 700, T(L"BRODALF %ls\n\nKeeps track of what has been backed up from your backup roots, and to which drive, and "
-                           L"whether each copy is still good. Apart from a scan when a database opens, it does nothing until you press a button."
+                           L"whether each copy is still good. Apart from a scan when a database opens or you come back to the window, it does nothing until you press a button."
                            L"\n\nhttps://github.com/Phawx/BRODALF"),
                  v ? v : L"");
         free(v);
@@ -27518,6 +27539,7 @@ static void after_scan(job *j)
 
 #define ID_SEARCH_TIMER 1
 #define ID_CLOCK_TIMER 2 /* once a minute: clock_look */
+#define ID_LOOK_TIMER 3  /* while a look for changes is wanted: look_try */
 
 typedef struct { int64_t source_id; char *rel; int64_t mtime_ns, size; int is_dir; } search_hit;
 static search_hit *g_hits;
@@ -37618,6 +37640,7 @@ static void close_database(void);
 static void end_session(void)
 {
     InterlockedExchange(&g_session_end, 1);
+    look_stop();
     if (g_busy) {
         int kind = g_running_kind;
         bd_applog("Windows is shutting down or signing out: stopping the running job");
@@ -37808,6 +37831,227 @@ static void look_soon(int now)
     InterlockedExchange(&g_looking, 0);
 }
 
+/* ---- Looking for changes by itself -------------------------------------------
+ *
+ * What the window says of the files is as of the last scan. When the window
+ * comes to the front, or a drive is plugged in, the backup roots are looked
+ * through again, as the person has most likely worked on their files since:
+ * names, sizes and dates, and only what is new or changed is read. It is no
+ * job of the person's: nothing in the window is turned off or moves, no
+ * question follows, and it ends at once when they press anything
+ * (look_yield), and is done again once they have pressed nothing for a
+ * while. g_busy is set while it runs, as the catalog is the worker's. */
+static int g_look_due, g_look_plugged; /* wanted; and also while the window is not in front */
+static ULONGLONG g_look_next;          /* not before this */
+static int g_look_again;               /* the last one was cut off, or could not be shown: soon again */
+static int g_look_shown;               /* it did not end in time: the window shows that it is busy */
+
+static void look_soon_again(int plugged)
+{
+    if (!g_cat) return;
+    g_look_due = 1;
+    g_look_plugged |= plugged;
+    SetTimer(g_main, ID_LOOK_TIMER, LOOK_IDLE_MS, NULL);
+}
+
+static void look_off(void)
+{
+    g_look_due = g_look_plugged = 0;
+    KillTimer(g_main, ID_LOOK_TIMER);
+}
+
+static void look_log(void *ctx, const char *message)
+{
+    if (strncmp(message, "scanning ", 9) != 0) job_log(ctx, message);
+}
+
+static void look_progress(void *ctx, const bd_progress *p)
+{
+    (void)ctx;
+    (void)p;
+    if (g_look_ends) bd_catalog_cancel(g_cat); /* the scan clears the request as it starts */
+}
+
+static DWORD WINAPI look_worker(LPVOID arg)
+{
+    job *j = arg;
+    bd_scan_stats st;
+    memset(&st, 0, sizeof(st));
+    ULONGLONG began = GetTickCount64();
+    bd_catalog_set_progress(g_cat, look_progress, j);
+    j->status = g_look_ends ? BD_ERR_CANCELLED : bd_scan_ex(g_cat, NULL, &st, look_log, j);
+    bd_catalog_set_progress(g_cat, NULL, NULL);
+    j->took_ms = (int64_t)(GetTickCount64() - began);
+    j->scan_new = st.files_new;
+    j->scan_changed = st.files_changed;
+    j->scan_deleted = st.files_deleted;
+    if (j->status == BD_OK) {
+        int64_t gone = 0, none[4] = {0, 0, 0, 0};
+        j->scanned_ms = bd_oldest_scan_ms(g_cat);
+        /* Nothing written since the figures were read: only when it was
+         * looked at is new. */
+        if (bd_catalog_changes(g_cat) == j->figs_changes) j->unchanged = 1;
+        else if (!g_look_ends && !g_session_end) {
+            if (st.files_deleted && bd_list_deleted(g_cat, 0, 1, gone_no_copy_cb, none, &gone) == BD_OK) {
+                j->found_deleted = gone - none[1];
+                memcpy(j->many_copied, none, sizeof(none));
+            }
+            j->figs = read_figures(j->next_media, j->next_rows);
+        }
+    }
+    PostMessageW(g_main, WM_APP_DONE, 0, (LPARAM)j);
+    return 0;
+}
+
+/* Once a second while a look is wanted. */
+static void look_try(void)
+{
+    if (!g_look_due || !g_cat || g_session_end || g_close_after || (!g_look_plugged && GetForegroundWindow() != g_main)) {
+        look_off();
+        return;
+    }
+    GUITHREADINFO gi;
+    LASTINPUTINFO li;
+    memset(&gi, 0, sizeof(gi));
+    gi.cbSize = sizeof(gi);
+    li.cbSize = sizeof(li);
+    li.dwTime = 0;
+    if (g_busy || g_ui_depth || g_queue || !IsWindowEnabled(g_main) || (GetGUIThreadInfo(GetCurrentThreadId(), &gi) && (gi.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_INMOVESIZE))) ||
+        (GetLastInputInfo(&li) && GetTickCount() - li.dwTime < LOOK_IDLE_MS))
+        return;
+    if (GetTickCount64() < g_look_next) {
+        if (!g_look_again) look_off(); /* looked at lately: the next time the window comes to the front */
+        return;
+    }
+    int quick = g_scan_ended && g_scan_took <= SCAN_QUICK_MS;
+    look_off();
+    if (!quick || !g_figs || g_jp_unsaved || pc_unclean() || bd_catalog_read_only(g_cat) || bd_catalog_lost(g_cat) || !root_count()) return;
+    job *j = new_job(JOB_REFRESH);
+    if (!j) return;
+    j->look = 1;
+    j->next_media = g_next_media;
+    j->next_rows = g_tab == TAB_NEXT;
+    j->figs_changes = g_figs->changes;
+    g_look_again = 0;
+    int left = !app_in_front();
+    g_njob_ids = 0;
+    InterlockedExchange(&g_stopping, 0);
+    InterlockedExchange(&g_look_ends, 0);
+    InterlockedExchange(&g_look_on, 1);
+    g_running_kind = JOB_REFRESH;
+    InterlockedExchange(&g_busy, 1);
+    status_state(T(L"Looking for changes..."));
+    HANDLE h = CreateThread(NULL, 0, look_worker, j, 0, NULL);
+    if (h) {
+        g_left_app = left;
+        if (g_worker_thread) CloseHandle(g_worker_thread);
+        g_worker_thread = h;
+        return;
+    }
+    InterlockedExchange(&g_look_on, 0);
+    InterlockedExchange(&g_busy, 0);
+    status_state(L"");
+    job_free(j);
+}
+
+/* A whole scan ended well: how long it took says how often to look. */
+static void scan_ended(const job *j)
+{
+    g_scan_ended = GetTickCount64();
+    g_scan_took = j->took_ms;
+    int64_t rest = j->took_ms * LOOK_REST;
+    g_look_next = g_scan_ended + (ULONGLONG)(rest > LOOK_AGAIN_MS ? rest : LOOK_AGAIN_MS);
+    g_look_again = 0;
+}
+
+/* WM_APP_DONE of a look. */
+static void look_done(job *j)
+{
+    InterlockedExchange(&g_busy, 0);
+    if (g_look_shown) set_busy(0);
+    g_look_shown = 0;
+    status_state(L"");
+    if (j->status == BD_OK) scan_ended(j);
+    if (j->figs) {
+        figures_free(g_figs);
+        g_figs = j->figs;
+        j->figs = NULL;
+        g_figs_gen++;
+        ransom_look();
+        if (j->found_deleted) {
+            g_gone_new = j->found_deleted;
+            g_gone_no_copy = j->many_copied[0];
+            g_gone_left_out = j->many_copied[1];
+            g_gone_no_good = j->many_copied[2];
+            g_gone_only_lost = j->many_copied[3];
+        }
+        if (j->scan_new + j->scan_changed + j->scan_deleted) {
+            wchar_t line[400], c1[COUNT_CAP], c2[COUNT_CAP], c3[COUNT_CAP];
+            swprintf(line, 400, T(L"Looked for changes: %ls new, %ls changed, %ls deleted since the last scan."), count_str(j->scan_new, c1),
+                     count_str(j->scan_changed, c2), count_str(j->scan_deleted, c3));
+            log_append(line);
+        }
+        hold_begin();
+        update_drives_label();
+        rebuild_tree();
+        show_detail();
+        refresh_pages();
+        hold_end();
+        if (GetWindowTextLengthW(g_search) > 0) run_search();
+        say_read_failed();
+    } else if (j->unchanged && g_figs) {
+        /* The figures hold, as of now. */
+        g_figs->oldest_scan_ms = g_figs->last_scan_ms = j->scanned_ms;
+        for (int i = 0; i < g_figs->dl.n; i++)
+            if (g_figs->d[i].has_pv && g_figs->d[i].pv.last_scan_ms > 0) g_figs->d[i].pv.last_scan_ms = j->scanned_ms;
+        g_figs_gen++;
+        busy_drives_show();
+        status_bar_refresh();
+        g_page_stale[TAB_NEXT] = 1;
+        if (g_tab == TAB_NEXT) refresh_page(TAB_NEXT);
+    } else if (j->status == BD_ERR_CANCELLED || j->status == BD_OK) {
+        /* The person pressed something: once more when they have paused, the
+         * later the longer it had run. */
+        int64_t rest = j->took_ms * LOOK_REST;
+        g_look_next = GetTickCount64() + (ULONGLONG)(rest > 5000 ? rest : 5000);
+        g_look_again = 1;
+        if (g_cat) look_soon_again(0);
+    } else {
+        g_scan_ended = 0; /* it cannot be read: not again and again; the next scan of the person's says why */
+    }
+    if (g_cat && (bd_catalog_lost(g_cat) || bd_catalog_damaged(g_cat))) PostMessageW(g_main, WM_APP_DB_LOST, 0, 0);
+}
+
+/* The person presses something while a look runs: it ends, and then what
+ * they pressed is done as if there had been none. When it does not end soon (a
+ * share that hangs), the window shows that it is busy. 1 once it is over. */
+static int look_yield(void)
+{
+    if (!g_look_on) return 1;
+    look_stop();
+    MSG m;
+    if (g_worker_thread && WaitForSingleObject(g_worker_thread, 1500) == WAIT_OBJECT_0)
+        while (g_look_on && PeekMessageW(&m, g_main, WM_APP_DONE, WM_APP_DONE, PM_REMOVE)) DispatchMessageW(&m);
+    if (!g_look_on) return 1;
+    if (!g_look_shown) {
+        g_look_shown = 1;
+        set_busy(1);
+        status_state(T(L"Stopping..."));
+    }
+    return 0;
+}
+
+/* Something the person does that a look gives way to. */
+static int look_input(const MSG *m)
+{
+    switch (m->message) {
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: case WM_MBUTTONDOWN: return 1;
+    case WM_NCLBUTTONDOWN: return m->wParam == HTMENU || m->wParam == HTCLOSE;
+    case WM_KEYDOWN: case WM_SYSKEYDOWN: return m->wParam != VK_SHIFT && m->wParam != VK_CONTROL && m->wParam != VK_MENU && m->wParam != VK_LWIN && m->wParam != VK_RWIN;
+    }
+    return 0;
+}
+
 static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     LRESULT themed;
@@ -37840,6 +38084,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             look_at_unlocked(); /* a drive unlocked in Explorer meanwhile */
             look_soon(0);       /* ... formatted or emptied */
             clock_look(0);
+            look_soon_again(0); /* and their files, worked on meanwhile */
         }
         break; /* activating it sets the focus on the window: WM_SETFOCUS passes it on */
     case WM_ACTIVATEAPP:
@@ -37877,6 +38122,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         dpi_changed(hwnd, (int)HIWORD(wp), (const RECT *)lp);
         return 0;
     case WM_INITMENUPOPUP:
+        look_yield();
         if ((HMENU)wp == g_menu_local && !g_busy) fill_storage_menus();
         if (GetMenu(hwnd) && (HMENU)wp == GetSubMenu(GetMenu(hwnd), 2) && g_cat && !g_busy)
             EnableMenuItem((HMENU)wp, ID_M_RELOCATE, MF_BYCOMMAND | (root_count() > 0 ? MF_ENABLED : MF_GRAYED));
@@ -37931,7 +38177,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
         }
         /* Saving a change: the arrow says the window is working. */
-        if (g_busy && g_running_kind == JOB_REFRESH && LOWORD(lp) == HTCLIENT) {
+        if (g_busy && !g_look_on && g_running_kind == JOB_REFRESH && LOWORD(lp) == HTCLIENT) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_APPSTARTING));
             return TRUE;
         }
@@ -38125,6 +38371,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         /* From a control only clicks, and choosing in the Next backup list. */
         if (lp && HIWORD(wp) != BN_CLICKED && !(LOWORD(wp) == ID_NEXT_FOR && HIWORD(wp) == CBN_SELCHANGE)) return 0;
+        look_yield();
         if (g_busy && !g_ui_depth && g_cat && figures_ready() && reads_while_busy(LOWORD(wp))) {
             /* What only reads, while a job runs (UX review 11). */
             g_ui_depth++;
@@ -38171,7 +38418,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* In front all the while, it is not activated. */
             if (!g_busy && !g_ui_depth && GetForegroundWindow() == hwnd) look_soon(0);
             clock_look(0);
-        }
+        } else if (wp == ID_LOOK_TIMER)
+            look_try();
         return 0;
     case WM_NOTIFY: {
         NMHDR *nh = (NMHDR *)lp;
@@ -38404,6 +38652,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_APP_DONE: {
         job *j = (job *)lp;
+        if (j->look) InterlockedExchange(&g_look_on, 0);
         if (g_session_end) { /* the database is closed (end_session) */
             job_free(j);
             return 0;
@@ -38414,11 +38663,15 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             job_lost_database(j, g_stopping != 0);
             return 0;
         }
-        int stopping = g_stopping != 0, look_again = j->look_again;
-        if (j->kind == JOB_SCAN && j->status == BD_OK && !j->in_use_only) {
-            g_scan_ended = GetTickCount64();
-            g_scan_took = j->took_ms;
+        if (j->look) {
+            look_done(j);
+            job_free(j);
+            if (g_close_after && close_now(hwnd)) return 0;
+            start_next_job();
+            return 0;
         }
+        int stopping = g_stopping != 0, look_again = j->look_again;
+        if (j->kind == JOB_SCAN && j->status == BD_OK && !j->in_use_only) scan_ended(j);
         /* A drive test that was stopped is marked on its card until it
          * runs again (UX review 13). */
         if (j->kind == JOB_TEST && j->media_id) test_stopped_mark(j->media_id, j->status == BD_ERR_CANCELLED);
@@ -38613,7 +38866,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             /* A scan that failed is said; what is known is backed up all the same. */
             if (j->after && j->status != BD_OK) run_after(j);
             if (j->set_up_full && j->status == BD_OK) warn_no_room(hwnd, j);
-            else if (j->kind == JOB_DRIVES) after_drives(j);
+            else if (j->kind == JOB_DRIVES) {
+                after_drives(j);
+                if (j->n_new > 0 && !j->startup) look_soon_again(1); /* what to put on it */
+            }
             else if (j->kind == JOB_SCAN && j->status == BD_OK) after_scan(j);
             else if (j->kind == JOB_BACKUP && j->status == BD_OK) {
                 after_backup(j);
@@ -38688,6 +38944,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (wp) end_session();
         return 0;
     case WM_CLOSE:
+        look_yield();
         if (g_busy && g_running_kind == JOB_REFRESH) {
             /* A change is being saved: close once it is. */
             g_close_after = 1;
@@ -39015,8 +39272,9 @@ static void close_database(void)
     g_cat = NULL;
     memset(g_page_filled, 0, sizeof(g_page_filled));
     g_cat_path[0] = 0;
-    g_scan_ended = 0;
+    g_scan_ended = g_look_next = 0;
     g_scan_took = 0;
+    look_off();
     g_ntest_stopped = 0;
     g_nroots_asked = 0;
     g_db_root_id = 0;
@@ -40914,6 +41172,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     g_accel = make_accels();
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {
+        if (g_look_on && look_input(&m)) look_yield();
         if (g_main && (m.hwnd == g_main || IsChild(g_main, m.hwnd))) {
             if (g_accel && TranslateAcceleratorW(g_main, g_accel, &m)) continue;
             if (tab_key(&m)) continue;

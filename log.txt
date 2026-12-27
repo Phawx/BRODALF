@@ -1,0 +1,473 @@
+===== a 06:30:51
+$ brodalf-cli backup C:\Users\Public\pc\my.brodalf --plugged --scan
+"Red" is plugged in at Z:\
+  scanning C:\Users\Public\pc\Docs
+  scanning C:\Users\Public\pc\Pictures
+scanned 77 files in 8 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+  1 copy on the drive has a full path there of more than 259 characters: File Explorer and some other programs may not open or copy it by hand, but BRODALF restores it as usual
+Red: 1 copied (15 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  77 of 77 files, 1.2 MB of 1.2 MB, on "Red"; 77 written, not read back yet
+backup 2: [....................]   0%  0 of 77 files, 0 bytes of 1.2 MB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\pc\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+===== movedonly 06:30:56
+===== lost 06:30:56
+windows: [('BRODALF', 'BrodalfMain')]
+shot 01-lost-recover
+DIALOG 'BRODALF' #32770
+     Static 'No copy of a BRODALF database was found.'
+     Static 'BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n\nPlug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it.'
+     Button 'Look again'
+     Button 'Choose the folder...'
+     Button 'Cancel'
+     Button 'Close'
+LOG tail: 
+HEADER uia: ['No copy of a BRODALF database was found.', 'BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n\nPlug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it.', 'Look again', 'Choose the folder...', 'Cancel', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk...', 'Open a database...', 'New database...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Line up', 'Line down', 'No database open', 'Minimize', 'Maximize', 'Close']
+PRESS 'Choose the folder...' in 'BRODALF'
+shot 02-lost-pick
+DIALOG 'Choose the backup drive, or the folder that holds the copy of your database.' #32770
+     Toolbar 'Command Module'
+     Button '&Help'
+     SplitButton 'Details'
+     Button 'View Slider'
+     Button 'Organize'
+     Button 'New folder'
+     Pane 'Control Host'
+     TreeView 'Navigation Pane'
+     Button 'Line up'
+     Button 'Page down'
+     Button 'Line down'
+     Pane 'Shell Folder View'
+     ListBox 'Items View'
+     Header 'Header'
+     SplitButton 'Name'
+     Button 'Filter dropdown'
+     SplitButton 'Date modified'
+     Button 'Filter dropdown'
+     SplitButton 'Type'
+     Button 'Filter dropdown'
+     SplitButton 'Size'
+     Button 'Filter dropdown'
+     ListItem 'Visual Studio 18'
+     Edit 'Name'
+     Edit 'Date modified'
+     Edit 'Type'
+     Edit 'Size'
+     TreeView 'Application Controls'
+     Static 'Folder:'
+     Edit 'Folder:'
+     Button 'Choose this folder'
+     Button 'Cancel'
+     Toolbar 'Navigation buttons'
+     Button 'Back (Alt + Left Arrow)'
+     Button 'Forward (Alt + Right Arrow)'
+     Button 'Recent locations'
+     Toolbar 'Up band'
+     Button 'Up to "Desktop" (Alt + Up Arrow)'
+     Progress 'Loading'
+     Toolbar 'Address: Documents'
+     SplitButton 'All locations'
+     SplitButton 'Documents'
+     Toolbar 'Address band'
+     Button 'Previous Locations'
+     Button 'Refresh "Documents" (F5)'
+     Edit '\r'
+     Button 'Search'
+     Menu 'System'
+     MenuItem 'System'
+     Button 'Close'
+LOG tail: 
+HEADER uia: ['&Help', 'View Slider', 'Organize', 'New folder', 'Line up', 'Page down', 'Line down', 'Filter dropdown', 'Filter dropdown', 'Filter dropdown', 'Filter dropdown', 'Folder:', 'Choose this folder', 'Cancel', 'Back (Alt + Left Arrow)', 'Forward (Alt + Right Arrow)', 'Recent locations', 'Up to "Desktop" (Alt + Up Arrow)', 'Previous Locations', 'Refresh "Documents" (F5)', 'Search', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk...', 'Open a database...', 'New database...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Line up', 'Line down', 'No database open', 'Minimize', 'Maximize', 'Close']
+pick: 'DialogWrapper' object has no attribute 'child_window'
+shot 03-lost-picked
+DIALOG 'Choose the backup drive, or the folder that holds the copy of your database.' #32770
+     Toolbar 'Command Module'
+     Button '&Help'
+     SplitButton 'Details'
+     Button 'View Slider'
+     Button 'Organize'
+     Button 'New folder'
+     Pane 'Control Host'
+     TreeView 'Navigation Pane'
+     Button 'Line up'
+     Button 'Page down'
+     Button 'Line down'
+     Pane 'Shell Folder View'
+     ListBox 'Items View'
+     Header 'Header'
+     SplitButton 'Name'
+     Button 'Filter dropdown'
+     SplitButton 'Date modified'
+     Button 'Filter dropdown'
+     SplitButton 'Type'
+     Button 'Filter dropdown'
+     SplitButton 'Size'
+     Button 'Filter dropdown'
+     ListItem 'Visual Studio 18'
+     Edit 'Name'
+     Edit 'Date modified'
+     Edit 'Type'
+     Edit 'Size'
+     TreeView 'Application Controls'
+     Static 'Folder:'
+     Edit 'Folder:'
+     Button 'Choose this folder'
+     Button 'Cancel'
+     Toolbar 'Navigation buttons'
+     Button 'Back (Alt + Left Arrow)'
+     Button 'Forward (Alt + Right Arrow)'
+     Button 'Recent locations'
+     Toolbar 'Up band'
+     Button 'Up to "Desktop" (Alt + Up Arrow)'
+     Progress 'Loading'
+     Toolbar 'Address: Documents'
+     SplitButton 'All locations'
+     SplitButton 'Documents'
+     Toolbar 'Address band'
+     Button 'Previous Locations'
+     Button 'Refresh "Documents" (F5)'
+     Edit '\r'
+     Button 'Search'
+     Menu 'System'
+     MenuItem 'System'
+     Button 'Close'
+LOG tail: 
+HEADER uia: ['&Help', 'View Slider', 'Organize', 'New folder', 'Line up', 'Page down', 'Line down', 'Filter dropdown', 'Filter dropdown', 'Filter dropdown', 'Filter dropdown', 'Folder:', 'Choose this folder', 'Cancel', 'Back (Alt + Left Arrow)', 'Forward (Alt + Right Arrow)', 'Recent locations', 'Up to "Desktop" (Alt + Up Arrow)', 'Previous Locations', 'Refresh "Documents" (F5)', 'Search', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk...', 'Open a database...', 'New database...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Line up', 'Line down', 'No database open', 'Minimize', 'Maximize', 'Close']
+NOT FOUND ('Recover it',)
+shot 04-lost-recovered
+DIALOG 'BRODALF' #32770
+     Static 'No copy of a BRODALF database was found there.'
+     Button 'OK'
+     Button 'Close'
+LOG tail: 
+HEADER uia: ['No copy of a BRODALF database was found there.', 'OK', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk...', 'Open a database...', 'New database...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Line up', 'Line down', 'No database open', 'Minimize', 'Maximize', 'Close']
+PRESS 'OK' in 'BRODALF'
+shot 05-lost-r0
+DIALOG 'BRODALF' #32770
+     Static 'No copy of a BRODALF database was found.'
+     Static 'BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n\nPlug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it.'
+     Button 'Look again'
+     Button 'Choose the folder...'
+     Button 'Cancel'
+     Button 'Close'
+LOG tail: 
+HEADER uia: ['No copy of a BRODALF database was found.', 'BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n\nPlug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it.', 'Look again', 'Choose the folder...', 'Cancel', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk...', 'Open a database...', 'New database...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Line up', 'Line down', 'No database open', 'Minimize', 'Maximize', 'Close']
+PRESS 'Close' in 'BRODALF'
+shot 06-lost-r1
+LOG tail: 
+HEADER uia: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk...', 'Open a database...', 'New database...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log', 'Line up', 'Line down', 'No database open', 'Minimize', 'Maximize', 'Close']
+back on the PC: 0 files
+[BrodalfMain] 'BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k...'
+  id=122 BrodalfHeader enabled=True ''
+  id=728 Button enabled=True '&Open a database...'
+  id=727 Button enabled=True '&New database...'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True ''
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True ''
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=False ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=102 Edit enabled=True ''
+  id=103 msctls_statusbar32 enabled=True 'No database open'
+===== edited 06:31:30
+edited Z:\BRODALF\4fc4a8ff-6b58-43e8-9cab-519e2c6b5923\Docs\Letters\letter 21.txt
+edited Z:\BRODALF\4fc4a8ff-6b58-43e8-9cab-519e2c6b5923\Docs\Letters\letter 22.txt
+windows: [('BRODALF', 'BrodalfMain')]
+PRESS 'Recover it' in 'BRODALF'
+shot 07-ed-recovered
+DIALOG 'BRODALF' #32770
+     Static '"Docs" cannot be found'
+     Static 'C:\\Users\\Public\\pc\\Docs was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+     Button 'It is somewhere else: choose where...'
+     Button 'Restore it from my backup drives...'
+     Button 'Leave it for now'
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+
+HEADER uia: ['"Docs" cannot be found', 'C:\\Users\\Public\\pc\\Docs was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Where is Docs now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt']
+PRESS 'Restore it from my backup drives...' in 'BRODALF'
+shot 08-ed-r0
+DIALOG 'BRODALF' #32770
+     Static 'Also restore 1 file that was deleted from your backup roots?'
+     Static 'It was deleted from its folder after it was backed up. It comes back as it was last seen.'
+     Button 'Restore it too'
+     Button 'Only the files there now'
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+
+HEADER uia: ['Also restore 1 file that was deleted from your backup roots?', 'It was deleted from its folder after it was backed up. It comes back as it was last seen.', 'Restore it too', 'Only the files there now', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Where is Docs now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt', 'Deleted']
+PRESS 'Restore it too' in 'BRODALF'
+shot 09-ed-r1
+DIALOG 'BRODALF' #32770
+     Static 'Where should "Docs" go?'
+     Button 'Back where it was'
+     Button 'Into another folder...'
+     Button 'Cancel'
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+
+HEADER uia: ['Where should "Docs" go?', 'Back where it was', 'Into another folder...', 'Cancel', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Where is Docs now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt', 'Deleted']
+PRESS 'Back where it was' in 'BRODALF'
+shot 10-ed-r2
+DIALOG 'BRODALF' #32770
+     Static 'Restore into C:\\Users\\Public\\pc\\Docs?'
+     Static 'Restoring 46 files needs these drives:\n\n    1. Red: 46 files (63 KB), plugged in\n\n2 files have no good copy left: each copy was found damaged, missing or unreadable.\n'
+     Button 'Restore 46 files to Docs'
+     Button 'Choose another folder...'
+     Button "Don't restore"
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+
+HEADER uia: ['Restore into C:\\Users\\Public\\pc\\Docs?', 'Restoring 46 files needs these drives:\n\n    1. Red: 46 files (63 KB), plugged in\n\n2 files have no good copy left: each copy was found damaged, missing or unreadable.\n', 'Restore 46 files to Docs', 'Choose another folder...', "Don't restore", 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Where is Docs now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt']
+PRESS 'Restore 46 files to Docs' in 'BRODALF'
+shot 11-ed-r3
+DIALOG 'BRODALF' #32770
+     Static '"Pictures" cannot be found'
+     Static 'C:\\Users\\Public\\pc\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+     Button 'It is somewhere else: choose where...'
+     Button 'Restore it from my backup drives...'
+     Button 'Leave it for now'
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+
+HEADER uia: ['"Pictures" cannot be found', 'C:\\Users\\Public\\pc\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.', 'It is somewhere else: choose where...', 'Restore it from my backup drives...', 'Leave it for now', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Where is Docs now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt']
+PRESS 'Restore it from my backup drives...' in 'BRODALF'
+shot 12-ed-r4
+DIALOG 'BRODALF' #32770
+     Static 'Where should "Pictures" go?'
+     Button 'Back where it was'
+     Button 'Into another folder...'
+     Button 'Cancel'
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+
+HEADER uia: ['Where should "Pictures" go?', 'Back where it was', 'Into another folder...', 'Cancel', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Where is Docs now?...', 'Restore it...', 'Where is it now?...', 'Restore it...', '1 more warning', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt', 'Deleted']
+PRESS 'Back where it was' in 'BRODALF'
+shot 13-ed-r5
+DIALOG 'BRODALF' #32770
+     Static 'Restore finished with 2 problems.'
+     Static 'Restored 46 files (63 KB) into C:\\Users\\Public\\pc\\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.'
+     Button 'Show what went wrong'
+     Button 'Close'
+     Button 'Close'
+LOG tail: 6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 21.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 22.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   Restore finished with 2 problems. Restored 46 files (63 KB) into C:\Users\Public\pc\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.
+
+HEADER uia: ['Restore finished with 2 problems.', 'Restored 46 files (63 KB) into C:\\Users\\Public\\pc\\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.', 'Show what went wrong', 'Close', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (77)...', 'Scan now', 'Where is it now?...', 'Restore it...', '2 more warnings', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up, not on this PC', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive, not on this PC', 'Red', 'File folder', 'Budget.xlsx', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Not on this PC', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt', 'Deleted', 'Red']
+PRESS 'Close' in 'BRODALF'
+shot 14-ed-r6
+DIALOG 'BRODALF' #32770
+     Static '2 files are not here, and no drive has them'
+     Static 'No drive has 2 files in any version, so nothing brings them back. If you have them elsewhere, put them where they were:\n    Docs\\Letters\\letter 21.txt\n    Docs\\Letters\\letter 22.txt\n\n1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:\n    Docs\\only on the drive.txt'
+     Button 'They are gone'
+     Button 'Not now'
+     Button 'Close'
+LOG tail: ies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 21.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 22.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   Restore finished with 2 problems. Restored 46 files (63 KB) into C:\Users\Public\pc\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.
+6:32:20 AM   Restore finished with 2 problems. Restored 30 files (1.1 MB) into C:\Users\Public\pc\Pictures.
+6:32:20 AM   Scanning C:\Users\Public\pc\Docs
+6:32:20 AM   Scanning C:\Users\Public\pc\Pictures
+6:32:20 AM   Scan done: 76 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.2 MB read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.
+
+HEADER uia: ['2 files are not here, and no drive has them', 'No drive has 2 files in any version, so nothing brings them back. If you have them elsewhere, put them where they were:\n    Docs\\Letters\\letter 21.txt\n    Docs\\Letters\\letter 22.txt\n\n1 file was deleted in the other place, and is still here. BRODALF does not delete it; do that yourself if it is to go:\n    Docs\\only on the drive.txt', 'They are gone', 'Not now', 'Close', 'Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (78)...', 'Show them...', 'Change...', 'Add another drive...', '3 warnings: show them', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive', 'Red', 'File folder', 'Budget.xlsx', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '25 bytes', 'ro.txt']
+PRESS 'Close' in 'BRODALF'
+shot 15-ed-r7
+LOG tail: ies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 21.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 22.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   Restore finished with 2 problems. Restored 46 files (63 KB) into C:\Users\Public\pc\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.
+6:32:20 AM   Restore finished with 2 problems. Restored 30 files (1.1 MB) into C:\Users\Public\pc\Pictures.
+6:32:20 AM   Scanning C:\Users\Public\pc\Docs
+6:32:20 AM   Scanning C:\Users\Public\pc\Pictures
+6:32:20 AM   Scan done: 76 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.2 MB read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.
+
+HEADER uia: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (78)...', 'Show them...', 'Change...', 'Add another drive...', '3 warnings: show them', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Column left', 'Page right', 'Column right', 'Line up', 'Page down', 'Line down', 'Letters', '38 of 40 on a plugged-in drive, 2 not backed up', 'Red', 'File folder', 'long xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '1 of 1 on a plugged-in drive', 'Red', 'File folder', 'Résumé', '1 of 1 on a plugged-in drive', 'Red', 'File folder', 'Budget.xlsx', 'Red', '12/17/2026 6:30 AM', 'XLSX File', '20 KB', 'empty.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '0 bytes', 'hidden.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '6 bytes', 'only on the drive.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '25 bytes', 'ro.txt', 'Red', '12/17/2026 6:30 AM', 'Text Document', '9 bytes', '日本語 メモ.txt']
+COMPARE after restore: same 45 missing ['Letters\\letter 21.txt', 'Letters\\letter 22.txt'] (2) other [] (0) extra ['only on the drive.txt'] (1)
+shot 16-ed-restore-tab
+LOG tail: ies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 21.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 22.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   Restore finished with 2 problems. Restored 46 files (63 KB) into C:\Users\Public\pc\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.
+6:32:20 AM   Restore finished with 2 problems. Restored 30 files (1.1 MB) into C:\Users\Public\pc\Pictures.
+6:32:20 AM   Scanning C:\Users\Public\pc\Docs
+6:32:20 AM   Scanning C:\Users\Public\pc\Pictures
+6:32:20 AM   Scan done: 76 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.2 MB read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.
+
+HEADER uia: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (78)...', 'Show them...', 'Change...', 'Add another drive...', '3 warnings: show them', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', 'Restore the changed files as they were...', 'Continue the restore that waits for drives', 'Line up', 'Page down', 'Line down', 'Open in Explorer', 'Show them in a window...', 'Clear this list', 'Hide the log', 'Close', 'Line up', 'Page up', 'Line down', 'Database: My backups second.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 6:32 AM', 'Minimize', 'Maximize', 'Close']
+[BrodalfMain] 'My backups second.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (78)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Show them...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tgone:1\n-\tparted:1\n-\trecovered\n'
+  id=160 Button enabled=True '3 warnings: show them'
+  id=0 BrodalfPage enabled=True ''
+  id=267 Static enabled=True 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+  id=268 Button enabled=True 'Restore what is selected in Files...'
+  id=269 Button enabled=True 'Restore everything...'
+  id=270 Button enabled=True 'Restore deleted files...'
+  id=272 Button enabled=False 'Restore the changed files as they were...'
+  id=271 Button enabled=False 'Continue the restore that waits for drives'
+  id=273 Edit enabled=True 'Selected on the Files tab: C:\\Users\\Public\\pc\\Docs\r\nRestoring it takes these drives, in this order:\r\n    1. Red: 46 files (63 KB), plugged in\r\n2 files have no good copy left: each copy was found damaged, missing or unreadable.\r\n\r\nLast restores, today at 6:32 AM:\r\n    Restored 46 files (63 KB) into C:\\Users\\Public\\pc\\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.\r\n    Restored 30 files (1.1 MB) into C:\\Users\\Public\\pc\\Pictures.\r\n'
+  id=274 Static enabled=True 'Files that restores left alone: none.'
+  id=275 Button enabled=False 'Open in Explorer'
+  id=276 Button enabled=False 'Show them in a window...'
+  id=277 Button enabled=False 'Clear this list'
+  id=278 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '6:31:47 AM   Database recovered from the drive Red (Z:), the copy saved 12/27/2026 6:30 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n6:31:47 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n6:31:47 AM   2 copies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.\r\n6:31:47 AM   1 backup drive is plugged in.\r\n6:31:47 AM   Red is plugged in.\r\n6:31:47 AM   Scanning C:\\Users\\Public\\pc\\Docs\r\n6:31:47 AM   Backup root C:\\Users\\Public\\pc\\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n6:31:47 AM   Scanning C:\\Users\\Public\\pc\\Pictures\r\n6:31:47 AM   Backup root C:\\Users\\Public\\pc\\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.\r\n6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.\r\n6:32:16 AM   C:\\Users\\Public\\pc\\Docs\\Letters\\letter 21.txt was not restored: every copy of it was found damaged, missing or unreadable.\r\n6:32:16 AM   C:\\Users\\Public\\pc\\Docs\\Letters\\letter 22.txt was not restored: every copy of it was found damaged, missing or unreadable.\r\n6:32:16 AM   Restore finished with 2 problems. Restored 46 files (63 KB) into C:\\Users\\Public\\pc\\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.\r\n6:32:20 AM   Restore finished with 2 problems. Restored 30 files (1.1 MB) into C:\\Users\\Public\\pc\\Pictures.\r\n6:32:20 AM   Scanning C:\\Users\\Public\\pc\\Docs\r\n6:32:20 AM   Scanning C:\\Users\\Public\\pc\\Pictures\r\n6:32:20 AM   Scan done: 76 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.2 MB read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: My backups second.brodalf'
+NOT FOUND ('Show what went wrong',)
+shot 17-ed-wrong
+LOG tail: ies on Red have another size than they were written with: they no longer count. The next backup to it copies the files you still have again.
+6:31:47 AM   1 backup drive is plugged in.
+6:31:47 AM   Red is plugged in.
+6:31:47 AM   Scanning C:\Users\Public\pc\Docs
+6:31:47 AM   Backup root C:\Users\Public\pc\Docs cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   Scanning C:\Users\Public\pc\Pictures
+6:31:47 AM   Backup root C:\Users\Public\pc\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+6:31:47 AM   2 backup roots could not be found; nothing in them was marked deleted.
+6:31:47 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 21.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   C:\Users\Public\pc\Docs\Letters\letter 22.txt was not restored: every copy of it was found damaged, missing or unreadable.
+6:32:16 AM   Restore finished with 2 problems. Restored 46 files (63 KB) into C:\Users\Public\pc\Docs. 2 have no good copy left: each copy was found damaged, missing or unreadable.
+6:32:20 AM   Restore finished with 2 problems. Restored 30 files (1.1 MB) into C:\Users\Public\pc\Pictures.
+6:32:20 AM   Scanning C:\Users\Public\pc\Docs
+6:32:20 AM   Scanning C:\Users\Public\pc\Pictures
+6:32:20 AM   Scan done: 76 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.2 MB read. 2 files are not brought up to date yet: they are older here than their last backup, or not here. 1 file was changed, renamed or deleted in two places. 1 deleted file is back as it was.
+
+HEADER uia: ['Scan now', 'Back up...', 'Check drive...', 'Restore...', 'Drives...', 'Settings...', 'Files at risk (78)...', 'Show them...', 'Change...', 'Add another drive...', '3 warnings: show them', 'Restore what is selected in Files...', 'Restore everything...', 'Restore deleted files...', 'Restore the changed files as they were...', 'Continue the restore that waits for drives', 'Line up', 'Page down', 'Line down', 'Open in Explorer', 'Show them in a window...', 'Clear this list', 'Hide the log', 'Close', 'Line up', 'Page up', 'Line down', 'Database: My backups second.brodalf', 'Goal: 2 copies in 2 places', 'Last scan today at 6:32 AM', 'Minimize', 'Maximize', 'Close']

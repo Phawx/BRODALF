@@ -63,6 +63,16 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     if (s == BD_OK) s = bd_root_check(cat, path, source_id, active ? 2 : 0, &same);
     if (s == BD_OK && same) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", path);
     if (s == BD_OK) s = bd_root_drive_check(cat, path);
+    /* Put on another disk while its own is not plugged in: the one it was
+     * on is kept in mind, so that the user is asked which of the two is the
+     * real one when it turns up (bd_source_old_place). */
+    char *before = NULL;
+    if (s == BD_OK && was && bd_path_is_full(was) && bd_root_disk_differs(cat, source_id, path)) {
+        char *own = bd_root_own_place(cat, source_id, was);
+        if (!own && !(bd_stat(was, &st) == 0 && st.is_dir && !bd_root_disk_differs(cat, source_id, was)))
+            before = bd_root_moved_text(cat, source_id, was);
+        free(own);
+    }
 
     /* All of it or nothing: with the new folder and not what is noted below,
      * a scan would take files for changed and deleted. */
@@ -82,8 +92,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
      * another letter, keeps them, and nothing is read again. In a copy of it
      * the files have others, so the next scan reads each once, which is the
      * only way to know that it is as it was backed up. What the scan finds
-     * about how they are copied it finds anew.
-     * Where the root was before is no longer worth a word. */
+     * about how they are copied it finds anew. */
     if (s == BD_OK) {
         sqlite3_stmt *d;
         if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET efs=0, data_size=NULL, data_bytes=NULL WHERE source_id=? AND is_dir=0",
@@ -96,6 +105,8 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
         }
     }
     if (s == BD_OK && bd_root_moved_forget(cat, source_id) != 0) s = bd_fail_db(cat, "change the folder");
+    if (s == BD_OK) bd_root_note_moved(cat, source_id, before);
+    free(before);
     /* Whichever disk is there is the root's from now on: the next scan reads
      * what it says of itself. */
     if (s == BD_OK) bd_root_disk_accept(cat, source_id);

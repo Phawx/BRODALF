@@ -7844,7 +7844,7 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
 static int root_there_cb(void *ctx, const bd_source_info *s)
 {
     job *j = ctx;
-    if (s->active) j->root_there |= bd_source_come_back(g_cat, s->source_id);
+    if (s->active) j->root_there |= bd_source_come_back(g_cat, s->source_id, NULL);
     return 0;
 }
 
@@ -21701,9 +21701,8 @@ static void ask_old_places(void)
         if (!wold) { free(old); continue; }
         wchar_t head[600], body[MAX_PATH * 8 + 800], b_old[MAX_PATH * 4 + 200], b_here[MAX_PATH * 4 + 200];
         swprintf(head, COUNT_OF(head), T(L"Which folder is \"%ls\"?"), sp->name);
-        swprintf(body, COUNT_OF(body), T(L"When its folder was not there, BRODALF found the files of this backup root in %ls and backs that "
-                                         L"folder up now. The folder it was in before is there again, at %ls. Only one of the two is backed up: "
-                                         L"changes made in the other are not."),
+        swprintf(body, COUNT_OF(body), T(L"BRODALF backs up %ls for this backup root, since its folder was not there. The folder it was in before "
+                                         L"is there again, at %ls. Only one of the two is backed up: changes made in the other are not."),
                  sp->path, wold);
         swprintf(b_old, COUNT_OF(b_old), T(L"Back up %ls\nThat is the real folder: the backup root goes back there."), wold);
         swprintf(b_here, COUNT_OF(b_here), T(L"Keep backing up %ls\nBRODALF stops asking about the old folder."), sp->path);
@@ -22878,10 +22877,19 @@ static int same_volume_cb(void *ctx, const bd_source_info *info)
 {
     same_volume_find *f = ctx;
     if (!info->active || !info->path || f->name[0]) return 0;
-    if (volume_serial_of(info->path) != f->serial || !bd_source_is_there(g_cat, info->source_id)) return 0;
-    wchar_t *w = widen(info->path);
-    swprintf(f->name, 600, L"%ls", w ? w : L"");
-    free(w);
+    /* A root that is not where it was may be on it under another letter. */
+    char *own = NULL;
+    const char *at = bd_source_is_there(g_cat, info->source_id) ? info->path : NULL;
+    if (!at || volume_serial_of(at) != f->serial) {
+        bd_source_come_back(g_cat, info->source_id, &own);
+        at = own;
+    }
+    if (at && volume_serial_of(at) == f->serial) {
+        wchar_t *w = widen(at);
+        swprintf(f->name, 600, L"%ls", w ? w : L"");
+        free(w);
+    }
+    free(own);
     return 0;
 }
 

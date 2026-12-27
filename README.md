@@ -326,11 +326,11 @@ root's own disk is followed to any letter; a folder with the files on
 copy. And when another disk stands where a root's disk was (a second USB
 disk that got its letter), the scan leaves the root as it was: nothing is
 marked changed or deleted, nothing of it is backed up, and the window and
-`scan` (exit code 2) say so until the right disk is back. If you did
-replace the disk (a clone, a restore, a new one), a scan sees by the files
-that they are all there and goes on; if it cannot tell, choose **Its files
-are on this disk now** in the window, or `brodalf-cli root-move` with the
-same folder. Where a disk does not say which it is (network shares, some
+`scan` (exit code 2) say so until the right disk is back. If you replaced
+the disk, choose **Its files are on this disk now** in the window, or give
+`brodalf-cli root-move` the same folder. A cloned disk, one formatted and
+filled again, a new Windows disk or another USB case needs no answer when
+the files are all there. Where a disk does not say which it is (network shares, some
 USB boxes and virtual disks), nothing is held for this. It
 does not search the PC for a folder that was renamed or moved elsewhere:
 if none of those places has it, or
@@ -3006,7 +3006,7 @@ limits of the new work:
   window offers every folder found (at least half of the files checked)
   and the root stays missing until the user picks. A root set to wait for
   its disk follows that disk to another letter and is pointed nowhere else.
-  If the disk a root was moved away from comes back, under any letter,
+  If the disk a root was on before comes back later, under any letter,
   BRODALF says so and asks which folder is the real one, since only one of
   the two is backed up.
 - Which disk a root is on is known by the disk's serial number, partition

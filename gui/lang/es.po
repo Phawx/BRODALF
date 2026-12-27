@@ -10953,9 +10953,9 @@ msgstr "¿Qué carpeta es \"%ls\"?"
 
 #, c-format
 msgid ""
-"When its folder was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
+"BRODALF backs up %ls for this backup root, since its folder was not there. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
 msgstr ""
-"Cuando su carpeta no estaba, BRODALF encontró los archivos de esta carpeta de origen en %ls y ahora copia esa carpeta. La carpeta en la que estaba antes vuelve a estar ahí, en %ls. Solo se copia una de las dos: los cambios hechos en la otra, no."
+"BRODALF copia %ls para esta carpeta de origen, porque su carpeta no estaba. La carpeta en la que estaba antes vuelve a estar ahí, en %ls. Solo se copia una de las dos: los cambios hechos en la otra, no."
 
 #, c-format
 msgid ""

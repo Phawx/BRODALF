@@ -10997,9 +10997,9 @@ msgstr "Welcher Ordner ist „%ls“?"
 
 #, c-format
 msgid ""
-"When its folder was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
+"BRODALF backs up %ls for this backup root, since its folder was not there. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
 msgstr ""
-"Als sein Ordner nicht da war, hat BRODALF die Dateien dieses Quellordners in %ls gefunden und sichert seitdem diesen Ordner. Der Ordner, in dem er vorher lag, ist wieder da, unter %ls. Nur einer der beiden wird gesichert: Änderungen im anderen nicht."
+"BRODALF sichert für diesen Quellordner %ls, weil sein Ordner nicht da war. Der Ordner, in dem er vorher lag, ist wieder da, unter %ls. Nur einer der beiden wird gesichert: Änderungen im anderen nicht."
 
 #, c-format
 msgid ""

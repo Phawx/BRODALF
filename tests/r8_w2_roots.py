@@ -197,11 +197,13 @@ def it_is_there_now(c):
     c.run("catch-up", c.db)
     c.scan("brought up to date", 0, roots_missing=0, files_seen=66, files_changed=0, files_deleted=0)
     c.restored("theirs", c.root)
-    # The disk it was on before is no longer the root's.
+    # The disk it was on before turns up: asked once, and nothing moves by itself.
     c.plug("X", "Z", REAL)
-    c.scan("the first disk is plugged in", 0, roots_missing=0, roots_back=0, files_seen=66)
+    c.scan("the first disk is plugged in", 2, roots_missing=0, roots_back=1, files_seen=66)
     if c.where() != c.root:
         c.bad("the root went back by itself: " + c.where())
+    c.run("root-move", c.db, "Photos", c.root)
+    c.scan("answered: it stays", 0, roots_missing=0, roots_back=0)
 
 
 def new_disk_restored(c):
@@ -357,6 +359,18 @@ def copy_said(c):
     c.hw.pop(c.at("home/bob"))
     c.run("root-move", c.db, "Photos", c.at("home/me/Photos"))
     c.scan("theirs", 0, roots_missing=0, files_seen=60, files_changed=0)
+    # The disk it was on turns up at another letter, its folders sorted another way.
+    os.rename(c.at("away"), c.at("mnt/Z"))
+    c.hw[c.at("mnt/Z")] = REAL
+    os.rename(c.at("mnt/Z/Photos/2024"), c.at("mnt/Z/Photos/Summer"))
+    o = c.run("scan", c.db, ok=2)
+    if c.at("mnt/Z/Photos") not in o or "only one of the two is backed" not in o:
+        c.bad("the disk it was on is back, and nothing is said", o)
+    # Moved to another disk with both there: that is a choice, not a makeshift.
+    c.run("root-move", c.db, "Photos", c.at("mnt/Z/Photos"))
+    c.scan("the first one is it", 0, roots_back=0, roots_missing=0)
+    c.run("root-move", c.db, "Photos", c.at("home/me/Photos"))
+    c.scan("moved with both there", None, roots_back=0, roots_missing=0)
 
 
 def moved_on_one_disk(c):

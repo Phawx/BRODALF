@@ -9517,7 +9517,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"When its folder was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
+"BRODALF backs up %ls for this backup root, since its folder was not there. The folder it was in before is there again, at %ls. Only one of the two is backed up: changes made in the other are not."
 msgstr ""
 
 #, c-format

@@ -638,8 +638,9 @@ bd_status bd_root_drive_check(bd_catalog *cat, const char *path);
 int bd_source_other_disk(bd_catalog *cat, int64_t source_id);
 /* 1 when the root is not at its path (not there, or another disk is) and its
  * own disk is plugged in at another one, where a scan finds it; 2 when a
- * folder it was in before is back (bd_source_old_place); else 0. */
-int bd_source_come_back(bd_catalog *cat, int64_t source_id);
+ * folder it was in before is back (bd_source_old_place); else 0. *where (may
+ * be NULL): that folder, malloc'd, or NULL. */
+int bd_source_come_back(bd_catalog *cat, int64_t source_id, char **where);
 /* Whether the drive (or extra place) is at its last place now: its ID file
  * reads there, or the disk there is its own. And whether the disk at a
  * backup root's path is the root's own, not another that got its drive
@@ -747,9 +748,9 @@ int bd_source_find_all(bd_catalog *cat, int64_t source_id, bd_place_fn fn, void 
 
 /* Where a backup root was before a scan found its files somewhere else and
  * pointed it there (bd_scan_stats.roots_found), or went on with them on
- * another disk that took the place of its own, malloc'd; NULL when that was
- * not so, or once the user chose where it is (bd_source_relocate,
- * bd_source_keep_place). *back (may be NULL) gets 1 when that folder is
+ * another disk that took the place of its own, or the user did while its own
+ * disk was not plugged in, malloc'd; NULL when that was not so, or once the
+ * user chose between the two (bd_source_relocate, bd_source_keep_place). *back (may be NULL) gets 1 when that folder is
  * there again, and holds the root's files or is on the disk the root was on:
  * then what comes back is where it is now, which may be another drive
  * letter. The user should say which of the two is the real one, because only

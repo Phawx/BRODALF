@@ -568,10 +568,11 @@ void bd_root_disk_accept(bd_catalog *cat, int64_t source_id)
     root_ident_set(cat, source_id, NULL);
 }
 
-int bd_source_come_back(bd_catalog *cat, int64_t source_id)
+int bd_source_come_back(bd_catalog *cat, int64_t source_id, char **where)
 {
     sqlite3_stmt *q;
     char *path = NULL;
+    if (where) *where = NULL;
     if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE id=? AND active<>0", -1, &q, NULL) != SQLITE_OK) return 0;
     sqlite3_bind_int64(q, 1, source_id);
     if (sqlite3_step(q) == SQLITE_ROW) path = bd_strdup((const char *)sqlite3_column_text(q, 0));
@@ -582,7 +583,8 @@ int bd_source_come_back(bd_catalog *cat, int64_t source_id)
     int there = bd_stat(path, &st) == 0 && st.is_dir && bd_root_disk_at(cat, source_id, path) != BD_ROOT_DISK_OTHER;
     char *p = there ? bd_source_old_place(cat, source_id, &back) : bd_root_own_place(cat, source_id, path);
     int found = !p || (there && !back) ? 0 : there ? 2 : 1;
-    free(p);
+    if (found && where) *where = p;
+    else free(p);
     free(path);
     return found;
 }

@@ -223,8 +223,9 @@ for on the other volumes (`root_on_volume.<id>`: where on its volume the root is
 `bd_source_relocate` to any folder, the same one too, is the user's word that
 the files are there (`bd_root_disk_accept`), as is a restore into it.
 
-A root that was moved to another disk keeps where it was (`moved_from.<id>`:
-path, disk, place on the volume). When that disk is seen again under any
+A root that went on on another disk while its own was away, by its files or
+because the user said so, keeps where it was (`moved_from.<id>`: path, disk,
+place on the volume) until the user chooses between the two. When that disk is seen again under any
 letter, `bd_source_come_back` says so and the user picks. The disk decides,
 so it is asked even when the folders in it were reorganised since.
 

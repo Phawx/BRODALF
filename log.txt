@@ -1,0 +1,3 @@
+20000 exFAT backup 117.7
+20000 need 0.1
+20000 robocopy 114.2

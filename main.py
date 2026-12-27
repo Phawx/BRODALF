@@ -44,30 +44,31 @@ def later():
     r=a.win.rectangle(); mouse.move(coords=(r.left+150,r.top+130)); time.sleep(2); a.shot("8-tip"); a.close()
     S['blue'].unplug(); ps("Set-Date (Get-Date).AddDays(3)"); cli("need",DB); cli("status",DB); a=App(DB,wait=10); a.shot("9-blue-away-for-days"); print(a.texts())
     a.close(); ps("Set-Date (Get-Date).AddDays(-3).AddHours(-3)"); S['blue'].plug()
+def german():
+    ps("Set-Culture de-DE"); 
 def many():
-    M=Path("C:/Work/Many"); DB2="C:/Work/many.brodalf"; t=time.time()
     for f in range(10000):
         d=f"C:\\Work\\Many\\y{f%100}\\d{f}"; os.makedirs(d)
         for i in range(20):
             with open(f"{d}\\f{i}.txt","w") as o: o.write(f"{f}/{i}\n")
-    print("200,000 files made in",round(time.time()-t),"s")
     def timed(exe,*a):
         t=time.time(); r=subprocess.run([exe,*a],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT); return round(time.time()-t,2),r.returncode,r.stdout.decode("utf8","replace")
-    for fs in ("ntfs","exfat"):
-        x=Drive("Many"+fs[0].upper(),fs=fs,mb=5000,unit=4096)
-        for exe,db in ((OLD,f"C:/Work/old-{fs}.brodalf"),(CLI,f"C:/Work/new-{fs}.brodalf")):
-            name="old" if exe==OLD else "new"
-            cli("new",db,M,quiet=True); cli("target",db,"1",quiet=True); cli("option",db,"reserve_mb","0",quiet=True)
-            print(fs,name,"set up",timed(exe,"drive",db,x.root,name+fs[0],"--yes")[1])
-            s,rc,o=timed(exe,"backup",db,name+fs[0],"--scan"); print(fs,name,"first backup",s,"s exit",rc); print(o[-700:] if rc else "")
-            print(fs,name,"warm backups",[timed(exe,"backup",db,name+fs[0])[0] for _ in range(4)],"need",[timed(exe,"need",db)[0] for _ in range(3)])
-            c=[];n=[]
-            for _ in range(3):
-                x.unplug(); x.plug(); time.sleep(3); c.append(timed(exe,"backup",db,name+fs[0])[0])
-                x.unplug(); x.plug(); time.sleep(3); n.append(timed(exe,"need",db)[0])
-            print(fs,name,"cold backups",c,"cold need",n)
-        v=next(Path(x.root).glob("BRODALF/*/Many/y7/d1007")); 
-        for v in Path(x.root).glob("BRODALF/*/Many/y7/d1007"): shutil.rmtree(v)
-        x.unplug(); x.plug(); time.sleep(3); print(fs,"new, cold, a folder deleted:",timed(CLI,"backup",f"C:/Work/new-{fs}.brodalf","new"+fs[0]))
-        x.delete()
+    x=Drive("ManyE",fs="exfat",mb=5000,unit=4096); db="C:/Work/exfat.brodalf"
+    cli("new",db,"C:/Work/Many",quiet=True); cli("target",db,"1",quiet=True); cli("option",db,"reserve_mb","0",quiet=True); print(timed(CLI,"drive",db,x.root,"E","--yes")[1])
+    print("first backup",timed(CLI,"backup",db,"E","--scan")[:2],flush=True)
+    for name,exe in (("old",OLD),("new",CLI),("old",OLD),("new",CLI)):
+        print("exfat",name,"warm backups",[timed(exe,"backup",db,"E")[0] for _ in range(4)],"need",[timed(exe,"need",db)[0] for _ in range(3)])
+        c=[];n=[]
+        for _ in range(3):
+            x.unplug(); x.plug(); time.sleep(3); c.append(timed(exe,"backup",db,"E")[0])
+            x.unplug(); x.plug(); time.sleep(3); n.append(timed(exe,"need",db)[0])
+        print("exfat",name,"cold backups",c,"cold need",n,flush=True)
+    shutil.rmtree(next(Path(x.root).glob("BRODALF/*/Many/y7/d1007")))
+    x.unplug(); x.plug(); time.sleep(3); print("exfat new, cold, a folder deleted:",timed(CLI,"backup",db,"E"))
+    # the same database in the window, a big drive plugged in with a folder deleted, then backed up to
+    shutil.rmtree(next(Path(x.root).glob("BRODALF/*/Many/y8/d1008"))); x.unplug()
+    a=App(db,wait=12); x.plug(); time.sleep(8); a.shot("10-big-drive-plugged-in"); print(a.texts())
+    a.menu("Tools->Back up to every plugged-in drive")
+    for k in range(8): time.sleep(.8); a.shot(f"11-look-{k}")
+    time.sleep(15); a.shot("12-backed-up"); print(a.texts()); a.close()
 for f in (setup,in_window,later,many): step(f)

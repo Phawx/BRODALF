@@ -82,6 +82,8 @@ struct bd_catalog {
     int64_t restore_whos; /* temp.restore_pick.who, the last given */
     /* The files of an earlier burst (bd_list_earlier_burst), as they were
      * when changes was burst_at - 1 (0: not looked for). */
+    int64_t change_jobs_at; /* so for temp.change_job (bd_change_jobs) */
+    int change_jobs;
     int64_t burst_at, *burst;
     size_t burst_n;
     bd_restore_opts restore_opts;
@@ -184,6 +186,20 @@ const char *bd_rel_basename(const char *rel);
  * not to be kept. */
 void bd_text_key(const char *text, char out[33]);
 int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
+
+/* What contents look like by their first BD_LOOKS_HEAD bytes (looks.c), as
+ * versions.looks has it. NULL there, UNKNOWN here: empty, or not looked at.
+ * Every function here that reads a file for its hash leaves what it looked like
+ * in bd_looks_last, for the thread it ran on. */
+#define LOOKS_TEXT 1
+#define LOOKS_KNOWN 2 /* a type known by its mark */
+#define LOOKS_OTHER 3 /* neither, with some structure */
+#define LOOKS_NOISE 4 /* neither, and none: encrypted, or compressed with no mark of it */
+enum { BD_LOOKS_UNKNOWN = 0, BD_LOOKS_TEXT = LOOKS_TEXT, BD_LOOKS_KNOWN = LOOKS_KNOWN, BD_LOOKS_OTHER = LOOKS_OTHER, BD_LOOKS_NOISE = LOOKS_NOISE };
+#define BD_LOOKS_HEAD 4096
+int bd_looks_of(const void *data, size_t n);
+void bd_looks_set(int looks);
+int bd_looks_last(void);
 
 /* Like bd_hash_file, but the source can be a sealed (encrypted) file when
  * src_key is set, and the copy is sealed when dst_key is set. The hash is
@@ -626,6 +642,23 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* 1 when so many files changed that bd_mass_change_hold has something to
  * mark (or that could not be told). */
 int bd_mass_change_large(bd_catalog *cat);
+int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no longer does, from job first on: files are weighed again */
+/* For a database just recovered, or that took in another copy: the jobs of its
+ * last weeks in which many files turned into what encryption leaves, and no
+ * alarm says so, get one (BD_ALARM_LOOKED_BACK), so that bd_list_mass_past has
+ * them. In the caller's transaction. 0, or -1. */
+int bd_changes_look_back(bd_catalog *cat);
+/* temp.change_job: the jobs of the changes of many files that were backed up,
+ * those of an earlier, smaller burst of one too, or that wait for the person's
+ * word: job, src (a root, 0: any), ev (which change, 0 one that waits), and
+ * first, the first job of that change. 1 when there are any, 0, or -1. */
+int bd_change_jobs(bd_catalog *cat);
+/* A restore of the files as they were at before_ms, before a change of many of
+ * them, into the folder of root source_id itself (rel_prefix of it), of which no
+ * scan has said yet how it stands: the database takes them as they were then
+ * too (BD_CHANGE_UNDO), or the next scan would call them older than they were
+ * backed up last. Says how many. */
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_log_fn log, void *log_ctx);
 
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */
 
@@ -1064,7 +1097,7 @@ int bd_stored_name_safe(const char *name);
 /* Record that a file now has these contents, as a scan does: the version
  * with this hash (a new one if none has it) becomes the file's current
  * version. 0 with *version_id and *version_no set, -1 on a database error. */
-int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns,
+int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_t size, int64_t mtime_ns, int looks, /* BD_LOOKS_* */
                       int64_t *version_id, int64_t *version_no);
 
 /* Bytes a backup leaves free on every drive (the reserve_mb option): room
@@ -1774,7 +1807,14 @@ int bd_state_at(bd_catalog *cat, int64_t job);
     " (SELECT MIN(lv.first_seen_ms) FROM versions lv WHERE lv.node_id=" n ".id), 0)"
 /* SQL: the job at which the user last accepted that many files changed at
  * once: a deletion found by then is no part of a mass change. */
-#define BD_SQL_ACCEPTED_JOB "COALESCE((SELECT MAX(accepted_job) FROM alarms),0)"
+#define BD_SQL_ACCEPTED_JOB "COALESCE((SELECT MAX(accepted_job) FROM alarms WHERE deletions<>0),0)"
+/* alarms.how: raised here, and settled here or waiting; brought in with a copy
+ * of the database, by a recovery or a take-in; or found by looking back
+ * (bd_changes_look_back), so that nobody was asked: it has the job it was found
+ * in as accepted, as what it changed was backed up. */
+#define BD_ALARM_HERE 0
+#define BD_ALARM_BROUGHT 1
+#define BD_ALARM_LOOKED_BACK 2
 /* SQL: job j, which changed node n, is of a mass change of its root that
  * the user has not accepted yet. */
 #define BD_SQL_IN_ALARM(n, j)                                                                              \

@@ -16341,3 +16341,140 @@ msgstr ""
 #, c-format
 msgid "Complete as of %ls"
 msgstr ""
+
+#, c-format
+msgid "%ls file is taken as it was before many files changed."
+msgstr ""
+
+#, c-format
+msgid "%ls files are taken as they were before many files changed."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls file that was new with that change is left out. It is listed with the deleted files."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls files that were new with that change are left out. They are listed with the deleted files."
+msgstr ""
+
+#, c-format
+msgid ""
+" %lld file is left out until you say which is right: what is here, or what a change of many files at once left on the drives."
+msgid_plural ""
+" %lld files are left out until you say which are right: what is here, or what a change of many files at once left on the drives."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file is otherwise on the drives, as many files had changed there; what is here was left as it is."
+msgid_plural ""
+" %lld files are otherwise on the drives, as many files had changed there; what is here was left as it is."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too."
+msgid_plural ""
+" %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld file was rewritten or replaced from %ls on, and backed up like that without a word, as each time it was too few to warn about. It looks encrypted since, as ransomware leaves files."
+msgid_plural ""
+"%lld files were rewritten or replaced from %ls on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%lld file had changed by %ls, and was backed up like that"
+msgid_plural "%lld files had changed by %ls, and were backed up like that"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"They look encrypted since, as ransomware leaves files, and no backup was held back. Your drives hold them as they were before %ls too: a restore asks which you want."
+msgstr ""
+
+#, c-format
+msgid ""
+"If that was not you, it can be ransomware. Your drives hold them as they were before %ls too: a restore asks which you want."
+msgstr ""
+
+msgid "Restore them as they were..."
+msgstr ""
+
+msgid "I made that change"
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone when BRODALF scanned on %ls, and was backed up like that, on another PC or before the database was recovered. Ransomware encrypting your files looks like that."
+msgid_plural ""
+"%lld files had changed or were gone when BRODALF scanned on %ls, and were backed up like that, on another PC or before the database was recovered. Ransomware encrypting your files looks like that."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld file on this PC is as it was before that, or older. Nothing was changed here."
+msgid_plural ""
+"\n"
+"\n"
+"%lld files on this PC are as they were before that, or older. Nothing was changed here."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Take the files as they were before %ls\n"
+"The good files here stay; those that are older or not here come back as they were then, from the drives plugged in. What that change left stays on your drives alone."
+msgstr ""
+
+msgid ""
+"Bring only the other file up to date\n"
+"The files of that change wait."
+msgid_plural ""
+"Bring only the other files up to date\n"
+"The files of that change wait."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"I made that change: bring the files as it left them\n"
+"They take the place of the files here. Not if you are unsure: it can be ransomware."
+msgstr ""
+
+msgid "Many files had changed on your drives: say what is right"
+msgstr ""
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."
+msgid_plural ""
+"%lld files had changed or were gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "Restored, with %lld file as a change of many files at once left it"
+msgid_plural "Restored, with %lld files as a change of many files at once left them"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Scan finished, with %lld file as a change of many files at once left it"
+msgid_plural ""
+"Scan finished, with %lld files as a change of many files at once left them"
+msgstr[0] ""
+msgstr[1] ""

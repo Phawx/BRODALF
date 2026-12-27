@@ -122,7 +122,7 @@ if want("W20"):
         para = readme[readme.find("If many of the files whose copies on that drive were up to date"):]
         para = para[:para.find("A backup never fills a drive")]
         flat = " ".join(para.split())
-        for w in ("a quarter or more", "at least %s such files" % n.group(1), "fewer than %s files never trips it" % n.group(1)):
+        for w in ("a quarter or more", "at least %s such files" % n.group(1), "Of 10 to %d files it takes nine in ten" % (int(n.group(1)) - 1)):
             if w not in flat:
                 bad("W20: the README's mass-change guard does not say %r" % w)
 

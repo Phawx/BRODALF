@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 107
+#define BD_SCHEMA_VERSION 108
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -116,6 +116,7 @@ static const char *SCHEMA_SQL =
     "  first_seen_ms INTEGER NOT NULL," /* when it was found, by the PC's clock: to show, never to order by */
     "  first_job INTEGER NOT NULL CHECK(first_job>0)," /* the job that found it */
     "  taken_job INTEGER,"              /* the first job that copied it, once no copy of that is recorded any more (copies.job; versions_taken) */
+    "  looks INTEGER,"                  /* what it looks like by its first bytes (BD_LOOKS_*, looks.c); NULL not known */
     "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
     /* A file has one row for each content it had. Whoever adds one looks for
      * it first, among the file's few, by version_no's index: an index with
@@ -239,10 +240,12 @@ static const char *SCHEMA_SQL =
      * (bd_mass_change_hold): of every root, or of one. first_job is the
      * first job that found any of it, found_job the one after which it was
      * seen to be many. One the user accepted before any was seen has
-     * the job of that in all three. */
+     * the job of that in all three. how: BD_ALARM_*. deletions: accepting it
+     * settled what was gone from its folder by then, too. */
     "CREATE TABLE alarms("
     "  id INTEGER PRIMARY KEY, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,"
-    "  first_job INTEGER NOT NULL, found_job INTEGER NOT NULL, accepted_job INTEGER);"
+    "  first_job INTEGER NOT NULL, found_job INTEGER NOT NULL, accepted_job INTEGER,"
+    "  how INTEGER NOT NULL DEFAULT 0, deletions INTEGER NOT NULL DEFAULT 1);"
     /* Files and folders the user starred: they also go to the extra
      * places. rel_path '' is the whole backup root; a folder covers
      * everything under it. */
@@ -922,6 +925,8 @@ static bd_status open_db(bd_catalog *cat, int recovered)
     bd_pf_lazy(cat->pf, lazy);
     if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS connected(media_id INTEGER PRIMARY KEY, root TEXT NOT NULL, looked INTEGER NOT NULL DEFAULT 0);"
                      "CREATE TEMP TABLE IF NOT EXISTS in_use(path TEXT PRIMARY KEY, size INTEGER NOT NULL);"
+                     /* Files that a catch-up leaves as they are (bd_catch_up). */
+                     "CREATE TEMP TABLE IF NOT EXISTS behind_leave(node_id INTEGER PRIMARY KEY);"
                      /* Copies of files in use taken from a shadow copy, read in their place. */
                      "CREATE TEMP TABLE IF NOT EXISTS substitute(path TEXT PRIMARY KEY, staged TEXT NOT NULL);"
                      /* The last scan: backup roots it could not reach. (Damaged
@@ -1489,6 +1494,11 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char 
     /* What is on this PC may be older than it, and lost_copy knows more. */
     if (s == BD_OK && (s = bd_behind_begin(cat)) == BD_OK && lost_copy) bd_recover_lacks_set(cat, bd_catalog_saved_ms(cat), lost_copy);
     if (s == BD_OK) s = recovered_files(cat, copy, files_key, found);
+    /* What changed many files at once came with the copy: that is said until it
+     * is old, and so is what no alarm in it says. */
+    if (s == BD_OK && (bd_exec(cat, "BEGIN") != 0 || bd_exec(cat, "UPDATE alarms SET how=" BD_STR(BD_ALARM_BROUGHT) " WHERE how=" BD_STR(BD_ALARM_HERE)) != 0 ||
+                       bd_changes_look_back(cat) != 0 || bd_commit(cat) != 0))
+        s = bd_fail_db(cat, "look for many files changed at once");
     /* No number of its own yet: it is the save it was copied from. */
     if (s == BD_OK && bd_line_new(cat, bd_catalog_revision(cat), "recovered") != 0) s = bd_fail_db(cat, "begin a new line of the database");
     cat->numbered = cat->changes;

@@ -159,7 +159,8 @@ class PC:
         out = self.run("take-in", self.db, self.red, env=env)
         if "no drive has" in out or "no version" in out:
             raise Wrong("taking in says that something is on no drive:\n" + out)
-        self.run("catch-up", self.db)
+        # The other PC accepted many changed files (--accept-changes): so here.
+        self.run("catch-up", self.db, "--accept-changes")
         self.run("scan", self.db)
 
     def all_there(self, but=()):
@@ -386,7 +387,7 @@ def damaged_one(pc):
     pc.run("take-in", pc.db, pc.red, clean=False)
     out = pc.run("check", pc.db, pc.red, clean=False)
     says(out, "Docs/doc2.txt", "Docs/doc12.txt", "Docs/doc40.txt", "3 damaged, 1 missing")
-    pc.run("catch-up", pc.db, clean=False)
+    pc.run("catch-up", pc.db, "--accept-changes", clean=False)
     pc.all_there(but=("doc2.txt", "doc12.txt"))
 
 
@@ -413,7 +414,7 @@ def cut(pc, edit=False):
     never(out, " 1 damaged")
     says(out, " 0 damaged")
     pc.run("take-in", pc.db, pc.red)
-    pc.run("catch-up", pc.db)
+    pc.run("catch-up", pc.db, "--accept-changes")
     pc.run("scan", pc.db)
     pc.all_there()
     pc.whole_after()

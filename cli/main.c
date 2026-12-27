@@ -2963,6 +2963,9 @@ static int told_line(void *ctx, const bd_skip_told *w)
     if (w->went)
         fprintf(msg_out(), "taken off with it: the line %s on the own list of the backup root %s. BRODALF had added it when what the line %s left out\n"
                            "was renamed or moved to %s; %s is backed up again from the next scan\n", w->line, w->source_name, w->from, w->rel_path, w->rel_path);
+    else if (!w->own)
+        fprintf(msg_out(), "still left out: %s/%s, by the line %s on the list for every backup root. To back it up too, take that line off\n"
+                           "there (skip shows that list)\n", w->source_name, w->rel_path, w->line);
     else
         fprintf(msg_out(), "still left out: %s/%s, by the line %s on the own list of that backup root%s%s. To back it up too, take that line off\n"
                            "there (skip --root \"%s\" shows that list)\n", w->source_name, w->rel_path, w->line,
@@ -2977,6 +2980,7 @@ static int told_json(void *went, const bd_skip_told *w)
     j_str("root", w->source_name);
     j_str("path", w->rel_path);
     j_str("line", w->line);
+    j_bool("own_list", w->own);
     if (*w->from) j_str("came_from", w->from);
     J_END();
     return 0;

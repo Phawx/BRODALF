@@ -177,7 +177,7 @@ class Story:
         gone = [line]
         if self.r.random() < 0.3:
             gone = [x for x in self.lines if x.own == line.own]
-            self.run("skip", self.db, *root, "--reset")
+            said = self.run("skip", self.db, *root, "--reset")
             if line.own:
                 self.followed = {}  # the list is empty: what followed from another list too
                 for f in self.folders:
@@ -189,8 +189,12 @@ class Story:
             text.remove(line.text)
             with open(self.p("tmp/list"), "w") as f:
                 f.write("\n".join(text) + "\n")
-            self.run("skip", self.db, *root, "--set", self.p("tmp/list"))
+            said = self.run("skip", self.db, *root, "--set", self.p("tmp/list"))
         self.lines = [x for x in self.lines if x not in gone]
+        for x in self.lines:
+            for f in self.folders:
+                if x.fits(f.name) and "; %s is backed up again" % f.name in said:
+                    raise Wrong("%s is said to be backed up again, and the line %s leaves it out" % (f.name, x.text))
         for name, (cause, place) in list(self.followed.items()):
             if cause in gone:  # another line may leave out what it was
                 over = [x for x in self.lines if x.own and x.fits(place)] + [x for x in self.lines if not x.own and x.fits(place)]

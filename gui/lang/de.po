@@ -10481,13 +10481,19 @@ msgid ""
 msgstr ""
 "%ls\\%ls wird weiterhin ausgelassen, durch die Zeile %ls in „Was in %ls ausgelassen wird“."
 
+#, c-format
+msgid ""
+"%ls\\%ls is still left out, by the line %ls in What to leave out for every backup root (Settings)."
+msgstr ""
+"%ls\\%ls wird weiterhin ausgelassen, durch die Zeile %ls in „Was ausgelassen wird“ für alle Quellordner (Einstellungen)."
+
 msgid "Some of it is still left out:"
 msgstr "Ein Teil davon wird weiterhin ausgelassen:"
 
 msgid ""
-"To back it up too, take that line off: right-click the backup root under Files and choose What to leave out in this root."
+"To back it up too, take that line off. For a root's own list, right-click the backup root under Files and choose What to leave out in this root."
 msgstr ""
-"Um auch das zu sichern, nehmen Sie diese Zeile heraus: Klicken Sie unter „Dateien“ mit der rechten Maustaste auf den Quellordner und wählen Sie „Was in diesem Quellordner ausgelassen wird“."
+"Um auch das zu sichern, nehmen Sie diese Zeile heraus. Zur Liste eines einzelnen Quellordners klicken Sie unter „Dateien“ mit der rechten Maustaste auf ihn und wählen „Was in diesem Quellordner ausgelassen wird“."
 
 msgid "The skip list changed. Scanning your backup roots again."
 msgstr ""

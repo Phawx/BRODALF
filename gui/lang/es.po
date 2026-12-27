@@ -10434,13 +10434,19 @@ msgid ""
 "%ls\\%ls is still left out, by the line %ls in What to leave out in %ls."
 msgstr "%ls\\%ls sigue fuera por la línea %ls de \"Qué excluir en %ls\"."
 
+#, c-format
+msgid ""
+"%ls\\%ls is still left out, by the line %ls in What to leave out for every backup root (Settings)."
+msgstr ""
+"%ls\\%ls sigue fuera por la línea %ls de \"Qué excluir\" para todas las carpetas de origen (Configuración)."
+
 msgid "Some of it is still left out:"
 msgstr "Una parte sigue fuera:"
 
 msgid ""
-"To back it up too, take that line off: right-click the backup root under Files and choose What to leave out in this root."
+"To back it up too, take that line off. For a root's own list, right-click the backup root under Files and choose What to leave out in this root."
 msgstr ""
-"Para incluirlo también en las copias, quita esa línea: haz clic derecho en la carpeta de origen, en \"Archivos\", y elige \"Qué excluir en esta carpeta de origen\"."
+"Para incluirlo también en las copias, quita esa línea. Para ver la lista de una sola carpeta de origen, haz clic derecho en ella, en \"Archivos\", y elige \"Qué excluir en esta carpeta de origen\"."
 
 msgid "The skip list changed. Scanning your backup roots again."
 msgstr ""

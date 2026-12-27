@@ -415,7 +415,7 @@ def follow():
         c.same(got, {"left_out": True, "left_out_by": end, "left_out_by_came_from": line}, "the tree's word on " + was)
         if how == "reset":
             out = json.loads(c.raw("skip", c.db, "--reset", "--json"))
-            c.same(out.get("lines_that_went_too"), [{"root": "Docs", "path": was, "line": end, "came_from": line}], "skip --reset --json")
+            c.same(out.get("lines_that_went_too"), [{"root": "Docs", "path": was, "line": end, "own_list": True, "came_from": line}], "skip --reset --json")
         else:
             with open(c.p("tmp/list"), "w") as f:
                 f.write("*.bak\n")
@@ -466,6 +466,24 @@ def again():
     c.run("skip", c.db, "--root", "Docs", "--add", "/Book/")
     c.run("skip", c.db, "--reset", hasnt=["still left out", "taken off with it"])
     c.same(c.own(), ["/Book/"], "the root's own list, with a line of the person's")
+
+    # Another line leaves out the new name: the one BRODALF had added goes, and
+    # it is said that the folder is left out all the same, by which line.
+    for where, words in ((["--root", "Docs"], "on the own list of that backup root"), ([], "on the list for every backup root")):
+        c = Case("again new name %d" % len(where))
+        c.write("Drafts/one", "one")
+        c.new()
+        c.run("skip", c.db, "--add", "Drafts/")
+        c.scan()
+        os.rename(c.p("pc/Docs/Drafts"), c.p("pc/Docs/Book"))
+        c.scan()
+        c.run("skip", c.db, *where, "--add", "Bo*/")
+        with open(c.p("tmp/list"), "w") as f:
+            f.write("" if where else "Bo*/\n")
+        c.run("skip", c.db, "--set", c.p("tmp/list"), has=["still left out: Docs/Book, by the line Bo*/ " + words], hasnt=["taken off with it", "is backed up again"])
+        c.same(c.own(), ["Bo*/"] if where else [], "the root's own list")
+        c.backup()
+        c.same({k for k in c.drives() if k.startswith("Book")}, set(), "on the drives of the folder still left out")
 
     # The person writes the line that BRODALF had added.
     c = Case("again theirs")

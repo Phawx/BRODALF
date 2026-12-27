@@ -899,8 +899,9 @@ typedef struct {
     const char *rel_path; /* what the line names, in the root */
     int is_dir;
     const char *line;     /* on the root's own list, before if it went */
-    const char *from;     /* the line it came from */
+    const char *from;     /* the line it came from; "" for one the person wrote */
     int went;
+    int own;              /* the line is on the root's own list, else on every root's */
 } bd_skip_told;
 typedef int (*bd_skip_told_fn)(void *ctx, const bd_skip_told *told);
 int bd_skip_list_told(bd_catalog *cat, bd_skip_told_fn fn, void *ctx);

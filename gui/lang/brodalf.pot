@@ -9083,11 +9083,16 @@ msgid ""
 "%ls\\%ls is still left out, by the line %ls in What to leave out in %ls."
 msgstr ""
 
+#, c-format
+msgid ""
+"%ls\\%ls is still left out, by the line %ls in What to leave out for every backup root (Settings)."
+msgstr ""
+
 msgid "Some of it is still left out:"
 msgstr ""
 
 msgid ""
-"To back it up too, take that line off: right-click the backup root under Files and choose What to leave out in this root."
+"To back it up too, take that line off. For a root's own list, right-click the backup root under Files and choose What to leave out in this root."
 msgstr ""
 
 msgid "The skip list changed. Scanning your backup roots again."

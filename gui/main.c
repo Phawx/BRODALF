@@ -20292,7 +20292,9 @@ static int skip_told_cb(void *ctx, const bd_skip_told *w)
                  root ? root : L"", rel ? rel : L"", line ? line : L"", from ? from : L"");
         log_append(text);
     } else {
-        swprintf(text, COUNT_OF(text), T(L"%ls\\%ls is still left out, by the line %ls in What to leave out in %ls."), root ? root : L"", rel ? rel : L"", line ? line : L"", root ? root : L"");
+        swprintf(text, COUNT_OF(text), w->own ? T(L"%ls\\%ls is still left out, by the line %ls in What to leave out in %ls.")
+                                              : T(L"%ls\\%ls is still left out, by the line %ls in What to leave out for every backup root (Settings)."),
+                 root ? root : L"", rel ? rel : L"", line ? line : L"", root ? root : L"");
         log_append(text);
         if (still->len < 6000) wadd(still, L"\n    %ls", text);
     }
@@ -20309,7 +20311,7 @@ static wchar_t *skip_told(void)
     bd_skip_list_told(g_cat, skip_told_cb, &still);
     if (still.p)
         wadd(&t, L"%ls\n%ls\n\n%ls", T(L"Some of it is still left out:"), still.p,
-             T(L"To back it up too, take that line off: right-click the backup root under Files and choose What to leave out in this root."));
+             T(L"To back it up too, take that line off. For a root's own list, right-click the backup root under Files and choose What to leave out in this root."));
     free(still.p);
     return t.p;
 }

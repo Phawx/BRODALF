@@ -2059,7 +2059,7 @@ static int list_lost_one(const char *was, const char *now)
 }
 
 struct bd_skip_told_list {
-    struct { int64_t src; char *root, *rel, *line, *from; int is_dir, went; } *v;
+    struct { int64_t src; char *root, *rel, *line, *from; int is_dir, went, own; } *v;
     int n;
 };
 
@@ -2092,6 +2092,7 @@ static void told_add(bd_catalog *cat, int64_t src, const char *root, const char 
     t->v[t->n].line = bd_strdup(line);
     t->v[t->n].from = bd_strdup(from);
     t->v[t->n].is_dir = is_dir;
+    t->v[t->n].own = 1;
     t->v[t->n++].went = went;
 }
 
@@ -2100,10 +2101,41 @@ int bd_skip_list_told(bd_catalog *cat, bd_skip_told_fn fn, void *ctx)
     const struct bd_skip_told_list *t = cat->skip_told;
     for (int i = 0; t && fn && i < t->n; i++) {
         bd_skip_told w = {t->v[i].src, t->v[i].root ? t->v[i].root : "", t->v[i].rel ? t->v[i].rel : "", t->v[i].is_dir,
-                          t->v[i].line ? t->v[i].line : "", t->v[i].from ? t->v[i].from : "", t->v[i].went};
+                          t->v[i].line ? t->v[i].line : "", t->v[i].from ? t->v[i].from : "", t->v[i].went, t->v[i].own};
         if (fn(ctx, &w)) break;
     }
     return t ? t->n : 0;
+}
+
+/* A line that went leaves nothing out any more, but another may: what that
+ * one leaves out under its new name is told of as still left out. */
+static void told_other_lines(bd_catalog *cat, int64_t src, const char *path, const char *mine, const char *all)
+{
+    struct bd_skip_told_list *t = cat->skip_told;
+    int n = 0;
+    for (int i = 0; t && i < t->n; i++) {
+        int own = 1, drop = 0;
+        char *line = NULL;
+        if (t->v[i].src == src && t->v[i].went && t->v[i].rel && !(line = line_leaving_out(mine, t->v[i].rel, t->v[i].is_dir))) {
+            own = 0;
+            line = line_leaving_out(all, t->v[i].rel, t->v[i].is_dir);
+        }
+        if (line) {
+            free(t->v[i].line);
+            free(t->v[i].from);
+            t->v[i].line = line;
+            t->v[i].from = NULL;
+            t->v[i].went = 0;
+            t->v[i].own = own;
+            if ((drop = !on_disk(path, t->v[i].rel, t->v[i].is_dir)) != 0) {
+                free(line);
+                free(t->v[i].root);
+                free(t->v[i].rel);
+            }
+        }
+        if (!drop) t->v[n++] = t->v[i];
+    }
+    if (t) t->n = n;
 }
 
 /* The person changed a list from was to now: the one of every root, or this
@@ -2165,7 +2197,10 @@ static int followed_settle(bd_catalog *cat, int64_t src, const char *root, const
         free(from);
         free(rel);
     }
-    if (!bad && changed) bad = own_put(cat, src, mine) != BD_OK;
+    if (!bad && changed) {
+        told_other_lines(cat, src, path, mine, all);
+        bad = own_put(cat, src, mine) != BD_OK;
+    }
     if (!bad) bad = followed_write(cat, src, &l) != 0;
     free(all);
     free(mine);

@@ -1,51 +1,80 @@
-from c1lib import *
-files(); DB=U/"Documents"/"family.brodalf"; D={}; S={}
-cli("new",DB,DOC,PIC,quiet=True); cli("scan",DB,quiet=True)
-for n in("Red","Blue"):
-    D[n]=Drive(n,mb=1500); cli("drive",DB,D[n].root,n,"--location","shelf "+n,quiet=True); cli("backup",DB,D[n].root,quiet=True)
-D["Blue"].unplug()
-v1=(DOC/"thesis.docx").read_bytes()
-def esc(a,n=4):
-    for _ in range(n):
-        if modal(a): a.keys("{ESC}"); time.sleep(.6)
-def walk(a,tag,prefs,dest=None,n=9):
-    for i in range(n):
-        idle(a,quiet=2.5); ms=modal(a)
-        if not ms: break
-        snap(a,f"{tag}-{i}",True)
-        if any(isfile(d) for d in ms):
-            if dest: filedlg(a,dest); continue
-            break
-        ts=[t for d in ms for c,t in bt(d)]
-        for x in prefs:
-            if any(t.startswith(x) for t in ts): ans(a,x,wait=2,must=False); break
-        else: P("no preferred button in",ts); break
-def click_tree(a,name):
-    from pywinauto import mouse
-    t=a.win.descendants(class_name="SysTreeView32")[0]; r=t.rectangle()
-    def go(n):
-        if n.text().startswith(name): return n
-        for c in n.children():
-            x=go(c)
-            if x: return x
-    for root in t.roots():
-        n=go(root)
-        if n: n.ensure_visible(); c=n.client_rect(); mouse.click(coords=(r.left+c.left+15,r.top+(c.top+c.bottom)//2+2)); time.sleep(.7); return
-def flist(a,i=129): return [x for x in a.win.descendants(class_name="SysListView32") if x.is_visible() and x.control_id()==i][0]
-def pick(a,name,i=129,button="left"):
-    l=flist(a,i)
-    for r in range(l.item_count()):
-        if l.get_item(r,0).text().startswith(name): l.get_item(r,0).ensure_visible(); l.get_item(r,0).click_input(button=button); time.sleep(.8); return True
-    P("not in list",name,l.item_count())
-S['a']=App(DB,wait=6); idle(S['a']); esc(S['a'])
-@step
-def wiped():
-    a=S['a']; esc(a); a.close(); D["Red"].unplug(); D["Blue"].plug(); L=D["Blue"].letters[0]; ps(f"Format-Volume -DriveLetter {L} -FileSystem NTFS -NewFileSystemLabel NEU -Force -Confirm:$false"); D["Blue"].unplug()
-    a=S['a']=App(DB,wait=6); idle(a); esc(a); D["Blue"].plug(); time.sleep(8); ans(a,"Yes, it was wiped"); time.sleep(1); walk(a,"wipe",["Set it up again","Back up now","OK","Set up drive","Not now"]); snap(a,"wipe-end",True); main(a); covered(DOC,D["Blue"].root,"blue doc after wipe"); covered(PIC,D["Blue"].root,"blue pics after wipe"); a.keys("^3"); time.sleep(.7); snap(a,"wipe-local"); lnames(a)
-@step
-def checkall():
-    a=S['a']; esc(a); hit=[p for p in Path(D["Blue"].root,"BRODALF").rglob("IMG_000[12].JPG")][:2]
-    for p in hit: st=p.stat(); b=bytearray(p.read_bytes()); b[100]^=1; p.write_bytes(b); os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns))
-    pick(a,"Blue",238); a.button("Check every copy"); idle(a); snap(a,"check-dam",True); walk(a,"rep",["Back up to Blue now"],n=2); snap(a,"check-rep",True); esc(a); main(a); covered(PIC,D["Blue"].root,"pics after repair"); P("damaged kept",[p.name for p in Path(D["Blue"].root).rglob("*.damaged*")])
-    a.close()
-for d in D.values(): d.delete()
+from util import *
+S={}
+def at(d,l):
+    diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(4)
+    ps(f"$n=(Get-DiskImage '{d.vhd}').Number; $p=Get-Partition -DiskNumber $n | ? Type -ne Reserved | select -Last 1; if($p.DriveLetter -ne '{l}'){{ Set-Partition -InputObject $p -NewDriveLetter {l} }}")
+    d.letters=[l]; d._wait(True); time.sleep(1)
+def back(d):
+    diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(4)
+    n=ps(f"(Get-Partition -DiskNumber (Get-DiskImage '{d.vhd}').Number | ? DriveLetter).DriveLetter").strip(); d.letters=[n[-1]]; print(d.label,"is at",n)
+def clone(r,s):
+    subprocess.run(["robocopy",r.root,s.root,"/E","/COPY:DAT","/DCOPY:DAT","/XD","System Volume Information","$RECYCLE.BIN"],capture_output=True,text=True)
+def setup():
+    mk(8); r=S["red"]=Drive("OLD",mb=1300); S["L"]=r.letters[0]
+    cli("new",DB,C/"docs",C/"photos",quiet=True); cli("option",DB,"reserve_mb","64",quiet=True); cli("scan",DB,quiet=True)
+    cli("drive",DB,r.root,"Red",quiet=True); cli("backup",DB,r.root,quiet=True)
+    s=S["spare"]=Drive("NEWBIG",mb=2600); clone(r,s); s.unplug()
+    w(C/"docs/letter.txt","the letter"); w(C/"docs/work/d1.txt","doc 1, second version"); cli("backup",DB,r.root,"--scan",quiet=True)
+    os.remove(C/"docs/letter.txt"); w(C/"docs/work/d1.txt","doc 1, the third version"); cli("backup",DB,r.root,"--scan",quiet=True); r.unplug()
+def no_check():
+    print("== the new drive alone, not checked: a backup from the window"); at(S["spare"],S["L"])
+    shutil.copy(DB,C/"before.brodalf")
+    a=S["a"]=App(DB,wait=9); see(a,"a1"); press(a,"Not now"); time.sleep(2)
+    a.button("Back up"); time.sleep(3); a.keys("{DOWN}{ENTER}"); time.sleep(8); see(a,"a2-backed-up"); main_texts(a)
+    for t in ("OK","Close"):
+        if a.dialogs(): press(a,t)
+    a.close(); time.sleep(1); cli("status",DB)
+def check():
+    a=S["a"]=App(DB,wait=9); see(a,"b1"); press(a,"Check it now"); time.sleep(9); see(a,"b2-checked")
+    press(a,"Back up to Red now") or press(a,"Close"); time.sleep(8); see(a,"b3-backed-up"); main_texts(a)
+    for t in ("OK","Close"):
+        if a.dialogs(): press(a,t)
+    a.shot("b4-main")
+    a.menu("View->Deleted files..."); time.sleep(3); see(a,"b5-deleted"); press(a,"Close")
+    a.menu("View->Status of every drive..."); time.sleep(3); see(a,"b6-status"); press(a,"Close")
+    a.button("Drives..."); time.sleep(2); see(a,"b7-drives")
+    for d in a.dialogs():
+        for k in ("Details","Edit"):
+            if press(a,k): break
+        break
+    time.sleep(2); see(a,"b8-details"); press(a,"Close"); press(a,"Cancel"); press(a,"Close")
+    a.close(); time.sleep(1); cli("status",DB); cli("deleted",DB)
+def restore_away():
+    print("== the window: restore the letter with the old disk away"); a=S["a"]=App(DB,wait=9); see(a,"c0")
+    a.menu("View->Deleted files..."); time.sleep(3); press(a,"Restore"); time.sleep(4); see(a,"c1")
+    for k in range(4):
+        if not a.dialogs(): break
+        for t in ("Restore","OK","Yes"):
+            if press(a,t): break
+        time.sleep(4); see(a,f"c2-{k}")
+    main_texts(a); a.p.kill(); time.sleep(1)
+def both():
+    print("== both plugged in"); back(S["red"])
+    a=S["a"]=App(DB,wait=10); see(a,"d1"); press(a,"Not now"); time.sleep(3); a.shot("d2"); main_texts(a)
+    a.menu("View->Deleted files..."); time.sleep(3); see(a,"d3-deleted"); press(a,"Restore"); time.sleep(4); see(a,"d4")
+    for k in range(4):
+        if not a.dialogs(): break
+        for t in ("Restore","OK","Yes"):
+            if press(a,t): break
+        time.sleep(4); see(a,f"d5-{k}")
+    a.shot("d6"); main_texts(a); a.p.kill(); time.sleep(1)
+def commands():
+    e=S["red"].root; cli("drives",DB); cli("restore",DB,"C:/back1","--deleted"); cli("deleted",DB); cli("versions",DB,"docs","letter.txt"); cli("restore-version",DB,"docs","work/d1.txt","2","C:/back2"); cli("restore",DB,"C:/back3","--deleted","--drive",e)
+    print(ps("Get-ChildItem -Recurse -File C:\\back1,C:\\back2,C:\\back3 | % { $_.FullName + '  ' + (Get-Content $_.FullName) }"))
+    print("== the old drive alone"); S["spare"].unplug(); cli("restore",DB,"C:/back4","--deleted"); cli("drives",DB)
+def own():
+    print("== the window makes the old disk a drive of its own"); back(S["spare"]); a=S["a"]=App(DB,wait=10); see(a,"e1")
+    press(a,"Make the disk at"); time.sleep(8); see(a,"e2"); 
+    for t in ("OK","Close"):
+        if a.dialogs(): press(a,t)
+    main_texts(a); a.close(); time.sleep(1); cli("drives",DB); cli("deleted",DB); cli("need",DB)
+def spanish():
+    for code in ("de","es"):
+        print("== in",code)
+        subprocess.run(["reg","add","HKCU\\Software\\BRODALF","/v","Language","/t","REG_SZ","/d",code,"/f"],capture_output=True)
+        x=C/f"{code}.brodalf"; shutil.copy(C/"kept.brodalf",x); a=App(x,wait=9); see(a,f"g1-{code}")
+        for t in ("Jetzt nicht","Ahora no"):
+            if a.dialogs() and press(a,t): break
+        time.sleep(2); a.shot(f"g2-{code}"); main_texts(a); a.p.kill(); time.sleep(1)
+def keep(): shutil.copy(DB,C/"kept.brodalf")
+for f in (setup,no_check,check,keep,restore_away,both,commands,own,spanish): step(f)

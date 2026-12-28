@@ -214,7 +214,7 @@ typedef struct {
     struct { int64_t at; uint16_t need; uint8_t kind, scan; } place[BD_FOLLOW_PLACES]; /* to be looked at next */
     int n_places;
     uint8_t scan_for;
-    int64_t done, since, far, broken_at; /* far: the longest stretch that nothing was told of */
+    int64_t done, since, untold, broken_at; /* untold: the longest stretch that nothing was told of */
     int64_t crc_at, crc_end;
     uint32_t crc;
     int64_t block_at;

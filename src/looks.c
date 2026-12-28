@@ -344,11 +344,11 @@ static void zip_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int k
     if (kind == K_DATA) { /* the end of an entry whose size stands behind it */
         if (n < 4) return;
         if (memcmp(p, "PK\7\x08", 4) == 0 && n >= 12 && (int64_t)le32(p + 8) == ((at - l->since) & 0xFFFFFFFF)) {
-            if (at - l->since > l->far) l->far = at - l->since;
+            if (at - l->since > l->untold) l->untold = at - l->since;
             scan(l, at + 16, 'P', 16, K_SIG);
         }
         else if (memcmp(p, "PK\3\4", 4) == 0 || memcmp(p, "PK\1\2", 4) == 0) {
-            if (at - l->since > l->far) l->far = at - l->since;
+            if (at - l->since > l->untold) l->untold = at - l->since;
             place(l, at, 4, K_NEXT);
         } else {
             scan(l, at + 1, 'P', 16, K_DATA);
@@ -411,7 +411,7 @@ static void pdf_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int k
         while (i > at - 8 && (byte_before(l, i) == '\r' || byte_before(l, i) == '\n' || byte_before(l, i) == ' ')) i--;
         if (end || ((p[6] == '\r' || p[6] == '\n' || p[6] == ' ') && byte_before(l, i) == '>')) {
             if (end != (l->since != 0)) l->faults++;
-            else if (end && at - l->since > l->far) l->far = at - l->since;
+            else if (end && at - l->since > l->untold) l->untold = at - l->since;
             l->since = end ? 0 : at;
         }
     }
@@ -520,7 +520,7 @@ static void box_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int k
     }
     l->steps++;
     if (!size) { /* up to the end */
-        l->far = INT64_MAX;
+        l->untold = INT64_MAX;
         ends(l, WHOLE_TO_THE_END);
         return;
     }
@@ -680,7 +680,7 @@ static void mkv_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n)
     if (at) l->steps++;
     if (id == 0x18538067) place(l, at + (int64_t)i + len, 12, K_NEXT);
     else if (all) {
-        l->far = INT64_MAX; /* as it was sent: its parts have no length */
+        l->untold = INT64_MAX; /* as it was sent: its parts have no length */
         ends(l, WHOLE_TO_THE_END);
     } else {
         place(l, at + (int64_t)i + len + size, 12, K_NEXT);
@@ -798,7 +798,7 @@ static void walk_begin(bd_follow *l)
     case T_ASF: place(l, 0, 24, K_SIG); return;
     case T_BMP: place(l, 0, 34, K_SIG); return;
     case T_MZ: place(l, 0, 64, K_SIG); return;
-    default: l->walk = WHOLE_TO_THE_END; l->far = INT64_MAX; /* XZ: by its last bytes (look_end) */
+    default: l->walk = WHOLE_TO_THE_END; l->untold = INT64_MAX; /* XZ: by its last bytes (look_end) */
     }
 }
 
@@ -846,7 +846,7 @@ static void walk(bd_follow *l, const uint8_t *p, size_t n)
         l->n_piece = 0;
         memmove(&l->place[0], &l->place[1], (size_t)--l->n_places * sizeof(l->place[0]));
         memset(&l->place[l->n_places], 0, sizeof(l->place[0]));
-        if (!scanned && at - l->done > l->far) l->far = at - l->done;
+        if (!scanned && at - l->done > l->untold) l->untold = at - l->done;
         /* What comes next begins at the earliest within the piece, but behind it
          * where a place further on was read from it. */
         l->done = kind == K_SIG || kind == K_IFD_ALL ? at + (int64_t)need : at;
@@ -1029,11 +1029,11 @@ int bd_follow_end(bd_follow *l)
     if (l->walk == ODD && l->type != T_NONE) return BD_LOOKS_KNOWN;
     /* Of a structure wherever it was looked at; or each part of it is told by what
      * stands before and after. */
-    if (l->type == T_PNG || l->type == T_SOUND || l->type == T_ID3) l->far = 0; /* looked at throughout, whatever it holds */
-    if (l->type == T_JPEG) l->far = 0;
-    if (l->type == T_PDF) l->far = INT64_MAX; /* what its streams hold was not looked at */
-    if (l->pos - l->done > l->far) l->far = l->pos - l->done;
-    return (l->blocks && !l->doubts) || (l->type != T_NONE && l->far <= (l->type == T_SQLITE ? BD_LOOKS_HEAD : l->pos / 4 < FAR ? l->pos / 4 : FAR)) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
+    if (l->type == T_PNG || l->type == T_SOUND || l->type == T_ID3) l->untold = 0; /* looked at throughout, whatever it holds */
+    if (l->type == T_JPEG) l->untold = 0;
+    if (l->type == T_PDF) l->untold = INT64_MAX; /* what its streams hold was not looked at */
+    if (l->pos - l->done > l->untold) l->untold = l->pos - l->done;
+    return (l->blocks && !l->doubts) || (l->type != T_NONE && l->untold <= (l->type == T_SQLITE ? BD_LOOKS_HEAD : l->pos / 4 < FAR ? l->pos / 4 : FAR)) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
 }
 
 int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)

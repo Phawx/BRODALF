@@ -437,6 +437,32 @@ def its_own_later(w):
 
 
 @case
+def its_own_beside(w):
+    """The other disk was only plugged in beside the drive once, and is away when the
+    one in use is made a drive of its own: the other goes on as the drive."""
+    begin(w)
+    w.copy_disk("red", "spare")
+    since(w)
+    w.plug("spare", "F")
+    w.cli("status", w.db, code=0)
+    w.unplug("spare")
+    w.cli("drive", w.db, w.p("mnt/E"), "Second", "--new", code=0)
+    w.cli("deleted", w.db, code=0)
+    never(w, *LOST[:2])
+    d = w.drives()
+    want(not d["Red"]["maybe_wiped"] and d["Red"]["uncounted_why"] == "id_on_another_disk", "Red is %s" % d["Red"]["uncounted_why"], w)
+    n = w.js("need", w.db)
+    want(n["files_at_risk"] == 12, "need", w)
+    w.cli("check", w.db, "Second", code=0)
+    w.plug("spare", "F")
+    w.cli("check", w.db, "Red", code=2)
+    w.cli("backup", w.db, "--plugged", "--scan", code=0)
+    n = w.js("need", w.db)
+    want(n["files_at_risk"] == 0, "two drives have each file", w)
+    both_back(w)
+
+
+@case
 def in_turn(w):
     """Two alike disks that say no serial number, used in turn: what the one got
     since is not taken to be gone when the other is plugged in again."""

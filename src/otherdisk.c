@@ -649,6 +649,15 @@ int bd_other_disk_split(bd_catalog *cat, int64_t drive, const char *root)
     int64_t other = here ? number(cat, "SELECT o.id FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " LEFT JOIN temp.connected k ON k.media_id=o.id"
                                        " WHERE m.id=?1 AND NOT o.standing & (" BD_STR(BD_STAND_PARTLY_NO) "|4) ORDER BY k.media_id IS NOT NULL DESC, o.last_seen_ms DESC, o.id DESC LIMIT 1", drive, 0)
                               : 0;
+    if (here && !other) {
+        /* Only one that was seen beside it once, and is away: it may have all that
+         * the drive has, as any disk that a drive turns up on. */
+        other = number(cat, "SELECT o.id FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1 AND o.standing & " BD_STR(BD_STAND_PARTLY_NO)
+                            " AND NOT o.standing & 4 AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id) ORDER BY o.last_seen_ms DESC, o.id DESC LIMIT 1", drive, 0);
+        if (other && (run(cat, "DELETE FROM copies WHERE media_id=?2 AND version_id IN (SELECT version_id FROM copies WHERE media_id=?1 AND state='ok')", drive, other, 0, NULL) != 0 ||
+                      run(cat, "INSERT OR IGNORE INTO copies(media_id," COPY_COLS ") SELECT ?2," COPY_COLS " FROM copies WHERE media_id=?1 AND state='ok' ORDER BY id", drive, other, 0, NULL) != 0))
+            return -1;
+    }
     if (other) {
         char uuid[80];
         rc = rows_swap(cat, drive, other) != 0 ||
@@ -662,7 +671,7 @@ int bd_other_disk_split(bd_catalog *cat, int64_t drive, const char *root)
                  : 0;
         if (rc) return -1;
         /* Until a check, as the drive when it turns up on another disk. */
-        bd_drive_stand(cat, drive, BD_STAND_OTHER_DISK, BD_STAND_MAYBE_OTHER);
+        bd_drive_stand(cat, drive, BD_STAND_OTHER_DISK, BD_STAND_MAYBE_OTHER | BD_STAND_PARTLY);
         uuid_for(cat, other, drive, uuid);
         rc = run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", other, 0, 0, uuid);
         bd_other_disk_before(cat, drive);

@@ -803,6 +803,7 @@ int bd_drive_stand(bd_catalog *cat, int64_t media_id, int set, int clear)
     int changed = sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
     sqlite3_finalize(u);
     if (changed && hit) bd_ransom_raise(cat, media_id);
+    if (changed && (set & (BD_STAND_LOST | BD_STAND_BROKEN | BD_STAND_WIPED))) bd_given_copies_told(cat);
     return changed;
 }
 

@@ -2988,6 +2988,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
     bd_copy_marks_free(m);
     for (int i = 0; dropped >= 0 && i < nseen; i++)
         if (there[i]) bd_other_disks_look_again(cat, seen[i]);
+    if (nseen && dropped >= 0) bd_given_copies_told(cat);
     return bd_txn_end(cat, own, dropped >= 0) == 0 ? dropped : -1;
 }
 

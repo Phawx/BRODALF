@@ -40,7 +40,8 @@
  * known by the folder's name, and all else a disk that is always there (the
  * computer's). So a drive whose folder is renamed is unplugged, whatever the
  * real disk under the test says: on one disk, BRODALF finds a renamed folder
- * and says that it was moved.
+ * and says that it was moved. Without BRODALF_TEST_MOUNTS no volume is plugged
+ * in then but these.
  * brodalf-cli itself has no such hook. */
 #include "drivelist.h"
 #include "internal.h"

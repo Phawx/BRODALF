@@ -808,6 +808,7 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
                              --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>
                              --fixture=$<TARGET_FILE:cli_fixture>)
+            test_disks(cli_fixes_025l1 ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1 2)
             # Helper d of the 0.26.0 critique's fixes: long names, restores by
             # a date, the mass-change guard and restoring.
             add_test(NAME r2_h1_past
@@ -820,6 +821,7 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r3_m5_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m5_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-cli)
+            test_disks(r3_m5_cli ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-cli 1)
             add_test(NAME r2_k2_catchup
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)

@@ -6905,21 +6905,17 @@ static int is_brodalf_drive_soon(const char *root)
     return 0;
 }
 
-/* Windows says that a volume arrived a moment before its letter stands for
- * anything, and a second word does not always follow: a drive looked for at
- * once was not there, and stayed "not plugged in" until the next look. So
- * each letter that arrived is waited for first, up to two seconds (one gone
- * again by then is not there). */
-static void await_letters(DWORD arrived)
+/* What a drive letter (0: A) stands for now, as GetDriveTypeW says it. One that
+ * Windows just said arrived may be gone again a moment later, while the volume
+ * is given its letter once more, and no second word need come: a drive looked
+ * for in that moment was not there, and stayed "not plugged in" until the next
+ * look. So such a letter is waited for, up to two seconds. */
+static UINT letter_type(int letter, int arrived)
 {
-    for (int tries = 0; arrived && tries < 40; tries++) {
-        DWORD there = GetLogicalDrives() & arrived;
-        for (int i = 0; i < 26; i++) {
-            wchar_t root[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
-            UINT type = there & (1u << i) ? GetDriveTypeW(root) : DRIVE_FIXED;
-            if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN) there &= ~(1u << i);
-        }
-        if (there == arrived) return;
+    wchar_t root[4] = {(wchar_t)(L'A' + letter), L':', L'\\', 0};
+    for (int tries = 0;; tries++) {
+        UINT type = GetLogicalDrives() & (1u << letter) ? GetDriveTypeW(root) : DRIVE_NO_ROOT_DIR;
+        if ((type != DRIVE_NO_ROOT_DIR && type != DRIVE_UNKNOWN) || !arrived || tries == 40) return type;
         Sleep(50);
     }
 }
@@ -6998,30 +6994,32 @@ static void run_drives(job *j)
     root_list was = {{0}, 0};
     if (j->changed_only) bd_list_media_light(g_cat, connected_root_cb, &was);
     /* Drive letters first: a drive may come back under a different letter. */
-    DWORD mask = GetLogicalDrives();
     for (int i = 2; i < 26; i++) { /* skip A: and B: */
-        if (!(mask & (1u << i))) continue;
+        int arrived = (j->arrived >> i) & 1;
         char root[4] = {(char)('A' + i), ':', '\\', 0};
         wchar_t wroot[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
-        UINT type = GetDriveTypeW(wroot);
+        UINT type = letter_type(i, arrived);
         if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN || type == DRIVE_CDROM) continue;
         int64_t id;
         if (is_brodalf_drive(root)) {
             /* Plugged in already, here, and not what Windows said arrived:
              * it was read when it was plugged in. */
             int known = 0;
-            for (int k = 0; k < was.n && !(j->arrived & (1u << i)); k++)
+            for (int k = 0; k < was.n && !arrived; k++)
                 if (was.roots[k] && _stricmp(was.roots[k], root) == 0) known = 1;
             if (!known) {
-                if (try_connect(j, root, &id)) found++;
+                /* Its letter may go for that moment under the first look too. */
+                if (try_connect(j, root, &id) ||
+                    (arrived && !is_brodalf_drive(root) && is_brodalf_drive_soon(root) && try_connect(j, root, &id)))
+                    found++;
                 else note_damaged_id(j, root);
             }
-        } else if (j->n_locked < 8 && bd_media_locked(g_cat, root, &id) && (id || (j->arrived & (1u << i)))) {
+        } else if (j->n_locked < 8 && bd_media_locked(g_cat, root, &id) && (id || arrived)) {
             /* Locked by BitLocker: nothing on it can be read, so it is
              * neither a new disk nor a drive that was wiped. */
             wcscpy(j->locked[j->n_locked], wroot);
             j->locked_id[j->n_locked++] = id;
-        } else if ((j->arrived & (1u << i)) && j->n_other < 8 && (type == DRIVE_REMOVABLE || type == DRIVE_FIXED)) {
+        } else if (arrived && j->n_other < 8 && (type == DRIVE_REMOVABLE || type == DRIVE_FIXED)) {
             /* A disk that was just plugged in and is not one of this
              * catalog's drives: offer to set it up. */
             if (!is_brodalf_drive_soon(root)) wcscpy(j->other[j->n_other++], wroot);
@@ -8096,7 +8094,6 @@ static DWORD WINAPI worker(LPVOID arg)
     int64_t as_of = j->kind == JOB_BACKUP ? bd_oldest_scan_ms(g_cat) : 0;
     switch (j->kind) {
     case JOB_DRIVES: {
-        await_letters(j->arrived);
         int gone = bd_media_look_all(g_cat); /* unplugged, formatted or emptied since */
         /* Those still plugged in were seen now (critique 0.22.0, 17): a
          * reading, before what changed is counted. */

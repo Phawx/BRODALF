@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""A drive just plugged in is waited for until its letter can be read: Windows
-says that it arrived a moment before, and may say nothing more. The window
-only builds for Windows, so its function (await_letters, gui/main.c) is built
-on its own here, with a made-up Windows whose letter comes late, stands for
-nothing for a while, or goes again; and the drives job calls it before it
-looks at any drive.
+"""A drive just plugged in is looked for while Windows gives it its letter: the
+letter may be gone again for a moment after Windows said that it arrived, and
+no second word need come. The window only builds for Windows, so its function
+(letter_type, gui/main.c) is built on its own here, with a made-up Windows
+whose letter comes late, stands for nothing for a while, or goes for good; and
+the look at the drives asks it for each letter as that letter's turn comes.
 
 Run as  r12_a2_letters.py <source folder> <C compiler>"""
 import os
@@ -14,10 +14,10 @@ import sys
 import tempfile
 
 main = open(os.path.join(sys.argv[1], "gui", "main.c"), encoding="utf-8").read()
-m = re.search(r"^static void await_letters\(DWORD arrived\)\n\{\n.*?^\}\n", main, re.S | re.M)
-job = re.search(r"case JOB_DRIVES: \{\n(.*?)\n        break;", main, re.S)
-if not m or not job or not 0 <= job.group(1).find("await_letters(j->arrived);") < job.group(1).find("bd_media_look_all("):
-    print("FAIL: the drives job does not wait for the letters that arrived before it looks")
+m = re.search(r"^static UINT letter_type\(int letter, int arrived\)\n\{\n.*?^\}\n", main, re.S | re.M)
+look = re.search(r"^static void run_drives\(job \*j\)\n\{\n(.*?)^\}\n", main, re.S | re.M)
+if not m or not look or "letter_type(i, arrived)" not in look.group(1) or "GetLogicalDrives" in look.group(1):
+    print("FAIL: the look at the drives does not wait for a letter that arrived when its turn comes")
     sys.exit(1)
 
 PROGRAM = r'''
@@ -30,23 +30,24 @@ static int now, letter_at, volume_at, gone_at; /* ms */
 static DWORD GetLogicalDrives(void) { return 4u | (now >= letter_at && now < gone_at ? T : 0); }
 static UINT GetDriveTypeW(const wchar_t *r) { return r[0] != L'T' ? DRIVE_FIXED : now >= volume_at && now < gone_at ? DRIVE_REMOVABLE : DRIVE_NO_ROOT_DIR; }
 static void Sleep(int ms) { now += ms; }
-''' + (m.group(0) if m else "") + r'''
+''' + m.group(0) + r'''
 static int wrong;
-static void go(const char *what, DWORD arrived, int letter, int volume, int gone, int least, int most)
+static void go(const char *what, int letter, int arrived, int from, int volume, int gone, UINT want, int least, int most)
 {
-    now = 0; letter_at = letter; volume_at = volume; gone_at = gone;
-    await_letters(arrived);
-    if (now < least || now > most) { printf("FAIL: %s: waited %d ms, not %d to %d\n", what, now, least, most); wrong++; }
+    now = 0; letter_at = from; volume_at = volume; gone_at = gone;
+    UINT type = letter_type(letter, arrived);
+    if (type != want || now < least || now > most) { printf("FAIL: %s: %u after %d ms, not %u after %d to %d\n", what, type, now, want, least, most); wrong++; }
 }
 int main(void)
 {
     int never = 1 << 30;
-    go("nothing arrived", 0, never, never, never, 0, 0);
-    go("there at once", T, 0, 0, never, 0, 0);
-    go("the letter comes late", T, 300, 300, never, 300, 400);
-    go("the letter stands for nothing yet", T, 0, 700, never, 700, 800);
-    go("another one there, this one late", T | 4u, 200, 400, never, 400, 500);
-    go("gone again", T, 0, 500, 100, 1500, 2500);
+    go("no disk there", 19, 0, never, never, never, DRIVE_NO_ROOT_DIR, 0, 0);
+    go("not one that arrived", 19, 0, 300, 300, never, DRIVE_NO_ROOT_DIR, 0, 0);
+    go("there at once", 19, 1, 0, 0, never, DRIVE_REMOVABLE, 0, 0);
+    go("another one", 2, 1, never, never, never, DRIVE_FIXED, 0, 0);
+    go("gone for a moment", 19, 1, 300, 300, never, DRIVE_REMOVABLE, 300, 400);
+    go("the letter stands for nothing yet", 19, 1, 0, 700, never, DRIVE_REMOVABLE, 700, 800);
+    go("gone for good", 19, 1, 0, 500, 100, DRIVE_NO_ROOT_DIR, 1500, 2500);
     return wrong;
 }
 '''

@@ -3140,9 +3140,9 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   database is connected (read only: identity, free space, health data). A
   drive due for a check offers one, once a session; a disk BRODALF does not
   know offers to be set up. Nothing is started without the user. A letter
-  that Windows said arrived is waited for first, up to two seconds
-  (`await_letters`): it may stand for nothing yet, and no second word may
-  come.
+  that Windows said arrived is waited for, up to two seconds, when its turn
+  comes (`letter_type`): it may be gone again for a moment while the volume
+  is given it once more, and no second word need come.
   A `BRODALF.media` for this database that is damaged
   (`bd_media_id_damaged`) leaves the disk unused: the log says so once a
   session, and a disk just plugged in is asked about. Setting such a disk

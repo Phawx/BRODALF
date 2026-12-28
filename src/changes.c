@@ -457,7 +457,7 @@ static int turned_as(const hit_row *r)
     if (r->first && r->pair != PAIR_NAME) return 0;
     const int as = bd_looks_turned(r->was, r->prev_size, r->looks, r->size);
     if (!r->first || (!r->looks && !r->size)) return as;
-    return as == TURN_NOISY ? r->looks == BD_LOOKS_NOISE ? TURN_NAMED : TURN_NOISY : as == TURN_OTHER ? TURN_OTHER : TURN_NOISE;
+    return as == TURN_NOISY ? r->looks == BD_LOOKS_NOISE ? TURN_NAMED : TURN_NOISY : as == TURN_OTHER && bd_ending_usual(r->name) ? TURN_OTHER : TURN_NOISE;
 }
 
 /* A new file that an archiver, a converter or a person made of another. */
@@ -988,7 +988,8 @@ static int few_find(hits *h, around *v, size_t n)
     /* What else those scans found, of which it cannot be told. */
     for (size_t i = 0; i < h->n; i++) {
         hit_row *r = &h->v[i];
-        const around *at = r->how || r->first || turned_as(r) != TURN_UNTOLD ? NULL : around_at(v, n, r->job);
+        const int as = r->how || r->first ? 0 : turned_as(r);
+        const around *at = as != TURN_UNTOLD && as != TURN_OTHER ? NULL : around_at(v, n, r->job);
         const event *e = at && at->ev >= 0 ? event_no(h, at->ev) : NULL;
         if (!e || !e->few || !(r->how = judged(r, e, 1))) continue;
         r->ev = e->ev;

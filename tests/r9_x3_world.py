@@ -161,10 +161,10 @@ class PC:
         now = time.time() + self.clock
         os.utime(path, (now, now))
 
-    def fill(self, n, folders=8, types=TYPES):
+    def fill(self, n, folders=8, types=TYPES, make=contents):
         for i in range(n):
             ext = types[i % len(types)]
-            self.write("d%d/f%d.%s" % (i % folders, i, ext), contents(self.r, ext))
+            self.write("d%d/f%d.%s" % (i % folders, i, ext), make(self.r, ext))
 
     def hit(self, rels, way, keep=0, every=0):
         """What ransomware does to files, on made-up ones. keep: so many bytes at the

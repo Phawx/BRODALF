@@ -218,7 +218,7 @@ typedef struct {
     int64_t crc_at, crc_end;
     uint32_t crc;
     int64_t block_at;
-    int blocks, noisy;
+    int blocks, noisy, doubts; /* doubts: of which a part is noise */
     const uint8_t *now;
     size_t n_now, n_head, n_piece, n_block, n_tail;
     uint8_t head[BD_LOOKS_HEAD], piece[BD_LOOKS_HEAD], block[BD_LOOKS_HEAD], tail[BD_LOOKS_HEAD]; /* not cleared */

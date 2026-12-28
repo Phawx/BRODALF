@@ -151,7 +151,7 @@ static uint32_t crc_more(uint32_t c, const uint8_t *p, size_t n)
  * type's function (kind says which part of it), which says what comes next: place()
  * for a place further on, of which there may be several, the first comes first. */
 enum { WALKS = 0, WHOLE_TO_THE_END, ODD, BROKEN };
-enum { FAR = BD_LOOKS_HEAD }; /* a longer stretch of which nothing was told may have been encrypted */
+enum { FAR = 512 }; /* a longer stretch of which nothing was told may have been encrypted */
 enum { K_NEXT = 0, K_NAME, K_SIG, K_DATA, K_SEGMENT, K_IFD, K_IFD_ALL, K_JPEG_AT, K_FAT, K_ROOT, K_PAGES, K_ILOC, K_ITEM, K_FRAME, K_AGAIN, K_NOISE };
 
 static void place(bd_follow *l, int64_t at, size_t need, int kind)
@@ -869,9 +869,15 @@ static int64_t block_after(int64_t at)
 
 static void block(bd_follow *l, const uint8_t *p, size_t n)
 {
-    if (n < 512) return;
-    l->blocks++;
-    if (is_noise(p, n)) l->noisy++;
+    if (n >= 512) {
+        l->blocks++;
+        if (is_noise(p, n)) {
+            l->noisy++;
+            l->doubts++;
+            return;
+        }
+    }
+    for (size_t at = 0; at + 256 <= n && !l->doubts; at += 512) l->doubts = is_noise(p + at, n - at < 512 ? n - at : 512);
 }
 
 static void blocks(bd_follow *l, const uint8_t *p, size_t n)
@@ -1014,8 +1020,8 @@ int bd_follow_end(bd_follow *l)
     if (l->told) return l->first;
     if (l->n_block) block(l, l->block, l->n_block);
     else if (l->pos > BD_LOOKS_HEAD && l->block_at > l->pos) block(l, l->tail, l->n_tail);
-    if (l->first == BD_LOOKS_TEXT) return l->noisy ? BD_LOOKS_PART : BD_LOOKS_TEXT;
-    if (l->first == BD_LOOKS_OTHER) return l->noisy ? BD_LOOKS_MIXED : BD_LOOKS_OTHER;
+    if (l->first == BD_LOOKS_TEXT) return l->noisy ? BD_LOOKS_PART : l->doubts ? BD_LOOKS_MIXED : BD_LOOKS_TEXT;
+    if (l->first == BD_LOOKS_OTHER) return l->doubts ? BD_LOOKS_MIXED : BD_LOOKS_OTHER;
     if (l->walk == WALKS) walk_end(l);
     if (l->type == T_XZ && xz_cut(l)) l->walk = BROKEN;
     if (l->plain && l->noisy > 1) l->walk = BROKEN;
@@ -1024,9 +1030,10 @@ int bd_follow_end(bd_follow *l)
     /* Of a structure wherever it was looked at; or each part of it is told by what
      * stands before and after. */
     if (l->type == T_PNG || l->type == T_SOUND || l->type == T_ID3) l->far = 0; /* looked at throughout, whatever it holds */
-    if (l->type == T_JPEG) l->far = 0, l->noisy = is_noise(l->tail, l->n_tail);
+    if (l->type == T_JPEG) l->far = 0;
+    if (l->type == T_PDF) l->far = INT64_MAX; /* what its streams hold was not looked at */
     if (l->pos - l->done > l->far) l->far = l->pos - l->done;
-    return (l->blocks && !l->noisy) || (l->type != T_NONE && l->far <= FAR) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
+    return (l->blocks && !l->doubts) || (l->type != T_NONE && l->far <= (l->type == T_SQLITE ? BD_LOOKS_HEAD : FAR)) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
 }
 
 int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)
@@ -1059,7 +1066,7 @@ int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)
 int bd_ending_usual(const char *name)
 {
     static const char *const ENDS[] = {"7z", "aac", "age", "aiff", "ape", "asc", "avi", "avif", "bak", "bmp", "br", "bz2", "cbz", "copy", "csv", "db", "doc", "docx", "eml", "epub", "flac", "gif", "gpg", "gz", "heic", "htm",
-                                       "html", "ico", "jp2", "jpeg", "jpg", "json", "jxl", "log", "lz4", "m4a", "m4v", "md", "mkv", "mobi", "mov", "mp3", "mp4", "mpg", "odp", "ods", "odt", "ogg", "old", "opus", "orig",
+                                       "html", "ico", "jp2", "jpeg", "jpg", "json", "jxl", "log", "lz", "lz4", "lzma", "lzo", "m4a", "m4v", "md", "mkv", "mobi", "mov", "mp3", "mp4", "mpg", "npy", "npz", "odp", "ods", "odt", "ogg", "old", "opus", "orig",
                                        "par2", "pdf", "pgp", "png", "ppt", "pptx", "ps", "psd", "rar", "rtf", "sav", "sig", "sql", "svg", "tar", "tbz", "tgz", "tif", "tiff", "tmp", "torrent", "txt", "txz", "wav", "webm",
                                        "webp", "wma", "wmv", "xls", "xlsx", "xml", "xz", "z", "zip", "zst"};
     const char *dot = name ? strrchr(name, '.') : NULL;

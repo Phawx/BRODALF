@@ -255,6 +255,8 @@ static char *cols_of(bd_catalog *cat, int i)
     return cols;
 }
 
+static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root);
+
 /* All that is recorded of the disk that row from is, for row to as well. */
 static int rows_copy(bd_catalog *cat, int64_t from, int64_t to)
 {
@@ -417,8 +419,10 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
         bd_drive_stand(cat, other, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED);
         uuid_for(cat, other, drive, uuid);
         if (!rc) rc = run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", other, 0, 0, uuid);
-    } else
+    } else {
         rc = set_aside(cat, drive, maybe) ? 0 : -1;
+        if (!rc && !maybe) look_partly(cat, drive, drive, root);
+    }
     /* A row of disks that nothing was on any more is gone. */
     if (!rc) rc = bd_exec(cat, "UPDATE media SET disk_id=NULL WHERE disk_id IS NOT NULL AND disk_id NOT IN (SELECT id FROM disks)");
     /* What it was before is kept: not a second time in this session. */
@@ -431,7 +435,8 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
 
 /* Of a disk that was never the drive (BD_STAND_PARTLY): the copies that the drive
  * has no good one of, by what is recorded of it and of its other disks, where
- * they are on that disk, by name and size. */
+ * they are on that disk, by name and size. other is the drive itself when it
+ * turned up on such a disk: it may have what one of the others has. */
 static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root)
 {
     sqlite3_stmt *q, *add;
@@ -439,7 +444,7 @@ static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const cha
     free(own);
     if (!dir) return;
     /* What went from it since. */
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=?1", -1, &q, NULL) == SQLITE_OK) {
+    if (other != drive && sqlite3_prepare_v2(cat->db, "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=?1", -1, &q, NULL) == SQLITE_OK) {
         int64_t gone[256];
         int n = 0;
         sqlite3_bind_int64(q, 1, other);

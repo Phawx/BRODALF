@@ -4388,7 +4388,7 @@ by_folder:;
     /* The folder of a drive from before it was set up again, named to get
      * something back from it. */
     if (s == BD_ERR_EXISTS && g_from_older && bd_media_id_old(cat, target)) s = older_copies(cat, target, id);
-    if (s == BD_OK) bd_media_stay(cat, *id);
+    if (s == BD_OK && !g_suspect_later) bd_media_stay(cat, *id); /* named, not found */
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     g_target_kind = 0;
@@ -8371,7 +8371,11 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (st.copies_bad_old) {
         other_has oh = {0, ""};
         bd_list_other_disks(sc->cat, m->media_id, other_has_cb, &oh);
-        if (oh.n)
+        if (oh.n && !st.copies_bad_old_elsewhere)
+            printf("  older:         %s of older versions (or of deleted files) missing or damaged when last looked at:\n"
+                   "                 no backup writes %s again, and no other drive has a good copy, but \"%s\"\n"
+                   "                 has (below)\n", count_of(st.copies_bad_old, "copy", "copies"), st.copies_bad_old == 1 ? "it" : "them", oh.label);
+        else if (oh.n)
             printf("  older:         %s of older versions (or of deleted files) missing or damaged when last looked at:\n"
                    "                 no backup writes them again; %lld of them %s a good copy on another drive, and \"%s\"\n"
                    "                 has what no drive has (below)\n",
@@ -16279,6 +16283,7 @@ static int run(int argc, char **argv)
                     bd_list_other_disks(cat, media_id, other_has_cb, &oh);
                     if (old == 1) snprintf(how, sizeof(how), else_ ? "its version has a good copy on another drive"
                                                                    : "no other drive has a good copy of its version");
+                    else if (!else_ && oh.n) snprintf(how, sizeof(how), "no other drive has a good copy of their versions");
                     else snprintf(how, sizeof(how), "%lld of their versions %s a good copy on another drive", (long long)else_,
                                   else_ == 1 ? "has" : "have");
                     if (oh.n) snprintf(how + strlen(how), sizeof(how) - strlen(how), ", but \"%s\" has %s (below)", oh.label, else_ ? "others" : old == 1 ? "it" : "them");

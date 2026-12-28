@@ -355,6 +355,36 @@ def damaged_beside(w):
 
 
 @case
+def named(w):
+    """The folder a command names is the disk it uses, whichever of the two the
+    drive was on last."""
+    careful(w)
+    w.plug("red", "F")
+    w.write("docs/new.txt", w.text())
+    before = {d: len(w.contents(d)) for d in ("red", "spare")}
+    w.cli("backup", w.db, w.p("mnt/F"), "--scan", code=2)
+    want(len(w.contents("red")) > before["red"] and len(w.contents("spare")) == before["spare"], "the backup to mnt/F went to another disk", w)
+    w.cli("check", w.db, w.p("mnt/E"))
+    want("13 read back ok" in w.out, "not the disk at mnt/E was checked", w)
+    both_back(w)
+
+
+@case
+def copy_of_the_other(w):
+    """A third disk with all that the second had, not seen before, alone: what the
+    second got after the drive was on it is looked for there."""
+    careful(w)
+    w.unplug("spare")
+    w.disk("third", serial="S3-0003", size=2000)
+    w.copy_disk("red", "third")  # red has the letter
+    w.plug("spare", "E")
+    w.cli("status", w.db, code=0)
+    w.unplug("spare")
+    w.plug("third", "E")
+    both_back(w)
+
+
+@case
 def not_a_copy(w):
     """Two disks with one ID are not two copies, whatever is read from them; and
     nothing is backed up to the other one."""

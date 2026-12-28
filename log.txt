@@ -1,0 +1,773 @@
+
+###### during
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot e0
+overwritten 400 in 0.17329835891723633 s
+shot e1-backup-done
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text '400 of 400 have a copy on a'
+   HEAD Text '400 of 400 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:42 AM'
+LOG 1:42:32 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:42:32 AM   1 backup drive is plugged in.
+1:42:33 AM   Fam2 is plugged in.
+1:42:33 AM   Scanning C:\Users\Public\me\Family
+1:42:33 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:42:43 AM   Scanning C:\Users\Public\me\Family
+1:42:43 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:42:45 AM   Files changed since the scan are read again and backed up as they are now.
+1:42:48 AM   Backup to Fam2 done: 400 files copied (68 MB), 0 already there, 0 failed. 377 files changed since the scan and were read again first.
+
+shot e2-next-scan
+   HEAD Text '80 of 80 on a plugged-in drive (23 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '400 of 400 have a copy on a'
+   HEAD Text '23 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '377 of 400 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:42 AM'
+LOG 1:42:32 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:42:32 AM   1 backup drive is plugged in.
+1:42:33 AM   Fam2 is plugged in.
+1:42:33 AM   Scanning C:\Users\Public\me\Family
+1:42:33 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:42:43 AM   Scanning C:\Users\Public\me\Family
+1:42:43 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:42:45 AM   Files changed since the scan are read again and backed up as they are now.
+1:42:48 AM   Backup to Fam2 done: 400 files copied (68 MB), 0 already there, 0 failed. 377 files changed since the scan and were read again first.
+1:42:50 AM   Scanning C:\Users\Public\me\Family
+1:42:50 AM   Scan done: 400 files. Since the last scan: 0 new, 23 changed, 0 moved or renamed, 0 deleted; 2.3 MB read.
+
+shot e3-other-drive-in
+   HEAD Text '80 of 80 on a plugged-in drive (23 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '400 of 400 have a copy on a'
+   HEAD Text '23 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '377 of 400 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:42 AM'
+shot e4-second-backup
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text '80 of 80 on a plugged-in drive'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text '400 of 400 have a copy on a'
+   HEAD Text '400 of 400 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:43 AM'
+LOG 1:42:32 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:42:32 AM   1 backup drive is plugged in.
+1:42:33 AM   Fam2 is plugged in.
+1:42:33 AM   Scanning C:\Users\Public\me\Family
+1:42:33 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:42:43 AM   Scanning C:\Users\Public\me\Family
+1:42:43 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:42:45 AM   Files changed since the scan are read again and backed up as they are now.
+1:42:48 AM   Backup to Fam2 done: 400 files copied (68 MB), 0 already there, 0 failed. 377 files changed since the scan and were read again first.
+1:42:50 AM   Scanning C:\Users\Public\me\Family
+1:42:50 AM   Scan done: 400 files. Since the last scan: 0 new, 23 changed, 0 moved or renamed, 0 deleted; 2.3 MB read.
+1:42:59 AM   2 backup drives are plugged in.
+1:42:59 AM   Fam1 is plugged in.
+1:43:05 AM   Scanning C:\Users\Public\me\Family
+1:43:05 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:43:06 AM   Backup to Fam1 done: 400 files copied (2.3 MB), 0 already there, 0 failed. 400 went alongside older copies (under .versions on the drive): nothing there was overwritten.
+
+$ brodalf-cli status C:\Users\Public\me\family.brodalf
+Fam1  [plugged in at Z:\]
+  up to date:    400 files (2.3 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 400 older versions (1.1 GB)
+  last backup:   2026-12-28 01:43: 400 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 01:43
+  database copy: revision 12, written 2026-12-28 01:43
+  database:      3 copies of the database (206 KB; the newest 125 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 800 copies written, not read back from the drive yet
+
+Fam2  [plugged in at Y:\]
+  up to date:    377 files (2.2 MB)
+  changed since: 23 files (135 KB) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 23 older versions (66 MB)
+  last backup:   2026-12-28 01:42: 400 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 01:43
+  database copy: revision 9, written 2026-12-28 01:42
+  database:      2 copies of the database (124 KB; the newest 114 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 400 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  400 of 400 files, 2.3 MB of 2.3 MB, on "Fam1"; 400 written, not read back yet
+backup 2: [++++++++++++++++++..]  94%  377 of 400 files, 2.2 MB of 2.3 MB, on "Fam2"; 377 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\me\family.brodalf "Fam1" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\Users\Public\me\family.brodalf
+23 of 400 files (135 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Fam2: would help 23 files (135 KB), 5.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\me\family.brodalf "Fam2"
+which files: brodalf-cli at-risk C:\Users\Public\me\family.brodalf
+[exit 2]
+
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\main.py", line 20, in step
+    try: f()
+         ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 96, in during
+    cli("status", db); cli("need", db); g = tree(R); on = {H(b) for b in tree(d.root).values()}; print("overwritten files whose new contents are on Fam2:", sum(H(b) in on for b in g.values()), "of", len(g))
+                                                                         ^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 15, in tree
+    for f in fs: p = os.path.join(a, f); o[os.path.relpath(p, d)] = open(p, "rb").read()
+                                                                    ^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'Y:\\System Volume Information\\WPSettings.dat'
+STEP FAILED during
+
+###### h1_kept_and_new_pc
+first 16 of 80 hit, first 5 bytes left
+windows: [('Photos.brodalf - BRODALF', 'BrodalfMain')]
+shot h1-backed-up
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text '80 of 80 have a copy on a plugged-in'
+   HEAD Text '80 of 80 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:43 AM'
+LOG 1:43:25 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:43:25 AM   1 backup drive is plugged in.
+1:43:25 AM   Photos1 is plugged in.
+1:43:25 AM   Scanning C:\Users\Public\me\Photos
+1:43:25 AM   Scan done: 80 files. Since the last scan: 0 new, 16 changed, 0 moved or renamed, 0 deleted; 796 KB read.
+1:43:32 AM   Scanning C:\Users\Public\me\Photos
+1:43:32 AM   Scan done: 80 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:43:33 AM   Backup to Photos1 done: 16 files copied (796 KB), 0 already there, 0 failed. 16 went alongside older copies (under .versions on the drive): nothing there was overwritten.
+
+windows: [('Photos.brodalf - BRODALF', 'BrodalfMain')]
+shot h2-rest-hit
+   HEAD Text '16 of 16 on a plugged-in drive (13 of them only as older versions)'
+   HEAD Text '16 of 16 on a plugged-in drive (13 of them only as older versions)'
+   HEAD Text '16 of 16 on a plugged-in drive (13 of them only as older versions)'
+   HEAD Text '16 of 16 on a plugged-in drive (11 of them only as older versions)'
+   HEAD Text '16 of 16 on a plugged-in drive (14 of them only as older versions)'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '64 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '16 of 80 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:43 AM'
+LOG 1:43:42 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:43:42 AM   1 backup drive is plugged in.
+1:43:42 AM   Photos1 is plugged in.
+1:43:42 AM   Scanning C:\Users\Public\me\Photos
+1:43:42 AM   Scan done: 80 files. Since the last scan: 0 new, 64 changed, 0 moved or renamed, 0 deleted; 2.7 MB read.
+
+DIALOG Changed since the copy on the drive #32770
+    Text '64 files changed since their copies on Photos1 were made (2.7 MB). 16 more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too. If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.'
+    List '64 files changed since their copies on Photos1 were made (2.7 MB). 16 more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too. If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.'
+    Header 'Header Control'
+    HeaderItem 'File'
+    HeaderItem 'What happened'
+    HeaderItem 'When'
+    HeaderItem 'Size'
+    ScrollBar 'Vertical'
+    Button 'Line up'
+    Thumb 'Position'
+    Button 'Page down'
+    Button 'Line down'
+    ListItem 'Photos\\f0\\d0.jpg'
+    Text 'Photos\\f0\\d0.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '16 KB'
+    ListItem 'Photos\\f0\\d20.jpg'
+    Text 'Photos\\f0\\d20.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '82 KB'
+    ListItem 'Photos\\f0\\d30.jpg'
+    Text 'Photos\\f0\\d30.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '74 KB'
+    ListItem 'Photos\\f0\\d35.jpg'
+    Text 'Photos\\f0\\d35.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '85 KB'
+    ListItem 'Photos\\f0\\d40.jpg'
+    Text 'Photos\\f0\\d40.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '60 KB'
+    ListItem 'Photos\\f0\\d45.jpg'
+    Text 'Photos\\f0\\d45.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '27 KB'
+    ListItem 'Photos\\f0\\d5.jpg'
+    Text 'Photos\\f0\\d5.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '28 KB'
+    ListItem 'Photos\\f0\\d50.jpg'
+    Text 'Photos\\f0\\d50.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '77 KB'
+    ListItem 'Photos\\f0\\d55.jpg'
+    Text 'Photos\\f0\\d55.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '26 KB'
+    ListItem 'Photos\\f0\\d60.jpg'
+    Text 'Photos\\f0\\d60.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '55 KB'
+    ListItem 'Photos\\f0\\d65.jpg'
+    Text 'Photos\\f0\\d65.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '29 KB'
+    ListItem 'Photos\\f0\\d70.jpg'
+    Text 'Photos\\f0\\d70.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '26 KB'
+    ListItem 'Photos\\f0\\d75.jpg'
+    Text 'Photos\\f0\\d75.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '3.8 KB'
+    ListItem 'Photos\\f1\\d1.jpg'
+    Text 'Photos\\f1\\d1.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '76 KB'
+    ListItem 'Photos\\f1\\d11.jpg'
+    Text 'Photos\\f1\\d11.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '70 KB'
+    ListItem 'Photos\\f1\\d21.jpg'
+    Text 'Photos\\f1\\d21.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '18 KB'
+    ListItem 'Photos\\f1\\d26.jpg'
+    Text 'Photos\\f1\\d26.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '3.5 KB'
+    ListItem 'Photos\\f1\\d31.jpg'
+    Text 'Photos\\f1\\d31.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '49 KB'
+    ListItem 'Photos\\f1\\d36.jpg'
+    Text 'Photos\\f1\\d36.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '39 KB'
+    ListItem 'Photos\\f1\\d41.jpg'
+    Text 'Photos\\f1\\d41.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '40 KB'
+    ListItem 'Photos\\f1\\d51.jpg'
+    Text 'Photos\\f1\\d51.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '82 KB'
+    ListItem 'Photos\\f1\\d56.jpg'
+    Text 'Photos\\f1\\d56.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '66 KB'
+    ListItem 'Photos\\f1\\d6.jpg'
+    Text 'Photos\\f1\\d6.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '59 KB'
+    ListItem 'Photos\\f1\\d61.jpg'
+    Text 'Photos\\f1\\d61.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '31 KB'
+    ListItem 'Photos\\f1\\d71.jpg'
+    Text 'Photos\\f1\\d71.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '22 KB'
+    ListItem 'Photos\\f1\\d76.jpg'
+    Text 'Photos\\f1\\d76.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '5.8 KB'
+    ListItem 'Photos\\f2\\d17.jpg'
+    Text 'Photos\\f2\\d17.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '34 KB'
+    ListItem 'Photos\\f2\\d2.jpg'
+    Text 'Photos\\f2\\d2.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '32 KB'
+    ListItem 'Photos\\f2\\d22.jpg'
+    Text 'Photos\\f2\\d22.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '15 KB'
+    ListItem 'Photos\\f2\\d27.jpg'
+    Text 'Photos\\f2\\d27.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '62 KB'
+    ListItem 'Photos\\f2\\d32.jpg'
+    Text 'Photos\\f2\\d32.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '16 KB'
+    ListItem 'Photos\\f2\\d42.jpg'
+    Text 'Photos\\f2\\d42.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '31 KB'
+    ListItem 'Photos\\f2\\d47.jpg'
+    Text 'Photos\\f2\\d47.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '72 KB'
+    ListItem 'Photos\\f2\\d52.jpg'
+    Text 'Photos\\f2\\d52.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '60 KB'
+    ListItem 'Photos\\f2\\d62.jpg'
+    Text 'Photos\\f2\\d62.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '27 KB'
+    ListItem 'Photos\\f2\\d67.jpg'
+    Text 'Photos\\f2\\d67.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '74 KB'
+    ListItem 'Photos\\f2\\d7.jpg'
+    Text 'Photos\\f2\\d7.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '19 KB'
+    ListItem 'Photos\\f2\\d72.jpg'
+    Text 'Photos\\f2\\d72.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '63 KB'
+    ListItem 'Photos\\f2\\d77.jpg'
+    Text 'Photos\\f2\\d77.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '29 KB'
+    ListItem 'Photos\\f3\\d13.jpg'
+    Text 'Photos\\f3\\d13.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '45 KB'
+    ListItem 'Photos\\f3\\d3.jpg'
+    Text 'Photos\\f3\\d3.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '32 KB'
+    ListItem 'Photos\\f3\\d33.jpg'
+    Text 'Photos\\f3\\d33.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '73 KB'
+    ListItem 'Photos\\f3\\d38.jpg'
+    Text 'Photos\\f3\\d38.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '61 KB'
+    ListItem 'Photos\\f3\\d43.jpg'
+    Text 'Photos\\f3\\d43.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '22 KB'
+    ListItem 'Photos\\f3\\d53.jpg'
+    Text 'Photos\\f3\\d53.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '64 KB'
+    ListItem 'Photos\\f3\\d58.jpg'
+    Text 'Photos\\f3\\d58.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '52 KB'
+    ListItem 'Photos\\f3\\d68.jpg'
+    Text 'Photos\\f3\\d68.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '27 KB'
+    ListItem 'Photos\\f3\\d73.jpg'
+    Text 'Photos\\f3\\d73.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '43 KB'
+    ListItem 'Photos\\f3\\d78.jpg'
+    Text 'Photos\\f3\\d78.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '9.5 KB'
+    ListItem 'Photos\\f3\\d8.jpg'
+    Text 'Photos\\f3\\d8.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '86 KB'
+    ListItem 'Photos\\f4\\d14.jpg'
+    Text 'Photos\\f4\\d14.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '3.1 KB'
+    ListItem 'Photos\\f4\\d19.jpg'
+    Text 'Photos\\f4\\d19.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '9 KB'
+    ListItem 'Photos\\f4\\d24.jpg'
+    Text 'Photos\\f4\\d24.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '79 KB'
+    ListItem 'Photos\\f4\\d34.jpg'
+    Text 'Photos\\f4\\d34.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '40 KB'
+    ListItem 'Photos\\f4\\d4.jpg'
+    Text 'Photos\\f4\\d4.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '74 KB'
+    ListItem 'Photos\\f4\\d44.jpg'
+    Text 'Photos\\f4\\d44.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '24 KB'
+    ListItem 'Photos\\f4\\d49.jpg'
+    Text 'Photos\\f4\\d49.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '32 KB'
+    ListItem 'Photos\\f4\\d54.jpg'
+    Text 'Photos\\f4\\d54.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '32 KB'
+    ListItem 'Photos\\f4\\d59.jpg'
+    Text 'Photos\\f4\\d59.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '56 KB'
+    ListItem 'Photos\\f4\\d64.jpg'
+    Text 'Photos\\f4\\d64.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '53 KB'
+    ListItem 'Photos\\f4\\d69.jpg'
+    Text 'Photos\\f4\\d69.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '71 KB'
+    ListItem 'Photos\\f4\\d74.jpg'
+    Text 'Photos\\f4\\d74.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '29 KB'
+    ListItem 'Photos\\f4\\d79.jpg'
+    Text 'Photos\\f4\\d79.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '6.5 KB'
+    ListItem 'Photos\\f4\\d9.jpg'
+    Text 'Photos\\f4\\d9.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '19 KB'
+    ListItem 'Photos\\f0\\d10.jpg'
+    Text 'Photos\\f0\\d10.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '62 KB'
+    ListItem 'Photos\\f0\\d15.jpg'
+    Text 'Photos\\f0\\d15.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '46 KB'
+    ListItem 'Photos\\f0\\d25.jpg'
+    Text 'Photos\\f0\\d25.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '77 KB'
+    ListItem 'Photos\\f1\\d16.jpg'
+    Text 'Photos\\f1\\d16.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '30 KB'
+    ListItem 'Photos\\f1\\d46.jpg'
+    Text 'Photos\\f1\\d46.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '19 KB'
+    ListItem 'Photos\\f1\\d66.jpg'
+    Text 'Photos\\f1\\d66.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '54 KB'
+    ListItem 'Photos\\f2\\d12.jpg'
+    Text 'Photos\\f2\\d12.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '54 KB'
+    ListItem 'Photos\\f2\\d37.jpg'
+    Text 'Photos\\f2\\d37.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '74 KB'
+    ListItem 'Photos\\f2\\d57.jpg'
+    Text 'Photos\\f2\\d57.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '46 KB'
+    ListItem 'Photos\\f3\\d18.jpg'
+    Text 'Photos\\f3\\d18.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '72 KB'
+    ListItem 'Photos\\f3\\d23.jpg'
+    Text 'Photos\\f3\\d23.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '3.5 KB'
+    ListItem 'Photos\\f3\\d28.jpg'
+    Text 'Photos\\f3\\d28.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '13 KB'
+    ListItem 'Photos\\f3\\d48.jpg'
+    Text 'Photos\\f3\\d48.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '83 KB'
+    ListItem 'Photos\\f3\\d63.jpg'
+    Text 'Photos\\f3\\d63.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '8.9 KB'
+    ListItem 'Photos\\f4\\d29.jpg'
+    Text 'Photos\\f4\\d29.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '70 KB'
+    ListItem 'Photos\\f4\\d39.jpg'
+    Text 'Photos\\f4\\d39.jpg'
+    Text 'Rewritten in an earlier burst (version 2, before it 1)'
+    Text '12/28/2026 1:43 AM'
+    Text '84 KB'
+    Button 'Back up these changes to Photos1'
+    Button "Restore the drive's copy..."
+    Button 'Restore all of these as they were...'
+    Button 'Close'
+    Button 'Close'
+shot h3-review
+$ brodalf-cli restore C:\Users\Public\me\Photos.brodalf C:\Users\Public\me\k1 --changed
+"Photos1" is plugged in at X:\
+restoring into C:\Users\Public\me\k1 (the files go straight in, in their folders)
+  Photos/f0/d10.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f0/d15.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f0/d25.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f1/d16.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f1/d46.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f1/d66.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f2/d12.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f2/d37.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f2/d57.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f3/d18.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f3/d23.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f3/d28.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f3/d48.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f3/d63.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f4/d29.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+  Photos/f4/d39.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it and many of the other changed files rewritten at once; what it found then is kept (versions lists it)
+restore: 80 restored (3.4 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+16 files go back as they were before an earlier burst of the same change, a scan that found many of the changed
+files rewritten at once (each is named above); what that scan found is kept (versions lists it)
+[exit 0]
+
+== --changed: 80 of 80 files back in their good state; not: []
+$ brodalf-cli restore C:\Users\Public\me\Photos.brodalf C:\Users\Public\me\k2 --before-change
+"Photos1" is plugged in at X:\
+restoring into C:\Users\Public\me\k2 (the files go straight in, in their folders)
+  Photos/f0/d0.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d20.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d30.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d35.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d40.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d45.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d5.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d50.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d55.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d60.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d65.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d70.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f0/d75.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d1.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d11.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d21.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d26.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d31.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d36.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d41.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d51.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d56.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d6.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d61.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d71.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f1/d76.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d17.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d2.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d22.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d27.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d32.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d42.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d47.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d52.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d62.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d67.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d7.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d72.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f2/d77.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d13.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d3.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d33.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d38.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d43.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d53.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d58.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d68.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d73.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d78.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f3/d8.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d14.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d19.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d24.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d34.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d4.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d44.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d49.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d54.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d59.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d64.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d69.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d74.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d79.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Photos/f4/d9.jpg: brought back as it was before 2026-12-28 01:43, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+restore: 80 restored (3.4 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+64 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+[exit 0]
+
+== --before-change: 64 of 80 files back in their good state; not: ['f0\\d10.jpg', 'f0\\d15.jpg', 'f0\\d25.jpg', 'f1\\d16.jpg', 'f1\\d46.jpg', 'f1\\d66.jpg', 'f2\\d12.jpg', 'f2\\d37.jpg']
+$ brodalf-cli recover X:\ W:\ C:\Users\Public\me\photos-rec.brodalf
+looking for database copies in X:\
+  database 863b598f-0d6c-45e4-b2ce-10e65f931dc0: revision 10, saved 2026-12-28 01:43 (X:/BRODALF/863b598f-0d6c-45e4-b2ce-10e65f931dc0/catalog-r00000010-d5df4813.brodalf)
+    80 files in Photos
+looking for database copies in W:\
+  database 863b598f-0d6c-45e4-b2ce-10e65f931dc0: revision 7, saved 2026-12-28 01:43 (W:/BRODALF/863b598f-0d6c-45e4-b2ce-10e65f931dc0/catalog-r00000007-d5df4813.brodalf)
+    80 files in Photos
+  scanning C:\Users\Public\me\Photos
+  backup root C:\Users\Public\me\Photos is there, but none of the 80 files the database knows in it are: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+recovered the database to C:\Users\Public\me\photos-rec.brodalf from X:/BRODALF/863b598f-0d6c-45e4-b2ce-10e65f931dc0/catalog-r00000010-d5df4813.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\me\photos-rec.brodalf "Photos1"
+  brodalf-cli check C:\Users\Public\me\photos-rec.brodalf "Photos2"
+  Photos: the folder at C:\Users\Public\me\Photos lacks most or all of its files
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('photos-rec.brodalf - BRODALF', 'BrodalfMain')]
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '"Photos" does not hold its files'
+    Text 'C:\\Users\\Public\\me\\Photos is there, but 80 of the 80 files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives.'
+    Button 'It is somewhere else: choose where...'
+    Button 'Restore it from my backup drives...'
+    Button 'The files really were deleted'
+    Button 'Leave it for now'
+    Button 'Close'
+shot h4-new-pc
+DIALOG BRODALF #32770
+    Text 'Where should "Photos" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+shot h5
+shot h6
+shot h7-end
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text '16 of 16 on a plugged-in drive'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text '80 of 80 have a copy on a plugged-in'
+   HEAD Text '80 of 80 files, as they are now, on a'
+   HEAD Text 'Database: photos-rec.brodalf'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:44 AM'
+LOG 1:44:00 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:44:00 AM   2 backup drives are plugged in.
+1:44:00 AM   Photos1 is plugged in.
+1:44:00 AM   Photos2 is plugged in.
+1:44:00 AM   Scanning C:\Users\Public\me\Photos
+1:44:00 AM   Backup root C:\Users\Public\me\Photos is there, but none of the 80 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+1:44:00 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+1:44:13 AM   Restored 80 files (3.4 MB) into C:\Users\Public\me\Photos.
+1:44:13 AM   Scanning C:\Users\Public\me\Photos
+1:44:13 AM   Scan done: 80 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 3.4 MB read.
+
+== restored in the window: 64 of 80 files back in their good state; not: ['f0\\d10.jpg', 'f0\\d15.jpg', 'f0\\d25.jpg', 'f1\\d16.jpg', 'f1\\d46.jpg', 'f1\\d66.jpg', 'f2\\d12.jpg', 'f2\\d37.jpg']

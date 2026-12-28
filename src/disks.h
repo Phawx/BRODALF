@@ -112,6 +112,8 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t media_id, const char *root, cons
 /* The drive is plugged in at root, and is where it was before as well: two disks,
  * whatever they say of themselves (a copy made sector by sector). */
 int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root);
+/* now is one of the drive's other disks, by its serial number. */
+int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now);
 /* The drive is plugged in, and its ID is at root too: that disk is connected as
  * the other one. Its row, or 0. */
 int64_t bd_other_disk_beside(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);

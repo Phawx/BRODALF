@@ -13,6 +13,8 @@ order they took effect. The scenarios (--scenario NAME):
   restore-before-change        a restore into the backup root itself, with the
                                files that something encrypted as before that
   check, verify-unread         a check; verify --unread
+  backup-clone                 a backup to a copy of the drive: what only
+                               the disk it was copied from has stays known
   drive-setup, drive-wiped     a drive set up; set up again with --wiped
   drive-same                   set up again with --same: its ID file gone,
                                its copies still on it
@@ -1232,6 +1234,40 @@ class Check(FirstBackup):
         return ["check", CAT, "drive"]
 
 
+class Clone(FirstBackup):
+    """The first backup to a copy of the drive made before the last backup to it:
+    what only the disk it was copied from has is kept on record apart, at every
+    cut, and not said to be gone."""
+    name = "backup-clone"
+    check_drive = False  # the first check says what the disk before has: exit 2 (afterwards)
+    only_there = "src/letter only there.txt"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        drive, spare = os.path.join(run, "drive"), os.path.join(run, "spare")
+        must(self.cli, run, ["backup", CAT, "drive"])
+        shutil.copytree(drive, spare, copy_function=shutil.copy2)
+        letter = os.path.join(run, self.only_there)
+        with open(letter, "w") as f:
+            f.write("written after the drive was copied\n")
+        must(self.cli, run, ["backup", CAT, "drive", "--scan"])
+        os.remove(letter)
+        must(self.cli, run, ["scan", CAT])
+        shutil.rmtree(drive)
+        os.rename(spare, drive)
+
+    def afterwards(self, case, base, ctx, bad):
+        env = ctx.get("env")
+        rc, out = case.cli_run(base, ["check", CAT, "drive"], env)
+        if rc not in (0, 2):
+            bad.append("afterwards, a check of the copy: exit %d: %s" % (rc, out.strip()[-400:]))
+        rc, out, _ = case.cli_run(base, ["deleted", CAT, "--json"], env, split=True)
+        it = [f for f in json.loads(out) if f["path"] == os.path.basename(self.only_there)] if rc == 0 else []
+        if not it or not it[0]["restorable"] or it[0]["no_good_copy_left"] or not it[0]["only_on_another_disk_of_a_drive"]:
+            bad.append("what only the disk before has is not said to be there: exit %d: %s" % (rc, it or out.strip()[-400:]))
+        standard_after(case, base, ctx, bad, status=True, backup_first=True)
+
+
 class Verify(Check):
     """Reading back only the copies never read back."""
     name = "verify-unread"
@@ -1968,7 +2004,7 @@ class TakeInCut(TakeIn):
         standard_after(case, base, ctx, bad, backup_first=True)
 
 
-SCENARIOS = [FirstBackup, NextBackup, Restore, RestoreBefore, Check, DriveSetup, Recover, EncryptedBackup,
+SCENARIOS = [FirstBackup, NextBackup, Restore, RestoreBefore, Check, Clone, DriveSetup, Recover, EncryptedBackup,
              DriveTestWrite, DriveTestRead, Wiped, Same, Scan, CatchUp, TakeIn, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
              Leftovers, KeepBoth, BackupPcLost, EncryptedPcLost, RecoverCut, TakeInCut]
 
@@ -2498,7 +2534,7 @@ def second_points(case, count):
 
 # About how long each scenario takes beside the others (seconds on GitHub's
 # machine at the default points), for --shard; one not here counts as 30.
-LENGTHS = {"first-backup": 65, "next-backup": 52, "restore": 18, "check": 18, "drive-setup": 17, "recover": 13,
+LENGTHS = {"first-backup": 65, "next-backup": 52, "restore": 18, "check": 18, "backup-clone": 60, "drive-setup": 17, "recover": 13,
            "encrypted-backup": 74, "drive-test-write": 34, "drive-test-read": 13, "drive-wiped": 7, "drive-same": 6,
            "scan": 14, "passphrase": 43, "recovery-key": 66, "encrypt-catalog": 17, "place": 20, "verify-unread": 22,
            "leftovers": 14, "restore-keep-both": 19, "compress": 76}  # compress: power_cut_win.py's

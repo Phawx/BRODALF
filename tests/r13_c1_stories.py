@@ -48,6 +48,7 @@ class Story:
         self.away = set()  # disks changed while the program could not see it
         self.lost = set()  # disks marked lost
         self.images = []
+        self.over = {}   # drive ID that another one's folder was copied over: what is on record of it still
         self.mixed = {}  # disks with the BRODALF folder of two drives in one: what the ID that is left had
         self.n = 0
 
@@ -160,6 +161,8 @@ class Story:
                     self.rec[disk, u] = {t for t in has if t not in good}
             for d, u in list(self.rec):
                 if d == disk and u not in ids:
+                    if self.main.get(u) == d and ids:
+                        self.over[u] = self.rec[d, u]
                     del self.rec[d, u]
 
     def held(self, disk, u):
@@ -213,6 +216,12 @@ class Story:
                     if x in w.out and not (forget and x == "deleted-forget") and not (x == "--accept-old" and re.search("ha(ve|s) a good copy on another drive", " ".join(w.out.split()))):
                         raise Wrong("%s says \"%s\", and nothing is gone" % (cmd, x))
         # Disks that have what no drive has.
+        # A drive whose ID went when another folder was copied over its own is taken
+        # to be away until it is found wiped: what is on record of it holds.
+        for d in self.drives:
+            for u in self.over:
+                if self.label.get(u) == d["label"] and not d["connected"] and not d["uncounted"]:
+                    held |= self.over[u]
         only = {}
         for t, where in at.items():
             if t not in held:

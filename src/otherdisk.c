@@ -227,6 +227,20 @@ int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *roo
     return is;
 }
 
+int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now)
+{
+    sqlite3_stmt *q;
+    int is = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT o.id FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, drive);
+    while (!is && bd_row(cat, q)) {
+        bd_disk_ident its;
+        is = bd_disk_last(cat, sqlite3_column_int64(q, 0), &its) && bd_disk_compare(&its, now, 1) == BD_DISK_SERIAL;
+    }
+    sqlite3_finalize(q);
+    return is;
+}
+
 /* An empty row for another disk of drive. 0 when it cannot be made. */
 static int64_t row_new(bd_catalog *cat, int64_t drive)
 {
@@ -619,7 +633,7 @@ void bd_other_disks_settle(bd_catalog *cat, int64_t drive)
              "  AND NOT EXISTS(SELECT 1 FROM copies y WHERE y.media_id=m.id AND y.version_id=x.version_id AND y.state='ok')))", drive, 0, 0, NULL);
     if (!rc)
         rc = run(cat, "DELETE FROM copies WHERE media_id=?1 AND state='missing' AND version_id IN (SELECT x.version_id FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m")
-                      " JOIN copies x ON x.media_id=o.id AND x.state='ok' WHERE m.id=?1 AND NOT o.standing & " BD_STR(BD_STAND_MAYBE_OTHER_NO) ")", drive, 0, 0, NULL);
+                      " JOIN copies x ON x.media_id=o.id AND x.state='ok' WHERE m.id=?1)", drive, 0, 0, NULL);
     bd_txn_end(cat, own, rc == 0);
 }
 

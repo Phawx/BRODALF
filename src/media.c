@@ -485,7 +485,9 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
     int known = bd_disk_last(cat, media_id, &was);
     char *root = bd_connected_root(cat, media_id);
     bd_disk_same same = known ? bd_disk_compare(&was, &now, 1) : BD_DISK_UNTOLD;
-    int moved = same == BD_DISK_OTHER;
+    /* Another serial number, and all else the same: a case, unless that is
+     * the number of another of its disks. */
+    int moved = same == BD_DISK_OTHER || (same == BD_DISK_CASE && bd_other_disk_known(cat, media_id, &now));
     if (moved && root && disk_known_there(cat, media_id, root, &now)) moved = known = 0;
     /* What is recorded of the drive is of the disk it was on: that is kept
      * apart before this one is taken for it. */

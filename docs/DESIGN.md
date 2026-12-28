@@ -2770,13 +2770,21 @@ settings. What was recorded on the other is kept in a row of its own
   (`BD_DISK_CASE`: a sector copy reads the same): kept too, marked
   `BD_STAND_MAYBE_OTHER`, as it may be one disk. The end of a check of every copy
   drops the row if it has nothing that the drive lacks
-  (`bd_other_disks_settle`), and the lists leave it out until then.
+  (`bd_other_disks_settle`), and the lists leave it out until then. When a look
+  finds that the disk is another one it knows (alike disks, told apart by the
+  newest copy of the database on them), it starts again: what it had missed by then
+  was the other's (`look_at`).
 - **The ID is on two disks plugged in at once**: the one that is not taken for the
   drive is connected as the other disk (`bd_other_disk_beside`). Which one is the
   drive goes by the last time, unless the command names a folder: then it is that
-  one (`bd_media_stay`). A disk that was never the drive (`BD_STAND_PARTLY`) gets
+  one (`bd_media_stay`); with both folders named it is told as ever. A disk that was never the drive (`BD_STAND_PARTLY`) gets
   only the copies that the drive has no good one of, looked for by name and size
-  where the drive, or another of its disks, had them.
+  where the drive, or another of its disks, had them. The same is looked for when
+  the drive itself is on a disk not seen before; and where that disk was another
+  drive's, whose folder this one's was copied over, so are that one's copies.
+- **Every copy on the drive was checked**: what it lacks and another of its disks
+  has was that one's, no copy that this one lost: it leaves the drive's list
+  (`bd_other_disks_settle`).
 - **Another copy of the database is taken in**: its rows are matched with those here
   by disk, not by ID (`bd_other_disks_join`).
 
@@ -2787,7 +2795,10 @@ or not, with a place, a state, a name to plug in. It never counts
 reads from it after the drives that count, each copy against its checksum. On a
 disk that was only seen beside, it also tries the places of copies that are
 recorded elsewhere (`FIND_COPY_SQL`). Two disks with one ID are two copies only
-once one of them was made a drive of its own (`bd_media_split`).
+once one of them was made a drive of its own (`bd_media_split`). That one's copies
+count once each was read back; until then one of a deleted file or an older version
+that no other drive has is on record as being there, not as gone
+(`bd_given_copies_told`, asked for at each scan too).
 
 A file whose only good copy is on such a disk is not called gone:
 `bd_deleted_info.other_disk_only`, `only_on_another_disk_of_a_drive` in JSON. The

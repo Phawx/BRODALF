@@ -51,22 +51,31 @@ def logtext(app):
 def unpack(me): me.mkdir(); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter=lambda m,p: None if m.name in(".","./") else m)
 def state(app,tag): app.shot(tag); print("LOG\n"+logtext(app)[-3000:])
 
-def one(tag):
-    d=Drive(tag,mb=1600); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,members=None,filter=lambda m,p: None if m.name in(".","./") else m); want=json.loads((HERE/f"{tag}.json").read_text())
-    db=W/f"{tag}.brodalf"; cli("recover",d.root,db); cli("restore",db,W/f"{tag}-cli"); compare(tag+" cli plain",want,W/f"{tag}-cli")
-    app=App(db,wait=6)
-    try:
-        
-        for i in range(8):
-            time.sleep(1.5); d=app.dialogs()
-            if not d: break
-            print("-- open",i,"\n"+uitext(app)); app.shot(f"{tag}-open{i}"); d[0].set_focus(); send_keys("{ESC}")
-        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.shot(tag+"-tab"); app.button("Restore everything...")
-        walk(app,tag,W/f"{tag}-gui"); time.sleep(2); app.shot(tag+"-end"); print("WINDOW TEXT\n"+logtext(app))
-        dests=[p for p in W.iterdir() if p.name==f"{tag}-gui"]; compare(tag+" GUI default",want,dests[0])
-    finally: app.close(); d.unplug()
 
-for f,a in((one,("tagaes",)),(one,("webpaes",)),(one,("aes",)),(one,("gpg",)),(one,("acc",)),(one,("few",))):
+def spoil(me,fs,how,r,end=".zz9"):
+    for f in fs:
+        p=me/f; b=r.randbytes(p.stat().st_size+64); q=p.with_name(p.name+end) if how=="ending" else p.with_name(r.randbytes(8).hex()+end) if how=="names" else p.with_name(p.stem+end); p.unlink(); q.write_bytes(b)
+def shapes(n,second):
+    me=Path(f"C:/s{n}"); unpack(me); a=Drive(f"RedS{n}",mb=1600); db=W/f"s{n}.brodalf"; r=random.Random(n)
+    cli("new",db,me/"Documents",me/"Pictures",quiet=True); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root,quiet=True); good=tree(me); F=sorted(good); r.shuffle(F)
+    for i,h in enumerate(["ending","ending",second,second]):
+        time.sleep(1.2); spoil(me,F[i*8:i*8+8],h,r); print("wave",i+1,h); cli("scan",db); print(cli("backup",db,"Red",quiet=True)[0])
+    app=App(db,wait=9)
+    try:
+        app.shot(f"s{n}-open"); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,f"s{n}",W/f"s{n}-gui"); time.sleep(2); app.shot(f"s{n}-end"); compare(f"{second}: GUI default",good,W/f"s{n}-gui"); print("LOG\n"+logtext(app)[-2500:])
+    finally: app.close()
+    cli("restore",db,W/f"s{n}-bc","--before-change"); compare("cli --before-change",good,W/f"s{n}-bc"); a.unplug()
+def comesback():
+    me=Path("C:/cb"); unpack(me); a=Drive("RedC",mb=1600); db=W/"cb.brodalf"; r=random.Random(44)
+    cli("new",db,me/"Documents",me/"Pictures",quiet=True); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root,quiet=True); good=tree(me); F=sorted(good); r.shuffle(F); hit=F[:12]
+    spoil(me,hit,"ending",r); cli("scan",db); cli("backup",db,"Red",quiet=True); cli("restore",db,W/"cb-1","--before-change",quiet=True); compare("first restore",good,W/"cb-1")
+    for f in list(tree(me)): (me/f).unlink()
+    for f in good: (me/f).parent.mkdir(parents=True,exist_ok=True); shutil.copy2(W/"cb-1"/f,me/f)
+    cli("scan",db); print(cli("backup",db,"Red",quiet=True)[0]); time.sleep(2); spoil(me,hit[:6],"ending",r); cli("scan",db); print(cli("backup",db,"Red",quiet=True)[0])
+    app=App(db,wait=9)
+    try: app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"cb",W/"cb-gui"); time.sleep(2); app.shot("cb-end"); compare("comes back: GUI default",good,W/"cb-gui")
+    finally: app.close()
+for f,a in((shapes,(1,"names")),(shapes,(2,"replace")),(comesback,())):
     print("\n#################",f.__name__,a)
     try: f(*a)
     except Exception: traceback.print_exc(file=sys.stdout)

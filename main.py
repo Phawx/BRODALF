@@ -35,7 +35,7 @@ def settle(app,tag,dest=None,n=16,prefer=("This PC is clean",)):
         time.sleep(1.2); ds=[d for d in app.dialogs() if d.class_name()=="#32770"]
         if not ds:
             quiet+=1
-            if quiet>=4: break
+            if quiet>=12: break
             continue
         quiet=0; d=ds[0]; app.shot(f"{tag}-{i}")
         try: txt=app.uia(d).window_text(); els=[(e.element_info.control_type,e.window_text()) for e in app.uia(d).descendants() if e.window_text()]

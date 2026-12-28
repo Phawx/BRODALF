@@ -13058,6 +13058,10 @@ msgstr "Eine ältere Version auf %ls"
 msgid "Only on %ls, marked lost or broken"
 msgstr "Nur auf %ls, als verloren oder defekt gemeldet"
 
+#, c-format
+msgid "On %ls, in a folder renamed to %ls: give it its old name back"
+msgstr "Auf %ls, in einem Ordner, der jetzt %ls heißt: Geben Sie ihm den alten Namen zurück"
+
 msgid "No good copy left"
 msgstr "Keine intakte Kopie mehr"
 
@@ -19606,8 +19610,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#~ msgid ""
-#~ "%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done."
-#~ msgstr ""
-#~ "%ls enthält den BRODALF-Ordner dieser Datenbank unter einem anderen Namen, BRODALF\\%ls, und keinen Ordner BRODALF\\%ls: Die Kopien liegen sehr wahrscheinlich darin. Benennen Sie ihn wieder in BRODALF\\%ls um und versuchen Sie es erneut. Nichts wurde getan."

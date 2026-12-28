@@ -11169,6 +11169,10 @@ msgstr ""
 msgid "Only on %ls, marked lost or broken"
 msgstr ""
 
+#, c-format
+msgid "On %ls, in a folder renamed to %ls: give it its old name back"
+msgstr ""
+
 msgid "No good copy left"
 msgstr ""
 

@@ -13142,6 +13142,8 @@ static int wiped_here(const drive_snap *d)
 {
     if (d->lost_ms || d->secondary || (d->uncounted != 5 && d->uncounted != 8) || *d->wiped_place || !*wiped_at(d)) return 0;
     wchar_t *at = widen(wiped_at(d));
+    /* The folder it was set up in may be gone, and is made again. */
+    if (at && wcslen(at) > 3 && at[1] == L':' && attributes_of(at) == INVALID_FILE_ATTRIBUTES) at[3] = 0;
     int there = at && attributes_of(at) != INVALID_FILE_ATTRIBUTES;
     free(at);
     return there;
@@ -24700,6 +24702,21 @@ static void mark_failed_w(const char *where, const char *sep, wchar_t *out, size
     }
 }
 
+/* path is in a folder of copies that goes by another name on the drive: is,
+ * malloc'd. */
+typedef struct { const char *path; char *is; } in_renamed;
+
+static int in_renamed_cb(void *ctx, int64_t media_id, const char *was, const char *is, int64_t n)
+{
+    in_renamed *r = ctx;
+    size_t len = strlen(was);
+    (void)media_id;
+    (void)n;
+    if (strncmp(r->path, was, len) != 0 || r->path[len] != '/') return 0;
+    r->is = xstrdup(is);
+    return 1;
+}
+
 /* The drives holding a deleted file, each one plugged in marked so, not
  * the list as a whole (critique 0.23.0, U90). Both lists are names with
  * ", " between them. */
@@ -24774,7 +24791,25 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
         swprintf(on, 600, T(L"Only on %ls, marked lost or broken"), w ? w : L"");
         free(w);
     }
-    else if (d->copies_bad) wcscpy(on, T(L"No good copy left"));
+    else if (d->copies_bad) {
+        /* Not gone where the folder it is in goes by another name there. */
+        char path[1200];
+        snprintf(path, sizeof(path), "%s/%s", d->source_name, d->rel_path);
+        in_renamed r = {path, NULL};
+        for (int i = 0; g_figs && i < g_figs->dl.n && !r.is; i++) {
+            const drive_snap *s = &g_figs->dl.items[i];
+            if (s->lost_ms) continue;
+            bd_list_renamed_inside(g_cat, s->id, in_renamed_cb, &r);
+            if (!r.is) continue;
+            wchar_t *w = widen(s->label), *to = widen(r.is);
+            for (wchar_t *c = to; c && *c; c++) if (*c == L'/') *c = L'\\';
+            swprintf(on, 600, T(L"On %ls, in a folder renamed to %ls: give it its old name back"), w ? w : L"", to ? to : L"");
+            free(w);
+            free(to);
+        }
+        if (!r.is) wcscpy(on, T(L"No good copy left"));
+        free(r.is);
+    }
     else wcscpy(on, T(L"No copy on any drive")); /* never backed up, or its copies went with a drive */
     const wchar_t *cells[] = {d->acknowledged ? L"" : T(L"New"), file, when, size, on};
     lv_row(lv, cells, 5);

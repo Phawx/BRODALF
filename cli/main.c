@@ -2034,6 +2034,17 @@ static void say_gone_as_came(FILE *to, bd_catalog *cat, int64_t since_ms, int64_
     fprintf(to, "your drives still hold %s: this restores every deleted file\n  brodalf-cli restore %s <folder to restore to> --deleted\n", n == 1 ? "it" : "them", CATT("<database>"));
 }
 
+/* Of files listed as gone from their folders, those that went as files came that look encrypted: the
+ * person need not have deleted them. */
+static void say_went_with_change(FILE *to, bd_catalog *cat, int64_t source_id)
+{
+    int64_t n = 0;
+    if (bd_gone_with_change(cat, source_id, NULL, 0, &n) != BD_OK || !n) return;
+    fprintf(to, "%s gone from %s as new files came there that look encrypted, so it need not have been you who deleted\n"
+                "%s. If it was not, this brings %s back, and leaves the encrypted ones out:\n  brodalf-cli restore %s <folder to restore to> --before-change\n",
+            count_of(n, "file is", "files are"), n == 1 ? "its folder" : "their folders", n == 1 ? "it" : "them", n == 1 ? "it" : "them", CATT("<database>"));
+}
+
 /* When the person said that a change was theirs. */
 static void answered_day(const bd_mass_past *p, char *out, size_t cap)
 {
@@ -2151,6 +2162,7 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
                    "undone only when you ask for its date. This does that, and brings every other file as it was last:\n", said_on);
         else {
             if (p[i].answered_ms) printf("You said %s that this change was yours. ", said_on);
+            if (p[i].unasked && since < 0) printf("If you encrypted %s yourself, all is well, and this says so no more:\n  brodalf-cli catch-up %s --accept-changes\n", it, CATT("<database>"));
             printf("If you did not make that change, this brings those files back as they\n"
                    "were before it, and every other file as it was last; nothing is overwritten:\n");
         }
@@ -2258,7 +2270,7 @@ static void say_own_as_then(bd_catalog *cat, int64_t source_id, const char *rel,
     say_newer_ones(cat, source_id, rel, before_ms, 0);
 }
 
-/* Whether one of them was never asked about, found by looking back. */
+/* Whether one of them was never asked about. */
 static int mass_past_unasked(bd_catalog *cat, int64_t source_id, const char *rel)
 {
     bd_mass_past p[MASS_PAST_SHOWN];
@@ -2268,17 +2280,23 @@ static int mass_past_unasked(bd_catalog *cat, int64_t source_id, const char *rel
     return any;
 }
 
-/* One that came with a copy of the database, and lately: each look at how the
+/* One that came with a copy of the database, or that nobody was asked about, and lately: each look at how the
  * backup stands says it, as nobody on this PC may know of it. */
 static void say_change_brought(bd_catalog *cat)
 {
-    bd_mass_past p;
+    bd_mass_past all[MASS_PAST_SHOWN], p;
     bd_behind b;
-    int n = 0;
+    int n = 0, at = 0;
     char day[48];
-    if ((bd_behind_get(cat, 0, &b) == BD_OK && b.change_ms) || bd_list_mass_past(cat, 0, NULL, &p, 1, &n) != BD_OK || !n || !p.brought || p.yours || bd_is_old(p.changed_ms, 90 * 86400000LL)) return;
-    format_day(p.changed_ms, day, sizeof(day));
-    printf("%s changed or gone at once by the scan of %s, and backed up like that: if that was not you, this\n"
+    if ((bd_behind_get(cat, 0, &b) == BD_OK && b.change_ms) || bd_list_mass_past(cat, 0, NULL, all, MASS_PAST_SHOWN, &n) != BD_OK) return;
+    while (at < n && (!(all[at].brought || all[at].unasked) || all[at].yours || bd_is_old(all[at].changed_ms, 90 * 86400000LL))) at++;
+    if (at >= n) return;
+    p = all[at];
+    format_day(p.unasked ? p.before_ms : p.changed_ms, day, sizeof(day));
+    printf(p.unasked ? "%s rewritten or replaced from the scan of %s on, and look encrypted since: if that was not you, this\n"
+                       "says how to get %s back as before:  brodalf-cli changed %s\n"
+                       "if you encrypted them yourself, this says so no more:  brodalf-cli catch-up %s --accept-changes\n"
+                     : "%s changed or gone at once by the scan of %s, and backed up like that: if that was not you, this\n"
            "says how to get %s back as before:  brodalf-cli changed %s\n"
            "if you made the change yourself, this says so no more:  brodalf-cli catch-up %s --accept-changes\n",
            count_of(p.files, "file was", "files were"), day, p.files == 1 ? "it" : "them", CATT("<database>"), CATT("<database>"));
@@ -9485,6 +9503,7 @@ static int not_deleted_cb(void *ctx, const bd_changed_info *c)
     return 0;
 }
 
+static int64_t g_rs_since; /* which change it undoes, as it was before it ran (bd_change_since) */
 /* What is in a restore that no backup follows any more, and what the drives
  * hold that is not in it: neither may be missed. plan: before it runs. */
 static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro, int plan)
@@ -9500,11 +9519,13 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
     gone.deleted_only = gone.without_left_out = 1;
     gone.picks = ro->picks;
     gone.n_picks = ro->n_picks;
-    int64_t deleted = 0;
+    int64_t deleted = 0, went = 0; /* went: as files came that look encrypted */
     if ((!ro->before_ms || ro->before_change) && !ro->changed_only && !ro->with_deleted && !ro->deleted_only && bd_restore_plan_counts(cat, source_id, rel, NULL, &gone, NULL, NULL, &dc) == BD_OK) {
         deleted = dc.files - dc.files_no_copy;
         if (ro->before_change) bd_list_change_files(cat, ro->before_ms, source_id, rel, BD_CHANGE_HIT, not_deleted_cb, &deleted, NULL);
         else if (bd_restore_hit_get(cat, source_id, rel, &h) == BD_OK) deleted -= h.gone;
+        if (bd_gone_with_change(cat, source_id, rel, !ro->before_change ? 0 : !plan ? g_rs_since : ro->before_ms > 0 ? ro->before_ms : bd_change_since(cat), &went) != BD_OK) went = 0;
+        deleted -= went;
         if (deleted < 0) deleted = 0;
     }
     if (ro->changed_only || ro->before_change || bd_restore_went_get(cat, source_id, rel, ro->before_ms, &w) != BD_OK) memset(&w, 0, sizeof(w));
@@ -9514,6 +9535,7 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
         j_int(ro->without_left_out ? "files_left_out_not_in_it" : "files_left_out", lo.files);
         if (lo.files) j_int("left_out_since_ms", lo.first_ms);
         j_int("files_deleted_not_in_it", deleted);
+        j_int("files_gone_as_encrypted_came_not_in_it", went);
         if (!ro->before_ms || ro->before_change) return;
         j_int("files_gone_in_the_week_before", w.files);
         if (w.files) j_str("before_they_went", when);
@@ -9534,6 +9556,10 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
                    count_of(lo.files, "file", "files"), size, since, one ? "it comes" : "they come", one ? "it was" : "they were",
                    plan ? ", or not at all with --without-left-out" : "");
     }
+    if (went)
+        printf("not in it: %s gone from %s as the new files came that look encrypted: it need not have been\n"
+               "you who deleted %s. Your drives still hold %s, and --before-change brings %s back in the place of the new ones\n",
+               count_of(went, "file", "files"), went == 1 ? "its folder" : "their folders", went == 1 ? "it" : "them", went == 1 ? "it" : "them", went == 1 ? "it" : "them");
     if (deleted)
         printf("not in it: %s deleted from %s before, which your drives still hold: --deleted\nrestores %s, and deleted lists %s\n",
                count_of(deleted, "file", "files"), deleted == 1 ? "its folder" : "their folders", deleted == 1 ? "it" : "them", deleted == 1 ? "it" : "them");
@@ -9550,7 +9576,6 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
 }
 
 /* What the restore was of: said with its result (print_restore_stats). */
-static int64_t g_rs_since; /* which change it undoes, as it was before it ran (bd_change_since) */
 static int g_rs_untold; /* files are in it, or left out, of which nobody can tell whether that change hit them */
 static int g_rs_others; /* what a change that was not undone left is in it, and nobody was asked about that one */
 static int g_rs_few; /* 1: look for files that look encrypted, though no change of many is known; 2: there were */
@@ -13979,6 +14004,7 @@ static int run(int argc, char **argv)
                        count_of(all, "deleted file is", "deleted files are"), all == 1 ? "it" : "them");
             else if (!count) puts("no deleted files");
             else {
+                say_went_with_change(stdout, cat, source_id);
                 /* The star is explained only when one is shown. */
                 if (ds.starred) puts("(* not marked as seen yet)");
                 /* Left out by a skip rule (U142). */
@@ -15859,7 +15885,7 @@ static int run(int argc, char **argv)
         }
         say_scan_when(cat);
         if (!g_json && unseen_any(&us)) say_unseen(cat, &us, 50, stdout);
-        if (!g_json) say_mass_past(cat, 0, NULL);
+        if (!g_json && !say_mass_past(cat, 0, NULL)) say_went_with_change(stdout, cat, 0);
     } else if (strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "preview") == 0 ||
                strcmp(cmd, "verify") == 0) {
         int64_t media_id = 0;

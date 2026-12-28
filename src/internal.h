@@ -198,9 +198,10 @@ int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN +
 #define LOOKS_WHOLE 6 /* a type known by its mark, and followed to its end */
 #define LOOKS_MARK 7  /* the mark of a type, and noise where the type goes on */
 #define LOOKS_PART 8  /* it begins as a type or as text does, and further on noise is where it cannot be */
+#define LOOKS_ODD 10  /* a type known by its mark, of which something is not where it has to be; no noise can be told there */
 #define LOOKS_MIXED 9 /* neither, with some structure at the start and noise further on */
 enum { BD_LOOKS_UNKNOWN = 0, BD_LOOKS_TEXT = LOOKS_TEXT, BD_LOOKS_KNOWN = LOOKS_KNOWN, BD_LOOKS_OTHER = LOOKS_OTHER, BD_LOOKS_NOISE = LOOKS_NOISE, BD_LOOKS_WEAK = LOOKS_WEAK,
-       BD_LOOKS_WHOLE = LOOKS_WHOLE, BD_LOOKS_MARK = LOOKS_MARK, BD_LOOKS_PART = LOOKS_PART, BD_LOOKS_MIXED = LOOKS_MIXED };
+       BD_LOOKS_WHOLE = LOOKS_WHOLE, BD_LOOKS_MARK = LOOKS_MARK, BD_LOOKS_PART = LOOKS_PART, BD_LOOKS_MIXED = LOOKS_MIXED, BD_LOOKS_ODD = LOOKS_ODD };
 #define BD_LOOKS_HEAD 4096
 enum { BD_FOLLOW_PLACES = 8 };
 /* One file, as it goes by: begun, fed all its bytes in their order, ended. */
@@ -219,6 +220,7 @@ typedef struct {
     uint32_t crc;
     int64_t block_at;
     int blocks, noisy, doubts; /* doubts: of which a part is noise */
+    int pieced;                /* text, with noise in short pieces of it (is_pieced) */
     const uint8_t *now;
     size_t n_now, n_head, n_piece, n_block, n_tail;
     uint8_t head[BD_LOOKS_HEAD], piece[BD_LOOKS_HEAD], block[BD_LOOKS_HEAD], tail[BD_LOOKS_HEAD]; /* not cleared */
@@ -235,8 +237,11 @@ int bd_looks_of(const void *data, size_t n); /* all of it at once */
 #define TURN_NAMED 4  /* noise before and now, and its name has got an ending (changes.c) */
 #define TURN_UNTOLD 5 /* it cannot be told whether it is as its program wrote it; 0: it is */
 enum { BD_TURN_NOISE = TURN_NOISE, BD_TURN_OTHER = TURN_OTHER, BD_TURN_NOISY = TURN_NOISY, BD_TURN_UNTOLD = TURN_UNTOLD };
+int bd_looks_something(int looks); /* text or a known type, as a whole or as far as it can be told */
 int bd_looks_turned(int was, int64_t was_size, int now, int64_t size); /* in SQL: bd_turned(looks, size, looks, size) */
-int bd_looks_register(bd_catalog *cat); /* those two, for SQL */
+int bd_looks_register(bd_catalog *cat); /* for SQL: this, bd_usual, bd_typed */
+int bd_ending_typed(const char *name); /* of text or of a type with a mark; in SQL: bd_typed(name) */
+int bd_ending_own(const char *name);   /* of a program with which people encrypt, in the place of the name's */
 int bd_ending_usual(const char *name); /* of an archiver, a converter, a person's own copy; in SQL: bd_usual(name) */
 void bd_looks_set(int looks);
 int bd_looks_last(void);
@@ -751,11 +756,6 @@ int bd_mass_change_large(bd_catalog *cat);
  * or did with those that backups since the scan before it read again and copied. */
 bd_status bd_mass_change_hold_scan(bd_catalog *cat, int64_t scan_job);
 int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no longer does, from job first on: files are weighed again */
-/* For a database just recovered, or that took in another copy: the jobs of its
- * last weeks in which many files turned into what encryption leaves, and no
- * alarm says so, get one (BD_ALARM_LOOKED_BACK), so that bd_list_mass_past has
- * them. In the caller's transaction. 0, or -1. */
-int bd_changes_look_back(bd_catalog *cat);
 /* What the changes of many files at once hit, file by file (changes.c), those that
  * were backed up and those that wait for the person's word, and files that look
  * encrypted and are too few for a change:
@@ -1997,13 +1997,10 @@ int bd_state_at(bd_catalog *cat, int64_t job);
 /* SQL: the job at which the user last accepted that many files changed at
  * once: a deletion found by then is no part of a mass change. */
 #define BD_SQL_ACCEPTED_JOB "COALESCE((SELECT MAX(accepted_job) FROM alarms WHERE deletions<>0),0)"
-/* alarms.how: raised here, and settled here or waiting; brought in with a copy
- * of the database, by a recovery or a take-in; or found by looking back
- * (bd_changes_look_back), so that nobody was asked: it has the job it was found
- * in as accepted, as what it changed was backed up. */
+/* alarms.how: raised here, and settled here or waiting; or brought in with a copy
+ * of the database, by a recovery or a take-in. */
 #define BD_ALARM_HERE 0
 #define BD_ALARM_BROUGHT 1
-#define BD_ALARM_LOOKED_BACK 2
 /* SQL: job j, which changed node n, is of a mass change of its root that
  * the user has not accepted yet. */
 #define BD_SQL_IN_ALARM(n, j)                                                                              \

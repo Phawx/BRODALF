@@ -190,7 +190,7 @@ if(BRODALF_TEST_DISK)
     endif()
     target_sources(brodalf_core PRIVATE tests/one_disk.c)
     set_source_files_properties(tests/one_disk.c PROPERTIES COMPILE_DEFINITIONS "BRODALF_TEST_DISK=\"${BRODALF_TEST_DISK}\"")
-    target_link_options(brodalf_core INTERFACE -Wl,--wrap=bd_drive_hw_read,--wrap=bd_drive_hw_identity)
+    target_link_options(brodalf_core INTERFACE -Wl,--wrap=bd_drive_hw_read,--wrap=bd_drive_hw_identity,--wrap=bd_volume_tops)
 endif()
 
 add_executable(brodalf-cli cli/main.c)
@@ -808,6 +808,7 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
                              --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>
                              --fixture=$<TARGET_FILE:cli_fixture>)
+            test_disks(cli_fixes_025l1 ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1 2)
             # Helper d of the 0.26.0 critique's fixes: long names, restores by
             # a date, the mass-change guard and restoring.
             add_test(NAME r2_h1_past
@@ -1163,6 +1164,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r12_a2_moved
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_moved.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-a2-moved)
+            # A drive set up in a folder counts again once a disk that looked
+            # like it is another drive.
+            add_test(NAME r12_b2_folder
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_b2_folder.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-b2-folder)
             # A drive is looked for once Windows has given it its letter.
             add_test(NAME r12_a2_letters
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_letters.py ${CMAKE_CURRENT_SOURCE_DIR}

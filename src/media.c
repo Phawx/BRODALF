@@ -1008,7 +1008,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.last_root, (?1<>'' AND lower(trim(m.label))=lower(trim(?1))),"
                            " ((?2>0 AND m.total_bytes>0 AND abs(m.total_bytes-?2)*50<=?2) OR (?7>0 AND h.disk_bytes>0 AND h.disk_bytes=?7)),"
-                           " COALESCE(m.last_seen_ms,0)<?3, h.serial, m.seen_at"
+                           " COALESCE(m.last_seen_ms,0)<?3, h.serial, CASE WHEN drive_maybe_wiped(m.standing) THEN m.seen_at END"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
                            " WHERE m.retired_ms IS NULL AND m.secondary=0 AND m.id<>?6"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
@@ -1033,7 +1033,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
         const char *serial = (const char *)sqlite3_column_text(q, 5);
         if (tells && serial && bd_serial_tells(serial) && !bd_same_serial(serial, me.serial)) continue;
         const char *seen = (const char *)sqlite3_column_text(q, 6); /* found there as one that may be it (BD_STAND_LIKELY_WIPED) */
-        int looks = seen && *seen && bd_same_root(seen, root);
+        int looks = seen && *seen && bd_one_volume(seen, root); /* or in a folder of it */
         if (!(here || looks || (named && sized) || (away && (named || sized)))) continue;
         if (nm == cap) {
             maybe_t *more = realloc(maybe, (size_t)(cap = cap ? cap * 2 : 16) * sizeof(*maybe));
@@ -1679,9 +1679,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     snprintf(mf.catalog_uuid, sizeof(mf.catalog_uuid), "%s", cat->uuid);
     bd_stat_t st;
     /* The folder it was set up in went with its copies: it is made again. */
-    char *last = bd_media_last_root(cat, media_id);
-    int its_own = last && bd_stat_ex(root, &st) == 1 && bd_same_root(last, root) && bd_wiped_disk_there(cat, media_id);
-    free(last);
+    int its_own = bd_stat_ex(root, &st) == 1 && bd_wiped_disk_there(cat, media_id, root);
     if (!its_own && (bd_stat(root, &st) != 0 || !st.is_dir)) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a drive or folder", root);
     char *path;
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
@@ -2046,7 +2044,20 @@ static int mounts_add(char ***v, size_t *n, size_t *cap, const char *dir, int de
 
 const char *bd_test_mounts = NULL;
 
-#ifdef _WIN32
+#ifndef _WIN32
+/* Where removable disks are mounted; for tests in bd_test_mounts alone. */
+static void places_add(char ***v, size_t *n, size_t *cap)
+{
+    if (bd_test_mounts) {
+        mounts_add(v, n, cap, bd_test_mounts, 1);
+        return;
+    }
+    mounts_add(v, n, cap, "/media", 2);
+    mounts_add(v, n, cap, "/run/media", 2);
+    mounts_add(v, n, cap, "/mnt", 1);
+    mounts_add(v, n, cap, "/Volumes", 1);
+}
+#else
 typedef struct { char **v; size_t n; } made_up_tops;
 
 static int made_up_top(void *ctx, const char *name, int is_dir)
@@ -2077,11 +2088,7 @@ char **bd_volume_tops(void)
         if ((letters & (1u << i)) && (v[n] = bd_sprintf("%c:\\", 'A' + i)) != NULL) n++;
 #else
     size_t cap = 0, all;
-    mounts_add(&v, &n, &cap, "/media", 2);
-    mounts_add(&v, &n, &cap, "/run/media", 2);
-    mounts_add(&v, &n, &cap, "/mnt", 1);
-    mounts_add(&v, &n, &cap, "/Volumes", 1);
-    if (bd_test_mounts) mounts_add(&v, &n, &cap, bd_test_mounts, 1);
+    places_add(&v, &n, &cap);
     all = n;
     n = 0;
     for (size_t i = 0; i < all; i++) {
@@ -2147,8 +2154,9 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
         }
         free(cand);
 #ifdef _WIN32
+        char **made_up = bd_test_mounts ? bd_volume_tops() : NULL;
         for (int i = 2; i < 26; i++) {
-            if (!(letters & (1u << i))) continue;
+            if (!(letters & (1u << i)) || bd_test_mounts) continue;
             if (n + 2 > cap) {
                 size_t c = cap ? cap * 2 : 16;
                 char **g = realloc(v, c * sizeof(*g));
@@ -2159,12 +2167,13 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
             v[n] = bd_sprintf("%c:\\", 'A' + i);
             if (v[n]) n++;
         }
+        for (size_t i = 0; made_up && made_up[i]; i++) {
+            if (!found && !(except_root && bd_same_root(made_up[i], except_root)) && bd_holds_media_id(cat, made_up[i], uuid)) found = made_up[i];
+            else free(made_up[i]);
+        }
+        free(made_up);
 #else
-        mounts_add(&v, &n, &cap, "/media", 2);
-        mounts_add(&v, &n, &cap, "/run/media", 2);
-        mounts_add(&v, &n, &cap, "/mnt", 1);
-        mounts_add(&v, &n, &cap, "/Volumes", 1);
-        if (bd_test_mounts) mounts_add(&v, &n, &cap, bd_test_mounts, 1);
+        places_add(&v, &n, &cap);
 #endif
     }
     for (size_t i = 0; i < n; i++) {

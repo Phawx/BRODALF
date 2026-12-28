@@ -2748,9 +2748,10 @@ which describes the current implementation.
   say) is not tested there. `-DBRODALF_TEST_DISK="Disk|SERIAL-1|volume-1|gpt:table-1|1"`
   (model, serial number, volume serial, partition table ID, partitions;
   Linux) builds the tests, and the programs they run, with those details for
-  every real disk that leaves them out. Run the quick tests once like that,
-  and once with the serial number left empty and 4 partitions, as GitHub's
-  computers have it. Never for a build people use.
+  every real disk that leaves them out, and has that disk be a volume that is
+  plugged in, as the one a test runs on is on Windows. Run the quick tests
+  once like that, and once with the serial number left empty and 4
+  partitions, as GitHub's computers have it. Never for a build people use.
 - CI is `.github/workflows/c-core.yml`: on every push to any branch and
   every pull request it builds and tests on ubuntu-latest and
   windows-latest (MSVC, as an administrator). On Windows it first makes

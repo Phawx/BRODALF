@@ -1278,7 +1278,12 @@ int main(void)
     for (char *p = base; *p; p++) if (*p == '\\') *p = '/';
     bd_mkdirs(base);
     printf("working in %s\n", base);
-    /* The same on every system: no real disk is read. */
+    /* The same on every system: no real disk is read, and none is a volume that
+     * is plugged in. A drive whose folder gets another name is unplugged; on
+     * the disk under it, which stays, its copies would be gone (Windows). */
+    static char none[1100];
+    snprintf(none, sizeof(none), "%s/no volumes", base);
+    bd_test_mounts = none;
     bd_test_hw_read = fake_hw;
     bd_test_volume_locked = fake_locked;
 

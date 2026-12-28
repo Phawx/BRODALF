@@ -307,8 +307,9 @@ extern int64_t bd_test_drive_test_file_bytes;
 /* Tests: folders take no room on a drive (the made-up disks of tests/hw_hook.c
  * count files alone). */
 extern int bd_test_folders_free;
-/* Tests only: one more folder whose folders bd_media_find_any looks in,
- * as it looks in /mnt (POSIX). */
+/* Tests only: its folders are the volumes that are plugged in, and no real one
+ * is looked at (bd_volume_tops, bd_media_find_any); on Linux those of them that
+ * are the top of one, as bd_test_volume_top says. */
 extern const char *bd_test_mounts;
 /* Tests only: every drive's allocation unit is this many bytes (0: ask
  * the file system). */
@@ -567,8 +568,9 @@ void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_
  * it is another disk, or it is the volume of another drive or a backup root.
  * bd_media_disk_elsewhere: the same for a disk that is somewhere else. */
 int bd_wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root);
-/* The drive was set up in a folder that is gone, and its disk is there. */
-int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id);
+/* The drive was set up in a folder of its disk that is root now, and gone: the
+ * disk is there, or one that may be it (wherever it is plugged in). */
+int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id, const char *root);
 int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root);
 /* The drive is plugged in with its ID file, on a volume with this serial number. */
 void bd_media_found_there(bd_catalog *cat, int64_t media_id, const char *volume);
@@ -580,6 +582,8 @@ void bd_media_copy_was_at(bd_catalog *cat, const char *copy);
  * looked for there; fn not 0: stop. How many. */
 typedef int (*bd_folder_fn)(void *ctx, const char *folder);
 int bd_find_moved_folders(const char *base, bd_folder_fn fn, void *ctx);
+/* The two are one folder, or on one of the volumes plugged in. */
+int bd_one_volume(const char *a, const char *b);
 /* media.c's, for drivefind.c. */
 char *bd_media_last_root(bd_catalog *cat, int64_t media_id);
 /* media.seen_at and belongs_at, malloc'd or NULL (BD_STAND_MOVED, _LIKELY_WIPED). */

@@ -192,23 +192,25 @@ def slow_drive():
     """A drive whose folders take long to list is sampled as it is plugged in, and
     looked through by the backup. In between, as of when it counts is said."""
     pc = PC("slow_drive")
-    found = 0
+    counted = ("copies are counted as each drive was when last looked through", '"Red" 20')
     for n in range(4):
-        ahead = {"BRODALF_TEST_CLOCK": str((3 + 3 * n) * 86400), "BRODALF_TEST_LOOK_MS": "1"}
+        # Slow whatever this computer is: a wait before the first folder, and at each hundredth.
+        slow = {"BRODALF_TEST_CLOCK": str((3 + 3 * n) * 86400), "BRODALF_TEST_LOOK_MS": "1", "BRODALF_TEST_LOOK_WAIT": "5"}
+        # Nothing is wrong there, so no sample finds a reason to look at every copy.
+        has(pc.run("need", pc.db, env=slow), *counted)
+        has(pc.run("status", pc.db, env=slow, want=(0, 2)), "every copy looked for by name and size 20")
         shutil.rmtree(pc.on(pc.red, "docs/y%d/d%d" % (n, 100 + n)))
-        need = pc.run("need", pc.db, env=ahead, want=(0, 2))
-        found += "are gone" in need
-        if "are gone" not in need:
-            has(need, "copies are counted as each drive was when last looked through", '"Red" 20')
-            has(pc.run("status", pc.db, env=ahead, want=(0, 2)), "every copy looked for by name and size 20")
-        out = pc.run("backup", pc.db, "Red", env=ahead)
-        has(out, "5 copied")
+        need = pc.run("need", pc.db, env=slow, want=(0, 2))
+        # The sample is of other copies each time, and now and then of one of these.
+        if "are gone" in need:
+            has(need, '5 copies on "Red" are gone', 'the folder "docs/y%d/d%d" (5 copies)' % (n, 100 + n))
+        else:
+            has(need, *counted)
+        has(pc.run("backup", pc.db, "Red", env=slow), "5 copied")
         whole(pc, pc.red)
-    if found == 4:
-        raise Wrong("the drive was looked through each time it was plugged in, however long that took")
     # Also when the last look was a moment ago: it may have been elsewhere since.
-    has(pc.run("need", pc.db, env=dict(ahead, BRODALF_TEST_LOOK_MS="1"), want=(0, 2)), "copies are counted as each drive was when last looked through", '"Red" 20')
-    lacks(pc.run("need", pc.db, env={"BRODALF_TEST_CLOCK": ahead["BRODALF_TEST_CLOCK"], "BRODALF_TEST_LOOK_MS": "60000"}, want=(0, 2)), '"Red" 20')
+    has(pc.run("need", pc.db, env=slow, want=(0, 2)), *counted)
+    lacks(pc.run("need", pc.db, env={"BRODALF_TEST_CLOCK": slow["BRODALF_TEST_CLOCK"], "BRODALF_TEST_LOOK_MS": "60000"}, want=(0, 2)), '"Red" 20')
 
 
 def renamed():

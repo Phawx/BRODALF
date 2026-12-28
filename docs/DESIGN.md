@@ -1099,7 +1099,11 @@ this catalog and that drive, as last set up. The drive then stands as one of:
   or as wiped, is refused with both (`bd_fail_moved`).
 - `BD_STAND_WIPED`: surely its disk, and no folder.
 - `BD_STAND_LIKELY_WIPED`: likely its disk (`seen_at`), and no folder. It stays
-  so when that disk is unplugged.
+  so when that disk is unplugged. It ends when that volume (its serial number is
+  kept: `likely_its_disk:<id>`) is plugged in and is another drive's by now, at
+  any letter, but not when only files of the PC are backed up from it; `seen_at` itself need not be there (the folder of that volume, for a
+  drive set up in one). Before another drive is made anywhere on that volume, it
+  is asked whether it is this one (`bd_media_maybe_erased`).
 - `BD_STAND_MAYBE_WIPED`: at its own place, on a disk that says nothing of
   itself at all.
 
@@ -1123,7 +1127,9 @@ Recover looks at the top of each drive (`bd_find_catalog_copies`) and, only wher
 that finds nothing, for a moved folder (`bd_find_moved_catalog_copies`). The
 catalog it opens takes the place where the copy was as the drive's
 (`bd_media_copy_was_at`), so that a restore uses it there, or, where the folder
-cannot be used as it is (renamed), notes the drive as moved.
+cannot be used as it is (renamed), notes the drive as moved, from where it was
+set up: the folder that holds `BRODALF`, else the one that copy of the catalog
+has as the drive's place on its volume.
 
 A folder of copies renamed inside BRODALF's folder: where a look finds a
 folder gone (`look_renamed`, `src/drivelook.c`), up to five of its copies are

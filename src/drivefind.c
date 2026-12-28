@@ -54,13 +54,21 @@ static int one_number(bd_catalog *cat, const char *sql, int64_t id, const char *
     return is;
 }
 
-/* The volume is the one another drive or a backup root was last read on. */
-static int volume_is_anothers(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
+/* The volume is the one another drive was last read on. */
+static int volume_of_drive(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
 {
     return volume_tells(me->volume) &&
+           one_number(cat, "SELECT EXISTS(SELECT 1 FROM media_hardware WHERE media_id<>?1 AND upper(trim(volume_serial))=upper(trim(?2)) AND COALESCE(disk_bytes,0)=?3)",
+                      media_id, me->volume, me->bytes);
+}
+
+/* ... or a backup root. */
+static int volume_is_anothers(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
+{
+    if (volume_of_drive(cat, media_id, me)) return 1;
+    return volume_tells(me->volume) &&
            one_number(cat,
-                      "SELECT EXISTS(SELECT 1 FROM media_hardware WHERE media_id<>?1 AND upper(trim(volume_serial))=upper(trim(?2)) AND COALESCE(disk_bytes,0)=?3)"
-                      " OR EXISTS(SELECT 1 FROM sources s JOIN disks d ON d.id=s.disk_id WHERE s.active<>0 AND upper(trim(d.volume_serial))=upper(trim(?2))"
+                      "SELECT ?1<>0 AND EXISTS(SELECT 1 FROM sources s JOIN disks d ON d.id=s.disk_id WHERE s.active<>0 AND upper(trim(d.volume_serial))=upper(trim(?2))"
                       "  AND COALESCE(d.bytes,0)=?3)",
                       media_id, me->volume, me->bytes);
 }
@@ -454,6 +462,16 @@ static char *top_of(const char *path)
     return best;
 }
 
+int bd_one_volume(const char *a, const char *b)
+{
+    if (bd_same_root(a, b)) return 1;
+    char *ta = top_of(a), *tb = ta ? top_of(b) : NULL;
+    int is = ta && tb && bd_same_root(ta, tb);
+    free(ta);
+    free(tb);
+    return is;
+}
+
 static int moved_folder(bd_catalog *cat, const char *root, int64_t media_id, int64_t ms, bd_moved_folder *out)
 {
     memset(out, 0, sizeof(*out));
@@ -573,28 +591,22 @@ static int volume_ask(volume *v)
  * where it was: by the places where volumes are. */
 static const char *place_on_its_volume(const char *last)
 {
+    const char *p = bd_test_mounts ? on_volume(last, bd_test_mounts) : NULL;
+    int names = 1;
 #ifdef _WIN32
-    return isalpha((unsigned char)last[0]) && last[1] == ':' ? last + (last[2] ? 3 : 2) : "";
+    if (!p) return isalpha((unsigned char)last[0]) && last[1] == ':' ? last + (last[2] ? 3 : 2) : "";
 #else
-    static const struct { const char *in; int names; } AT[] = {{"/media/", 2}, {"/run/media/", 2}, {"/mnt/", 1}, {"/Volumes/", 1}};
-    size_t n = bd_test_mounts ? strlen(bd_test_mounts) : 0;
-    int names = 0;
-    const char *p = NULL;
-    if (n && strncmp(last, bd_test_mounts, n) == 0 && last[n] == '/') {
-        p = last + n + 1;
-        names = 1;
+    static const struct { const char *in; int names; } AT[] = {{"/media", 2}, {"/run/media", 2}, {"/mnt", 1}, {"/Volumes", 1}};
+    for (size_t i = 0; !p && i < sizeof(AT) / sizeof(AT[0]); i++) {
+        p = on_volume(last, AT[i].in);
+        names = AT[i].names;
     }
-    for (size_t i = 0; !p && i < sizeof(AT) / sizeof(AT[0]); i++)
-        if (strncmp(last, AT[i].in, strlen(AT[i].in)) == 0) {
-            p = last + strlen(AT[i].in);
-            names = AT[i].names;
-        }
+#endif
     for (; p && names; names--) {
-        p = strchr(p, '/');
-        if (p) p++;
+        while (*p && !is_sep(*p)) p++;
+        while (is_sep(*p)) p++;
     }
     return p ? p : "";
-#endif
 }
 
 typedef struct {
@@ -608,6 +620,7 @@ typedef struct {
     int is;       /* 2 its disk is there without its copies, 1 one that may be it */
     int nothing;  /* the disk said nothing that tells: only its place does */
     int hold;     /* it cannot be told now: it stays as it stands */
+    int unread;   /* what is where it was last cannot be told */
     char *root;   /* where its BRODALF folder belongs */
     char volume[64];
     char *itself; /* it is there, with its ID file, in the folder it was set up in on another volume */
@@ -671,6 +684,7 @@ static void disk_look(bd_catalog *cat, const away_drive *a, volumes *l, disk_fou
     memset(f, 0, sizeof(*f));
     bd_disk_last(cat, a->id, &was);
     int last = a->last[0] ? bd_stat_ex(a->last, &st) : -1, on_last = -1;
+    f->unread = a->last[0] && last < 0;
     for (int i = 0; i < l->n && a->last[0]; i++)
         if (on_volume(a->last, l->v[i].top) && (on_last < 0 || strlen(l->v[i].top) > strlen(l->v[on_last].top))) on_last = i;
     /* Its disk, or a partition of it, is locked: what is on it cannot be told. */
@@ -729,7 +743,7 @@ static void disk_look(bd_catalog *cat, const away_drive *a, volumes *l, disk_fou
     }
 }
 
-int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id)
+int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id, const char *root)
 {
     away_drive a = {media_id, bd_media_last_root(cat, media_id), NULL, NULL, 0};
     volumes l;
@@ -737,7 +751,7 @@ int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id)
     if (!a.last) return 0;
     volumes_load(&l);
     disk_look(cat, &a, &l, &f);
-    int is = f.is && bd_same_root(f.root, a.last);
+    int is = f.is && bd_same_root(f.root, root);
     free(f.itself);
     free(f.root);
     volumes_free(&l);
@@ -774,18 +788,33 @@ static void likely_key(char key[48], int64_t media_id)
     snprintf(key, 48, "likely_its_disk:%lld", (long long)media_id);
 }
 
-/* The volume that was taken for the drive, wiped, is where it was then: not
- * another one that has its letter now. */
-static int likely_there(bd_catalog *cat, const away_drive *a)
+/* The volume that was taken for the drive, wiped, is there, and was just looked
+ * at: it is not the drive's any more. Where it was then, though the drive's
+ * folder is not on it (another drive was set up at its top); at another letter
+ * only when it is another drive's. That files of the PC are backed up from it by
+ * now does not say that it never was the drive. With it away nothing is known. */
+static int taken_is_another(bd_catalog *cat, const away_drive *a, const volumes *l, const disk_found *f)
 {
-    bd_drive_hw hw;
+    bd_stat_t st;
     char key[48], was[64] = "";
     if (!(a->standing & BD_STAND_LIKELY_WIPED)) return 1;
     likely_key(key, a->id);
     if (!bd_setting_get(cat, key, was, sizeof(was)) || !was[0]) return 0;
-    if (bd_test_hw_read) bd_test_hw_read(a->seen_at, &hw);
-    else bd_drive_hw_identity(a->seen_at, &hw);
-    return same_nocase(hw.volume_serial, was);
+    for (int i = 0; i < l->n; i++) {
+        volume *v = &l->v[i];
+        bd_disk_ident me;
+        if (!volume_ask(v) || v->locked || !same_nocase(v->hw.volume_serial, was)) continue;
+        if (f->unread && on_volume(a->last, v->top)) continue;
+        bd_disk_ident_of(&v->hw, &me);
+        if (volume_of_drive(cat, a->id, &me)) return 1;
+        if (on_volume(a->seen_at, v->top)) return volume_is_apart(cat, a->id, me.volume) || !volume_is_anothers(cat, a->id, &me);
+    }
+    /* On none of the volumes that are looked at: a folder kept as a drive. */
+    if (!a->seen_at[0] || bd_stat(a->seen_at, &st) != 0) return 0;
+    volume at;
+    memset(&at, 0, sizeof(at));
+    at.top = a->seen_at;
+    return volume_ask(&at) && !at.locked && same_nocase(at.hw.volume_serial, was);
 }
 
 /* The folder found moved before is still there, and still the drive's. */
@@ -810,7 +839,7 @@ static int still_moved(bd_catalog *cat, const away_drive *a, const char *root, b
     return 0;
 }
 
-enum { FOUND_BITS = BD_STAND_WIPED | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED };
+#define FOUND_BITS (BD_STAND_WIPED | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED)
 
 /* One drive that is not plugged in: 1 when what counts changed. */
 static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
@@ -854,8 +883,7 @@ static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
     } else if (!f.hold && (a->standing & (FOUND_BITS & ~BD_STAND_WIPED))) {
         /* What was seen where it was seen is another disk, or as it should be:
          * nothing is said any more. With that disk away it stays said. */
-        bd_stat_t st;
-        int there = !a->seen_at[0] || (bd_stat(a->seen_at, &st) == 0 && likely_there(cat, a));
+        int there = !a->seen_at[0] || taken_is_another(cat, a, l, &f);
         int off = BD_STAND_MAYBE_WIPED | (there || at ? BD_STAND_LIKELY_WIPED : 0);
         if (at) off |= BD_STAND_MOVED;
         int left = a->standing & (FOUND_BITS & ~BD_STAND_WIPED) & ~off;
@@ -879,14 +907,23 @@ void bd_media_copy_was_at(bd_catalog *cat, const char *copy)
     if (place && same_nocase(name_of(dir), cat->uuid) && strcmp(name_of(up), BD_MEDIA_DIR) == 0) {
         last_root_set(cat, media, place);
     } else if (media) {
+        /* Renamed in BRODALF's folder, that is where the drive was set up. Moved,
+         * it was at the top of the volume, or in the folder of it that this
+         * copy of the database knows. */
         bd_moved_folder m;
-        char *top = top_of(dir), *root = top ? top : place ? place : up;
+        int in_brodalf = place && strcmp(name_of(up), BD_MEDIA_DIR) == 0;
+        char *top = in_brodalf ? NULL : top_of(dir), *last = top ? bd_media_last_root(cat, media) : NULL;
+        const char *rel = last ? place_on_its_volume(last) : "";
+        char *in_top = top && *rel ? path_in(top, rel) : NULL;
+        const char *root = in_top ? in_top : top ? top : place ? place : up;
         if (root) {
             moved_words(cat->uuid, root, dir, &m);
             last_root_set(cat, media, root);
             bd_drive_stand(cat, media, BD_STAND_MOVED, FOUND_BITS & ~BD_STAND_MOVED);
             places_set(cat, media, m.from, m.to);
         }
+        free(in_top);
+        free(last);
         free(top);
     }
     free(place);

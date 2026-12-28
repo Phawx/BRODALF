@@ -516,8 +516,9 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   `temp.change_gone` (`BD_CHANGE_GONE`): not undone, never called the person's deletion, and named with the way to have them (`--deleted`).
 - A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
-  found files gone and as many new ones in the same folder. Files that turned among those are taken by the
-  change that encrypted.
+  found files gone and as many new ones in the same folder. Whether those are of the change nobody can tell:
+  they are `UNSURE`, except while the change still waits, where all of it comes back without a word for each. Files
+  that turned among those are taken by the change that encrypted.
 - Files that turned and are of no change: 3 or more of one hand, as far as it went on, are *a few*
   (`change_ev.few`, `bd_few_turned`); there can be several. A file that was noise before too counts with them if it got the ending
   that 3 or more that turned got (`hit_row.marked`). They raise no warning, and a restore that brings them says so. Three, as one or two are

@@ -15853,8 +15853,10 @@ static int run(int argc, char **argv)
         if (s == BD_OK) s = bd_list_gone_before(cat, id, NULL, NULL, &before);
         if (s == BD_OK && before) {
             if (!g_json) {
-                printf("%s deleted from %s earlier, and backups went through since;\n", count_of(before, "file was", "files were"),
-                       before == 1 ? "its folder" : "their folders");
+                int64_t went = 0; /* as files came that look encrypted: said below, and not to be called deleted */
+                (void)bd_gone_with_change(cat, 0, NULL, 0, &went);
+                printf("%s %s from %s earlier, and backups went through since;\n", went ? count_of(before, "file is", "files are") : count_of(before, "file was", "files were"),
+                       went ? "gone" : "deleted", before == 1 ? "its folder" : "their folders");
                 printf(CATF("restore --changed puts %s back too (if you deleted %s yourself: deleted-ack <database>):\n"),
                        before == 1 ? "it" : "them", before == 1 ? "it" : "them");
             }

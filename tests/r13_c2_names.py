@@ -71,7 +71,9 @@ def undone(pc, good, enc, went=0):
         for p in tree(pc.docs) if where == "this PC" else ():
             if p not in good:
                 expect("%s: %s is named as left out" % (where, p), re.search(re.escape(p) + r"(?![\w.])", said))
-        said = pc.run("changed", pc.db) + pc.run("status", pc.db) + pc.run("need", pc.db, ok=(0, 2))
+        said = pc.run("changed", pc.db)
+        expect("%s: nor in changed" % where, "deleted from their folders" not in said)
+        said += pc.run("status", pc.db) + pc.run("need", pc.db, ok=(0, 2))
         if len(enc) >= 10:
             expect("%s: changed, status and need speak of it" % where, len(re.findall("look encrypted", said)) >= 3)
     both(pc, check)

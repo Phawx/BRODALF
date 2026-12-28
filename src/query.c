@@ -991,8 +991,8 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            " COALESCE(m.location,''), v.id, m.retired_ms IS NOT NULL, c.last_full_check_ms IS NOT NULL,"
                            " " BD_SQL_TEST_FAILED("c.media_id") ","
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id AND sd.source_id=n.source_id),"
-                           " COALESCE((SELECT drive_uncounted(uc.standing) FROM media uc WHERE uc.id=c.media_id),0),"
-                           " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n") ", COALESCE(m.secondary,0)<>0"
+                           " COALESCE((SELECT CASE WHEN uc.secondary=" BD_STR(BD_OTHER_DISK) " AND NOT drive_wiped(uc.standing) THEN 9 ELSE drive_uncounted(uc.standing) END FROM media uc WHERE uc.id=c.media_id),0),"
+                           " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n") ", COALESCE(m.secondary,0)=1"
                            " FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " LEFT JOIN copies c ON c.version_id=v.id LEFT JOIN media m ON m.id=c.media_id"
                            " LEFT JOIN temp.connected k ON k.media_id=c.media_id"
@@ -1097,7 +1097,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id),"                                              \
     " m.retired_ms, COALESCE(drive_lost_why(m.standing),''),"                                                                     \
     " m.secondary, COALESCE(m.limit_bytes,0), m.hide_names,"                                                      \
-    " COALESCE(NULLIF(drive_uncounted(m.standing),0),"                                                            \
+    " COALESCE(CASE WHEN m.secondary=" BD_STR(BD_OTHER_DISK) " AND NOT drive_wiped(m.standing) THEN 9 END, NULLIF(drive_uncounted(m.standing),0),"                                                            \
     "  (SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=m.id LIMIT 1),0),"                                       \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                              \
     " CASE WHEN " BD_SQL_TEST_WAITS("m.id") " THEN 'written' ELSE (SELECT t.result FROM drive_tests t"             \
@@ -1168,7 +1168,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
     int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q, *oldest = NULL;
     int failed = 0;
-    if (sqlite3_prepare_v2(cat->db, MEDIA_SQL " WHERE ?1=0 OR m.id=?1 ORDER BY m.label COLLATE NOCASE", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, MEDIA_SQL " WHERE (?1=0 AND m.secondary<>" BD_STR(BD_OTHER_DISK) ") OR m.id=?1 ORDER BY m.label COLLATE NOCASE", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list drives");
     sqlite3_bind_int64(q, 1, media_id);
     int check_days = bd_option_get(cat, "check_days");
@@ -1203,7 +1203,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         if (info.lost_ms && !info.lost_why[0]) info.lost_why = "lost";
         info.bytes_held = t->bytes;
         info.reserve_bytes = reserve;
-        info.secondary = sqlite3_column_int(q, 33);
+        info.secondary = sqlite3_column_int(q, 33) == 1;
         info.limit_bytes = sqlite3_column_int64(q, 34);
         info.hide_names = sqlite3_column_int(q, 35);
         info.uncounted = sqlite3_column_int(q, 36);

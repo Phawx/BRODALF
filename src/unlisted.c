@@ -1597,7 +1597,7 @@ static int drive_read(finder *f)
 {
     sqlite3_stmt *q;
     int there = 0;
-    if (ask(f, &q, "SELECT encrypted, hide_names, uuid FROM @media WHERE id=?1") != 0) return -1;
+    if (ask(f, &q, "SELECT encrypted, hide_names, substr(uuid,1,36) FROM @media WHERE id=?1") != 0) return -1;
     sqlite3_bind_int64(q, 1, f->media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         there = 1;

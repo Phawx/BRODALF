@@ -8791,10 +8791,17 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
  * passphrase), and one on a drive before one in an extra place; after
  * those, the copy written first. */
 #define FIND_COPY_SQL                                                                                   \
-    "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id"   \
+    "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id, " \
+    BD_SQL_READ_RANK("m.id") ", m.secondary"                                                            \
     " FROM copies c JOIN temp.connected k ON k.media_id=c.media_id"                                     \
-    " JOIN media m ON m.id=c.media_id WHERE c.version_id=? AND c.state='ok'"                            \
-    " ORDER BY " BD_SQL_READ_RANK("m.id") ", sealed, m.secondary, c.id"
+    " JOIN media m ON m.id=c.media_id WHERE c.version_id=?1 AND c.state='ok'"                           \
+    /* A disk plugged in beside the drive that was never the drive: each copy   \
+     * is looked for there too (otherdisk.c). On no list: a number below 0. */  \
+    " UNION ALL SELECT c.path_on_media, o.id, (c.encrypted<>0 OR o.encrypted<>0), o.label, -c.id, 9, 9" \
+    " FROM temp.connected k JOIN media o ON o.id=k.media_id AND o.standing & " BD_STR(BD_STAND_PARTLY_NO) \
+    " JOIN media m ON m.uuid=substr(o.uuid,1,36) JOIN copies c ON c.media_id=m.id AND c.version_id=?1"  \
+    " WHERE NOT EXISTS(SELECT 1 FROM copies x WHERE x.media_id=o.id AND x.version_id=?1 AND x.state='ok')" \
+    " ORDER BY 6, 3, 7, 5"
 
 /* Good copies on a plugged-in drive of other versions with the same
  * contents (?1 hash, ?2 size, not version ?3), in the order of

@@ -117,7 +117,7 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COALESCE(SUM(a.copy_id IS NULL AND c.state<>'unreadable'),0), COALESCE(SUM(a.copy_id IS NULL AND c.state<>'unreadable' AND EXISTS("
                            "   SELECT 1 FROM copies g WHERE g.version_id=c.version_id AND g.state='ok' AND g.media_id<>c.media_id"
-                           "   AND " BD_SQL_USABLE("g") " AND g.media_id NOT IN (SELECT id FROM media WHERE secondary=1))),0),"
+                           "   AND " BD_SQL_USABLE("g") " AND g.media_id NOT IN (SELECT id FROM media WHERE secondary<>0))),0),"
                            " COALESCE(SUM(a.copy_id IS NOT NULL AND c.state<>'unreadable'),0),"
                            " COALESCE(SUM(a.copy_id IS NULL AND c.state='unreadable'),0), COALESCE(SUM(a.copy_id IS NOT NULL AND c.state='unreadable'),0)"
                            " FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
@@ -371,7 +371,7 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
                            " CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 0 ELSE " BD_SQL_FACT("n", BD_FACT_COPIES) " END,"
                            " (SELECT group_concat(lbl, '; ') FROM (SELECT DISTINCT m.label ||"
                            "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END ||"
-                           "   CASE WHEN m.secondary<>0 THEN ' (extra place)' WHEN NOT (" BD_SQL_COUNTS("c") ")"
+                           "   CASE WHEN m.secondary=1 THEN ' (extra place)' WHEN NOT (" BD_SQL_COUNTS("c") ")"
                            "    THEN ' (does not count)' ELSE '' END ||"
                            "   CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN ' (as it was before it changed)' ELSE '' END AS lbl"
                            "   FROM copies c JOIN media m ON m.id=c.media_id"

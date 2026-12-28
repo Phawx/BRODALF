@@ -2438,6 +2438,36 @@ enum { BD_ROOM_OK = 0, BD_ROOM_NEARLY_FULL = 1, BD_ROOM_NO_FILES = 2 };
 #define BD_ROOM_FEW_COPIES 100
 int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_copy_bytes, int64_t *copies_left);
 
+/* A drive copied whole to another disk has its ID on both. Only the one it was
+ * plugged in as last is the drive; what was recorded on the other stays known, by
+ * its own label ("Red (other disk)"), and a restore reads from it like from any
+ * drive when it is plugged in. It is no copy that counts, nothing is backed up to
+ * it, and bd_list_media leaves it out; bd_media_get, bd_media_rename,
+ * bd_media_mark_lost and bd_media_found take its media_id. */
+typedef struct {
+    int64_t media_id, drive_id;
+    const char *label, *drive; /* its own, and the drive's */
+    char model[128], serial[128], volume_name[128], volume_serial[64]; /* as its disk said last; "" not told */
+    int64_t disk_bytes;        /* 0 not told */
+    int64_t last_seen_ms;
+    const char *last_root;
+    int connected;
+    int maybe;           /* it cannot be told that there is another disk: the drive may have lost the files copied last */
+    int partly;          /* it was only seen plugged in beside the drive: what else is on it was not looked at */
+    int wiped, lost;     /* found wiped; marked lost or broken: nothing comes from it any more */
+    int hide_names;      /* so it cannot be made a drive of its own (bd_media_split) */
+    int64_t copies;      /* good copies recorded on it */
+    int64_t only_there;  /* of those, contents that no drive has a good copy of, nor an extra place: with it they are gone */
+} bd_other_disk;
+typedef int (*bd_other_disk_fn)(void *ctx, const bd_other_disk *o);
+/* Those of the drive (or the one with that media_id), or of all: drive_id 0. */
+bd_status bd_list_other_disks(bd_catalog *cat, int64_t drive_id, bd_other_disk_fn fn, void *ctx);
+/* The drive that media_id is another disk of; 0 when it is none. */
+int64_t bd_other_disk_of(bd_catalog *cat, int64_t media_id);
+/* How such a disk is named, "%s" being its drive's name; NULL: "%s (other
+ * disk)". The window sets it once, in its language. */
+extern const char *bd_other_disk_name;
+
 /* Whether the drive's ID turned up where it should not, as when a drive is
  * cloned to another disk: 1 on two disks at once (*root where it is now,
  * *other_root the other; free them), 2 on another disk than last time (not

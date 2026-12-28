@@ -1,0 +1,630 @@
+
+======= ('ntfs', 'ntfs', 1)
+$ brodalf-cli new C:\w1\x.brodalf C:\w1\Docs
+will back up C:\w1\Docs
+created C:\w1\x.brodalf (database 4ac0b87c-5a28-4f4d-aa94-34595bdc8095)
+scan it next:  brodalf-cli scan C:\w1\x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w1\x.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w1\x.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\w1\x.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w1\x.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w1\x.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\w1\Docs
+scanned 74 files in 20 folders: 74 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: 74 copied (220 KB), 0 already there, 0 failed
+2 empty folders made on the drive, as in the backup roots
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 74 copied (220 KB), 0 already there, 0 failed
+2 empty folders made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 220 KB of 220 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 220 KB of 220 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w1\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w1\x.brodalf --plugged --scan
+"Red" is plugged in at Z:\
+  scanning C:\w1\Docs
+  moved or renamed, copies kept: 12 files from Docs/d3 to Docs/Urlaub
+scanned 73 files in 20 folders: 0 new, 3 changed, 12 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 3 copied (9.2 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  73 of 73 files, 217 KB of 217 KB, on "Red"; 73 written, not read back yet
+backup 2: [+++++++++++++++++++.]  95%  70 of 73 files, 208 KB of 217 KB, on "Blue"; 70 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w1\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\o1
+"Blue" is plugged in at Y:\
+restoring into C:\w1\o1 (the files go straight in, in their folders)
+  C:\w1\o1\d0\f0.txt has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d0\f55.csv, which has the same contents
+  C:\w1\o1\d0\f55.csv has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d0\f0.txt, which has the same contents
+restore: 72 restored (216 KB), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\o1
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\o1 (the files go straight in, in their folders)
+restore: 1 restored (1.6 KB), 72 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT ntfs/ntfs now, two goes: 92 expected, 92 there, 0 differ []
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\o2 --before 2026-12-28 13:17:47
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\o2 (the files go straight in, in their folders)
+restore: 74 restored (220 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-28 13:17 found it
+[exit 0]
+
+RESULT before: 93 expected, 93 there, 0 differ []
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\o3 --path Docs/d0
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\o3 (the files go straight in, in their folders)
+restore: 12 restored (42 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT one folder ['d0/', 'd0/f0.txt', 'd0/f10.docx', 'd0/f15.csv', 'd0/f20.mp3', 'd0/f25.jpg', 'd0/f30.png', 'd0/f35.pdf', 'd0/f40.txt', 'd0/f45.c', 'd0/f5.c', 'd0/f50.docx', 'd0/f55.csv']
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\o4 --path Docs/ro/read only.txt
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\o4 (the files go straight in, in their folders)
+restore: 1 restored (2 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT one file ['ro/', 'ro/read only.txt']
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\Docs
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\Docs (the files go straight in, in their folders)
+restore: 24 restored (75 KB), 47 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+2 files were left alone because another file is already where they would go:
+  C:\w1\Docs\d0\f25.jpg: the backup has 4175 bytes from 2026-12-28 13:17, there is 13 bytes from 2026-12-28 13:17
+  C:\w1\Docs\d1\f41.jpg: the backup has 4175 bytes from 2026-12-28 13:17, there is 13 bytes from 2026-12-28 13:17
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+RESULT in place (own edits stay): 93 expected, 93 there, 0 differ []
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\Docs --keep-both
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\Docs (the files go straight in, in their folders)
+  another file is already at C:\w1\Docs\d0\f25.jpg, so it was restored beside it as C:\w1\Docs\d0\f25 (restored 2026-12-28).jpg
+  another file is already at C:\w1\Docs\d1\f41.jpg, so it was restored beside it as C:\w1\Docs\d1\f41 (restored 2026-12-28).jpg
+restore: 2 restored (8.2 KB), 71 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+2 files were restored beside another file already where they go, as "name (restored <day>)" (each is named above)
+[exit 0]
+
+RESULT keep both: ['d0/f25 (restored 2026-12-28).jpg', 'd1/f41 (restored 2026-12-28).jpg'] [True, True]
+$ brodalf-cli scan C:\w1\x.brodalf
+  scanning C:\w1\Docs
+scanned 74 files in 20 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli deleted C:\w1\x.brodalf
+* Docs/noext (5 bytes), last seen 2026-12-28 13:17: Blue, Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli backup C:\w1\x.brodalf --plugged
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: 6 copied (9.3 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 3 copied (30 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 209 KB of 209 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 209 KB of 209 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w1\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+there after the kill: 93
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\o5
+brodalf: A restore to C:\w1\o5, started 2026-12-28 13:17, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  Run the same restore again: it leaves the files already there whole as they are and restores the rest.
+  The 74 half-written files it left in C:\w1\o5 (209 KB, ending in .brodalf-tmp, BRODALF's own) were removed.
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\o5 (the files go straight in, in their folders)
+restore: 74 restored (209 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT after a kill: 93 expected, 93 there, 1 differ [('Case/', 'marks 2->0')]
+$ brodalf-cli recover Z:\ C:\w1\x.brodalf
+looking for database copies in Z:\
+  database 4ac0b87c-5a28-4f4d-aa94-34595bdc8095: revision 21, saved 2026-12-28 13:17 (Z:/BRODALF/4ac0b87c-5a28-4f4d-aa94-34595bdc8095/catalog-r00000021-ca59620c.brodalf)
+    74 files in Docs
+  scanning C:\w1\Docs
+  backup root C:\w1\Docs is there, but 73 of the 74 files the database knows in it are not: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+recovered the database to C:\w1\x.brodalf from Z:/BRODALF/4ac0b87c-5a28-4f4d-aa94-34595bdc8095/catalog-r00000021-ca59620c.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-28 13:17, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\w1\x.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\w1\x.brodalf "Blue"
+  brodalf-cli check C:\w1\x.brodalf "Red"
+  Docs: the folder at C:\w1\Docs lacks most or all of its files
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\w1\x.brodalf C:\w1\Docs
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\w1\Docs (the files go straight in, in their folders)
+restore: 73 restored (209 KB), 1 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT new PC: 93 expected, 93 there, 1 differ [('Case/', 'marks 0->2')]
+$ brodalf-cli backup C:\w1\x.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\w1\Docs
+scanned 74 files in 20 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 209 KB of 209 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 209 KB of 209 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w1\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\w1\x.brodalf
+0 of 74 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+======= ('exfat', 'fat32', 2)
+$ brodalf-cli new C:\w2\x.brodalf C:\w2\Docs
+will back up C:\w2\Docs
+created C:\w2\x.brodalf (database d7f16eb5-08ed-42ce-97f2-1eeb4a019c13)
+scan it next:  brodalf-cli scan C:\w2\x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w2\x.brodalf X:\ Red
+set up X:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w2\x.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\w2\x.brodalf W:\ Blue
+set up W:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w2\x.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w2\x.brodalf --plugged --scan
+"Blue" is plugged in at W:\, "Red" at X:\
+  scanning C:\w2\Docs
+scanned 74 files in 20 folders: 74 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: 74 copied (220 KB), 0 already there, 0 failed
+2 empty folders made on the drive, as in the backup roots
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 74 copied (220 KB), 0 already there, 0 failed
+2 empty folders made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 220 KB of 220 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 220 KB of 220 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w2\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w2\x.brodalf --plugged --scan
+"Red" is plugged in at X:\
+  scanning C:\w2\Docs
+  moved or renamed, copies kept: 12 files from Docs/d3 to Docs/Urlaub
+scanned 73 files in 20 folders: 0 new, 3 changed, 12 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 3 copied (9.3 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  73 of 73 files, 218 KB of 218 KB, on "Red"; 73 written, not read back yet
+backup 2: [+++++++++++++++++++.]  95%  70 of 73 files, 208 KB of 218 KB, on "Blue"; 70 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w2\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\o1
+"Blue" is plugged in at W:\
+restoring into C:\w2\o1 (the files go straight in, in their folders)
+  C:\w2\o1\d0\f0.txt has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d0\f55.csv, which has the same contents
+  C:\w2\o1\d0\f55.csv has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d0\f0.txt, which has the same contents
+restore: 72 restored (216 KB), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\o1
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\o1 (the files go straight in, in their folders)
+restore: 1 restored (1.6 KB), 72 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT exfat/fat32 now, two goes: 92 expected, 92 there, 0 differ []
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\o2 --before 2026-12-28 13:18:14
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\o2 (the files go straight in, in their folders)
+restore: 74 restored (220 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-28 13:18 found it
+[exit 0]
+
+RESULT before: 93 expected, 93 there, 0 differ []
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\o3 --path Docs/d0
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\o3 (the files go straight in, in their folders)
+restore: 12 restored (42 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT one folder ['d0/', 'd0/f0.txt', 'd0/f10.docx', 'd0/f15.csv', 'd0/f20.mp3', 'd0/f25.jpg', 'd0/f30.png', 'd0/f35.pdf', 'd0/f40.txt', 'd0/f45.c', 'd0/f5.c', 'd0/f50.docx', 'd0/f55.csv']
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\o4 --path Docs/ro/read only.txt
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\o4 (the files go straight in, in their folders)
+restore: 1 restored (2 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT one file ['ro/', 'ro/read only.txt']
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\Docs
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\Docs (the files go straight in, in their folders)
+restore: 24 restored (75 KB), 47 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+2 files were left alone because another file is already where they would go:
+  C:\w2\Docs\d0\f25.jpg: the backup has 4174 bytes from 2026-12-28 13:18, there is 13 bytes from 2026-12-28 13:18
+  C:\w2\Docs\d1\f41.jpg: the backup has 4175 bytes from 2026-12-28 13:18, there is 13 bytes from 2026-12-28 13:18
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+RESULT in place (own edits stay): 93 expected, 93 there, 0 differ []
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\Docs --keep-both
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\Docs (the files go straight in, in their folders)
+  another file is already at C:\w2\Docs\d0\f25.jpg, so it was restored beside it as C:\w2\Docs\d0\f25 (restored 2026-12-28).jpg
+  another file is already at C:\w2\Docs\d1\f41.jpg, so it was restored beside it as C:\w2\Docs\d1\f41 (restored 2026-12-28).jpg
+restore: 2 restored (8.2 KB), 71 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+2 files were restored beside another file already where they go, as "name (restored <day>)" (each is named above)
+[exit 0]
+
+RESULT keep both: ['d0/f25 (restored 2026-12-28).jpg', 'd1/f41 (restored 2026-12-28).jpg'] [True, True]
+$ brodalf-cli scan C:\w2\x.brodalf
+  scanning C:\w2\Docs
+scanned 74 files in 20 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli deleted C:\w2\x.brodalf
+* Docs/noext (5 bytes), last seen 2026-12-28 13:18: Blue, Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli backup C:\w2\x.brodalf --plugged
+"Blue" is plugged in at W:\, "Red" at X:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: 6 copied (9.3 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 3 copied (30 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w2\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+there after the kill: 93
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\o5
+brodalf: A restore to C:\w2\o5, started 2026-12-28 13:18, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  Run the same restore again: it leaves the files already there whole as they are and restores the rest.
+  The 74 half-written files it left in C:\w2\o5 (210 KB, ending in .brodalf-tmp, BRODALF's own) were removed.
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\o5 (the files go straight in, in their folders)
+restore: 74 restored (210 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT after a kill: 93 expected, 93 there, 1 differ [('Case/', 'marks 2->0')]
+$ brodalf-cli recover X:\ C:\w2\x.brodalf
+looking for database copies in X:\
+  database d7f16eb5-08ed-42ce-97f2-1eeb4a019c13: revision 21, saved 2026-12-28 13:18 (X:/BRODALF/d7f16eb5-08ed-42ce-97f2-1eeb4a019c13/catalog-r00000021-df7be217.brodalf)
+    74 files in Docs
+  scanning C:\w2\Docs
+  backup root C:\w2\Docs is there, but 73 of the 74 files the database knows in it are not: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+recovered the database to C:\w2\x.brodalf from X:/BRODALF/d7f16eb5-08ed-42ce-97f2-1eeb4a019c13/catalog-r00000021-df7be217.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-28 13:18, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\w2\x.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\w2\x.brodalf "Blue"
+  brodalf-cli check C:\w2\x.brodalf "Red"
+  Docs: the folder at C:\w2\Docs lacks most or all of its files
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\w2\x.brodalf C:\w2\Docs
+"Blue" is plugged in at W:\, "Red" at X:\
+restoring into C:\w2\Docs (the files go straight in, in their folders)
+restore: 73 restored (210 KB), 1 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT new PC: 93 expected, 93 there, 1 differ [('Case/', 'marks 0->2')]
+$ brodalf-cli backup C:\w2\x.brodalf --plugged --scan
+"Blue" is plugged in at W:\, "Red" at X:\
+  scanning C:\w2\Docs
+scanned 74 files in 20 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w2\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\w2\x.brodalf
+0 of 74 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+======= ('exfat', 'exfat', 3)
+$ brodalf-cli new C:\w3\x.brodalf C:\w3\Docs
+will back up C:\w3\Docs
+created C:\w3\x.brodalf (database f6702522-f6eb-4818-aebf-78e4b0f060e3)
+scan it next:  brodalf-cli scan C:\w3\x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w3\x.brodalf V:\ Red
+set up V:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w3\x.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\w3\x.brodalf U:\ Blue
+set up U:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w3\x.brodalf U:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w3\x.brodalf --plugged --scan
+"Blue" is plugged in at U:\, "Red" at V:\
+  scanning C:\w3\Docs
+scanned 74 files in 20 folders: 74 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: 74 copied (220 KB), 0 already there, 0 failed
+2 empty folders made on the drive, as in the backup roots
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 74 copied (220 KB), 0 already there, 0 failed
+2 empty folders made on the drive, as in the backup roots
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 220 KB of 220 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 220 KB of 220 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w3\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w3\x.brodalf --plugged --scan
+"Red" is plugged in at V:\
+  scanning C:\w3\Docs
+  moved or renamed, copies kept: 12 files from Docs/d3 to Docs/Urlaub
+scanned 73 files in 20 folders: 0 new, 3 changed, 12 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 3 copied (9.3 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  73 of 73 files, 218 KB of 218 KB, on "Red"; 73 written, not read back yet
+backup 2: [+++++++++++++++++++.]  95%  70 of 73 files, 208 KB of 218 KB, on "Blue"; 70 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w3\x.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\o1
+"Blue" is plugged in at U:\
+restoring into C:\w3\o1 (the files go straight in, in their folders)
+  C:\w3\o1\d0\f0.txt has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d0\f55.csv, which has the same contents
+  C:\w3\o1\d0\f55.csv has no copy of its own on the drives plugged in: it is restored from the copy of Docs\d0\f0.txt, which has the same contents
+restore: 72 restored (216 KB), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+[exit 2]
+
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\o1
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\o1 (the files go straight in, in their folders)
+restore: 1 restored (1.6 KB), 72 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT exfat/exfat now, two goes: 92 expected, 92 there, 0 differ []
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\o2 --before 2026-12-28 13:18:40
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\o2 (the files go straight in, in their folders)
+restore: 74 restored (220 KB), 0 already there, 0 on drives that are not connected, 0 never backed up as they were then, 0 failed
+every file is as the scan of 2026-12-28 13:18 found it
+[exit 0]
+
+RESULT before: 93 expected, 93 there, 0 differ []
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\o3 --path Docs/d0
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\o3 (the files go straight in, in their folders)
+restore: 12 restored (42 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT one folder ['d0/', 'd0/f0.txt', 'd0/f10.docx', 'd0/f15.csv', 'd0/f20.mp3', 'd0/f25.jpg', 'd0/f30.png', 'd0/f35.pdf', 'd0/f40.txt', 'd0/f45.c', 'd0/f5.c', 'd0/f50.docx', 'd0/f55.csv']
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\o4 --path Docs/ro/read only.txt
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\o4 (the files go straight in, in their folders)
+restore: 1 restored (2 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESULT one file ['ro/', 'ro/read only.txt']
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\Docs
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\Docs (the files go straight in, in their folders)
+restore: 24 restored (75 KB), 47 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+2 files were left alone because another file is already where they would go:
+  C:\w3\Docs\d0\f25.jpg: the backup has 4171 bytes from 2026-12-28 13:18, there is 13 bytes from 2026-12-28 13:18
+  C:\w3\Docs\d1\f41.jpg: the backup has 4179 bytes from 2026-12-28 13:18, there is 13 bytes from 2026-12-28 13:18
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+RESULT in place (own edits stay): 93 expected, 93 there, 0 differ []
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\Docs --keep-both
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\Docs (the files go straight in, in their folders)
+  another file is already at C:\w3\Docs\d0\f25.jpg, so it was restored beside it as C:\w3\Docs\d0\f25 (restored 2026-12-28).jpg
+  another file is already at C:\w3\Docs\d1\f41.jpg, so it was restored beside it as C:\w3\Docs\d1\f41 (restored 2026-12-28).jpg
+restore: 2 restored (8.2 KB), 71 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+2 files were restored beside another file already where they go, as "name (restored <day>)" (each is named above)
+[exit 0]
+
+RESULT keep both: ['d0/f25 (restored 2026-12-28).jpg', 'd1/f41 (restored 2026-12-28).jpg'] [True, True]
+$ brodalf-cli scan C:\w3\x.brodalf
+  scanning C:\w3\Docs
+scanned 74 files in 20 folders: 1 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli deleted C:\w3\x.brodalf
+* Docs/noext (5 bytes), last seen 2026-12-28 13:18: Blue, Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli backup C:\w3\x.brodalf --plugged
+"Blue" is plugged in at U:\, "Red" at V:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: 6 copied (9.3 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: 3 copied (30 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w3\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+there after the kill: 93
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\o5
+brodalf: A restore to C:\w3\o5, started 2026-12-28 13:18, was cut short, by a power cut, a crash, the disk with the database going away or BRODALF being ended.
+  Run the same restore again: it leaves the files already there whole as they are and restores the rest.
+  The 74 half-written files it left in C:\w3\o5 (210 KB, ending in .brodalf-tmp, BRODALF's own) were removed.
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\o5 (the files go straight in, in their folders)
+restore: 74 restored (210 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT after a kill: 93 expected, 93 there, 1 differ [('Case/', 'marks 2->0')]
+$ brodalf-cli recover V:\ C:\w3\x.brodalf
+looking for database copies in V:\
+  database f6702522-f6eb-4818-aebf-78e4b0f060e3: revision 21, saved 2026-12-28 13:18 (V:/BRODALF/f6702522-f6eb-4818-aebf-78e4b0f060e3/catalog-r00000021-1d10f628.brodalf)
+    74 files in Docs
+  scanning C:\w3\Docs
+  backup root C:\w3\Docs is there, but 73 of the 74 files the database knows in it are not: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+recovered the database to C:\w3\x.brodalf from V:/BRODALF/f6702522-f6eb-4818-aebf-78e4b0f060e3/catalog-r00000021-1d10f628.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-12-28 13:18, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\w3\x.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\w3\x.brodalf "Blue"
+  brodalf-cli check C:\w3\x.brodalf "Red"
+  Docs: the folder at C:\w3\Docs lacks most or all of its files
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\w3\x.brodalf C:\w3\Docs
+"Blue" is plugged in at U:\, "Red" at V:\
+restoring into C:\w3\Docs (the files go straight in, in their folders)
+restore: 73 restored (210 KB), 1 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+not in it: 1 file deleted from its folder before, which your drives still hold: --deleted
+restores it, and deleted lists it
+[exit 0]
+
+RESULT new PC: 93 expected, 93 there, 1 differ [('Case/', 'marks 0->2')]
+$ brodalf-cli backup C:\w3\x.brodalf --plugged --scan
+"Blue" is plugged in at U:\, "Red" at V:\
+  scanning C:\w3\Docs
+scanned 74 files in 20 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Blue: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Red: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Red"; 74 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  74 of 74 files, 210 KB of 210 KB, on "Blue"; 74 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w3\x.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\w3\x.brodalf
+0 of 74 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+

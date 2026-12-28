@@ -1132,7 +1132,7 @@ static const hit_row *row_before(const hits *h, size_t i)
  * (again_settle). */
 static int again(hit_row *r, const hit_row *was)
 {
-    if (!was || (was->how != CHANGE_HIT && was->how != CHANGE_UNSURE) || (!BD_LOOKS_BROKEN(r->looks) && (r->looks != was->looks || is_something(r->looks)))) return 0;
+    if (!was || is_something(was->looks) || (was->how != CHANGE_HIT && was->how != CHANGE_UNSURE) || (!BD_LOOKS_BROKEN(r->looks) && (r->looks != was->looks || is_something(r->looks)))) return 0;
     r->how = was->how;
     r->ev = was->ev;
     r->again = 1;

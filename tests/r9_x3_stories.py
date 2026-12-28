@@ -263,15 +263,14 @@ def newest(what, pc, good, got, said, bad):
     expect("%s: no encrypted file: %s" % (what, left[:5]), not left)
 
 
-def not_sure(pc, good, said):
-    """The newer versions of what came older, though the person had changed it, by the command that is said."""
-    want = {p for p in pc.back_for if good[p] in pc.held}
-    m = re.search(r"--before-change --before \"([0-9: -]+)\" --not-sure", said)
-    if not want:
-        return
-    expect("it is said how to get the newer versions of %s" % sorted(want)[:3], m)
-    got, _ = pc.restored("--before-change", "--before", m[1], "--not-sure")
-    missing = [p for p in want if got.get(p) != good[p]]
+def not_sure(pc, said):
+    """The newer versions of what came older, though nothing tells whether that was the change, by the command that is said."""
+    for date in re.findall(r"--before-change --before \"([0-9: -]+)\" --not-sure", said)[-1:]:
+        pc.newer.update(pc.restored("--before-change", "--before", date, "--not-sure")[0])
+
+
+def newer_came(pc, good):
+    missing = [p for p in sorted(pc.back_for) if good[p] in pc.held and pc.newer.get(p) != good[p]]
     expect("the newer versions come: %s" % missing[:5], not missing)
 
 
@@ -299,7 +298,8 @@ def files_story(seed):
     yield pc
     pc.attack, pc.yes, pc.past, pc.held, pc.unsure, pc.told, pc.bad = True, 0, {}, set(), 0, False, 0
     pc.alone = set()  # alone: hit where the same scan found none that can be told
-    pc.bursts, pc.near = [], set()  # what the person changed many at once shortly before, which --changed gives as before that, and names
+    # What the person changed shortly before: where many at once, or it cannot be told, --changed gives them as before that, and names each.
+    pc.bursts, pc.near, pc.newer = [], set(), {}
     pc.asked_with, pc.back_for = set(), set()  # the person's work that the scan of an alarm found; and of that what came older
     types = ("txt", "jpg", "docx", "pdf", "mp3", "c", "png", "csv") + r.choice(((), (), ("bin",), ("bin", "sav")))
     r2 = random.Random(seed * 1000003 + 7)  # for --parts alone: the rest of the story is as without
@@ -329,14 +329,13 @@ def files_story(seed):
         was, began = tree(pc.docs), time.time() + pc.clock - 3600
         ordinary(pc, r)
         worked = {p for p, b in tree(pc.docs).items() if was.get(p, b) != b}
-        burst = len(worked) >= 10
         if backup(pc, r, ["Red", "Blue"]):
             waits, pc.asked_with = None, set()
         else:
             waits = waits or began
         if waits:
             pc.asked_with |= worked
-        elif burst:
+        else:
             pc.bursts.append((time.time() + pc.clock, worked))
     pc.days(r.choice((1, 6, 20)))
     mine = time.strftime("%Y-%m-%d %H:%M", time.localtime(waits or time.time() + pc.clock - 3600))
@@ -425,7 +424,8 @@ def files_story(seed):
         over = [p for p in got if p in good and there.get(p) == good[p] and got[p] != good[p] and "Docs/%s" % p not in said]
         # One or two among many that the person edited: nothing tells what that change was.
         expect("restore --changed gives no older version of the person's own work: %s" % over[:5], not over or seen(there) < 3)
-        not_sure(pc, good, "".join(pc.log))
+        not_sure(pc, "".join(pc.log))
+        newer_came(pc, good)
         pc.told = True
         return
     pc.days(1)
@@ -455,7 +455,9 @@ def files_story(seed):
     date = re.search(r'--before-change\n(?:.*\n){0,8}?or every file as it was at that time.*\n.*--before "([0-9: -]+)"', said)
     if how == "date" and date and date[1] > mine:
         more = ["--before", date[1]]
-    said += pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
+    words = pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
+    not_sure(pc, words)
+    said += words
     if alone or behind:
         if alone:
             pc.back(other)
@@ -468,7 +470,8 @@ def files_story(seed):
         bad = set()
         good = {p: b for p, b in good.items() if tree(pc.docs).get(p) == b}
     newest("in the end (%s)" % how, pc, good, tree(pc.docs), said, bad)
-    not_sure(pc, good, "".join(pc.log))
+    not_sure(pc, "".join(pc.log))
+    newer_came(pc, good)
 
 
 def main():

@@ -2255,12 +2255,37 @@ static void say_change_brought(bd_catalog *cat)
     bd_behind b;
     int n = 0;
     char day[48];
-    if ((bd_behind_get(cat, 0, &b) == BD_OK && b.change_ms) || bd_list_mass_past(cat, 0, NULL, &p, 1, &n) != BD_OK || !n || !p.brought || bd_is_old(p.changed_ms, 90 * 86400000LL)) return;
+    if ((bd_behind_get(cat, 0, &b) == BD_OK && b.change_ms) || bd_list_mass_past(cat, 0, NULL, &p, 1, &n) != BD_OK || !n || !p.brought || p.yours || bd_is_old(p.changed_ms, 90 * 86400000LL)) return;
     format_day(p.changed_ms, day, sizeof(day));
     printf("%s changed or gone at once by the scan of %s, and backed up like that: if that was not you, this\n"
            "says how to get %s back as before:  brodalf-cli changed %s\n"
            "if you made the change yourself, this says so no more:  brodalf-cli catch-up %s --accept-changes\n",
            count_of(p.files, "file was", "files were"), day, p.files == 1 ? "it" : "them", CATT("<database>"), CATT("<database>"));
+}
+
+/* A change that came with a copy of the database, and that the person had said was theirs, with nothing in
+ * it that looks encrypted: it is brought like any other work, and that is said, with its date. 1 when there
+ * is one of root source_id (0: any). */
+static int say_yours_comes(bd_catalog *cat, int64_t source_id, FILE *out)
+{
+    bd_mass_past p[MASS_PAST_SHOWN];
+    int n = 0, any = 0;
+    char day[48], when[32], said_on[64];
+    if (bd_list_mass_past(cat, source_id, NULL, p, MASS_PAST_SHOWN, &n) != BD_OK) return 0;
+    for (int i = 0; i < n; i++) {
+        if (!p[i].yours || !p[i].brought) continue;
+        any = 1;
+        if (g_json) continue;
+        format_day(p[i].changed_ms, day, sizeof(day));
+        before_words(p[i].before_ms, when, sizeof(when));
+        answered_day(&p[i], said_on, sizeof(said_on));
+        fprintf(out, "%s changed or gone at once by the scan of %s, elsewhere or before the database was recovered. You said\n"
+                     "%s that this change was yours, and nothing in it looks encrypted: so catch-up brings the files as it left\n"
+                     "them. Should it not have been yours, this restores them as they were before it, and all else as it was last:\n"
+                     "  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n",
+                count_of(p[i].files, "file was", "files were"), day, said_on, CATT("<database>"), when);
+    }
+    return any;
 }
 
 /* restore and restore-plan: --changed and --before (U27, U28). 0, or a
@@ -13803,6 +13828,10 @@ static int run(int argc, char **argv)
             if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
         }
         int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
+        /* Only of a change that they said was theirs: that is not undone so. */
+        if (n + b.deleted + b.both && !b.change_ms && !keep && !both && !take && say_yours_comes(cat, source_id, msg_out()) && undo)
+            return refuse(cat, "no other change of many files is known, so there is nothing that --before-change undoes here, and nothing was done.\n"
+                               "Bring the files up to date without it, or take the command above");
         int away = bd_behind_unknown(cat, source_id) != 0, lacked = keep && !source_id && (bd_recover_lacks(cat, NULL, NULL, 0, NULL, 0) || bd_unlisted_next(cat, 0, &(bd_unlisted){0}));
         bd_catch_up_stats cs, bs;
         memset(&cs, 0, sizeof(cs));

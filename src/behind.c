@@ -646,10 +646,10 @@ static int known_here(bd_catalog *cat)
 
 /* SQL: node n was gone from its folder after a job of a change of many files at
  * once, whatever became of it here. */
-#define WENT_IN(n) "EXISTS(SELECT 1 FROM temp.change_went gw WHERE gw.node_id=" n ".id)"
+#define WENT_IN(n) "EXISTS(SELECT 1 FROM temp.change_went gw WHERE gw.node_id=" n ".id AND gw.ev NOT IN " BD_SQL_YOURS ")"
 /* SQL: what would be brought in contents v came with one (1), or it cannot be told
  * (2: it is brought, and named). */
-#define IN_CHANGE(v) "COALESCE((SELECT CASE hv.how WHEN " BD_STR(CHANGE_KEPT) " THEN 2 ELSE 1 END FROM temp.change_ver hv WHERE hv.id=" v ".id),0)"
+#define IN_CHANGE(v) "COALESCE((SELECT CASE hv.how WHEN " BD_STR(CHANGE_KEPT) " THEN 2 ELSE 1 END FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.ev NOT IN " BD_SQL_YOURS "),0)"
 
 /* The last version of one of them has no copy: another file may have the same
  * contents, and one. 1: held, to be let go of; -1 when it fails. */
@@ -680,7 +680,8 @@ static void behind_alike_end(bd_catalog *cat, int held)
 /* Of several changes one is asked about, and undone, at a time: one that encrypted
  * before one that did not, one that is likely the person's own (event.mine in
  * changes.c) after others, then the newest, as bd_change_since has it: what an older one
- * left is what the newest found. The least of them is it; its first job. */
+ * left is what the newest found. The least of them is it; its first job. None that the
+ * person said was theirs, with nothing in it that looks encrypted: what it left is brought. */
 #define ASKED_FIRST "(CASE WHEN e.encrypts THEN 0 ELSE 4503599627370496 END+CASE WHEN e.mine THEN 2251799813685248 ELSE 0 END+1099511627776-e.first)"
 #define ASKED_JOB(key) ((1LL << 40) - ((key) & ((1LL << 40) - 1)))
 
@@ -710,8 +711,8 @@ static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *ou
     sqlite3_finalize(q);
     behind_alike_end(cat, alike);
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(SUM(both),0), COALESCE(SUM(NOT both),0), MIN(at) FROM (SELECT d.kind=" BD_STR(BD_PARTED_CONTENTS) " AS both,"
-                                    " CASE d.kind WHEN " BD_STR(BD_PARTED_CONTENTS) " THEN (SELECT " ASKED_FIRST " FROM temp.change_ver cv JOIN temp.change_ev e ON e.ev=cv.ev WHERE cv.id=v.id AND cv.how<>" BD_STR(CHANGE_KEPT) ")"
-                                    "  ELSE (SELECT MIN(" ASKED_FIRST ") FROM temp.change_went cw JOIN temp.change_ev e ON e.ev=cw.ev WHERE cw.node_id=n.id) END AS at"
+                                    " CASE d.kind WHEN " BD_STR(BD_PARTED_CONTENTS) " THEN (SELECT " ASKED_FIRST " FROM temp.change_ver cv JOIN temp.change_ev e ON e.ev=cv.ev WHERE cv.id=v.id AND NOT e.yours AND cv.how<>" BD_STR(CHANGE_KEPT) ")"
+                                    "  ELSE (SELECT MIN(" ASKED_FIRST ") FROM temp.change_went cw JOIN temp.change_ev e ON e.ev=cw.ev WHERE cw.node_id=n.id AND NOT e.yours) END AS at"
                                     PARTED_FROM " AND d.kind IN (" BD_STR(BD_PARTED_CONTENTS) "," BD_STR(BD_PARTED_DELETED) ")) WHERE at IS NOT NULL", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, what);
     sqlite3_bind_int64(q, 1, source_id);
@@ -1509,7 +1510,7 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "INSERT OR IGNORE INTO temp.change_pick(ev, from_job) SELECT ev, 0 FROM ("
         "  SELECT cv.ev FROM nodes n JOIN temp.change_ver cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND " SCOPE
         "  UNION SELECT cv.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_ver cv ON cv.id=d.version_id WHERE d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND " SCOPE
-        "  UNION SELECT cw.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_went cw ON cw.node_id=n.id WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND " SCOPE ") WHERE ?3=0",
+        "  UNION SELECT cw.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_went cw ON cw.node_id=n.id WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND " SCOPE ") WHERE ?3=0 AND ev NOT IN " BD_SQL_YOURS,
         /* The one asked about (behind_change); another is on its own later: it may be the person's. */
         "DELETE FROM temp.change_pick WHERE ?3=0 AND ev<>(SELECT e.ev FROM temp.change_pick p JOIN temp.change_ev e ON e.ev=p.ev ORDER BY " ASKED_FIRST " LIMIT 1)",
         "INSERT INTO temp.undo SELECT n.id, " BD_SQL_BEFORE_CHANGE("n") ", n.deleted<>0, EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id),"

@@ -785,12 +785,15 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
  * came with another copy of the database keeps the number it had there. */
 #define BD_SQL_NOT_FIRST(v)                                                                                 \
     "(" v ".version_no>1 OR EXISTS(SELECT 1 FROM past ep WHERE ep.node_id=" v ".node_id AND ep.to_job<=" v ".first_job AND ep.version_id<>" v ".id))"
-/* SQL: version v came with a change; with one that is undone (temp.change_pick). Every
+/* SQL: the changes that nothing undoes or holds back unless the person gives their date: they
+ * said that they made them, and nothing in them looks encrypted. */
+#define BD_SQL_YOURS "(SELECT ev FROM temp.change_ev WHERE yours)"
+/* SQL: version v came with a change that the person has not said was theirs; with one that is undone (temp.change_pick). Every
  * question about what a change left is asked by the second: undoing one skips what came
  * with it, and nothing that an older one left, or one that is not undone. What a file held
  * just before is what comes back, whatever it looks like: the person's own encrypted file,
  * a vault. */
-#define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
+#define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) " AND hv.ev NOT IN " BD_SQL_YOURS ")"
 #define BD_SQL_HIT_ID(vid)                                                                                  \
     "EXISTS(SELECT 1 FROM temp.change_ver hv JOIN temp.change_pick hp ON hp.ev=hv.ev WHERE hv.id=" vid       \
     " AND hv.job>=hp.from_job AND hv.how<>" BD_STR(CHANGE_KEPT) ")"

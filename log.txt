@@ -1,0 +1,617 @@
+===== folderdrive
+$ brodalf-cli skip C:\PC\six\db\x.brodalf --add Private/
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+Private/
+[exit 0]
+
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot 60-deleted
+shot 61-ask
+DIALOG 61-ask
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Blue'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'No, set it up as a new drive'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Cancel'
+   uia Text 'Is this disk your drive below, wiped?'
+   uia Text 'The disk at Y:\\Backups has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched.'
+   uia Button 'Blue'
+   uia Button 'No, set it up as a new drive'
+   uia Button 'Cancel'
+   uia Button 'Close'
+PRESS Blue
+shot 62-0
+DIALOG 62-0
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Set it up again'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Cancel'
+   uia Text 'Set this disk up again as Blue?'
+   uia Text 'Its 60 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.'
+   uia Button 'Set it up again'
+   uia Button 'Cancel'
+   uia Button 'Close'
+PRESS Set it up again
+shot 62-1
+shot 63-end
+WARN 
+LOG 3:04:17 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:04:17 AM   2 backup drives are plugged in.
+3:04:17 AM   Blue is plugged in.
+3:04:17 AM   Red is plugged in.
+3:04:17 AM   Scanning C:\PC\six\Home
+3:04:17 AM   Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was left out by the skip lists.
+3:04:26 AM   Scanning C:\PC\six\Home
+3:04:26 AM   Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was left out by the skip lists.
+3:04:26 AM   1 backup drive is plugged in.
+3:04:37 AM   Scanning C:\PC\six\Home
+3:04:37 AM   Scan done: 60 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was left out by the skip lists.
+3:04:38 AM   Backup to Blue done: 60 files copied (26 KB), 0 already there, 0 failed.
+
+$ brodalf-cli need C:\PC\six\db\x.brodalf
+0 of 60 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+===== plugged
+$ brodalf-cli skip C:\PC\one\db\x.brodalf --add Private/
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+Private/
+[exit 0]
+
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot 70-away
+shot 71-plugged-moved
+DIALOG 71-plugged-moved
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Show the folder'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Cancel'
+   uia Text "BRODALF's folder on Red was moved or renamed"
+   uia Text 'The disk at X:\\ was not wiped: the copies are on it, but not where BRODALF looks for them, so they do not count now.\n\nThe folder is now:\nX:\\Backups\\BRODALF\n\nMove it back to:\nX:\\BRODALF\n\nBRODALF then knows the drive again, with all its copies. To set the disk up without those copies, take that folder off it first.'
+   uia Button 'Show the folder'
+   uia Button 'Cancel'
+   uia Button 'Close'
+WARN -	gone:1
+
+LOG 3:04:54 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:04:54 AM   No backup drive is plugged in.
+3:04:54 AM   Scanning C:\PC\one\Home
+3:04:54 AM   Scan done: 59 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was left out by the skip lists.
+3:05:03 AM   1 disk that is not a backup drive yet is plugged in.
+
+### at another letter
+shot 72-other-letter
+DIALOG 72-other-letter
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Set it up as a backup drive'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   uia Text 'Use this drive for backups?'
+   uia Text 'The drive at X:\\ was plugged in. BRODALF does not know it as one of your backup drives.'
+   uia Button 'Set it up as a backup drive'
+   uia Button 'Not now'
+   uia Button 'Close'
+Exception in thread Thread-36 (<lambda>):
+Traceback (most recent call last):
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "D:\a\BRODALF\BRODALF\main.py", line 39, in <lambda>
+    import threading; threading.Thread(target=lambda: a.button(b),daemon=True).start(); time.sleep(3)
+                                                      ^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 115, in button
+    raise RuntimeError(f"no button {text!r} in {w.window_text()!r}")
+RuntimeError: no button 'Put it back' in 'x.brodalf - BRODALF'
+shot 73-ask
+DIALOG 73-ask
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Show the folder'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Cancel'
+   uia Text "BRODALF's folder on Red was moved or renamed"
+   uia Text 'The disk at M:\\ was not wiped: the copies are on it, but not where BRODALF looks for them, so they do not count now.\n\nThe folder is now:\nM:\\Backups\\BRODALF\n\nMove it back to:\nM:\\BRODALF\n\nBRODALF then knows the drive again, with all its copies. To set the disk up without those copies, take that folder off it first.'
+   uia Button 'Show the folder'
+   uia Button 'Cancel'
+   uia Button 'Close'
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot 74-deleted
+shot 75-warnings
+### emptied while away, plugged in with the window open
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot 76-emptied
+DIALOG 76-emptied
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Yes, it was wiped: back up to it again'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'No, it is another disk'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Not now'
+   uia Text 'Is this Red, wiped?'
+   uia Text "The disk plugged in at M:\\ is the disk of your backup drive Red. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the 30 copies BRODALF recorded on it are gone with them."
+   uia Button 'Yes, it was wiped: back up to it again'
+   uia Button 'No, it is another disk'
+   uia Button 'Not now'
+   uia Button 'Close'
+shot 77
+WARN -	renamed:1:3441761112
+-	gone:1
+
+LOG 3:05:41 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:05:41 AM   No backup drive is plugged in.
+3:05:41 AM   Scanning C:\PC\one\Home
+3:05:41 AM   Scan done: 59 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was left out by the skip lists.
+3:05:50 AM   1 disk that is not a backup drive yet is plugged in.
+
+===== older
+$ brodalf-cli skip C:\PC\two\db\x.brodalf --add Private/
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+Private/
+[exit 0]
+
+$ brodalf-cli drive C:\PC\two\db\x.brodalf W:\ --wiped Red --yes
+set up W:\ again as "Red"; its 60 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P
+  &Export the file list (CSV)...
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1
+  &Next backup	Ctrl+2
+  L&ocal backups	Ctrl+3
+  &Starred files and extra places	Ctrl+4
+  &Encryption	Ctrl+5
+  Res&tore	Ctrl+6
+  Ne&xt tab	Ctrl+Tab
+  &Previous tab	Ctrl+Shift+Tab
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F
+  Status of every &drive...
+  Files at ris&k, and which drive to plug in...
+  Lar&gest files...
+  Older &versions using the most space...
+  Deleted f&iles...
+  Da&maged files (found by the damage check)...
+  Files that were in &use at the last scan...
+  Files t&hat restores left alone...
+     (grey)
+  &Refresh
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools
+  &Add backup root...
+  S&can the backup roots for changes now	F5
+  C&heck files for damage: read every file again...
+  Change &where a backup root is...
+  
+  Back &up...	Ctrl+B
+  Back up to &every plugged-in drive
+  Chec&k a drive...
+  
+  &Restore what is selected...
+  Restore &deleted files...
+  
+  Set up an e&xternal or removable drive...
+  Add an extra &place for starred files...
+  S&tar or unstar what is selected
+  E&ncrypt what is selected, or stop...
+  Backup dr&ives and extra places
+    Red  - plugged in
+      Plugged in now at W:\, 2.9 GB free   (grey)
+         (grey)
+      Back up to it now
+      Check every copy on it
+      Check copies not checked lately
+      Open in Explorer
+      Compress the copies on it...
+      Test the drive...
+         (grey)
+      Where it stands, name, where it is kept, hardware details...
+      Mark it lost or broken...
+       (grey)
+    Set up an external or removable drive...
+    Add an extra place for starred files...
+    Back up to every plugged-in drive
+    Drives...
+    Status of every drive...
+    Files at risk, and which drive to plug in...
+  
+  Stop the running &job	Esc   (grey)
+  
+  &Settings...
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+shot 80-menu
+shot 81-picker
+DIALOG 81-picker
+[#32770] 'Choose the drive (or a folder on it) to back up to.'
+  id=0 DUIViewWndClassName enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 NamespaceTreeControl enabled=True 'Namespace Tree Control'
+  id=100 SysTreeView32 enabled=True 'Navigation Pane'
+  id=0 CtrlNotifySink enabled=True ''
+  id=1121 SHELLDLL_DefView enabled=True 'ShellView'
+  id=0 DirectUIHWND enabled=True ''
+  id=1090 Static enabled=True 'Folder:'
+  id=1152 Edit enabled=True ''
+  id=1 Button enabled=True 'Choose this folder'
+  id=2 Button enabled=True 'Cancel'
+  id=-1 ScrollBar enabled=True ''
+  id=0 WorkerW enabled=True ''
+  id=40965 ReBarWindow32 enabled=True ''
+  id=0 TravelBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Navigation buttons'
+  id=0 UpBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Up band'
+  id=41477 Address Band Root enabled=True ''
+  id=0 msctls_progress32 enabled=True ''
+  id=0 Breadcrumb Parent enabled=True ''
+  id=1001 ToolbarWindow32 enabled=True 'Address: Documents'
+  id=0 ToolbarWindow32 enabled=True 'Address band'
+  id=0 SeparatorBand enabled=True ''
+  id=0 UniversalSearchBand enabled=True ''
+  id=0 Search Box enabled=True ''
+  id=0 SearchEditBoxWrapperClass enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 SeparatorBand enabled=True ''
+   uia Button '&Help'
+   uia Button 'View Slider'
+   uia Button 'Organize'
+   uia Button 'New folder'
+   uia Button 'Line up'
+   uia Button 'Page down'
+   uia Button 'Line down'
+   uia Button 'Filter dropdown'
+   uia Button 'Filter dropdown'
+   uia Button 'Filter dropdown'
+   uia Button 'Filter dropdown'
+   uia Text 'Folder:'
+   uia Button 'Choose this folder'
+   uia Button 'Cancel'
+   uia Button 'Back (Alt + Left Arrow)'
+   uia Button 'Forward (Alt + Right Arrow)'
+   uia Button 'Recent locations'
+   uia Button 'Up to "Desktop" (Alt + Up Arrow)'
+   uia Button 'Previous Locations'
+   uia Button 'Refresh "Documents" (F5)'
+   uia Button 'Search'
+   uia Button 'Close'
+shot 82
+DIALOG 82
+[#32770] 'Choose the drive (or a folder on it) to back up to.'
+  id=0 DUIViewWndClassName enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 NamespaceTreeControl enabled=True 'Namespace Tree Control'
+  id=100 SysTreeView32 enabled=True 'Navigation Pane'
+  id=0 CtrlNotifySink enabled=True ''
+  id=1121 SHELLDLL_DefView enabled=True 'ShellView'
+  id=0 DirectUIHWND enabled=True ''
+  id=1090 Static enabled=True 'Folder:'
+  id=1152 Edit enabled=True 'e'
+  id=1 Button enabled=True 'Choose this folder'
+  id=2 Button enabled=True 'Cancel'
+  id=-1 ScrollBar enabled=True ''
+  id=0 WorkerW enabled=True ''
+  id=40965 ReBarWindow32 enabled=True ''
+  id=0 TravelBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Navigation buttons'
+  id=0 UpBand enabled=True ''
+  id=0 ToolbarWindow32 enabled=True 'Up band'
+  id=41477 Address Band Root enabled=True ''
+  id=0 msctls_progress32 enabled=True ''
+  id=0 Breadcrumb Parent enabled=True ''
+  id=1001 ToolbarWindow32 enabled=True 'Address: W:\\a\\b\\c\\d\\e'
+  id=0 ToolbarWindow32 enabled=True 'Address band'
+  id=0 SeparatorBand enabled=True ''
+  id=0 UniversalSearchBand enabled=True ''
+  id=0 Search Box enabled=True ''
+  id=0 SearchEditBoxWrapperClass enabled=True ''
+  id=0 DirectUIHWND enabled=True ''
+  id=0 SeparatorBand enabled=True ''
+   uia Button '&Help'
+   uia Button 'View Slider'
+   uia Button 'Organize'
+   uia Button 'New folder'
+   uia Button 'Line up'
+   uia Button 'Page up'
+   uia Button 'Page down'
+   uia Button 'Line down'
+   uia Button 'Filter dropdown'
+   uia Button 'Filter dropdown'
+   uia Button 'Filter dropdown'
+   uia Button 'Filter dropdown'
+   uia Text 'Folder:'
+   uia Button 'Choose this folder'
+   uia Button 'Cancel'
+   uia Button 'Back to Documents (Alt + Left Arrow)'
+   uia Button 'Forward (Alt + Right Arrow)'
+   uia Button 'Recent locations'
+   uia Button 'Up to "d" (Alt + Up Arrow)'
+   uia Button 'Previous Locations'
+   uia Button 'Refresh "e" (F5)'
+   uia Button 'Search'
+   uia Button 'Close'
+shot 83
+DIALOG 83
+[#32770] 'BRODALF'
+  id=0 DirectUIHWND enabled=True ''
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Have them count'
+  id=0 CtrlNotifySink enabled=True ''
+  id=0 Button enabled=True 'Cancel'
+   uia Text 'Have the copies in this folder count again?'
+   uia Text "W:\\a\\b\\c\\d\\e holds BRODALF's folder of Red from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, Red, older copies, and reads every copy in it. Nothing in it is changed but its drive ID file."
+   uia Button 'Have them count'
+   uia Button 'Cancel'
+   uia Button 'Close'
+PRESS Have them count
+shot 84
+shot 85-end
+WARN -	gone:1
+
+LOG 3:06:04 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:06:05 AM   1 backup drive is plugged in.
+3:06:05 AM   Red is plugged in.
+3:06:05 AM   Scanning C:\PC\two\Home
+3:06:05 AM   Scan done: 59 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 file was left out by the skip lists.
+3:06:25 AM   Check done: 60 copies checked, 60 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.
+
+$ brodalf-cli drives C:\PC\two\db\x.brodalf
+brodalf: warning: drive "Red" is on the same disk as the drive "Red, older copies", so one disk failure would lose both: copies on the two count as one.
+Red  (connected)  [on the same disk as the drive "Red, older copies": copies on the two count as one]
+  last seen: at W:\
+  space:     2.9 GB free of 2.9 GB (read 2026-12-28 03:06); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-28 03:06
+  read back: 59 copies never read back yet (the oldest written 2026-12-28)
+  disk:      Msft Virtual Disk, 2.9 GB, Virtual disk file
+  volume:    Red 145E-3E26 NTFS
+  copies:    59 (26 KB)
+  database:  1 copy of the database (20 KB; the newest 20 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red, older copies  (connected)  [on the same disk as the drive "Red": copies on the two count as one]
+  last seen: at W:\a\b\c\d\e
+  space:     2.9 GB free of 2.9 GB (read 2026-12-28 03:06); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-28 03:06
+  read back: the copy read back longest ago was read back 2026-12-28
+  disk:      Msft Virtual Disk, 2.9 GB, Virtual disk file
+  volume:    Red 145E-3E26 NTFS
+  copies:    60 (26 KB)
+  database:  3 copies of the database (60 KB; the newest 23 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli deleted C:\PC\two\db\x.brodalf
+brodalf: warning: drive "Red" is on the same disk as the drive "Red, older copies", so one disk failure would lose both: copies on the two count as one.
+* Home/Photos/2019/p1.jpg (600 bytes), last seen 2026-12-28 03:06: Red, older copies
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+===== words
+$ brodalf-cli skip C:\PC\nine\db\x.brodalf --add Private/
+files already in the database that this leaves out stay in their folders, but are no longer backed up
+from the next scan; the database keeps them with their copies (deleted lists them)
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+Private/
+[exit 0]
+
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot 90-de
+shot 91-de
+windows: [('x.brodalf - BRODALF', 'BrodalfMain')]
+shot 90-es
+shot 91-es

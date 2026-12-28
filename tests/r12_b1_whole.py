@@ -170,12 +170,36 @@ def few_with_new_names(name):
     named("what went and is not in it", [p for p in good if got.get(p) != good[p]], said)
 
 
+@story("here", "new-pc")
+def waves_with_new_names(name, where):
+    """A few files in every folder, then all: the first waves come back too, also when only a drive knows of them."""
+    pc = begun(name, 92)
+    yield pc
+    good = tree(pc.docs)
+    files = sorted(good)
+    pc.r.shuffle(files)
+    for lo, hi in ((0, 9), (9, 21), (21, len(files))):
+        for p in files[lo:hi]:
+            pc.write("%s/%s.lk3" % (os.path.dirname(p), pc.r.randbytes(6).hex()), pc.r.randbytes(1700))
+            os.remove(os.path.join(pc.docs, p))
+        pc.run("backup", pc.db, "--plugged", "--scan", ok=(0, 5))
+        if pc.code == 5:
+            backup(pc, "--accept-changes", ok=0)
+        pc.days(2)
+    if where == "new-pc":
+        pc.lose_pc()
+        pc.run("recover", pc.at["Blue"], pc.db)
+    got, said = pc.restored("--before-change")
+    same("--before-change", good, {p: b for p, b in got.items() if p in good})
+    named("what comes beside", [p for p in got if p not in good], said)
+
+
 # what the person said was theirs
 
 def big_edit(pc, how):
     """The person's own: nothing in it is encrypted."""
     good = tree(pc.docs)
-    files = sorted(good)
+    files = [p for p in sorted(good) if not p.endswith(".7z")]
     pc.r.shuffle(files)
     for p in files[:60]:
         if how == "edited":
@@ -258,6 +282,25 @@ def theirs_the_day_before(name, what):
     expect("says what stays, and when it was answered", re.search(r"you said\s+on \S+ .*was yours", said))
     got, said = pc.restored("--changed")
     same("--changed too", {p: good[p] for p in got}, got)
+
+
+@story()
+def theirs_after_a_few_vaults(name):
+    """Files put away with 7z, and days later a big job: what is said of the job names its own files."""
+    pc = begun(name)
+    yield pc
+    for p in sorted(tree(pc.docs))[:11]:
+        pc.write(p + ".7z", b"7z\xbc\xaf\x27\x1c\0\4" + pc.r.randbytes(3000))
+        os.remove(os.path.join(pc.docs, p))
+    backup(pc, ok=0)
+    pc.days(4)
+    was = tree(pc.docs)
+    good = big_edit(pc, "edited")
+    got, said = pc.restored("--before-change")
+    same("--before-change", good, got)
+    with open(pc.p("log"), encoding="utf-8") as f:
+        said += f.read()
+    named("the files of the job", [p for p in good if good[p] != was.get(p)], said)
 
 
 @story()

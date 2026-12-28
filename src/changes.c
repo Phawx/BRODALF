@@ -1074,7 +1074,9 @@ static int events_judge(hits *h, const folder_pair *f, size_t nf)
         }
         for (size_t k = 0; k < nf && !e->mine; k++) {
             const own_scan *a = own_scan_of(h, f[k].job, f[k].src);
-            if (a && a->ev == e->ev && f[k].went >= ENCRYPTS_MIN && f[k].came >= ENCRYPTS_MIN) EARLIER(turned, turned_ms, f[k].job, f[k].ms);
+            if (!a || a->ev != e->ev || !f[k].went || !f[k].came) continue;
+            /* A scan found by looking back is one of a burst, however many folders that went through. */
+            if (a->asked ? f[k].went >= ENCRYPTS_MIN && f[k].came >= ENCRYPTS_MIN : pairs_in(f, nf, f[k].job) >= ENCRYPTS_MIN) EARLIER(turned, turned_ms, f[k].job, f[k].ms);
         }
         for (int k = 0; k < h->na && turned; k++) {
             const own_scan *a = &h->a[k];
@@ -1553,7 +1555,7 @@ static int changes_fill(bd_catalog *cat)
     }
     int began = !rc && bd_exec(cat, "SAVEPOINT change_fill") == 0;
     if (!rc) rc = hits_write(cat, &h);
-    for (int i = 0; i < h.ne && !rc; i++) if (!h.e[i].encrypts) rc = earlier_write(cat, &h.e[i]);
+    for (int i = 0; i < h.ne && !rc; i++) if (!h.e[i].encrypts && !h.e[i].yours) rc = earlier_write(cat, &h.e[i]);
     if (began) bd_exec(cat, "RELEASE change_fill");
     int any = h.ne > 0;
     free(f);

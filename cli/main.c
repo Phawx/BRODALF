@@ -13849,7 +13849,7 @@ static int run(int argc, char **argv)
         }
         int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
         /* Only of a change that they said was theirs: that is not undone so. */
-        if (n - b.no_copy + b.deleted + b.both > 0 && !b.change_ms && !keep && !both && !take && say_yours_comes(cat, source_id, msg_out()) && undo)
+        if (n - b.no_copy + b.deleted + b.both > 0 && !keep && !both && !take && say_yours_comes(cat, source_id, msg_out()) && undo && !b.change_ms)
             return refuse(cat, "no other change of many files is known, so there is nothing that --before-change undoes here, and nothing was done.\n"
                                "Bring the files up to date without it, or take the command above");
         int away = bd_behind_unknown(cat, source_id) != 0, lacked = keep && !source_id && (bd_recover_lacks(cat, NULL, NULL, 0, NULL, 0) || bd_unlisted_next(cat, 0, &(bd_unlisted){0}));

@@ -50,46 +50,44 @@ def logtext(app):
 
 def unpack(me): me.mkdir(); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter=lambda m,p: None if m.name in(".","./") else m)
 def state(app,tag): app.shot(tag); print("LOG\n"+logtext(app)[-3000:])
-def held():
-    me=Path("C:/me1"); unpack(me); a=Drive("Red1",mb=1600); db=W/"h.brodalf"; r=random.Random(5)
-    cli("new",db,me/"Documents",me/"Pictures"); cli("scan",db); cli("drive",db,a.root,"Red"); cli("backup",db,a.root); good=tree(me)
+
+def twins():
+    for n,al in((1,True),(2,False)):
+        me=Path(f"C:/tw{n}"); unpack(me); r=random.Random(n); alb=me/"Pictures/Summer album"; best=me/"Pictures/Best of"; alb.mkdir(); best.mkdir()
+        from PIL import Image, ImageDraw
+        for i in range(8):
+            im=Image.effect_noise((300,200),40+i).convert("RGB"); ImageDraw.Draw(im).ellipse((20+i*9,30,120+i*9,140),fill=(i*30,90,200)); im.save(alb/f"IMG_{i}.jpg",quality=88)
+            if al or i<4: shutil.copy2(alb/f"IMG_{i}.jpg",best/f"IMG_{i}.jpg")
+        a=Drive(f"RedT{n}",mb=1600); db=W/f"tw{n}.brodalf"; cli("new",db,me/"Documents",me/"Pictures"); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root); good=tree(me)
+        for f in list(alb.iterdir()): f.with_name(f.name+".lockd").write_bytes(r.randbytes(f.stat().st_size+64)); f.unlink()
+        alb.rename(me/"Pictures/Summer album.lockd")
+        print("########## twins of all" if al else "########## twins of 4 of 8"); cli("scan",db); cli("backup",db,a.root,quiet=True); cli("status",db); cli("restore",db,W/f"tw{n}-cli"); compare("twins cli plain",good,W/f"tw{n}-cli"); cli("restore",db,W/f"tw{n}-bc","--before-change"); compare("twins cli --before-change",good,W/f"tw{n}-bc")
+        app=App(db,wait=8)
+        try:
+            app.shot(f"tw{n}-open"); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,f"tw{n}",W/f"tw{n}-gui"); compare("twins GUI default",good,W/f"tw{n}-gui")
+        finally: app.close()
+        a.unplug()
+def held2():
+    me=Path("C:/h2"); unpack(me); a=Drive("RedH",mb=1600); db=W/"h2.brodalf"; r=random.Random(8)
+    cli("new",db,me/"Documents",me/"Pictures",quiet=True); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root,quiet=True); good=tree(me)
     for f in sorted(good):
         if r.random()<.5: (me/f).write_bytes(r.randbytes((me/f).stat().st_size+16))
-    app=App(db,wait=9)     # 1. the window finds it
-    try:
-        state(app,"h1-found"); walk(app,"h1",W/"x1",maxstep=2)
-        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"h1r",W/"h-back"); time.sleep(3); app.shot("h1-restored"); compare("held: GUI default vs all",good,W/"h-back")
-    finally: app.close()
-    cli("restore",db,W/"h-bc","--before-change"); compare("held: bc",good,W/"h-bc")
-    for f in good: shutil.copy2(W/"h-bc"/f,me/f)
-    print("put right:",tree(me)==good); cli("scan",db); cli("backup",db,"Red")
-    app=App(db,wait=9)     # 2. all is right again
-    try: state(app,"h2-right"); walk(app,"h2",W/"x2",maxstep=2)
-    finally: app.close()
-    t=[f for f in sorted(good) if f.endswith(".txt")][0]; (me/t).write_text((me/t).read_text()+"one more line, weeks later"); (me/"Documents/new letter.txt").write_text("Dear all, "*90)
-    app=App(db,wait=9)     # 3. one ordinary edit and one new letter
-    try:
-        state(app,"h3-edit"); walk(app,"h3",W/"x3",maxstep=2)
-        for b in("Back up to Red","Back up"):
-            try: app.button(b); break
-            except Exception as e: print(e)
-        time.sleep(2); app.shot("h3-backup"); print(uitext(app)); walk(app,"h3b",W/"x3",maxstep=2); state(app,"h3-after")
-        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"h3r",W/"h3-gui"); app.shot("h3-restored"); compare("held: weeks later, GUI default",tree(me),W/"h3-gui")
-    finally: app.close()
-    cli("backup",db,"Red"); cli("status",db)
-def never():
-    me=Path("C:/me2"); unpack(me); a=Drive("Red2",mb=1600); db=W/"v.brodalf"; r=random.Random(6)
-    cli("new",db,me/"Documents",me/"Pictures"); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red"); cli("backup",db,a.root); old=sorted(tree(me)); src=[f for f in old if f.endswith((".jpg",".docx",".pdf"))]
-    new=[]; (me/"Pictures/New holiday").mkdir()
-    for i in range(60):
-        f=me/f"Pictures/New holiday/story {i}.txt"; f.write_text(" ".join(r.choice("sun sea sand train hotel lunch walk boat museum rain".split()) for _ in range(400))); new.append(f)
-    cli("scan",db); good=tree(me)
-    for f in new[:12]+[me/x for x in old[:4]]: f.with_name(f.name+".lockd").write_bytes(r.randbytes(f.stat().st_size+64)); f.unlink()
     app=App(db,wait=9)
     try:
-        state(app,"v1-open"); walk(app,"v1",W/"y1",maxstep=2); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"v1r",W/"v-gui"); time.sleep(2); state(app,"v1-restored"); compare("never: GUI default",good,W/"v-gui")
+        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"g1",W/"h2-back",choose=["{ENTER}","{TAB}{ENTER}","{ENTER}","{ENTER}","{ENTER}"]); time.sleep(3); app.shot("g1-restored"); print("LOG\n"+logtext(app)); compare("held2: GUI default, PC is clean",good,W/"h2-back")
     finally: app.close()
-for f in(held,never):
+    cli("restore",db,W/"h2-bc","--before-change",quiet=True)
+    for f in good: shutil.copy2(W/"h2-bc"/f,me/f)
+    print("put right:",tree(me)==good); app=App(db,wait=9)
+    try: state(app,"g2-right")
+    finally: app.close()
+    for i in range(2):
+        t=[f for f in sorted(good) if f.endswith(".txt")][i]; (me/t).write_text((me/t).read_text()+"one more line"); app=App(db,wait=9)
+        try:
+            state(app,f"g3-edit{i}"); app.button("Review the changed files"); time.sleep(2); print(uitext(app)); app.shot(f"g3-review{i}"); app.keys("{ESC}")
+        except Exception as e: print(repr(e))
+        finally: app.close()
+for f in(twins,held2):
     print("\n#################",f.__name__)
     try: f()
     except Exception: traceback.print_exc(file=sys.stdout)

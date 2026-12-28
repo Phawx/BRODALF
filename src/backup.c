@@ -629,6 +629,7 @@ static int record_copy(backup_sql *sq, int64_t version_id, int64_t media_id, con
 }
 
 int64_t bd_test_dest_room = -1;
+int64_t bd_test_restore_forgets, bd_test_restore_picks_not;
 int bd_test_dest_read_only = 0;
 
 /* The temp files of this run that wait, written, for their group's flush:
@@ -6475,7 +6476,9 @@ static void then_path_take(const char *then, char **root_name, char **rel)
  * to be named; older: that version is not the last one from before it, as no drive
  * has that (2: there were copies). Mode 3: of the change that waits, and of files
  * that no backup took in as they are, none is given as another change left it;
- * temp.restore_own: what changed with it and is the person's own, or may be (CHANGE_KEPT). *by_scans: the
+ * temp.restore_own: what changed with it and is the person's own, or may be (CHANGE_KEPT). came: with
+ * take 0, the file was new with the change: 1 surely so, 2 it may be the person's; 0 it was there before, which
+ * is never to be (restore_net). *by_scans: the
  * change that waits did not encrypt, or there is none: earlier bursts are found by
  * their scans (bursts_of). */
 #define BACK_COLS                                                                                           \
@@ -6497,7 +6500,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
         " WHERE e.ev=0 AND e.encrypts AND n.is_dir=0 AND n.deleted=0 AND cv.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) ")";
     static const char UNDO[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "v IS NOT NULL FROM ("
-        "SELECT n.id AS id, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") " AS at_ms"
+        "SELECT n.id AS id, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("CASE WHEN n.deleted AND NOT " BD_SQL_HOLDS_HIT("n") " THEN n.since ELSE COALESCE(ch.job, n.since) END") " AS at_ms"
         " FROM " BD_CHANGE_FROM " LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id WHERE n.is_dir=0 AND " BD_SQL_HIT_NOW("n") ")";
     int mode = restore_mode(opts), rc = 0;
     *by_scans = 1;
@@ -6506,13 +6509,32 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
     if (mode == 3) {
         if ((rc = bd_change_jobs(cat)) <= 0) return rc;
         *by_scans = !one_row(cat, "SELECT 1 FROM temp.change_ev WHERE ev=0 AND encrypts AND ?1", 1);
-        rc = bd_exec(cat, "DELETE FROM temp.change_pick") != 0 || bd_exec(cat, WAITS) != 0 || bd_exec(cat, OWN) != 0;
+        rc = bd_exec(cat, "DELETE FROM temp.change_pick; INSERT INTO temp.change_pick(ev, from_job) SELECT ev, 0 FROM temp.change_ev WHERE ev=0 AND encrypts") != 0 || bd_exec(cat, WAITS) != 0 || bd_exec(cat, OWN) != 0;
     } else {
         int64_t since = opts->before_ms > 0 ? opts->before_ms : bd_change_since(cat);
         rc = since < 0 || (since && ((rc = bd_change_pick(cat, since)) < 0 || (rc && bd_exec(cat, UNDO) != 0)));
     }
     if (!rc) rc = bd_exec(cat, "UPDATE temp.restore_back SET older=2 WHERE older AND EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=restore_back.node_id"
-                               " AND v.version_no>(SELECT b.version_no FROM versions b WHERE b.id=restore_back.version_id) AND v.id NOT IN (SELECT id FROM temp.change_ver))") != 0;
+                               " AND v.version_no>(SELECT b.version_no FROM versions b WHERE b.id=restore_back.version_id) AND NOT " BD_SQL_HIT("v") ")") != 0;
+    /* By the history alone, whatever the tables above say: a file that comes older than it
+     * was when the change began is said to; one that was there then and does not come is no
+     * file that came with the change. */
+#define BACK_FROM "(SELECT MIN(from_job) FROM temp.change_pick)"
+#define BACK_HELD                                                                                          \
+    "COALESCE((SELECT hp.version_id FROM past hp WHERE hp.node_id=restore_back.node_id AND hp.from_job<" BACK_FROM " AND hp.to_job>=" BACK_FROM "), 0)"
+    if (!rc && mode >= 5)
+        rc = bd_exec(cat, "UPDATE temp.restore_back SET older=1 WHERE take AND NOT older AND version_id<>" BACK_HELD
+                          " AND (SELECT v.first_job FROM versions v WHERE v.id=restore_back.version_id)<(SELECT h.first_job FROM versions h WHERE h.id=" BACK_HELD ");"
+                          " UPDATE temp.restore_back SET came=CASE WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=restore_back.node_id AND v.first_job<" BACK_FROM ") THEN 0"
+                          "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take") != 0;
+    if (!rc && mode == 3) rc = bd_exec(cat, "UPDATE temp.restore_back SET came=1 WHERE NOT take") != 0;
+    if (!rc && bd_test_restore_picks_not) {
+        char sql[200];
+        snprintf(sql, sizeof(sql), "UPDATE temp.restore_back SET take=0, came=0 WHERE node_id=(SELECT node_id FROM temp.restore_back ORDER BY node_id LIMIT 1 OFFSET %lld)", (long long)bd_test_restore_picks_not - 1);
+        rc = bd_exec(cat, sql) != 0;
+    }
+#undef BACK_HELD
+#undef BACK_FROM
     return rc ? -1 : 0;
 }
 
@@ -6856,6 +6878,7 @@ typedef struct {
     bd_settler *settler;
     struct restore_run_of *run, *writing, *writing_last;
     size_t nwriting, read_bytes, write_bytes;
+    int64_t nqueued;           /* files with the writers (restore_small_put) */
     int over;                  /* what restore_file gave for one tried again, not 0 */
     char *link_free;           /* a folder with no link on the way to it, the last looked at */
     restore_there *there;      /* found already there, waiting for their group's flush */
@@ -7590,6 +7613,24 @@ static void restore_found_there(restore_run *r, const restore_file_item *it, con
     if (!r->grouped) there_settle(r, stats, log, log_ctx);
 }
 
+/* What became of the files so far: each is one of these, or waits (restore_waiting). */
+static int64_t restore_outcomes(const bd_restore_stats *s)
+{
+    return s->files_restored + s->files_already_there + s->files_conflict + s->files_failed + s->files_no_copy + s->files_need_passphrase + s->files_offline + s->files_link +
+           s->files_left_out_there;
+}
+
+/* The files on their way: written, or found there, and not flushed yet. */
+static int64_t restore_waiting(const restore_run *r) { return (int64_t)(r->npending + r->nthere) + r->nqueued; }
+
+/* A file of which nothing above says what became of it: BRODALF's own mistake, which is
+ * never to pass for a restore that brought everything. */
+static void restore_unaccounted(const char *name, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    stats->files_unaccounted++;
+    bd_logf(log, log_ctx, "%s was to come back, and BRODALF cannot say what became of it: take it as not restored", name);
+}
+
 /* Flush the files written and checked since the last flush, all at once,
  * then give each its own name, in the order they were written. Flushing
  * many small files together instead of one by one is much faster, and no
@@ -7620,6 +7661,7 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
         restore_pending *p = &r->pending[i];
         int got = v ? v[i].result : 9;
         int w = v ? v[i].err : 0, rc;
+        const int64_t told = restore_outcomes(stats);
         if (!v) {
             /* No memory for the group: one by one. */
             bd_new_file_close(&p->file);
@@ -7673,6 +7715,7 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
                 result = 3;
             }
         }
+        if (!result && restore_outcomes(stats) != told + 1) restore_unaccounted(p->target, stats, log, log_ctx);
         restore_pending_free(p);
     }
     free(v);
@@ -8991,6 +9034,7 @@ static int restore_small_put(restore_run *r, restore_small *f, const char *rel, 
     r->run->v[r->run->n++] = f;
     r->run->bytes += f->mem;
     r->write_bytes += f->mem;
+    r->nqueued++;
     return 1;
 }
 
@@ -9022,6 +9066,7 @@ static int restore_writes_over(bd_catalog *cat, restore_run *r, size_t keep, bd_
             restore_small *f = w->v[i];
             const restore_file_item *it = &f->it;
             r->write_bytes -= f->mem;
+            r->nqueued--;
             restore_pending p = {f->file, f->tmp, f->dest, f->dest, (char *)it->hash, (char *)it->source_name, (char *)it->rel,
                                  (char *)it->when, NULL, it->version_id, it->node_id, it->size, it->mtime, (int64_t)f->got, 0,
                                  it->older, it->newer_had_copies, it->attrs};
@@ -9070,6 +9115,7 @@ static void restore_small_end(restore_run *r)
     r->writers = r->readers = NULL;
     r->run = r->writing = r->writing_last = NULL;
     r->nwriting = 0;
+    r->nqueued = 0;
     r->place = NULL;
     r->settler = NULL;
     r->link_free = NULL;
@@ -9453,6 +9499,54 @@ static int restore_waits_note(bd_catalog *cat, const restore_tables *t, int64_t 
     return ok ? here : -1;
 }
 
+/* The net below every restore of more than one version: each file that was there in the
+ * state asked for, by the database alone and not by what picks the files (RESTORE_WHERE),
+ * is one of those that the restore went through, or is named here with why it is not. The
+ * only reason there is: it came with the change that is undone. A file that is left out
+ * otherwise is BRODALF's own mistake; it counts in files_unaccounted, and the
+ * restore is no success. 0, or -1. */
+static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_id, const char *in, const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    static const char THERE[] =
+        "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path), COALESCE((SELECT b.came FROM temp.restore_back b WHERE b.node_id=n.id AND NOT b.take),0),"
+        " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok') FROM ";
+    static const char rest[] =
+        " JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"
+        " AND CASE WHEN ?7>0 THEN " THEN_THERE
+        "  WHEN ?4&7 IN (3,6) THEN n.id IN (SELECT node_id FROM temp.restore_back WHERE NOT take AND came=0)" /* none there before that */
+        "  WHEN ?4&7=1 THEN n.deleted<>0 WHEN ?4&7=2 THEN 1 ELSE n.deleted=0 OR n.left_out<>0 END"
+        /* What a skip rule leaves out is there as far as a drive has it. */
+        " AND (NOT " LEFT_OUT_OF_BACKUPS " OR (?4<" BD_STR(RESTORE_NO_LEFT_OUT) " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id AND ac.state='ok')))"
+        " AND (?1=0 OR n.source_id=?1 OR (?7>0 AND ts.source_id=?1)) AND (?2='' OR COALESCE(CASE WHEN ?7>0 THEN ts.rel_path END, n.rel_path)=?2"
+        "  OR substr(COALESCE(CASE WHEN ?7>0 THEN ts.rel_path END, n.rel_path),1,length(?2)+1)=?2||'/')"
+        " AND NOT COALESCE((" RESTORE_WHERE "),0) AND ?3=?3 ORDER BY n.id";
+    sqlite3_stmt *q;
+    if (restore_mode(opts) == 4) return 0; /* bd_catch_up says what is left */
+    if (restore_prepare(cat, t, THERE, rest, &q) != 0) return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, 0);
+    sqlite3_bind_int(q, 4, restore_asks(opts));
+    sqlite3_bind_int64(q, 7, restore_before(opts));
+    int rc;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        const char *file = (const char *)sqlite3_column_text(q, 0);
+        const int came = sqlite3_column_int(q, 1);
+        if (!came) {
+            stats->files_unaccounted++;
+            bd_logf(log, log_ctx, "%s is in the database as there, and was left out of this restore, for no reason that BRODALF can say: take it as not restored", file ? file : "?");
+            continue;
+        }
+        stats->files_came_left_out++;
+        if (came == 2) stats->files_came_unsure++;
+        bd_logf(log, log_ctx, !sqlite3_column_int(q, 2) ? "%s: came with the change of many files, so it is left out; no drive has it"
+                              : came == 1 ? "%s: came with the change of many files, so it is left out; the drives keep it (versions lists it)"
+                                          : "%s: was new with the change of many files, so it is left out; if it is yours, get it with restore-version (versions lists it)", file ? file : "?");
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
 /* As they were before a change of many files, and into the root itself on a PC
  * that a scan said nothing of yet: the database takes them so too, or the next
  * scan would hold the good files against what the change left (bd_behind_before). */
@@ -9473,7 +9567,7 @@ static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const c
         }
         sqlite3_finalize(q);
         if (!more) break;
-        if (to && bd_source_at(cat, to) == last) s = bd_behind_before(cat, last, prefix, before_ms, stats ? &stats->files_as_before : NULL, stats ? &stats->files_unsure : NULL, log, log_ctx);
+        if (to && bd_source_at(cat, to) == last) s = bd_behind_before(cat, last, prefix, before_ms, stats, log, log_ctx);
         free(to);
     }
     return s;
@@ -9723,7 +9817,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                 break;
             }
             int r;
-            if (it->small && strlen(dest) > top && restore_small_put(&run, it->small, dest + top + 1, dest)) {
+            const int64_t told = restore_outcomes(stats) + restore_waiting(&run);
+            if (bd_test_restore_forgets && files_seen == bd_test_restore_forgets) {
+                r = 0;
+            } else if (it->small && strlen(dest) > top && restore_small_put(&run, it->small, dest + top + 1, dest)) {
                 it->small = NULL;
                 bd_io_tick(it->size);
                 r = restore_writes_over(cat, &run, run.write_bytes > AHEAD_BYTES / 2 ? 2 : WRITES_BEHIND, stats, log, log_ctx);
@@ -9734,6 +9831,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             if (r == 1) cancelled = 1;
             else if (r == 2) gone = 1;
             else if (r == 3) full = 1;
+            else if (restore_outcomes(stats) + restore_waiting(&run) != told + 1) restore_unaccounted(dest, stats, log, log_ctx);
             free(dest);
             if (!full && (pending_full(&run) || tmp_named) && restore_settle(cat, &run, stats, log, log_ctx) == 3) full = 1;
             if (run.over == 1) cancelled = 1;
@@ -9769,6 +9867,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         bd_logf(log, log_ctx, stats->files_came_since == 1 ? "%lld file was not restored: it came with the change of many files at once, so it was never backed up"
                                                            : "%lld files were not restored: they came with the change of many files at once, so they were never backed up",
                 (long long)stats->files_came_since);
+    if (!cancelled && !gone && !full && !unread && restore_net(cat, &tables, source_id, in, opts, stats, log, log_ctx) != 0 && cat->reads_failed == reads_before) {
+        s = bd_fail_db(cat, "look whether the restore left out a file");
+        goto done;
+    }
     restore_folder_attrs(cat, &run, flat);
     if (run.dest_gone) {
         char *left = bd_full_path(dest_root);
@@ -10256,7 +10358,11 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
     int64_t untried = 0;
     marked_retry(cat, source_id, prefix, opts, 1, &untried, NULL, NULL);
-    if ((dest_root && *dest_root) || restore_special(opts) || (opts && opts->picks)) {
+    /* By the kinds alone, which know of no change, it is not told where that decides which
+     * version comes (BD_SQL_RESTORE_VERSION). */
+    int by_change = bd_change_jobs(cat) > 0 && one_row(cat, "SELECT 1 FROM temp.change_ver lv JOIN nodes n ON n.id=lv.node_id WHERE lv.how IN (1,2) AND n.current_version_id IS NOT lv.id"
+                                                            " AND NOT " BD_SQL_RESTORABLE_OWN("n.current_version_id") " AND ?1 LIMIT 1", 1);
+    if ((dest_root && *dest_root) || restore_special(opts) || (opts && opts->picks) || by_change) {
         free(prefix);
         bd_status ps = plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
         counts->copies_untried = untried;

@@ -688,7 +688,8 @@ seen; nothing is overwritten. Files that look encrypted now and did not before b
 change however few a scan found, also the first ones, which were backed up before it was
 noticed. What you edited in between still looks like what it was: it is left out, as your own
 work, and named (`restore --before-change` brings everything, with only what the change hit as
-it was before). A backup root whose files are all gone, with
+it was before). What you encrypted yourself weeks before stays encrypted: undoing a change gives
+each file as it was just before that. A backup root whose files are all gone, with
 other files in their place, is not among them: the list and the restore
 name it, before and after, and it is restored on its own. When some of them are on a
 drive that is not plugged in, plug it in and choose it again, into the same
@@ -1402,6 +1403,18 @@ others, and the command line ends with 2:
   files, PDFs and films of which only some blocks in the middle were encrypted, or stretches of a
   megabyte with as much left between them.
 
+Files that you encrypted yourself, or a vault, look the same as what ransomware leaves. An attack is undone without
+touching what you did weeks before it: each file comes back as it was just before the attack, your encrypted
+ones too. Files that got the ending of a program for that (`.gpg`, `.7z`, `.age`) are never taken
+for part of an attack that does otherwise, however near. Files that you encrypted in place in the same week may be: they come back
+as before that, and are named. Your own encryption is undone too only when you ask for a date before
+it. Where several such changes are known, Restore names each, with its own date; and what a restore leaves as another change
+left it, it says.
+
+Every restore counts: each file that was there in the state you asked for is restored, there already, waiting for a
+drive, never backed up, or named as left out with the reason. Should one ever be none of these, BRODALF names it, says that this
+is a fault of its own, and the restore does not count as done (the command line ends with 2).
+
 If an attack hits nothing but such files and leaves their names, no scan calls it one by what they hold: then only
 their number counts, a quarter of all. And one or two such files that a scan finds with no other are not spoken of. Where a change encrypted nothing (files deleted, or rewritten as what they were), it is
 all that its scans found, and what scans in the week before found that hit fewer files at
@@ -1423,9 +1436,9 @@ ends with 2 on the command line. If it was you, say so there, and it is
 not asked again.
 
 Fewer than 10 raise no warning, as you may have encrypted them yourself. But when three or
-more files that a restore brings look encrypted, though an earlier version of each does not, and
-no more than five weeks lie between them, Restore says how many and which, and how to get them as
-they were; the command line ends with 2. If it was you, `catch-up --accept-changes`, or **I made
+more files that a restore brings look encrypted, though an earlier version of each does not, Restore
+says how many and which, and how to get them as they were; those of one week together, and those of up to
+five weeks while no scan in between found that it was over; the command line ends with 2. If it was you, `catch-up --accept-changes`, or **I made
 that change** in the window, ends that. One or two such files are not spoken of.
 
 On the command line `restore --before` gives every file as the last scan or

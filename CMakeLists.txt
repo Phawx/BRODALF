@@ -1079,6 +1079,15 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r11_z2_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x3_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-stories --files --parts 1 2 40 60 70 75 1016 1018 1022 1053 1058 60007 61007)
+            # What the person encrypted, vaults and big jobs of their own beside
+            # an attack: a restore undoes the attack alone and loses no file in
+            # silence. And random lives, with every way back that is offered.
+            add_test(NAME r12_a1_own
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a1_own.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-a1-own)
+            add_test(NAME r12_a1_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a1_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-a1-stories 1-8 101 106 116 133 221 370 408 523 705 5103)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

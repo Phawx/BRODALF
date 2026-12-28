@@ -33,6 +33,8 @@
  * BRODALF_TEST_COPY_UNREADABLE=.ext: copies on a drive whose path ends so
  * give a read error, as from a failing disk; "/Red/|.ext": only those with
  * /Red/ in their path.
+ * BRODALF_TEST_RESTORE_FORGETS=n, BRODALF_TEST_RESTORE_PICKS_NOT=n: a restore loses its
+ * nth file without a word (bd_test_restore_forgets), to see that it is said.
  * brodalf-cli itself has no such hook. */
 #include "drivelist.h"
 #include "internal.h"
@@ -261,6 +263,9 @@ __attribute__((constructor)) static void set_hw_hook(void)
     bd_test_folders_free = getenv("BRODALF_TEST_SPACE") && !getenv("BRODALF_TEST_FOLDER_ROOM");
     bd_test_hw_read = listed_hw;
     const char *clock_s = getenv("BRODALF_TEST_CLOCK");
+    const char *forgets = getenv("BRODALF_TEST_RESTORE_FORGETS"), *picks_not = getenv("BRODALF_TEST_RESTORE_PICKS_NOT");
+    if (forgets) bd_test_restore_forgets = strtoll(forgets, NULL, 10);
+    if (picks_not) bd_test_restore_picks_not = strtoll(picks_not, NULL, 10);
     if (clock_s) bd_test_clock_ms = strtoll(clock_s, NULL, 10) * 1000;
     /* BRODALF_TEST_LOOK_MS, _WAIT: a drive whose folders take long to list (drivelist.h). */
     const char *look_ms = getenv("BRODALF_TEST_LOOK_MS"), *look_wait = getenv("BRODALF_TEST_LOOK_WAIT");

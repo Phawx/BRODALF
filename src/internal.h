@@ -667,13 +667,19 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * never backed up, as when ransomware or a bad edit changed it after the
  * last backup; a version thrown away before then is not brought back),
  * else the current version. Never what something encrypted (temp.change_ver,
- * bd_change_jobs) in place of contents from before that. */
+ * bd_change_jobs) in place of contents from before that, unless what the file holds now is
+ * later than that, and is of a change too, or may be, or no other version is on a drive: a
+ * file that was taken back to what it held before never gets what the change left. */
 #define BD_SQL_LEFT_BY_CHANGE(vid) "EXISTS(SELECT 1 FROM temp.change_ver lv WHERE lv.id=" vid " AND lv.how IN (1,2))"
+#define BD_SQL_LATEST_VERSION(n, more)                                                                 \
+    "(SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE_OWN("ov.id") more    \
+    "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1)"
+#define BD_SQL_THAN_NOW(n) " AND ov.first_job<(SELECT nv.first_job FROM versions nv WHERE nv.id=" n ".current_version_id)"
 #define BD_SQL_RESTORE_VERSION(n)                                                                      \
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
-    " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE_OWN("ov.id") \
-    "  AND (NOT " BD_SQL_LEFT_BY_CHANGE("ov.id") " OR " BD_SQL_LEFT_BY_CHANGE(n ".current_version_id") ")"      \
-    "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
+    " COALESCE(" BD_SQL_LATEST_VERSION(n, " AND (NOT " BD_SQL_LEFT_BY_CHANGE("ov.id") " OR " BD_SQL_LEFT_BY_CHANGE(n ".current_version_id") \
+    "   OR (EXISTS(SELECT 1 FROM temp.change_ver lc WHERE lc.id=" n ".current_version_id)" BD_SQL_THAN_NOW(n) "))") ", "  \
+    BD_SQL_LATEST_VERSION(n, BD_SQL_THAN_NOW(n)) ", " n ".current_version_id) END)"
 /* SQL: a drive plugged in now has that version of node n, in a copy of its own
  * or, of what the file holds now, in one of another file (temp.same_now; for
  * n whose id is node, whose current version is current, and whose version to
@@ -750,11 +756,13 @@ int bd_changes_look_back(bd_catalog *cat);
  * were backed up and those that wait for the person's word, and files that look
  * encrypted and are too few for a change:
  *  temp.change_ver: versions that came with one: id, node_id, job, ev (which
- *    change; 0 the one that waits), how (CHANGE_*);
+ *    change; 0 the one that waits), how (CHANGE_*), told (a file that was new with it is
+ *    certainly of it: <name>.<an ending of its own>);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
  *    paired: others came in their place;
  *  temp.change_ev: each change: first and last, the first and the last job of it;
- *    own to core_end the scans that were asked about, core the first of them that hit files.
+ *    own to core_end the scans that were asked about, core the first of them that hit files;
+ *    mine: with an ending that a person's programs give (event.mine in changes.c).
  * 1 when there are any, 0, or -1. */
 #define CHANGE_HIT 1    /* it turned from text or a known type to noise */
 #define CHANGE_UNSURE 2 /* noise before too, or unknown: whether the change left it so cannot be told; taken with it */
@@ -766,18 +774,24 @@ int bd_change_jobs(bd_catalog *cat);
  * temp.change_own, with src -1. 0, or -1. */
 int bd_change_bursts(bd_catalog *cat);
 /* Which of them a restore or a catch-up undoes, into temp.change_pick(ev, from_job):
- * those that go on at since_ms or later, what came with them from then on. 1 there
- * are any, 0, or -1. */
+ * those that go on at since_ms or later, what came with them from then on; but none
+ * that gave its files an ending of a person's programs after one that did otherwise: that
+ * is the person's own. 1 there are any, 0, or -1. */
 int bd_change_pick(bd_catalog *cat, int64_t since_ms);
 /* SQL: version v is not what its file held first. By the history too: a version that
  * came with another copy of the database keeps the number it had there. */
 #define BD_SQL_NOT_FIRST(v)                                                                                 \
     "(" v ".version_no>1 OR EXISTS(SELECT 1 FROM past ep WHERE ep.node_id=" v ".node_id AND ep.to_job<=" v ".first_job AND ep.version_id<>" v ".id))"
-/* SQL: version v came with a change; with one that encrypted, or that was picked. */
+/* SQL: version v came with a change; with one that is undone (temp.change_pick). Every
+ * question about what a change left is asked by the second: undoing one skips what came
+ * with it, and nothing that an older one left, or one that is not undone. What a file held
+ * just before is what comes back, whatever it looks like: the person's own encrypted file,
+ * a vault. */
 #define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
-#define BD_SQL_HIT(v)                                                                                       \
-    "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND (hv.how<" BD_STR(CHANGE_KEPT)          \
-    " OR (hv.how=" BD_STR(CHANGE_ALL) " AND hv.ev IN (SELECT ev FROM temp.change_pick))))"
+#define BD_SQL_HIT_ID(vid)                                                                                  \
+    "EXISTS(SELECT 1 FROM temp.change_ver hv JOIN temp.change_pick hp ON hp.ev=hv.ev WHERE hv.id=" vid       \
+    " AND hv.job>=hp.from_job AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
+#define BD_SQL_HIT(v) BD_SQL_HIT_ID(v ".id")
 /* SQL: when deleted node n went from its folder: the job. */
 #define BD_SQL_WENT_AT(n) "COALESCE((SELECT MAX(gp.to_job) FROM past gp WHERE gp.node_id=" n ".id AND gp.state&" BD_STR(BD_PAST_DELETED) "=0)," n ".since)"
 /* SQL: node n is now as a change picked left it (temp.change_pick): it holds what
@@ -785,21 +799,21 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
 #define BD_SQL_HIT_NOW(n)                                                                                          \
     "(CASE WHEN " n ".deleted THEN " n ".left_out=0 AND (EXISTS(SELECT 1 FROM temp.change_went cw JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE cw.node_id=" n ".id" \
     "  AND cw.job>=cp.from_job AND cw.job=" BD_SQL_WENT_AT(n) ") OR " BD_SQL_HOLDS_HIT(n) ") ELSE " BD_SQL_HOLDS_HIT(n) " END)"
-#define BD_SQL_HOLDS_HIT(n)                                                                                        \
-    "EXISTS(SELECT 1 FROM temp.change_ver ch JOIN temp.change_pick cp ON cp.ev=ch.ev WHERE ch.id=" n ".current_version_id AND ch.job>=cp.from_job AND ch.how<>" BD_STR(CHANGE_KEPT) ")"
+#define BD_SQL_HOLDS_HIT(n) BD_SQL_HIT_ID(n ".current_version_id")
 /* SQL: ... and it cannot be told of node n, or of a version it held in between. */
-#define BD_SQL_UNSURE_IN(n) "EXISTS(SELECT 1 FROM temp.change_ver uv WHERE uv.node_id=" n ".id AND uv.how=" BD_STR(CHANGE_UNSURE) ")"
+#define BD_SQL_UNSURE_IN(n)                                                                                         \
+    "EXISTS(SELECT 1 FROM temp.change_ver uv JOIN temp.change_pick up ON up.ev=uv.ev WHERE uv.node_id=" n ".id AND uv.job>=up.from_job AND uv.how=" BD_STR(CHANGE_UNSURE) ")"
 /* SQL: the files that a change picked may have left as they are now. */
 #define BD_CHANGE_FROM                                                                                            \
     "(SELECT node_id AS id FROM temp.change_ver WHERE ev IN (SELECT ev FROM temp.change_pick) UNION SELECT node_id FROM temp.change_went WHERE ev IN (SELECT ev FROM temp.change_pick)) hf" \
     " CROSS JOIN nodes n ON n.id=hf.id"
-/* SQL: ORDER BY terms for versions v, the one that its file held last before a change
+/* SQL: ORDER BY terms for versions v, the one that its file held last before a change picked
  * hit it last: by the history, as the file may have held an older one again since
  * (a restore), and versions that came from two copies of the database are numbered
  * in no order of time. */
 #define BD_SQL_LAST_HIT(v)                                                                                        \
-    "(SELECT MAX(fj) FROM (SELECT fv.job AS fj FROM temp.change_ver fv WHERE fv.node_id=" v ".node_id AND fv.how<>" BD_STR(CHANGE_KEPT) \
-    " UNION ALL SELECT fw.job FROM temp.change_went fw WHERE fw.node_id=" v ".node_id))"
+    "(SELECT MAX(fj) FROM (SELECT fv.job AS fj FROM temp.change_ver fv JOIN temp.change_pick fp ON fp.ev=fv.ev WHERE fv.node_id=" v ".node_id AND fv.job>=fp.from_job AND fv.how<>" BD_STR(CHANGE_KEPT) \
+    " UNION ALL SELECT fw.job FROM temp.change_went fw JOIN temp.change_pick fp ON fp.ev=fw.ev WHERE fw.node_id=" v ".node_id AND fw.job>=fp.from_job))"
 #define BD_SQL_LAST_BEFORE_CHANGE(v)                                                                               \
     "(SELECT MAX(hp.from_job) FROM past hp WHERE hp.node_id=" v ".node_id AND hp.version_id=" v ".id AND hp.state&" BD_STR(BD_PAST_DELETED) "=0" \
     " AND hp.from_job<" BD_SQL_LAST_HIT(v) ") DESC, " BD_SQL_RECENT_FIRST(v)
@@ -812,9 +826,9 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
  * them, into the folder of root source_id itself (rel_prefix of it), of which no
  * scan has said yet how it stands: the database takes them as they were then
  * too (BD_CHANGE_UNDO), or the next scan would call them older than they were
- * backed up last. Says how many, or, with files and unsure (that cannot be told
- * of), which: those get that many more. */
-bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, int64_t *files, int64_t *unsure, bd_log_fn log, void *log_ctx);
+ * backed up last. Says how many, or, with stats, which: its
+ * files_as_before, files_unsure, files_came_left_out and files_came_unsure get that many more. */
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
 
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */
 
@@ -1885,6 +1899,9 @@ char *bd_test_efs_read_path(const char *path, int efs);
  * as on a read-only disk (bd_test_dest_read_only). */
 extern int64_t bd_test_dest_room;
 extern int bd_test_dest_read_only;
+/* Tests only: the mistakes that the net below a restore is there for. That file (from 1) of a
+ * restore is passed by without a word; that file which a change hit is not picked. */
+extern int64_t bd_test_restore_forgets, bd_test_restore_picks_not;
 /* Tests only: the file system where a restore writes has this name (FAT
  * ones hold files up to bd_test_fat_limit when that is set). */
 extern const char *bd_test_dest_fs_name;

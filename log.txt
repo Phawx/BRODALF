@@ -1,0 +1,889 @@
+
+========== storya 0
+$ brodalf-cli backup C:\lab\sa\files.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\lab\sa\Documents
+  scanning C:\lab\sa\Pictures
+scanned 121 files in 12 folders: 20 new, 0 changed, 0 moved or renamed, 20 deleted, 0 skipped, 0 errors
+20 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+Blue: 20 copied (158 KB), 0 already there, 0 failed
+Red: 20 copied (158 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  121 of 121 files, 1 MB of 1 MB, on "Red"; 121 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  121 of 121 files, 1 MB of 1 MB, on "Blue"; 121 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\sa\files.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('files.brodalf - BRODALF', 'BrodalfMain')]
+shot sa-main
+shot sa-tab
+shot sa-r-0
+  [sa-r-0] dialog 'BRODALF'
+      Text | Also restore 20 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot sa-r-3
+  [sa-r-3] dialog 'Choose where to put the restored files.'
+shot sa-after
+123 -	gone:20
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+273 Selected on the Files tab: C:\lab\sa\Documents
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (801 KB), plugged in
+
+Last restore, today at 12:28 PM: Restored 121 files (1 MB) into C:\lab\sa\back.
+
+LOG: 12:28:03 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+12:28:03 PM   2 backup drives are plugged in.
+12:28:03 PM   Blue is plugged in.
+12:28:03 PM   Red is plugged in.
+12:28:04 PM   Scanning C:\lab\sa\Documents
+12:28:04 PM   Scanning C:\lab\sa\Pictures
+12:28:04 PM   Scan done: 121 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+12:28:25 PM   Restored 121 files (1 MB) into C:\lab\sa\back.
+
+no such button: no button 'Restore their newer' in 'files.brodalf - BRODALF'
+no such button: 
+### A one wave under a quarter, window default: wanted 121, brought 121, good 101, encrypted brought 20 ['Documents/2024/c069bddd307b.lk1', 'Documents/2025/5e98a0c343bb.lk1', 'Documents/2025/7f5bdb0167e0.lk1']; missing ['Documents/2024/zip 045.zip', 'Documents/2025/gz 031.gz', 'Documents/2025/mp3 061.mp3', 'Documents/2025/txt 036.txt', 'Documents/2025/zip 081.zip']
+
+========== storyb 1296055
+windows: [('files.brodalf - BRODALF', 'BrodalfMain')]
+shot sb-warn
+123 0	mass:2
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+273 Selected on the Files tab: C:\lab\sb\Documents
+76 files changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get them back as they were.
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (801 KB), plugged in
+76 files come back only as an older version: their newest contents were never backed up, have no good copy left, or are only on drives marked lost or broken.
+
+LOG: 12:28:47 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+12:28:47 PM   2 backup drives are plugged in.
+12:28:47 PM   Blue is plugged in.
+12:28:47 PM   Red is plugged in.
+12:28:47 PM   Scanning C:\lab\sb\Documents
+12:28:47 PM   Scanning C:\lab\sb\Pictures
+12:28:47 PM   Scan done: 121 files. Since the last scan: 0 new, 121 changed, 0 moved or renamed, 0 deleted; 1 MB read.
+
+$ brodalf-cli backup C:\lab\sb\files.brodalf --plugged --scan
+"Blue" is plugged in at W:\, "Red" at X:\
+  scanning C:\lab\sb\Documents
+  scanning C:\lab\sb\Pictures
+scanned 121 files in 12 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+WARNING: 121 of the 121 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed C:\lab\sb\files.brodalf
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore C:\lab\sb\files.brodalf <folder to restore to> --changed
+
+brodalf: many files changed since their last backup, so nothing was backed up. If you expected the
+change, run the backup again with --accept-changes to back them up
+[exit 5]
+
+### B refused, --changed exit 0: wanted 121, brought 121, good 121, encrypted brought 0 []; missing []
+windows: [('files.brodalf - BRODALF', 'BrodalfMain')]
+shot sb-main
+shot sb-tab
+shot sb-r-0
+  [sb-r-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Many files had changed: 1/27/2027 12:28 PM
+      Text | 121 files had changed or were gone when BRODALF scanned on 1/27/2027 12:28 PM, more than usual, and were backed up like that. 7 of them look encrypted since; the others can still be read, or nothing is told of them. You said on 1/27/2027 12:29 PM that this change was yours. / Whether that hit 114 files cannot be told: found with it, they can still be read, or are like a vault or a film. They come as before too; your drives keep the newer versions: Documents\2024\csv 005.csv, Documents\2024\csv 095.csv, Documents\2024\docx 020.docx, Documents\2024\docx 110.docx, Documents\2024\eml 070.eml and 109 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore everything, with the files that this hit as they were before 1/27/2027 12:28 PM
+      Button | Restore everything as it was before 1/27/2027 12:28 PM
+      Button | Restore everything as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot sb-r-1
+  [sb-r-1] dialog 'Choose where to put the restored files.'
+shot sb-after
+123 -	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+121 files had changed by the scan of 1/27/2027 12:28 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 1/27/2027 12:28 PM.
+273 Selected on the Files tab: C:\lab\sb\Documents
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (801 KB), plugged in
+
+Last restore, today at 12:29 PM: Restored 121 files (1 MB) into C:\lab\sb\back. 7 files are as they were before the change of many files hit them; the log names them. 114 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+
+LOG: eld after that is kept as another version.
+12:29:19 PM   Pictures\Trips\webp 069.webp: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 008.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 048.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 053.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 073.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 078.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 098.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\mp4 068.mp4: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\webp 033.webp: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Documents\Work\letter.txt: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Restored 121 files (1 MB) into C:\lab\sb\back. 7 files are as they were before the change of many files hit them; the log names them. 114 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+
+shot sb-newer-0
+  [sb-newer-0] dialog "Choose another folder than the last restore's for the newer versions."
+shot sb-newer-after
+123 -	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+121 files had changed by the scan of 1/27/2027 12:28 PM, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before 1/27/2027 12:28 PM.
+273 Selected on the Files tab: C:\lab\sb\Documents
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (801 KB), plugged in
+
+Last restore, today at 12:29 PM: Restored 114 files (831 KB) into C:\lab\sb\back-newer. They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right.
+
+LOG:  it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 008.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 048.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 053.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 073.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 078.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\jpg 098.jpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\mp4 068.mp4: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Pictures\Work\webp 033.webp: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Documents\Work\letter.txt: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-01-27 12:28. What it held after that is kept as another version.
+12:29:19 PM   Restored 121 files (1 MB) into C:\lab\sb\back. 7 files are as they were before the change of many files hit them; the log names them. 114 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+12:29:31 PM   Restored 114 files (831 KB) into C:\lab\sb\back-newer. They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right.
+
+### newer versions: 114 {'Documents/2024/csv 005.csv': True, 'Documents/2024/csv 095.csv': True, 'Documents/2024/docx 020.docx': True, 'Documents/2024/docx 110.docx': True, 'Documents/2024/eml 070.eml': True, 'Documents/2024/gz 085.gz': True, 'Documents/2024/md 010.md': True, 'Documents/2024/md 100.md': True, 'Documents/2024/mp3 025.mp3': True, 'Documents/2024/mp3 115.mp3': True, 'Documents/2024/pdf 075.pdf': True, 'Documents/2024/txt 000.txt': True, 'Documents/2024/txt 090.txt': True, 'Documents/2024/xlsx 040.xlsx': True, 'Documents/2024/zip 045.zip': True, 'Documents/2025/csv 041.csv': True, 'Documents/2025/docx 056.docx': True, 'Documents/2025/eml 016.eml': True, 'Documents/2025/eml 106.eml': True, 'Documents/2025/gz 031.gz': True, 'Documents/2025/md 046.md': True, 'Documents/2025/mp3 061.mp3': True, 'Documents/2025/pdf 021.pdf': True, 'Documents/2025/pdf 111.pdf': True, 'Documents/2025/txt 036.txt': True, 'Documents/2025/xlsx 076.xlsx': True, 'Documents/2025/zip 081.zip': True, 'Documents/Family/csv 077.csv': True, 'Documents/Family/docx 002.docx': True, 'Documents/Family/docx 092.docx': True, 'Documents/Family/eml 052.eml': True, 'Documents/Family/gz 067.gz': True, 'Documents/Family/md 082.md': True, 'Documents/Family/mp3 007.mp3': True, 'Documents/Family/mp3 097.mp3': True, 'Documents/Family/pdf 057.pdf': True, 'Documents/Family/txt 072.txt': True, 'Documents/Family/xlsx 022.xlsx': True, 'Documents/Family/xlsx 112.xlsx': True, 'Documents/Family/zip 027.zip': True, 'Documents/Family/zip 117.zip': True, 'Documents/Trips/csv 059.csv': True, 'Documents/Trips/docx 074.docx': True, 'Documents/Trips/eml 034.eml': True, 'Documents/Trips/gz 049.gz': True, 'Documents/Trips/md 064.md': True, 'Documents/Trips/mp3 079.mp3': True, 'Documents/Trips/pdf 039.pdf': True, 'Documents/Trips/txt 054.txt': True, 'Documents/Trips/xlsx 004.xlsx': True, 'Documents/Trips/xlsx 094.xlsx': True, 'Documents/Trips/zip 009.zip': True, 'Documents/Trips/zip 099.zip': True, 'Documents/Work/csv 023.csv': True, 'Documents/Work/csv 113.csv': True, 'Documents/Work/docx 038.docx': True, 'Documents/Work/eml 088.eml': True, 'Documents/Work/gz 013.gz': True, 'Documents/Work/gz 103.gz': True, 'Documents/Work/letter.txt': True, 'Documents/Work/md 028.md': True, 'Documents/Work/md 118.md': True, 'Documents/Work/mp3 043.mp3': True, 'Documents/Work/pdf 003.pdf': True, 'Documents/Work/pdf 093.pdf': True, 'Documents/Work/txt 018.txt': True, 'Documents/Work/txt 108.txt': True, 'Documents/Work/xlsx 058.xlsx': True, 'Documents/Work/zip 063.zip': True, 'Pictures/2024/jpg 030.jpg': True, 'Pictures/2024/jpg 035.jpg': True, 'Pictures/2024/jpg 055.jpg': True, 'Pictures/2024/jpg 060.jpg': True, 'Pictures/2024/jpg 080.jpg': True, 'Pictures/2024/mp4 050.mp4': True, 'Pictures/2024/webp 015.webp': True, 'Pictures/2024/webp 105.webp': True, 'Pictures/2025/jpg 001.jpg': True, 'Pictures/2025/jpg 006.jpg': True, 'Pictures/2025/jpg 026.jpg': True, 'Pictures/2025/jpg 066.jpg': True, 'Pictures/2025/jpg 071.jpg': True, 'Pictures/2025/jpg 091.jpg': True, 'Pictures/2025/jpg 096.jpg': True, 'Pictures/2025/jpg 116.jpg': True, 'Pictures/2025/mp4 086.mp4': True, 'Pictures/2025/webp 051.webp': True, 'Pictures/Family/jpg 012.jpg': True, 'Pictures/Family/jpg 017.jpg': True, 'Pictures/Family/jpg 037.jpg': True, 'Pictures/Family/jpg 042.jpg': True, 'Pictures/Family/jpg 062.jpg': True, 'Pictures/Family/jpg 102.jpg': True, 'Pictures/Family/jpg 107.jpg': True, 'Pictures/Family/mp4 032.mp4': True, 'Pictures/Family/webp 087.webp': True, 'Pictures/Trips/jpg 019.jpg': True, 'Pictures/Trips/jpg 024.jpg': True, 'Pictures/Trips/jpg 044.jpg': True, 'Pictures/Trips/jpg 084.jpg': True, 'Pictures/Trips/jpg 089.jpg': True, 'Pictures/Trips/jpg 109.jpg': True, 'Pictures/Trips/jpg 114.jpg': True, 'Pictures/Trips/mp4 014.mp4': True, 'Pictures/Trips/mp4 104.mp4': True, 'Pictures/Trips/webp 069.webp': True, 'Pictures/Work/jpg 008.jpg': True, 'Pictures/Work/jpg 048.jpg': True, 'Pictures/Work/jpg 053.jpg': True, 'Pictures/Work/jpg 073.jpg': True, 'Pictures/Work/jpg 078.jpg': True, 'Pictures/Work/jpg 098.jpg': True, 'Pictures/Work/mp4 068.mp4': True, 'Pictures/Work/webp 033.webp': True}
+shot sb-changed-0
+  [sb-changed-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Many files had changed: 1/27/2027 12:28 PM
+      Text | 121 files had changed or were gone when BRODALF scanned on 1/27/2027 12:28 PM, more than usual, and were backed up like that. 7 of them look encrypted since; the others can still be read, or nothing is told of them. You said on 1/27/2027 12:29 PM that this change was yours. / Whether that hit 114 files cannot be told: found with it, they can still be read, or are like a vault or a film. They come as before too; your drives keep the newer versions: Documents\2024\csv 005.csv, Documents\2024\csv 095.csv, Documents\2024\docx 020.docx, Documents\2024\docx 110.docx, Documents\2024\eml 070.eml and 109 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore the changed files as they were before 1/27/2027 12:28 PM
+      Button | Close
+      Button | Close
+     -> Enter
+shot sb-changed-1
+  [sb-changed-1] dialog 'Choose where to put the files as they were before the change.'
+shot sb-changed-after
+### the changed files, default: 121
+### B tool rewrote all, window default: wanted 121, brought 121, good 121, encrypted brought 0 []; missing []
+The operation completed successfully.
+windows: [('files.brodalf - BRODALF', 'BrodalfMain')]
+shot sb-de-tab
+shot sb-de-r-0
+  [sb-de-r-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Viele Dateien änderten sich auf einmal: 27.01.2027 12:28
+      Text | 121 Dateien waren geändert oder verschwunden, als BRODALF am 27.01.2027 12:28 scannte, mehr als üblich, und wurden so gesichert. 7 davon sehen seitdem verschlüsselt aus; die anderen sind noch lesbar, oder es ist nicht zu erkennen. Sie haben am 27.01.2027 12:29 gesagt, dass diese Änderung von Ihnen war. / Ob 114 Dateien davon getroffen wurden, ist nicht zu erkennen: Sie wurden damit gefunden, sind aber noch lesbar oder wie ein Tresor oder ein Film. Auch sie kommen wie davor; Ihre Laufwerke behalten die neueren Versionen: Documents\2024\csv 005.csv, Documents\2024\csv 095.csv, Documents\2024\docx 020.docx, Documents\2024\docx 110.docx, Documents\2024\eml 070.eml und 109 weitere. /  / Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück
+      Button | Alles so wiederherstellen, dass die davon getroffenen Dateien sind, wie sie vor 27.01.2027 12:28 waren
+      Button | Alles so wiederherstellen, wie es vor 27.01.2027 12:28 war
+      Button | Alles so wiederherstellen, wie es zuletzt gesichert wurde
+      Button | Close
+      Button | Close
+     -> Enter
+shot sb-de-r-1
+  [sb-de-r-1] dialog 'Wählen Sie, wohin die wiederhergestellten Dateien sollen.'
+      ToolBar | Command Module
+      Button | &Help
+      SplitButton | Details
+      Button | View Slider
+      Button | Organize
+      Button | New folder
+      Pane | Control Host
+      Tree | Navigation Pane
+      ScrollBar | Vertical
+      Button | Line up
+      Button | Page up
+      Thumb | Position
+      Button | Page down
+      Button | Line down
+      TreeItem | Desktop
+      TreeItem | Home
+      TreeItem | Start of Quick Access - Desktop (pinned)
+      TreeItem | Downloads (pinned)
+      TreeItem | Documents (pinned)
+      TreeItem | Pictures (pinned)
+      TreeItem | Music (pinned)
+      TreeItem | End of Quick Access - Videos (pinned)
+      TreeItem | This PC
+      TreeItem | Network
+      Pane | Shell Folder View
+      List | Items View
+      Header | Header
+      SplitButton | Name
+      Button | Filter dropdown
+      SplitButton | Date modified
+     -> Enter
+shot sb-de-r-2
+  [sb-de-r-2] dialog 'BRODALF'
+      Text | Nach C:\lab\sb\back-changed wiederherstellen?
+      Text | So wie die Dinge stehen, wird kein Laufwerk benötigt: Für jede Datei liegt schon eine Datei dort, wo sie hinkäme, wie unten aufgeführt. „Beide behalten“ würde sie von den Laufwerken kopieren, die auf der Registerkarte „Wiederherstellung“ aufgeführt sind. /  / 121 Dateien derselben Größe liegen schon an ihrem Zielort: Die Wiederherstellung vergleicht jede mit ihrer Sicherung und lässt sie, wie sie ist, wenn sie gleich ist. / 
+      Button | Nach back-changed wiederherstellen
+      Button | Anderen Ordner wählen...
+      Button | Nicht wiederherstellen
+      Button | Close
+     -> Enter
+shot sb-de-after
+123 -	due:2
+-	due:1
+
+267 Beim Wiederherstellen werden Dateien von Ihren Laufwerken in einen Ordner Ihrer Wahl kopiert. Dort wird nichts überschrieben: Liegt am Ziel schon eine Datei, bleibt sie unberührt und wird unten aufgeführt, damit Sie beide vergleichen können.
+121 Dateien hatten sich beim Scan vom 27.01.2027 12:28 geändert, mehr als üblich, und wurden so gesichert. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vor 27.01.2027 12:28 waren.
+273 Ausgewählt auf der Registerkarte „Dateien“: C:\lab\sb\Documents
+Für die Wiederherstellung sind diese Laufwerke nötig, in dieser Reihenfolge:
+    1. Red: 76 Dateien (801 KB), angeschlossen
+
+Letzte Wiederherstellung, heute um 12:30: 0 Dateien (0 Bytes) nach C:\lab\sb\back-changed wiederhergestellt. 7 Dateien sind so, wie sie waren, bevor die Änderung vieler Dateien sie traf; das Protokoll nennt sie. 114 Dateien sind ebenfalls wie vor dieser Änderung, obwohl nicht zu erkennen ist, ob sie getroffen wurden: Sehen Sie sie an. Das Protokoll nennt sie, und Ihre Laufwerke behalten die neueren Versionen. 121 waren schon dort.
+
+LOG: Pictures\Work\jpg 008.jpg: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\jpg 048.jpg: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\jpg 053.jpg: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\jpg 073.jpg: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\jpg 078.jpg: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\jpg 098.jpg: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\mp4 068.mp4: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Pictures\Work\webp 033.webp: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   Documents\Work\letter.txt: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor 2027-01-27 12:28 war. Was sie danach enthielt, bleibt als weitere Version erhalten.
+12:30:13   0 Dateien (0 Bytes) nach C:\lab\sb\back-changed wiederhergestellt. 7 Dateien sind so, wie sie waren, bevor die Änderung vieler Dateien sie traf; das Protokoll nennt sie. 114 Dateien sind ebenfalls wie vor dieser Änderung, obwohl nicht zu erkennen ist, ob sie getroffen wurden: Sehen Sie sie an. Das Protokoll nennt sie, und Ihre Laufwerke behalten die neueren Versionen. 121 waren schon dort.
+
+The operation completed successfully.
+
+========== storyd 2592163
+$ brodalf-cli backup C:\lab\sd\files.brodalf --plugged --scan
+"Blue" is plugged in at U:\, "Red" at V:\
+  scanning C:\lab\sd\Documents
+  scanning C:\lab\sd\Pictures
+scanned 120 files in 12 folders: 0 new, 45 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+WARNING: 45 of the 120 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed C:\lab\sd\files.brodalf
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore C:\lab\sd\files.brodalf <folder to restore to> --changed
+
+brodalf: many files changed since their last backup, so nothing was backed up. If you expected the
+change, run the backup again with --accept-changes to back them up
+[exit 5]
+
+windows: [('files.brodalf - BRODALF', 'BrodalfMain')]
+shot sd-main
+shot sd-tab
+shot sd-r-0
+  [sd-r-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Many files had changed: 2/6/2027 12:30 PM
+      Text | 45 files had changed or were gone when BRODALF scanned on 2/6/2027 12:30 PM, more than usual, and were backed up like that. You said on 2/6/2027 12:30 PM that this change was yours. /  / Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise. Your drives still hold the files as they were before.
+      Button | Restore everything, with the files that this hit as they were before 2/6/2027 12:30 PM
+      Button | Restore everything as it was before 2/6/2027 12:30 PM
+      Button | Restore everything as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot sd-r-1
+  [sd-r-1] dialog 'Choose where to put the restored files.'
+shot sd-after
+123 -	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+45 files had changed by the scan of 2/6/2027 12:30 PM, more than usual. You said on 2/6/2027 12:30 PM that this change was yours. Should it not have been, Restore the changed files as they were... brings them back as they were before.
+273 Selected on the Files tab: C:\lab\sd\Documents
+Restoring it takes these drives, in this order:
+    1. Red: 75 files (799 KB), plugged in
+
+Last restore, today at 12:30 PM: Restored 120 files (997 KB) into C:\lab\sd\back. 45 files had changed or were gone at once by the scan of 2/6/2027 12:30 PM, and are as that left them. You said on 2/6/2027 12:30 PM that this change was yours.
+
+LOG: 12:30:34 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+12:30:35 PM   2 backup drives are plugged in.
+12:30:35 PM   Blue is plugged in.
+12:30:35 PM   Red is plugged in.
+12:30:35 PM   Scanning C:\lab\sd\Documents
+12:30:35 PM   Scanning C:\lab\sd\Pictures
+12:30:35 PM   Scan done: 120 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+12:30:50 PM   Restored 120 files (997 KB) into C:\lab\sd\back. 45 files had changed or were gone at once by the scan of 2/6/2027 12:30 PM, and are as that left them. You said on 2/6/2027 12:30 PM that this change was yours.
+
+no such button: no button 'Restore their newer' in 'files.brodalf - BRODALF'
+shot sd-changed-0
+  [sd-changed-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Many files had changed: 2/6/2027 12:30 PM
+      Text | 45 files had changed or were gone when BRODALF scanned on 2/6/2027 12:30 PM, more than usual, and were backed up like that. You said on 2/6/2027 12:30 PM that this change was yours. /  / Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise. Your drives still hold the files as they were before.
+      Button | Restore the changed files as they were before 2/6/2027 12:30 PM
+      Button | Close
+      Button | Close
+     -> Enter
+shot sd-changed-after
+### the changed files, default: 0
+### D own accepted job, window default (want: own newest): wanted 120, brought 120, good 120, encrypted brought 0 []; missing []
+
+========== story3 4493011
+$ brodalf-cli backup C:\lab\s3\files.brodalf --plugged --scan
+"Blue" is plugged in at S:\, "Red" at T:\
+  scanning C:\lab\s3\Documents
+  scanning C:\lab\s3\Pictures
+scanned 120 files in 12 folders: 17 new, 0 changed, 0 moved or renamed, 17 deleted, 0 skipped, 0 errors
+17 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+Blue: 17 copied (480 KB), 0 already there, 0 failed
+Red: 17 copied (480 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  120 of 120 files, 1.4 MB of 1.4 MB, on "Red"; 120 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  120 of 120 files, 1.4 MB of 1.4 MB, on "Blue"; 120 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\lab\s3\files.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('files.brodalf - BRODALF', 'BrodalfMain')]
+shot s3-open-0
+  [s3-open-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | "Documents" may have been hit by ransomware
+      Text | 76 files of Documents are gone, and 76 files BRODALF does not know are in their place: ransomware that encrypts files and renames them looks like that. /  / If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order: /  / 1. Unplug every backup drive now. / 2. Clean this PC. / 3. Plug in one drive at a time: BRODALF checks it, and restores your files.
+      Button | Unplug Red
+      Button | This PC is clean, or it was not ransomware...
+      Button | I did this myself: say where the files are, or that they were deleted...
+      Button | Close
+      Button | Close
+     -> pressing This PC is clean, or it was not ransomware...
+shot s3-open-1
+  [s3-open-1] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Is this PC clean?
+      Text | Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes: /  / 1. Leave every backup drive unplugged, and take this PC off the network. /  / 2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again. /  / 3. Then plug in one backup drive at a time.
+      Button | Not yet
+      Button | This PC is clean, or it was not ransomware
+      Button | Close
+      Button | Close
+     -> pressing This PC is clean, or it was not ransomware
+shot s3-open-2
+  [s3-open-2] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | "Pictures" may have been hit by ransomware
+      Text | 45 of the 45 files BRODALF knows in C:\lab\s3\Pictures are gone, and 45 files it does not know are there instead. If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is marked deleted.
+      Button | Restore it from my backup drives...
+      Button | It is somewhere else: choose where...
+      Button | The files really were deleted
+      Button | Leave it for now
+      Button | Close
+     -> Enter
+shot s3-open-3
+  [s3-open-3] dialog 'BRODALF'
+      Text | Also restore 12 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3-open-4
+  [s3-open-4] dialog 'BRODALF'
+      Text | Where should "Pictures" go?
+      Button | Into a new folder beside the old one
+      Button | Into another folder...
+      Button | Cancel
+      Button | Close
+     -> Enter
+shot s3-open-5
+  [s3-open-5] dialog 'BRODALF'
+      Text | Back up this folder as "Pictures" from now on?
+      Text | Every file of "Pictures" that has a copy is restored in C:\lab\s3\Pictures (restored 2027-03-19), and BRODALF could not find it at its old place, C:\lab\s3\Pictures. If you say yes, BRODALF backs up C:\lab\s3\Pictures (restored 2027-03-19) as "Pictures": its files keep their versions and their copies on your drives.
+      Button | Back it up from here
+      Button | Not now
+      Button | Close
+     -> Enter
+shot s3-hit
+123 0	missing:1
+-	gone:17
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+273 Selected on the Files tab: C:\lab\s3\Documents
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (815 KB), plugged in
+
+Last restore, today at 12:31 PM: Restored 45 files (639 KB) into C:\lab\s3\Pictures (restored 2027-03-19).
+
+LOG: up.
+12:31:24 PM   1 backup drive is plugged in.
+12:31:24 PM   Red is plugged in.
+12:31:25 PM   Scanning C:\lab\s3\Documents
+12:31:25 PM   Backup root C:\lab\s3\Documents is there, but none of the 76 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:31:25 PM   76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:31:25 PM   Scanning C:\lab\s3\Pictures
+12:31:25 PM   Backup root C:\lab\s3\Pictures is there, but none of the 45 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:31:25 PM   45 files the database does not know are in C:\lab\s3\Pictures instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:31:25 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.
+12:31:31 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+12:31:38 PM   Restored 45 files (639 KB) into C:\lab\s3\Pictures (restored 2027-03-19).
+12:31:39 PM   Backup root "Pictures" is now at C:\lab\s3\Pictures (restored 2027-03-19)
+12:31:39 PM   Scanning C:\lab\s3\Documents
+12:31:39 PM   Backup root C:\lab\s3\Documents is there, but none of the 76 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:31:39 PM   76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:31:39 PM   Scanning C:\lab\s3\Pictures (restored 2027-03-19)
+12:31:39 PM   Scan finished with 1 problem. Scan done: 45 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 639 KB read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+
+shot s3-hit2
+123 0	missing:1
+-	gone:17
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+273 Selected on the Files tab: C:\lab\s3\Documents
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (815 KB), plugged in
+
+Last restore, today at 12:31 PM: Restored 45 files (639 KB) into C:\lab\s3\Pictures (restored 2027-03-19).
+
+LOG: up.
+12:31:24 PM   1 backup drive is plugged in.
+12:31:24 PM   Red is plugged in.
+12:31:25 PM   Scanning C:\lab\s3\Documents
+12:31:25 PM   Backup root C:\lab\s3\Documents is there, but none of the 76 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:31:25 PM   76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:31:25 PM   Scanning C:\lab\s3\Pictures
+12:31:25 PM   Backup root C:\lab\s3\Pictures is there, but none of the 45 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:31:25 PM   45 files the database does not know are in C:\lab\s3\Pictures instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:31:25 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.
+12:31:31 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+12:31:38 PM   Restored 45 files (639 KB) into C:\lab\s3\Pictures (restored 2027-03-19).
+12:31:39 PM   Backup root "Pictures" is now at C:\lab\s3\Pictures (restored 2027-03-19)
+12:31:39 PM   Scanning C:\lab\s3\Documents
+12:31:39 PM   Backup root C:\lab\s3\Documents is there, but none of the 76 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:31:39 PM   76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:31:39 PM   Scanning C:\lab\s3\Pictures (restored 2027-03-19)
+12:31:39 PM   Scan finished with 1 problem. Scan done: 45 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 639 KB read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+
+did not close by itself
+windows: [('BRODALF', '#32770'), ('files.brodalf - BRODALF', 'BrodalfMain')]
+shot s3-open-0
+  [s3-open-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | "Documents" may have been hit by ransomware
+      Text | 76 of the 76 files BRODALF knows in C:\lab\s3\Documents are gone, and 76 files it does not know are there instead. If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is marked deleted.
+      Button | Restore it from my backup drives...
+      Button | It is somewhere else: choose where...
+      Button | The files really were deleted
+      Button | Leave it for now
+      Button | Close
+     -> Enter
+shot s3-open-1
+  [s3-open-1] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore it, with the files that this hit as they were before 3/2/2027 12:31 PM
+      Button | Restore it as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3-open-2
+  [s3-open-2] dialog 'BRODALF'
+      Text | Also restore 5 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3-open-3
+  [s3-open-3] dialog 'BRODALF'
+      Text | Where should "Documents" go?
+      Button | Into a new folder beside the old one
+      Button | Into another folder...
+      Button | Cancel
+      Button | Close
+     -> Enter
+shot s3-open-4
+  [s3-open-4] dialog 'BRODALF'
+      Text | Back up this folder as "Documents" from now on?
+      Text | Every file of "Documents" that has a copy is restored in C:\lab\s3\Documents (restored 2027-03-19), and BRODALF could not find it at its old place, C:\lab\s3\Documents. If you say yes, BRODALF backs up C:\lab\s3\Documents (restored 2027-03-19) as "Documents": its files keep their versions and their copies on your drives.
+      Button | Back it up from here
+      Button | Not now
+      Button | Close
+     -> Enter
+shot s3-main
+shot s3-tab
+shot s3-r-0
+  [s3-r-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. / 12 files were changed since then too, but found by other scans: they are your own work, and come in their newest version: Pictures\2024\jpg 030.jpg (deleted), Pictures\2024\jpg 035.jpg (deleted), Pictures\2024\jpg 055.jpg (deleted), Pictures\2024\jpg 060.jpg (deleted), Pictures\2024\jpg 080.jpg (deleted) and 7 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore everything, with the files that this hit as they were before 3/2/2027 12:31 PM
+      Button | Restore everything as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3-r-1
+  [s3-r-1] dialog 'BRODALF'
+      Text | Also restore 17 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3-r-2
+  [s3-r-2] dialog 'Choose where to put the restored files.'
+shot s3-after
+123 -	gone:17
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+273 Selected on the Files tab: C:\lab\s3\Documents (restored 2027-03-19)
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (815 KB), plugged in
+
+Last restore, today at 12:32 PM: Restored 121 files (1.4 MB) into C:\lab\s3\back. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too.
+
+LOG: 12:32:05 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+12:32:06 PM   1 backup drive is plugged in.
+12:32:06 PM   Red is plugged in.
+12:32:06 PM   Scanning C:\lab\s3\Documents
+12:32:06 PM   Backup root C:\lab\s3\Documents is there, but none of the 76 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:32:06 PM   76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:32:06 PM   Scanning C:\lab\s3\Pictures (restored 2027-03-19)
+12:32:06 PM   Scan finished with 1 problem. Scan done: 45 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+12:32:18 PM   Restored 76 files (815 KB) into C:\lab\s3\Documents (restored 2027-03-19). 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too.
+12:32:19 PM   Backup root "Documents" is now at C:\lab\s3\Documents (restored 2027-03-19)
+12:32:19 PM   Scanning C:\lab\s3\Documents (restored 2027-03-19)
+12:32:20 PM   Scanning C:\lab\s3\Pictures (restored 2027-03-19)
+12:32:20 PM   Scan done: 121 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 815 KB read.
+12:32:33 PM   Restored 121 files (1.4 MB) into C:\lab\s3\back. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too.
+
+no such button: no button 'Restore their newer' in 'files.brodalf - BRODALF'
+shot s3-changed-0
+  [s3-changed-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. / 12 files that were changed since then too, but found by other scans, are left out, as they are your own work: Pictures\2024\jpg 030.jpg (deleted), Pictures\2024\jpg 035.jpg (deleted), Pictures\2024\jpg 055.jpg (deleted), Pictures\2024\jpg 060.jpg (deleted), Pictures\2024\jpg 080.jpg (deleted) and 7 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore the changed files as they were before 3/2/2027 12:31 PM
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3-changed-1
+  [s3-changed-1] dialog 'Choose where to put the files as they were before the change.'
+shot s3-changed-after
+### the changed files, default: 5
+### s3 window default: wanted 121, brought 121, good 121, encrypted brought 0 []; missing []
+$ brodalf-cli recover S:\ C:\lab\s3\pc2\files.brodalf
+looking for database copies in S:\
+  database 8fd43b66-871b-4637-96ae-7eca68825c7e: revision 9, saved 2027-03-02 12:31 (S:/BRODALF/8fd43b66-871b-4637-96ae-7eca68825c7e/catalog-r00000009-49ad63ef.brodalf)
+    120 files in Documents, Pictures
+  scanning C:\lab\s3\Documents
+  backup root C:\lab\s3\Documents is there, but none of the 75 files the database knows in it are: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+  76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean; then restore this backup root into another folder
+  scanning C:\lab\s3\Pictures
+  backup root C:\lab\s3\Pictures is there, but none of the 45 files the database knows in it are: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+  45 files the database does not know are in C:\lab\s3\Pictures instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean; then restore this backup root into another folder
+recovered the database to C:\lab\s3\pc2\files.brodalf from S:/BRODALF/8fd43b66-871b-4637-96ae-7eca68825c7e/catalog-r00000009-49ad63ef.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Red". If it was backed up after 2027-03-02 12:31, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\lab\s3\pc2\files.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\lab\s3\pc2\files.brodalf "Blue"
+  brodalf-cli check C:\lab\s3\pc2\files.brodalf "Red"
+  Documents: the folder at C:\lab\s3\Documents lacks most or all of its files
+  Pictures: the folder at C:\lab\s3\Pictures lacks most or all of its files
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('files.brodalf - BRODALF', 'BrodalfMain')]
+shot s3n-open-0
+  [s3n-open-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Unplug the backup drives now
+      Text |  /  / If it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order: /  / 1. Unplug every backup drive now. / 2. Clean this PC. / 3. Plug in one drive at a time: BRODALF checks it, and restores your files.
+      Button | Unplug Blue
+      Button | This PC is clean, or it was not ransomware...
+      Button | Close
+      Button | Close
+     -> pressing This PC is clean, or it was not ransomware...
+shot s3n-open-1
+  [s3n-open-1] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Is this PC clean?
+      Text | Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes: /  / 1. Leave every backup drive unplugged, and take this PC off the network. /  / 2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again. /  / 3. Then plug in one backup drive at a time.
+      Button | Not yet
+      Button | This PC is clean, or it was not ransomware
+      Button | Close
+      Button | Close
+     -> pressing This PC is clean, or it was not ransomware
+shot s3n-open-2
+  [s3n-open-2] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | "Documents" may have been hit by ransomware
+      Text | 75 of the 75 files BRODALF knows in C:\lab\s3\Documents are gone, and 76 files it does not know are there instead. If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is marked deleted.
+      Button | Restore it from my backup drives...
+      Button | It is somewhere else: choose where...
+      Button | The files really were deleted
+      Button | Leave it for now
+      Button | Close
+     -> Enter
+shot s3n-open-3
+  [s3n-open-3] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore it, with the files that this hit as they were before 3/2/2027 12:31 PM
+      Button | Restore it as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3n-open-4
+  [s3n-open-4] dialog 'BRODALF'
+      Text | Also restore 5 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3n-open-5
+  [s3n-open-5] dialog 'BRODALF'
+      Text | Where should "Documents" go?
+      Button | Into a new folder beside the old one
+      Button | Into another folder...
+      Button | Cancel
+      Button | Close
+     -> Enter
+shot s3n-open-6
+  [s3n-open-6] dialog 'BRODALF'
+      Text | Restore into C:\lab\s3\Documents (restored 2027-03-19)?
+      Text | No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists. /  / That folder holds other files already: they stay as they are. /  / 75 files of the same size are already where they go: the restore compares each with its backup, and leaves it as it is when it is the same. / 
+      Button | Restore to Documents (restored 2027-03-19)
+      Button | Choose another folder...
+      Button | Don't restore
+      Button | Close
+     -> Enter
+shot s3n-open-7
+  [s3n-open-7] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | "Pictures" may have been hit by ransomware
+      Text | 45 of the 45 files BRODALF knows in C:\lab\s3\Pictures are gone, and 45 files it does not know are there instead. If you did not do this, do not trust the files there: restore this backup root into a new folder. Nothing is marked deleted.
+      Button | Restore it from my backup drives...
+      Button | It is somewhere else: choose where...
+      Button | The files really were deleted
+      Button | Leave it for now
+      Button | Close
+     -> Enter
+shot s3n-open-8
+  [s3n-open-8] dialog 'BRODALF'
+      Text | Also restore 12 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3n-open-9
+  [s3n-open-9] dialog 'BRODALF'
+      Text | Where should "Pictures" go?
+      Button | Into a new folder beside the old one
+      Button | Into another folder...
+      Button | Cancel
+      Button | Close
+     -> Enter
+shot s3n-open-10
+  [s3n-open-10] dialog 'BRODALF'
+      Text | Restore into C:\lab\s3\Pictures (restored 2027-03-19)?
+      Text | No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists. /  / That folder holds other files already: they stay as they are. /  / 45 files of the same size are already where they go: the restore compares each with its backup, and leaves it as it is when it is the same. / 
+      Button | Restore to Pictures (restored 2027-03-19)
+      Button | Choose another folder...
+      Button | Don't restore
+      Button | Close
+     -> Enter
+shot s3n-open-11
+  [s3n-open-11] dialog 'BRODALF'
+      Text | Back up this folder as "Documents" from now on?
+      Text | Every file of "Documents" that has a copy is restored in C:\lab\s3\Documents (restored 2027-03-19), and BRODALF could not find it at its old place, C:\lab\s3\Documents. If you say yes, BRODALF backs up C:\lab\s3\Documents (restored 2027-03-19) as "Documents": its files keep their versions and their copies on your drives.
+      Button | Back it up from here
+      Button | Not now
+      Button | Close
+     -> Enter
+shot s3n-open-12
+  [s3n-open-12] dialog 'BRODALF'
+      Text | Back up this folder as "Pictures" from now on?
+      Text | Every file of "Pictures" that has a copy is restored in C:\lab\s3\Pictures (restored 2027-03-19), and BRODALF could not find it at its old place, C:\lab\s3\Pictures. If you say yes, BRODALF backs up C:\lab\s3\Pictures (restored 2027-03-19) as "Pictures": its files keep their versions and their copies on your drives.
+      Button | Back it up from here
+      Button | Not now
+      Button | Close
+     -> Enter
+shot s3n-main
+shot s3n-tab
+shot s3n-r-0
+  [s3n-r-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. / 12 files were changed since then too, but found by other scans: they are your own work, and come in their newest version: Pictures\2024\jpg 030.jpg (deleted), Pictures\2024\jpg 035.jpg (deleted), Pictures\2024\jpg 055.jpg (deleted), Pictures\2024\jpg 060.jpg (deleted), Pictures\2024\jpg 080.jpg (deleted) and 7 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore everything, with the files that this hit as they were before 3/2/2027 12:31 PM
+      Button | Restore everything as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3n-r-1
+  [s3n-r-1] dialog 'BRODALF'
+      Text | Also restore 17 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3n-r-2
+  [s3n-r-2] dialog 'Choose where to put the restored files.'
+shot s3n-r-3
+  [s3n-r-3] dialog 'BRODALF'
+      Text | Restore into C:\lab\s3\back3?
+      Text | Restoring 120 files needs these drives: /  /     1. Blue: 120 files (1.4 MB), plugged in /  / 1 file has no copy on any drive. / 
+      Button | Restore 120 files to back3
+      Button | Choose another folder...
+      Button | Don't restore
+      Button | Close
+     -> Enter
+shot s3n-r-4
+  [s3n-r-4] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | Restore finished with 1 problem.
+      Text | Restored 120 files (1.4 MB) into C:\lab\s3\back3. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 1 was never backed up.
+      Button | Show what went wrong
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3n-r-5
+  [s3n-r-5] dialog 'What went wrong'
+      Text | Everything BRODALF reported while the job ran, in order. The app log keeps it too, with the time of each line.
+      List | Everything BRODALF reported while the job ran, in order. The app log keeps it too, with the time of each line.
+      Header | Header Control
+      HeaderItem | What BRODALF reported
+      ListItem | C:\lab\s3\back3\Documents\Work\newer.docx was never backed up, so it was not restored.
+      Text | C:\lab\s3\back3\Documents\Work\newer.docx was never backed up, so it was not restored.
+      Button | Show the app log
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3n-after
+123 -	gone:17
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+273 Selected on the Files tab: C:\lab\s3\Documents (restored 2027-03-19)
+Restoring it takes these drives, in this order:
+    1. Blue: 75 files (778 KB), plugged in
+1 file has no copy on any drive.
+
+Last restore, today at 12:33 PM: Restored 120 files (1.4 MB) into C:\lab\s3\back3. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 1 was never backed up.
+
+LOG: p root C:\lab\s3\Documents is there, but none of the 75 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:33:06 PM   76 files the database does not know are in C:\lab\s3\Documents instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:33:06 PM   Scanning C:\lab\s3\Pictures
+12:33:06 PM   Backup root C:\lab\s3\Pictures is there, but none of the 45 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+12:33:06 PM   45 files the database does not know are in C:\lab\s3\Pictures instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+12:33:06 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots' folders do not hold their files, so nothing in them was marked deleted.
+12:33:23 PM   Restored 0 files (0 bytes) into C:\lab\s3\Documents (restored 2027-03-19). 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 75 were already there.
+12:33:24 PM   Backup root "Documents" is now at C:\lab\s3\Documents (restored 2027-03-19)
+12:33:25 PM   Restored 0 files (0 bytes) into C:\lab\s3\Pictures (restored 2027-03-19). 45 were already there.
+12:33:26 PM   Backup root "Pictures" is now at C:\lab\s3\Pictures (restored 2027-03-19)
+12:33:27 PM   Scanning C:\lab\s3\Documents (restored 2027-03-19)
+12:33:27 PM   Scanning C:\lab\s3\Pictures (restored 2027-03-19)
+12:33:27 PM   Scan done: 121 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 1.4 MB read.
+12:33:41 PM   C:\lab\s3\back3\Documents\Work\newer.docx was never backed up, so it was not restored.
+12:33:41 PM   Restore finished with 1 problem. Restored 120 files (1.4 MB) into C:\lab\s3\back3. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 1 was never backed up.
+
+no such button: no button 'Restore their newer' in 'files.brodalf - BRODALF'
+shot s3n-changed-0
+  [s3n-changed-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. / 12 files that were changed since then too, but found by other scans, are left out, as they are your own work: Pictures\2024\jpg 030.jpg (deleted), Pictures\2024\jpg 035.jpg (deleted), Pictures\2024\jpg 055.jpg (deleted), Pictures\2024\jpg 060.jpg (deleted), Pictures\2024\jpg 080.jpg (deleted) and 7 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore the changed files as they were before 3/2/2027 12:31 PM
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3n-changed-1
+  [s3n-changed-1] dialog 'Choose where to put the files as they were before the change.'
+shot s3n-changed-after
+### the changed files, default: 5
+### s3 new PC, older drive, window default: wanted 121, brought 120, good 120, encrypted brought 0 []; missing ['Documents/Work/newer.docx']
+$ brodalf-cli take-in C:\lab\s3\pc2\files.brodalf T:\
+brought in: 2 backups with 0 versions and 18 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+windows: [('files.brodalf - BRODALF', 'BrodalfMain')]
+shot s3m-main
+shot s3m-tab
+shot s3m-r-0
+  [s3m-r-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. / 12 files were changed since then too, but found by other scans: they are your own work, and come in their newest version: Pictures\2024\jpg 030.jpg (deleted), Pictures\2024\jpg 035.jpg (deleted), Pictures\2024\jpg 055.jpg (deleted), Pictures\2024\jpg 060.jpg (deleted), Pictures\2024\jpg 080.jpg (deleted) and 7 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore everything, with the files that this hit as they were before 3/2/2027 12:31 PM
+      Button | Restore everything as it was backed up last
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3m-r-1
+  [s3m-r-1] dialog 'BRODALF'
+      Text | Also restore 17 files that were deleted from your backup roots?
+      Text | They were deleted from their folders after they were backed up. They come back as they were last seen.
+      Button | Restore them too
+      Button | Only the files there now
+      Button | Close
+     -> Enter
+shot s3m-r-2
+  [s3m-r-2] dialog 'Choose where to put the restored files.'
+shot s3m-after
+123 -	gone:17
+-	due:2
+-	due:1
+
+267 Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+273 Selected on the Files tab: C:\lab\s3\Documents (restored 2027-03-19)
+Restoring it takes these drives, in this order:
+    1. Red: 76 files (815 KB), plugged in
+
+Last restore, today at 12:34 PM: Restored 121 files (1.4 MB) into C:\lab\s3\back4. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too.
+
+LOG: 12:34:08 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+12:34:08 PM   2 backup drives are plugged in.
+12:34:08 PM   Blue is plugged in.
+12:34:08 PM   Red is plugged in.
+12:34:09 PM   Scanning C:\lab\s3\Documents (restored 2027-03-19)
+12:34:09 PM   Scanning C:\lab\s3\Pictures (restored 2027-03-19)
+12:34:09 PM   Scan done: 121 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+12:34:26 PM   Restored 121 files (1.4 MB) into C:\lab\s3\back4. 5 files of them look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too.
+
+no such button: no button 'Restore their newer' in 'files.brodalf - BRODALF'
+shot s3m-changed-0
+  [s3m-changed-0] dialog 'BRODALF'
+      Image | MainInstructionIcon
+      Text | 5 files look encrypted
+      Text | 5 files look encrypted since 3/2/2027 12:31 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware. / They are: Documents\2024\pdf 075.pdf, Documents\2025\pdf 021.pdf, Documents\2025\pdf 111.pdf, Documents\Family\pdf 057.pdf, Documents\Trips\pdf 039.pdf. / 12 files that were changed since then too, but found by other scans, are left out, as they are your own work: Pictures\2024\jpg 030.jpg (deleted), Pictures\2024\jpg 035.jpg (deleted), Pictures\2024\jpg 055.jpg (deleted), Pictures\2024\jpg 060.jpg (deleted), Pictures\2024\jpg 080.jpg (deleted) and 7 more. /  / Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+      Button | Restore the changed files as they were before 3/2/2027 12:31 PM
+      Button | Close
+      Button | Close
+     -> Enter
+shot s3m-changed-1
+  [s3m-changed-1] dialog 'Choose where to put the files as they were before the change.'
+shot s3m-changed-after
+### the changed files, default: 5
+### s3 new PC, both drives, window default: wanted 121, brought 121, good 121, encrypted brought 0 []; missing []
+done

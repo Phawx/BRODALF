@@ -1390,7 +1390,8 @@ as they were...** brings back only those that the change hit.
 
 If you said that such a change was yours, and nothing in it looks encrypted, it stays: every
 restore, `catch-up`, and a recovery bring the files as you left them, and say when you said so. Only
-its own date undoes it (`--before-change --before "DATE"`, or that choice in the question).
+its own date undoes it (`--before-change --before "DATE"`, or that choice in the question), also when something
+encrypted files the day after.
 
 What the change hit is told file by file, by what the files hold. A file that was text
 or of a known type and is noise since was encrypted, in whichever scan that was found: also

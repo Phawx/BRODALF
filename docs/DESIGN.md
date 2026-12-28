@@ -405,7 +405,7 @@ and a twentieth of all of them (`bd_list_earlier_burst` lists those). It takes e
 that the question was about, whatever `src/changes.c` makes of it: nothing is left out as the person's own
 work. A file that the change hit comes as just before the change; where an earlier burst, which may have been the person's
 own work, found it, it comes so too (`files_after_burst`, `temp.restore_late`); one that is still as the burst
-left it comes as before that (`files_before_burst`). Both are named, and `files_burst_unsure` ends the command with 2. So does one
+left it, or that an earlier scan of the same change found with files that turned (`KEPT_ONCE`), comes as before that (`files_before_burst`, `files_unsure`). All are named, and `files_burst_unsure` ends the command with 2. So does one
 that a scan had found in a newer version before the change, which no backup copied (`files_older_version`). A
 restore plan orders the drives a restore needs, plugged-in ones first, then
 by how many files each covers; while the passphrase is not entered, copies
@@ -468,7 +468,8 @@ A mass change that was accepted stays in `alarms` with the jobs that found it
 yet records it first, and `answered_ms` when that was. An answered change in which nothing
 turned or was noise before, and with which no files came that look encrypted, is *theirs* (`change_ev.yours`, `bd_mass_past.yours`,
 `BD_SQL_YOURS`): `bd_change_since` never picks it, `src/behind.c` takes its files like any other, the window's
-first choice leaves it, and only its own date undoes it. `bd_list_mass_past` lists them for as long as the drives
+first choice leaves it, and only its own date undoes it. Also within a week of a change that encrypted it stays one of its own
+(`answered_apart`), and its scans are no earlier burst of another change (`BD_SQL_YOURS_JOB`). `bd_list_mass_past` lists them for as long as the drives
 hold 10 or more files as they were before it that are otherwise now (3 where it encrypted): those
 within a week of one another as one, each with the date for a restore
 (`before_ms`), which is from before the first file of it. For a restore to any date within a week of an alarm,
@@ -527,7 +528,7 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 that as it was before (`restore_back_fill`, `temp.restore_back`). `bd_change_since` says which change is
 meant when none is named: one that waits, then the newest that encrypted, then the newest that did not; never one with the
 endings of a person's programs, which is undone only by its own date. What a change left that is not undone is said with the result, each file by
-name (`bd_change_undoes`), also the one that still waits for an answer where a later date was asked for (`bd_mass_past_waits`),
+name (`bd_change_undoes`; `BD_CHANGE_CAME`: those that were new with it), also the one that still waits for an answer where a later date was asked for (`bd_mass_past_waits`),
 and the command line ends with 2 unless somebody had said that it was right.
 
 **The net below every restore** (`restore_net`, `restore_outcomes`) does not trust any of this. Each file that the restore

@@ -215,7 +215,7 @@ static const char *SCHEMA_SQL =
     "  bytes_done INTEGER NOT NULL DEFAULT 0,"
     "  copies_made INTEGER,"             /* a backup: the copies it recorded, those it found there already too */
     "  changed INTEGER NOT NULL DEFAULT 0," /* it changed files (bd_commit): never dropped */
-    "  note TEXT,"
+    "  note TEXT,"                       /* of a job that recorded what a backup cut off had read again: which backup, and when (unlisted.c); else NULL */
     "  uid INTEGER NOT NULL DEFAULT (random()));" /* the same job in every copy of the database, whatever number it has there (takein.c) */
     /* Every scan of every root that went to its end or was stopped. */
     "CREATE TABLE root_scans("

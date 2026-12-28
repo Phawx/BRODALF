@@ -1073,6 +1073,17 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r7_u2_cut
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u2_cut.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u2-cut)
+            # What a cut backup had read again, and what the person did with the
+            # file since: which contents are its last; each order, and random
+            # stories (alone, with seeds, it goes through more).
+            add_library(r10_y2_shut SHARED tests/r10_y2_shut.c)
+            target_link_libraries(r10_y2_shut PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME r10_y2_orders
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r10_y2_orders.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y2-orders)
+            add_test(NAME r10_y2_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r10_y2_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y2-stories 0 4 11 14 41 42 48 51)
             # Another disk at the drive letter of a backup root; and disks that
             # keep no change times (FAT32, exFAT), whose files are read again in
             # turns.

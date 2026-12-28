@@ -304,6 +304,20 @@ int bd_rereads_read(const char *dir, const uint8_t *key, bd_rereads *out)
     return r.bad ? -1 : 0;
 }
 
+static int there_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    if (st->is_dir) return BD_WALK_SKIP;
+    *(int *)ctx |= st->is_file && list_job(rel);
+    return 0;
+}
+
+int bd_rereads_there(const char *dir)
+{
+    int any = 0;
+    bd_walk(dir, there_cb, NULL, &any);
+    return any;
+}
+
 void bd_rereads_free(bd_rereads *r)
 {
     for (size_t i = 0; i < r->n; i++) {

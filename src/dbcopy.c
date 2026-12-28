@@ -1141,7 +1141,13 @@ int bd_catalog_copy_first(bd_catalog *cat, const int64_t *media_ids, int n, int6
         put_there is;
         put_read(cat, media_ids[i], &is);
         if (to_copy(cat, media_ids[i], 0) == 0) continue;
-        if (is.known_job > 0 && own_copy_there(cat, media_ids[i], &is) && to_copy(cat, media_ids[i], is.known_job) == 0) continue;
+        /* (Beside it may be a list of what a backup cut off read again: that a
+         * scan saw those files since, and found nothing new to copy, is to be
+         * known there, or that list has the last word (unlisted.c).) */
+        char *dir = copies_dir(cat, media_ids[i]);
+        int listed = dir && bd_rereads_there(dir);
+        free(dir);
+        if (is.known_job > 0 && !listed && own_copy_there(cat, media_ids[i], &is) && to_copy(cat, media_ids[i], is.known_job) == 0) continue;
         at[m] = i;
         p[m++].media_id = media_ids[i];
     }

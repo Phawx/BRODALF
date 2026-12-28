@@ -754,11 +754,18 @@ static bd_status fail_moved(bd_catalog *cat, const char *root, int64_t media_id)
 bd_status bd_fail_moved(bd_catalog *cat, const char *root, const bd_moved_folder *m)
 {
     char *label = m->media_id ? bd_media_label_of(cat, m->media_id) : NULL;
-    bd_fail(cat, BD_ERR_EXISTS,
-            "the disk at %s was not wiped: BRODALF's folder with the copies%s%s%s was %s and is %s now. %s it back to %s%s, and the drive is "
-            "known again; nothing was done",
-            root, label ? " of \"" : "", label ? label : "", label ? "\"" : "", m->renamed ? "renamed" : "moved", m->from,
-            m->renamed ? "Rename" : "Move", m->to, m->taken ? " (what is there now has to be moved away first)" : "");
+    if (m->taken)
+        bd_fail(cat, BD_ERR_EXISTS,
+                "the disk at %s was not wiped: BRODALF's folder with the copies was moved or renamed, and is %s now. It belongs at %s, where "
+                "something else is: move that away, then put it back; nothing was done", root, m->from, m->to);
+    else if (label)
+        bd_fail(cat, BD_ERR_EXISTS,
+                "the disk at %s was not wiped: BRODALF's folder with the copies of \"%s\" was moved or renamed, and is %s now. Put it back to "
+                "%s, and the drive is known again; nothing was done", root, label, m->from, m->to);
+    else
+        bd_fail(cat, BD_ERR_EXISTS,
+                "the disk at %s was not wiped: BRODALF's folder with the copies was moved or renamed, and is %s now. Put it back to %s, and "
+                "the drive is known again; nothing was done", root, m->from, m->to);
     free(label);
     return BD_ERR_EXISTS;
 }

@@ -9031,6 +9031,10 @@ msgstr[0] ""
 msgstr[1] ""
 "Keine Änderung, die noch auf keinem Laufwerk liegt. %ls enthält nur eine ältere Version von %lld Dateien: Sichern Sie darauf, um sie auf den aktuellen Stand zu bringen."
 
+msgid ""
+"The files changed while a backup ran, and no drive has them as they were before. Open some of them in their folder."
+msgstr "Die Dateien haben sich während einer Sicherung geändert, und kein Laufwerk hat sie so, wie sie vorher waren. Öffnen Sie einige davon in ihrem Ordner."
+
 #, c-format
 msgid "%lld file changed since its copy on %ls was made (%ls)."
 msgid_plural "%lld files changed since their copies on %ls were made (%ls)."
@@ -16883,6 +16887,11 @@ msgstr ""
 msgid "Many files changed since the last backup: look at them first"
 msgstr ""
 "Viele Dateien haben sich seit der letzten Sicherung geändert: Sehen Sie sie zuerst an"
+
+#, c-format
+msgid ""
+"%ls files changed while a backup ran, and no drive has them as they were before. Open some of them: if they are not as you know them, it can be ransomware. Then unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr "%ls Dateien haben sich während einer Sicherung geändert, und kein Laufwerk hat sie so, wie sie vorher waren. Öffnen Sie einige davon: Wenn sie nicht so sind, wie Sie sie kennen, kann es Ransomware sein. Trennen Sie dann jetzt Ihre Sicherungslaufwerke, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist."
 
 #, c-format
 msgid ""

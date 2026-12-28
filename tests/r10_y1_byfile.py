@@ -160,7 +160,8 @@ def own_work(name, way):
     said = recovered(pc)
     expect("12 files are said to look encrypted, not 17", re.search(r"\b12 files were rewritten or replaced", said))
     named("the own work", mine, said)
-    pc.run("restore", pc.db, pc.docs, "--before-change")
+    # 2 where it cannot be told of the own work that it is that: it is named, and there.
+    named("the own work", mine, pc.run("restore", pc.db, pc.docs, "--before-change", ok=(0, 2)))
     same("after the restore", pc.good, tree(pc.docs))
     settled(pc, "after the restore")
 

@@ -1,43 +1,37 @@
 from util import *
 S={}
-REC=Path("C:/rec.brodalf")
 def at(d,l):
     diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(4)
     ps(f"$n=(Get-DiskImage '{d.vhd}').Number; $p=Get-Partition -DiskNumber $n | ? Type -ne Reserved | select -Last 1; if($p.DriveLetter -ne '{l}'){{ Set-Partition -InputObject $p -NewDriveLetter {l} }}")
     d.letters=[l]; d._wait(True); time.sleep(1)
 def setup():
-    mk(8); r=S["red"]=Drive("RED",mb=1300); S["L"]=r.letters[0]
+    mk(8); r=S["red"]=Drive("OLD",mb=1300); S["L"]=r.letters[0]
     cli("new",DB,C/"docs",C/"photos",quiet=True); cli("option",DB,"reserve_mb","64",quiet=True); cli("scan",DB,quiet=True)
     cli("drive",DB,r.root,"Red",quiet=True); cli("backup",DB,r.root)
-    s=S["spare"]=Drive("SPARE",mb=2600)
-    x=subprocess.run(["robocopy",r.root,s.root,"/E","/COPY:DAT","/DCOPY:DAT","/XD","System Volume Information","$RECYCLE.BIN"],capture_output=True,text=True); print(x.stdout[-600:])
-    s.unplug()
-    w(C/"docs/thesis.txt","the final thesis"); w(C/"docs/work/d1.txt","doc 1 rewritten after the spare was made")
-    cli("backup",DB,r.root,"--scan"); r.unplug()
+    print("== everything on Red is copied to a bigger, new drive"); s=S["spare"]=Drive("NEWBIG",mb=2600)
+    subprocess.run(["robocopy",r.root,s.root,"/E","/COPY:DAT","/DCOPY:DAT","/XD","System Volume Information","$RECYCLE.BIN"],capture_output=True,text=True); s.unplug()
+    w(C/"docs/letter.txt","the letter"); w(C/"docs/work/d1.txt","doc 1, second version"); cli("backup",DB,r.root,"--scan")
+    os.remove(C/"docs/letter.txt"); w(C/"docs/work/d1.txt","doc 1, the third version"); cli("backup",DB,r.root,"--scan"); r.unplug()
 def spare_check():
-    print("== the spare alone, at the letter Red had; the window's first button is pressed: Check it now"); at(S["spare"],S["L"])
-    a=S["a"]=App(DB,wait=9); see(a,"d1"); press(a,"Check it now"); time.sleep(9); see(a,"d2-checked"); main_texts(a)
+    print("== the new drive alone, at the letter Red had; in the window: Check it now, then Back up to Red now"); at(S["spare"],S["L"])
+    a=S["a"]=App(DB,wait=9); see(a,"f1"); press(a,"Check it now"); time.sleep(9); see(a,"f2-checked")
+    press(a,"Back up to Red now"); time.sleep(8); see(a,"f3-backed-up"); main_texts(a)
     for t in ("OK","Close"):
         if a.dialogs(): press(a,t)
-    a.p.kill(); time.sleep(1)
-def accident():
-    print("== the docs folder is lost on the PC; both drives are plugged in"); os.rename(C/"docs","C:/docs-lost")
-    l2=S["red"]; diskpart([f'select vdisk file="{l2.vhd}"',"attach vdisk"]); time.sleep(4)
-    n=ps(f"(Get-Partition -DiskNumber (Get-DiskImage '{l2.vhd}').Number | ? DriveLetter).DriveLetter").strip(); print("Red is at",n); l2.letters=[n[-1]]
-    shutil.copy(DB,C/"copy.brodalf")
-    cli("restore",C/"copy.brodalf","C:/back1","--root","docs"); cli("restore",C/"copy.brodalf","C:/back1","--root","docs")
-    cli("restore",C/"copy.brodalf","C:/back2","--root","docs","--drive",l2.root); cli("versions",C/"copy.brodalf","docs","thesis.txt")
-    print(ps(f"Get-ChildItem -Recurse -File {l2.root}BRODALF,{S['spare'].root}BRODALF -Filter thesis* | % FullName"))
+    a.close(); time.sleep(1); cli("status",DB)
+def both():
+    print("== both drives plugged in"); l2=S["red"]; diskpart([f'select vdisk file="{l2.vhd}"',"attach vdisk"]); time.sleep(4)
+    n=ps(f"(Get-Partition -DiskNumber (Get-DiskImage '{l2.vhd}').Number | ? DriveLetter).DriveLetter").strip(); print("the old drive is at",n); l2.letters=[n[-1]]
 def window():
-    a=S["a"]=App(DB,wait=10); see(a,"e1")
-    for i in range(3):
-        if any("copy of another" in x for d in a.dialogs() for x in [c.window_text() for c in a.uia(d).descendants()]): press(a,"Not now"); time.sleep(2)
-    see(a,"e2"); press(a,"Restore it from my backup drives"); time.sleep(5); see(a,"e3")
-    for k in range(4):
-        if not a.dialogs(): break
-        for t in ("Restore","Yes","OK","Close"):
-            if press(a,t): break
-        time.sleep(6); see(a,f"e4-{k}")
-    main_texts(a); a.shot("e9")
-def end(): S["a"].p.kill(); print(ps("Get-ChildItem -Recurse C:\\me\\docs -File | % FullName"))
-for f in (setup,spare_check,accident,window,end): step(f)
+    a=S["a"]=App(DB,wait=10); see(a,"g1"); press(a,"Not now"); time.sleep(3); a.shot("g2"); main_texts(a)
+    a.menu("View->Deleted files..."); time.sleep(3); see(a,"g3-deleted")
+    for t in ("Restore",): press(a,t)
+    time.sleep(4); see(a,"g4")
+    for d in a.dialogs(): 
+        if press(a,"Close") or press(a,"Cancel"): time.sleep(1)
+    a.shot("g5"); a.close()
+def commands():
+    e=S["red"].root; cli("restore",DB,"C:/back1","--deleted"); cli("deleted",DB); cli("versions",DB,"docs","letter.txt"); cli("restore-version",DB,"docs","work/d1.txt","2","C:/back2"); cli("restore",DB,"C:/back3","--deleted","--drive",e)
+    print(ps(f"Get-ChildItem -Recurse -File {e}BRODALF,{S['spare'].root}BRODALF -Include letter*,d1* | % {{ $_.FullName + '  ' + (Get-FileHash $_.FullName).Hash.Substring(0,16) + '  ' + (Get-Content $_.FullName) }}"))
+    print("== the old drive alone"); S["spare"].unplug(); cli("restore",DB,"C:/back4","--deleted")
+for f in (setup,spare_check,both,window,commands): step(f)

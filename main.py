@@ -29,9 +29,9 @@ def walk(a,tag,out,prefer,rounds=12):
             time.sleep(4)
             if not a.dialogs(): break
         txt=show(a,f"{tag}-r{k}")
-        if any(t=="Button" and x.startswith("Select Folder") for t,x in txt):
-            Path(out).mkdir(exist_ok=True); w=[w for w in a.dialogs() if any(c.window_text().startswith("Select Folder") for c in w.descendants())][0]
-            e=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()][-1]; e.set_text(str(out)); time.sleep(.5); a.shot(f"{tag}-r{k}-folder"); click(a,"Select Folder"); continue
+        if any(t=="Button" and x=="Choose this folder" for t,x in txt):
+            Path(out).mkdir(exist_ok=True); w=[w for w in a.dialogs() if any(c.window_text().replace("&","")=="Choose this folder" for c in w.descendants())][0]
+            e=[c for c in w.descendants(class_name="Edit") if c.is_visible() and c.is_enabled()][-1]; e.set_text(str(out)); time.sleep(.5); a.shot(f"{tag}-r{k}-folder"); click(a,"Choose this folder"); continue
         if not any(click(a,p) for p in prefer): print("DEFAULT"); a.dialogs()[0].set_focus(); a.keys("{ENTER}")
 def compare(tag,good,out,bad=()):
     for base in [Path(out)/"Documents",Path(out)]:
@@ -51,17 +51,25 @@ def base(tag,own):
         for i in range(20): (D/"Private"/f"p{i:02}.docx").unlink(); (D/"Private"/f"p{i:02}.docx.gpg").write_bytes(b"\x8c\x0d\x04"+r.randbytes(9000))
         cli("backup",db,red.root,"--scan"); clock(45); (D/"new.txt").write_bytes(text(r)); cli("backup",db,red.root,"--scan",quiet=True); clock(1)
     return r,W,D,db,red
-def A():
-    r,W,D,db,red=base("A",True); good=table(D); bad=set()
+
+OFFER=["Restore the files as they were","Restore them as they were","Restore everything as it was","This PC is clean","Only the files there now"]
+def restore_all(a,tag,W,good,bad):
+    a.keys("^6"); time.sleep(1); a.shot(tag+"-tab"); a.button("Restore everything"); walk(a,tag,W/"back",OFFER); time.sleep(4); show(a,tag+"-end"); log(a)
+    for c in a.win.descendants():
+        if c.is_visible() and c.control_id()==273: print("TAB SAYS",c.window_text()[:2500])
+    compare(tag+" window",good,W/"back",bad)
+def D():
+    r,W,D,db,red=base("D",True); good=table(D); F=sorted(p for p in D.rglob("*") if p.is_file()); G=[p for p in F if p.suffix==".gpg"][:6]; bad=set()
+    for p in G+r.sample([p for p in F if p.suffix!=".gpg"],14): d=r.randbytes(p.stat().st_size); bad.add(H(d)); p.write_bytes(d)
+    a=App(db,wait=8); a.button("Back up"); time.sleep(2); a.keys("{DOWN}{ENTER}"); time.sleep(8); show(a,"D-1-after"); log(a); restore_all(a,"D-2",W,good,bad); end(a)
+    cli("restore",db,W/"cliback","--before-change"); compare("D cli",good,W/"cliback",bad); red.unplug()
+def F():
+    r,W,D,db,red=base("F",True); good=table(D); bad=set()
     for p in [p for p in D.rglob("*") if p.is_file()]: d=r.randbytes(p.stat().st_size); bad.add(H(d)); p.write_bytes(d)
-    a=App(db,wait=8); show(a,"A-1-open"); a.button("Back up"); time.sleep(2); a.keys("{DOWN}{ENTER}"); time.sleep(8); show(a,"A-2-refused"); click(a,"I did not change them"); time.sleep(2); show(a,"A-3-not-me"); 
-    walk(a,"A-4",W/"x",["Close","OK"],3); print(a.texts()[:3500])
-    a.keys("^6"); time.sleep(1); a.shot("A-5-restore-tab"); a.button("Restore everything"); walk(a,"A-6",W/"back",["Restore the files as they were","This PC is clean","Restore"]); time.sleep(3); show(a,"A-7-end"); log(a); print(a.texts()[-3000:]); compare("A window",good,W/"back",bad); end(a)
-    cli("restore",db,W/"cliback","--before-change"); compare("A cli",good,W/"cliback",bad); red.unplug()
+    a=App(db,wait=8); a.button("Back up"); time.sleep(2); a.keys("{DOWN}{ENTER}"); time.sleep(8); show(a,"F-1"); click(a,"Back up anyway"); time.sleep(8); show(a,"F-2-after"); log(a); restore_all(a,"F-3",W,good,bad); end(a); red.unplug()
 def B():
     r,W,D,db,red=base("B",False); good=table(D); F=[p for p in D.rglob("*") if p.is_file()]; bad=attack(r.sample(F,24),r,"random")
-    a=App(db,wait=8); a.button("Back up"); time.sleep(2); a.keys("{DOWN}{ENTER}"); time.sleep(8); show(a,"B-2-after"); log(a); a.keys("^6"); time.sleep(1); show(a,"B-3-tab"); print(a.texts()[-1800:]); a.button("Restore everything"); walk(a,"B-4",W/"back",["Only the files there now","Restore"]); time.sleep(3); show(a,"B-5-end"); log(a); compare("B window",good,W/"back",bad); end(a)
-    cli("restore",db,W/"cliback"); compare("B cli",good,W/"cliback",bad); cli("restore",db,W/"cliback2","--before-change"); compare("B cli before-change",good,W/"cliback2",bad); red.unplug()
+    a=App(db,wait=8); a.button("Back up"); time.sleep(2); a.keys("{DOWN}{ENTER}"); time.sleep(8); show(a,"B-1-after"); restore_all(a,"B-2",W,good,bad); end(a); red.unplug()
 def C():
     r,W,D,db,red=base("C",False); good=table(D); when=(datetime.datetime.now()-datetime.timedelta(hours=1)).strftime("%Y-%m-%d %H:%M"); clock(3)
     for i in range(12): p=D/f"a{i:03}.{['docx','jpg','txt','pdf'][i%4]}"; p.write_bytes(text(r,300))
@@ -71,4 +79,4 @@ def C():
     for c in a.win.descendants():
         if c.is_visible() and "Bring them up to date" in c.window_text(): print("CLICK",c.window_text()); c.click(); break
     walk(a,"C-2",W/"x",["Bring them up to date"],5); time.sleep(3); show(a,"C-3-end"); log(a); compare("C after pressing the button",good,D); end(a); red.unplug()
-for f in(A,B,C): step(f.__name__,f)
+for f in(D,F,B,C): step(f.__name__,f)

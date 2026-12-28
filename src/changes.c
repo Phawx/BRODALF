@@ -206,7 +206,8 @@ typedef struct {
     int64_t noise_asked;            /* of those that turned, those of a scan that somebody was asked about */
     int64_t answered;               /* when somebody said that it was right */
     int ev, encrypts, by_other, by_noisy, by_parts, by_all, few, asked, brought, mine; /* it left some of what files held; it left not even the mark of a type */
-    int yours;                      /* somebody said so, and nothing in it looks encrypted: undone only by its date */
+    int broken;                     /* files went in its scans as several came that look encrypted */
+    int yours;                      /* somebody said so, and nothing in it or that came with it looks encrypted: undone only by its date */
 } event;
 /* The alarms, each with the event it is part of. scan: the job whose files raised it; turned:
  * files turned in its scans. */
@@ -950,6 +951,17 @@ static event *whole_event(const hits *h, int64_t job, int64_t src)
     return e && e->encrypts && (job == a->scan || job_hit(sum_of(h, job), e->mine)) ? e : NULL;
 }
 
+/* Whether files went in a scan of e as several came that look encrypted, or are so from some place on. */
+static int came_broken(const hits *h, const event *e)
+{
+    for (int i = 0; i < h->na; i++) {
+        if (h->a[i].ev != e->ev) continue;
+        for (size_t k = 0; k < h->nj; k++)
+            if (h->j[k].job >= h->a[i].first && h->j[k].job < h->a[i].last && h->j[k].came >= ENCRYPTS_MIN && h->j[k].gone) return 1;
+    }
+    return 0;
+}
+
 /* What each change is, by the files its own scans found. */
 static void events_judge(hits *h, const folder_pair *f, size_t nf)
 {
@@ -994,7 +1006,8 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         e->core = e->first;
         e->core_ms = e->hi_ms = e->ms;
         e->hi = e->first;
-        e->yours = e->ev && e->answered && !e->encrypts && !e->noise && !e->other;
+        e->broken = came_broken(h, e);
+        e->yours = e->ev && e->answered && !e->encrypts && !e->noise && !e->other && !e->broken;
         if (!e->encrypts) continue;
         /* It began with the first file that turned, or the scan that raised the alarm: what was
          * deleted before may have been the person's doing, and a restore says that it is not in it. */
@@ -1202,7 +1215,7 @@ static void rows_judge(hits *h, const around *v, size_t n)
         const int with = job_hit(sum_of(h, r->job), r->mine);
         if (e && !e->encrypts && at && at->ev >= 0 && (turned_as(r) == TURN_NOISE || turned_as(r) == TURN_NAMED)) e = NULL; /* of another */
         if (e && !e->encrypts) {
-            r->how = r->first && is_something(r->looks) && !r->pair ? 0 : CHANGE_ALL;
+            r->how = r->first && is_something(r->looks) && !r->pair && !(e->broken && !bd_ending_usual(r->name)) ? 0 : CHANGE_ALL;
             r->ev = e->ev;
             continue;
         }

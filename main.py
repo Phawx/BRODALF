@@ -77,16 +77,23 @@ def h1_kept_and_new_pc():
     os.unlink(db); shutil.rmtree(R); R.mkdir(); d.plug(); db2 = W / "photos-rec.brodalf"; cli("recover", c.root, d.root, db2)
     app = App(db2, wait=6); idle(app); ds = dlg(app, "h4-new-pc"); press(app, ds[0], "Restore it from my"); ds = dlg(app, "h5"); press(app, ds[0], "Back where it was"); time.sleep(5); idle(app)
     ds = dlg(app, "h6"); [app.keys("{ESC}") for x in ds]; time.sleep(4); idle(app); dlg(app, "h7-end"); head(app); log(app); cmp(good, R, "restored in the window"); app.close(); app.p.kill(); c.unplug(); d.unplug()
-def undone():
-    R, db, good, c, d = setup("Work", ["txt", "jpg", "docx"]); d.unplug(); fs = sorted(good)
-    app = App(db, wait=5); idle(app)
-    for f in fs[:50]: put(R / f, mk(f.rsplit(".", 1)[1]))
-    app.button("Scan now"); time.sleep(3); idle(app); dlg(app, "u1-batch"); app.shot("u1")
-    for f in fs[:50]: put(R / f, good[f])
-    app.button("Scan now"); time.sleep(3); idle(app); dlg(app, "u2-undone"); app.shot("u2"); head(app); app.close(); app.p.kill(); cli("need", db); cli("backup", db, "Work1", "--scan")
-    put(R / fs[70], mk(fs[70].rsplit(".", 1)[1])); print("one ordinary edit:", fs[70])
-    app = App(db, wait=6); idle(app); dlg(app, "u3-one-edit"); app.shot("u3b"); head(app); log(app)
-    try: app.button("Back up to Work1")
-    except Exception: app.button("Back up"); time.sleep(.6); app.keys("{DOWN}{ENTER}")
-    time.sleep(4); idle(app); dlg(app, "u4-asked"); app.p.kill()
-for f in (h1_kept_and_new_pc, undone): step(f)
+def during():
+    R = W / "Family"; db = W / "family.brodalf"
+    for i in range(400): put(R / f"f{i%5}/d{i}.jpg", jpg(3000000))
+    c, d = Drive("Fam1", mb=6000), Drive("Fam2", mb=6000)
+    cli("new", db, R, quiet=True); cli("drive", db, c.root, "Fam1", quiet=True); cli("drive", db, d.root, "Fam2", quiet=True); cli("backup", db, "Fam1", "--scan", quiet=True); c.unplug()
+    good = {f: H(b) for f, b in tree(R).items()}
+    app = App(db, wait=8); idle(app); dlg(app); app.shot("e0"); app.button("Back up to Fam2"); t = time.time()
+    while time.time() - t < 30 and sum(len(f) for _, _, f in os.walk(d.root + "BRODALF" )) < 12: time.sleep(.005)
+    n = 0
+    for f in sorted(good, reverse=True):
+        for k in range(50):
+            try: put(R / f, r.randbytes(6000)); n += 1; break
+            except OSError: time.sleep(.01)
+    print("overwritten", n, "in", time.time() - t, "s"); time.sleep(3); idle(app, 120); dlg(app, "e1-backup-done"); head(app); log(app)
+    app.button("Scan now"); time.sleep(3); idle(app); dlg(app, "e2-next-scan"); head(app); log(app)
+    c.plug(); time.sleep(4); dlg(app, "e3-other-drive-in"); head(app); app.button("Back up to Fam1"); time.sleep(5); idle(app, 90); dlg(app, "e4-second-backup"); head(app); log(app); app.close(); app.p.kill()
+    cli("status", db); cli("need", db); g = tree(R); on = {H(b) for b in tree(d.root).values()}; print("overwritten files whose new contents are on Fam2:", sum(H(b) in on for b in g.values()), "of", len(g))
+    cli("restore", db, W / "e"); s = {H(b) for b in tree(W / "e").values()}; print("== plain restore good:", sum(v in s for v in good.values()), "of", len(good)); c.unplug(); d.unplug()
+r.seed(99)
+for f in (during, h1_kept_and_new_pc): step(f)

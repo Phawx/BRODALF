@@ -517,7 +517,7 @@ static int made_of_another(const hit_row *r) { return (bd_looks_something(r->loo
 
 /* What one scan found in one folder: files that went (of those that looked like something), and new
  * ones that may be those under other names (names_find). */
-typedef struct { int64_t job, src, dir, went, something, came, any; int sure, pool, stands; } folder_pair; /* came: with evidence; any: taken for some that went; pool: the folder went whole; stands: its scan has an attack */
+typedef struct { int64_t job, src, dir, went, something, came, any; int sure, pool, stands, open; } folder_pair; /* came: with evidence; any: taken for some that went; pool: the folder went whole; stands: its scan has an attack; open: more went from it than came for those */
 
 static int by_folder(const void *a, const void *b)
 {
@@ -692,7 +692,7 @@ static int by_id(const void *a, const void *b)
 
 static folder_pair *folder_of(folder_pair *f, size_t nf, int64_t job, int64_t src, int64_t dir)
 {
-    folder_pair key = {job, src, dir, 0, 0, 0, 0, 0, 0, 0};
+    folder_pair key = {job, src, dir, 0, 0, 0, 0, 0, 0, 0, 0};
     return nf ? bsearch(&key, f, nf, sizeof(key), by_folder) : NULL;
 }
 
@@ -795,7 +795,7 @@ static int folders_find(bd_catalog *cat, const hits *h, folder_pair **out, size_
     if (!f) return -1;
     for (size_t i = 0; i < h->nw; i++) {
         const went_row *g = &h->w[i];
-        f[i] = (folder_pair){g->job, g->src, g->dir, 1, !g->pair && !g->kept && bd_looks_something(g->looks), 0, 0, 0, 0, 0};
+        f[i] = (folder_pair){g->job, g->src, g->dir, 1, !g->pair && !g->kept && bd_looks_something(g->looks), 0, 0, 0, 0, 0, 0};
     }
     *n = h->nw;
     qsort(f, *n, sizeof(*f), by_folder);
@@ -821,7 +821,7 @@ static int folders_find(bd_catalog *cat, const hits *h, folder_pair **out, size_
         if (!gone) continue;
         f[i].pool = 1;
         if (*n > folders && f[*n - 1].job == f[i].job && f[*n - 1].src == f[i].src) f[*n - 1].something += f[i].something;
-        else f[(*n)++] = (folder_pair){f[i].job, f[i].src, POOL, 0, f[i].something, 0, 0, 0, 0, 0};
+        else f[(*n)++] = (folder_pair){f[i].job, f[i].src, POOL, 0, f[i].something, 0, 0, 0, 0, 0, 0};
     }
     sqlite3_finalize(q);
     qsort(f, *n, sizeof(*f), by_folder);
@@ -956,20 +956,19 @@ static int by_node(const void *a, const void *b)
 static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
 {
     sqlite3_stmt *q, *put;
-    int rc = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_folder(job INTEGER, src INTEGER, dir INTEGER, PRIMARY KEY(job, src, dir)) WITHOUT ROWID; DELETE FROM temp.change_folder"), any = 0;
-    if (rc || sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_folder VALUES(?1,?2,?3)", -1, &put, NULL) != SQLITE_OK) return -1;
+    int rc = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_open(job INTEGER PRIMARY KEY); DELETE FROM temp.change_open"), any = 0;
+    if (rc || sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_open VALUES(?1)", -1, &put, NULL) != SQLITE_OK) return -1;
     for (size_t i = 0; i < nf && !rc; i++) {
-        if (f[i].dir == POOL || f[i].went <= f[i].any || !f[i].stands) continue;
+        f[i].open = f[i].dir != POOL && f[i].went > f[i].any && f[i].stands;
+        if (!f[i].open) continue;
         sqlite3_bind_int64(put, 1, f[i].job);
-        sqlite3_bind_int64(put, 2, f[i].src);
-        sqlite3_bind_int64(put, 3, f[i].dir);
         rc = sqlite3_step(put) == SQLITE_DONE ? 0 : -1;
         sqlite3_reset(put);
         any = 1;
     }
     sqlite3_finalize(put);
     if (rc || !any) return rc;
-    if (sqlite3_prepare_v2(cat->db, ROW_COLS " WHERE v.first_job>=?1 AND ?2=?2 AND (v.first_job, n.source_id, COALESCE(n.parent_id,0)) IN (SELECT job, src, dir FROM temp.change_folder) AND n.is_dir=0 AND " BD_SQL_ACTIVE("n")
+    if (sqlite3_prepare_v2(cat->db, ROW_COLS " WHERE v.first_job>=?1 AND ?2=?2 AND v.first_job IN (SELECT job FROM temp.change_open) AND n.is_dir=0 AND " BD_SQL_ACTIVE("n")
                                     " AND NOT " BD_SQL_NOT_FIRST("v") "", -1, &q, NULL) != SQLITE_OK) return -1;
     const size_t had = h->n;
     if (rows_take(cat, h, q, 0, 0) != 0) return -1;
@@ -985,15 +984,15 @@ static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
         hit_row *r = &h->v[i];
         const int64_t *was = bsearch(&r->ver, seen, had, sizeof(*seen), by_id);
         hit_row *of = was ? &h->v[was[1]] : r;
-        const int whole = r->looks == BD_LOOKS_TEXT || r->looks == BD_LOOKS_WHOLE;
-        if (!was && whole && !same_size_went(h, r)) {
+        folder_pair *at = folder_of(f, nf, r->job, r->src, r->dir);
+        const int may = at && at->open && ((r->looks != BD_LOOKS_TEXT && r->looks != BD_LOOKS_WHOLE) || same_size_went(h, r));
+        if (!was && !may) {
             free(r->name);
             continue;
         }
-        if (!of->pair && !of->maybe && (!whole || same_size_went(h, r))) {
-            folder_pair *at = folder_of(f, nf, r->job, r->src, r->dir);
+        if (may && !of->pair && !of->maybe) {
             of->maybe = 1;
-            if (at) at->any++;
+            at->any++;
         }
         if (was) free(r->name);
         else h->v[k++] = *r;

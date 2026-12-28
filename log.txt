@@ -1,0 +1,122 @@
+cmake --build D:\a\BRODALF\BRODALF\b --config Release --parallel --target brodalf brodalf-cli 0
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  brodalf_zstd.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_zstd.lib
+  brodalf_sqlite.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_sqlite.lib
+  brodalf_monocypher.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_monocypher.lib
+  brodalf_blake3.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_blake3.lib
+  brodalf_core.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_core.lib
+  main.c
+  brodalf.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf.exe
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  brodalf_monocypher.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_monocypher.lib
+  brodalf_sqlite.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_sqlite.lib
+  brodalf_zstd.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_zstd.lib
+  brodalf_blake3.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_blake3.lib
+  brodalf_core.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_core.lib
+  brodalf-cli.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf-cli.exe
+
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /r:System.Drawing.dll /out:D:\a\BRODALF\BRODALF\shots.exe D:\a\BRODALF\BRODALF\src-app\tools\ui-screenshots\Shots.cs 0
+
+C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe D:\a\BRODALF\BRODALF\src-app\tools\ui-screenshots\ids.py D:\a\BRODALF\BRODALF\src-app\gui\main.c D:\a\BRODALF\BRODALF\src-app\gui\resource.h 0
+IN=17
+NEXT_UNPLUG=13
+NEXT_WIPED=1
+N_TABS=6
+PLACE_FOUND=308
+PLACE_GONE=304
+PLACE_GUESS=300
+PLACE_HERE=307
+PLACE_LATER=302
+PLACE_NO_WAIT=306
+PLACE_PICK=301
+PLACE_RESTORE=303
+PLACE_WAIT=305
+PUT_BACK_DONE=1
+PUT_BACK_LEFT=2
+PUT_BACK_NONE=0
+PUT_BACK_NOT_RENAMED=4
+PUT_BACK_NO_MATCH=3
+PUT_BACK_STUCK=5
+RB_BESIDE=4301
+RB_BESIDE_ALL=4303
+RB_BESIDE_ONE=4302
+RB_ELSEWHERE=4304
+RB_LEAVE=4300
+SAVE_CLOSING_APP=1
+SAVE_CLOSING_DB=2
+SAVE_DROP=682
+SAVE_KEEP=683
+SAVE_LATER=681
+SAVE_RETRY=680
+TABLE_CHANGED=4
+TABLE_CONFLICTS=3
+TABLE_DAMAGED=2
+TABLE_DRIVES=0
+TABLE_LARGEST=1
+TABLE_REPORT=5
+TABLE_UNLISTED=7
+TABLE_VERSIONS=6
+TAB_DB=0
+TAB_ENCRYPT=4
+TAB_LOCAL=2
+TAB_NEXT=1
+TAB_RESTORE=5
+TAB_STARRED=3
+TD_ID_CHECK=32512
+TD_ID_EXPANDO=32513
+TD_ID_MAIN=32514
+TD_ID_MORE=32516
+TD_ID_TEXT=32515
+THEME_DARK=2
+THEME_FOLLOW=0
+THEME_LIGHT=1
+TONE_BAD=4
+TONE_NEUTRAL=0
+TONE_SAFE=1
+TONE_WARN=3
+TONE_WORK=2
+TREE_HOT=2
+TREE_HOT_SELECTED=6
+TREE_PART_ITEM=1
+TREE_SELECTED=3
+TREE_SELECTED_NOFOCUS=5
+WA_BEHIND=27
+WA_CHANGED=1
+WA_CHECK=4
+WA_CLEAN=34
+WA_CUT_CHECK=12
+WA_CUT_CONTINUE=15
+WA_CUT_READ_BACK=11
+WA_CUT_TEST=14
+WA_CUT_VERIFY=13
+WA_DAMAGED=2
+WA_DELETED=10
+WA_DISK_PROPS=17
+WA_IN_USE_QUIET=19
+WA_IN_USE_SHADOW=18
+WA_LACKS_DONE=30
+WA_LINKS_ADD=20
+WA_LINKS_DECLINE=21
+WA_LOCAL=8
+WA_NEXT_TAB=3
+WA_NONE=0
+WA_PAST_MINE=29
+WA_RELOCATE=5
+WA_RESTORE_ROOT=6
+WA_RISK=7
+WA_SCAN=9
+WA_SETTINGS=24
+WA_SET_UP_AT=23
+WA_SET_UP_DRIVE=25
+WA_SHADOW_LEFT=16
+WA_TAKE_IN=26
+WA_TOO_BIG=22
+WA_UNDO_PAST=28
+WA_UNLISTED_DONE=31
+WA_UNLISTED_SHOW=32
+WA_UNPLUG=33
+
+run-all 0
+12 fine 0 failed

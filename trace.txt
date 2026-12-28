@@ -1,0 +1,306 @@
+######## turn 0
+08:35:16.870 [7528] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:35:16.870 [7528]   look_all: gone 0, T there 0
+08:35:16.879 [7528]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:35:36.160 [668] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:35:36.169 [668] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:35:36.178 [668] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:35:36.183 [668] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:35:36.187 [668] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:35:36.290 [3580] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:35:36.296 [3580]   look_all: gone 0, T there 1
+08:35:36.348 [668] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:35:36.425 [3580]   connect T:\: 0 id 1 
+08:35:36.429 [3580]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:35:36.696 [6772] drives job: arrived 0 plugged_in 0 changed_only 1 mask 8000c
+08:35:36.696 [6772]   look_all: gone 0, T there 1
+08:35:36.706 [6772]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:35:36.955 [668] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:35:37.046 [5840] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:35:37.046 [5840]   look_all: gone 0, T there 1
+08:35:37.068 [5840]   connect T:\: 0 id 1 
+08:35:37.072 [5840]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:35:42.564 [668] cmd_backup_all: busy 0 kind -1
+08:35:43.689 [668] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 0
+######## turn 1
+08:36:07.427 [8232] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:36:07.428 [8232]   look_all: gone 0, T there 0
+08:36:07.435 [8232]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:36:26.497 [3236] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:36:26.508 [3236] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:36:26.514 [3236] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:36:26.520 [3236] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:36:26.526 [3236] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:36:26.617 [6000] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:36:26.621 [6000]   look_all: gone 0, T there 1
+08:36:26.641 [6000]   connect T:\: 0 id 1 
+08:36:26.645 [6000]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:36:26.882 [3236] devicechange 8004 type 2 mask 80000 busy 0 kind -1
+08:36:26.958 [5468] drives job: arrived 0 plugged_in 0 changed_only 1 mask 8000c
+08:36:26.960 [5468]   look_all: gone 0, T there 1
+08:36:26.970 [5468]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:36:27.218 [3236] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:36:27.308 [4120] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:36:27.308 [4120]   look_all: gone 0, T there 1
+08:36:27.331 [4120]   connect T:\: 0 id 1 
+08:36:27.335 [4120]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:36:32.934 [3236] cmd_backup_all: busy 0 kind -1
+08:36:34.067 [3236] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 1
+######## turn 2
+08:36:53.382 [3352] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:36:53.383 [3352]   look_all: gone 0, T there 0
+08:36:53.390 [3352]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:37:12.487 [3328] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:37:12.500 [3328] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:37:12.505 [3328] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:37:12.511 [3328] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:37:12.515 [3328] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:37:12.614 [6280] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:37:12.619 [6280]   look_all: gone 0, T there 1
+08:37:12.634 [6280]   connect T:\: 0 id 1 
+08:37:12.638 [6280]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:37:12.895 [3328] devicechange 8004 type 2 mask 80000 busy 0 kind -1
+08:37:12.972 [6256] drives job: arrived 0 plugged_in 0 changed_only 1 mask 8000c
+08:37:12.974 [6256]   look_all: gone 0, T there 1
+08:37:12.983 [6256]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:37:13.217 [3328] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:37:13.305 [1960] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:37:13.305 [1960]   look_all: gone 0, T there 1
+08:37:13.326 [1960]   connect T:\: 0 id 1 
+08:37:13.331 [1960]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:37:18.962 [3328] cmd_backup_all: busy 0 kind -1
+08:37:20.125 [3328] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 2
+######## turn 3
+08:37:43.827 [7748] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:37:43.827 [7748]   look_all: gone 0, T there 0
+08:37:43.837 [7748]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:38:02.942 [6948] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:02.954 [6948] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:02.962 [6948] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:02.968 [6948] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:02.972 [6948] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:38:03.067 [7916] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:38:03.069 [7916]   look_all: gone 0, T there 1
+08:38:03.138 [6948] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:38:03.166 [6948] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:38:03.210 [7916]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:38:03.520 [8548] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:38:03.522 [8548]   look_all: gone 0, T there 1
+08:38:03.540 [8548]   connect T:\: 0 id 1 
+08:38:03.546 [8548]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:38:09.379 [6948] cmd_backup_all: busy 0 kind -1
+08:38:10.495 [6948] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 3
+######## turn 4
+08:38:30.348 [2780] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:38:30.348 [2780]   look_all: gone 0, T there 0
+08:38:30.358 [2780]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:38:49.571 [2044] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:49.586 [2044] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:49.592 [2044] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:49.598 [2044] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:38:49.602 [2044] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:38:49.721 [5612] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:38:49.725 [5612]   look_all: gone 0, T there 1
+08:38:49.791 [2044] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:38:49.822 [2044] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:38:49.858 [5612]   connect T:\: 0 id 1 
+08:38:49.864 [5612]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:38:50.165 [5032] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:38:50.165 [5032]   look_all: gone 0, T there 1
+08:38:50.507 [5032]   connect T:\: 0 id 1 
+08:38:50.511 [5032]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:38:56.016 [2044] cmd_backup_all: busy 0 kind -1
+08:38:58.991 [2044] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 4
+######## turn 5
+08:39:23.251 [2980] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:39:23.252 [2980]   look_all: gone 0, T there 0
+08:39:23.261 [2980]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:39:42.332 [4224] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:39:42.344 [4224] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:39:42.351 [4224] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:39:42.357 [4224] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:39:42.361 [4224] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:39:42.436 [7632] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:39:42.450 [7632]   look_all: gone 0, T there 1
+08:39:42.530 [4224] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:39:42.555 [4224] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:39:42.599 [7632]   connect T:\: 0 id 1 
+08:39:42.605 [7632]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:39:42.901 [6852] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:39:42.901 [6852]   look_all: gone 0, T there 1
+08:39:42.919 [6852]   connect T:\: 0 id 1 
+08:39:42.925 [6852]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:39:48.779 [4224] cmd_backup_all: busy 0 kind -1
+08:39:49.911 [4224] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 5
+######## turn 6
+08:40:09.288 [5932] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:40:09.288 [5932]   look_all: gone 0, T there 0
+08:40:09.296 [5932]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:40:28.416 [3536] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:40:28.428 [3536] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:40:28.436 [3536] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:40:28.442 [3536] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:40:28.446 [3536] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:40:28.539 [4984] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:40:28.541 [4984]   look_all: gone 0, T there 1
+08:40:28.561 [4984]   connect T:\: 0 id 1 
+08:40:28.565 [4984]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:40:28.801 [3536] devicechange 8004 type 2 mask 80000 busy 0 kind -1
+08:40:28.878 [5892] drives job: arrived 0 plugged_in 0 changed_only 1 mask 8000c
+08:40:28.879 [5892]   look_all: gone 0, T there 1
+08:40:28.888 [5892]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:40:29.122 [3536] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:40:29.211 [6592] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:40:29.211 [6592]   look_all: gone 0, T there 1
+08:40:29.229 [6592]   connect T:\: 0 id 1 
+08:40:29.235 [6592]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:40:34.882 [3536] cmd_backup_all: busy 0 kind -1
+08:40:35.996 [3536] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 6
+######## turn 7
+08:40:59.635 [8060] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:40:59.637 [8060]   look_all: gone 0, T there 0
+08:40:59.645 [8060]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:41:18.816 [6316] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:41:18.828 [6316] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:41:18.833 [6316] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:41:18.839 [6316] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:41:18.843 [6316] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:41:18.919 [5552] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:41:18.919 [5552]   look_all: gone 0, T there 1
+08:41:18.975 [5552]   connect T:\: 0 id 1 
+08:41:18.984 [5552]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:41:19.031 [6316] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:41:19.319 [2996] drives job: arrived 0 plugged_in 0 changed_only 1 mask 8000c
+08:41:19.319 [2996]   look_all: gone 0, T there 1
+08:41:19.332 [2996]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:41:19.572 [6316] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:41:19.667 [7464] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:41:19.667 [7464]   look_all: gone 0, T there 1
+08:41:19.691 [7464]   connect T:\: 0 id 1 
+08:41:19.696 [7464]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:41:25.227 [6316] cmd_backup_all: busy 0 kind -1
+08:41:26.357 [6316] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 7
+######## turn 8
+08:41:45.676 [3060] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:41:45.676 [3060]   look_all: gone 0, T there 0
+08:41:45.685 [3060]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:42:04.781 [5824] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:04.791 [5824] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:04.799 [5824] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:04.805 [5824] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:04.809 [5824] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:42:04.898 [1552] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:42:04.906 [1552]   look_all: gone 0, T there 1
+08:42:04.951 [5824] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:42:04.980 [5824] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:42:05.020 [1552]   connect T:\: 0 id 1 
+08:42:05.025 [1552]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:42:05.302 [1400] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:42:05.302 [1400]   look_all: gone 0, T there 1
+08:42:05.319 [1400]   connect T:\: 0 id 1 
+08:42:05.323 [1400]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:42:11.193 [5824] cmd_backup_all: busy 0 kind -1
+08:42:12.309 [5824] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 8
+######## turn 9
+08:42:36.011 [6908] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:42:36.011 [6908]   look_all: gone 0, T there 0
+08:42:36.019 [6908]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:42:55.121 [7628] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:55.129 [7628] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:55.138 [7628] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:55.143 [7628] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:42:55.147 [7628] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:42:55.222 [6988] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:42:55.236 [6988]   look_all: gone 0, T there 1
+08:42:55.278 [7628] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:42:55.282 [6988]   connect T:\: 6 id 0 the drive ID file on T:\ is there but cannot be read (no access, or the disk does not answer); nothing was changed
+08:42:55.303 [7628] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:42:55.365 [6988]   connect T:\: 0 id 1 
+08:42:55.369 [6988]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:42:55.641 [5108] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:42:55.641 [5108]   look_all: gone 0, T there 1
+08:42:55.659 [5108]   connect T:\: 0 id 1 
+08:42:55.663 [5108]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:43:01.503 [7628] cmd_backup_all: busy 0 kind -1
+08:43:02.619 [7628] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 9
+######## turn 10
+08:43:21.980 [9040] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:43:21.980 [9040]   look_all: gone 0, T there 0
+08:43:21.988 [9040]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:43:41.139 [7436] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:43:41.153 [7436] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:43:41.159 [7436] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:43:41.165 [7436] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:43:41.168 [7436] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:43:41.262 [1924] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:43:41.264 [1924]   look_all: gone 0, T there 1
+08:43:41.308 [1924]   connect T:\: 0 id 1 
+08:43:41.312 [1924]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:43:41.580 [7436] devicechange 8004 type 2 mask 80000 busy 0 kind -1
+08:43:41.656 [8172] drives job: arrived 0 plugged_in 0 changed_only 1 mask 8000c
+08:43:41.656 [8172]   look_all: gone 0, T there 1
+08:43:41.667 [8172]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:43:41.903 [7436] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:43:41.989 [7804] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:43:41.989 [7804]   look_all: gone 0, T there 1
+08:43:42.012 [7804]   connect T:\: 0 id 1 
+08:43:42.017 [7804]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:43:47.644 [7436] cmd_backup_all: busy 0 kind -1
+08:43:48.759 [7436] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 10
+######## turn 11
+08:44:12.510 [8760] drives job: arrived 0 plugged_in 0 changed_only 0 mask c
+08:44:12.512 [8760]   look_all: gone 0, T there 0
+08:44:12.520 [8760]   end: new 0 other 0 unchanged 0; T there 0; No backup drive is plugged in.
+08:44:34.343 [8844] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:44:34.354 [8844] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:44:34.360 [8844] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:44:34.366 [8844] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:44:34.370 [8844] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:44:34.452 [5816] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:44:34.476 [5816]   look_all: gone 0, T there 1
+08:44:34.505 [5816]   connect T:\: 0 id 1 
+08:44:34.512 [5816]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:44:34.572 [8844] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:44:34.598 [8844] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:44:34.914 [4840] drives job: arrived 80000 plugged_in 1 changed_only 1 mask 8000c
+08:44:34.914 [4840]   look_all: gone 0, T there 1
+08:44:34.935 [4840]   connect T:\: 0 id 1 
+08:44:34.940 [4840]   end: new 0 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:44:40.794 [8844] cmd_backup_all: busy 0 kind -1
+08:44:41.909 [8844] msg_box: Tiny (location: On the desk) is too small: nothing fits on it past the space BRODALF keeps free on each drive. 2 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+######## fine turn 11

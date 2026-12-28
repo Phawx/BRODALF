@@ -1,0 +1,516 @@
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully created the virtual disk file.
+
+DiskPart successfully selected the virtual disk file.
+
+  100 percent completed
+
+
+DiskPart successfully attached the virtual disk file.
+
+DiskPart succeeded in creating the specified partition.
+
+    0 percent completed
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+brodalf-cli new C:\BrodalfDemo\My backups.brodalf C:\BrodalfDemo\Data\Documents C:\BrodalfDemo\Data\Photos C:\BrodalfDemo\Data\Projects
+will back up C:\BrodalfDemo\Data\Documents
+will back up C:\BrodalfDemo\Data\Photos
+will back up C:\BrodalfDemo\Data\Projects
+created C:\BrodalfDemo\My backups.brodalf (database a1ac7507-fa08-46a7-9420-0c441f28e1f6)
+scan it next:  brodalf-cli scan "C:\BrodalfDemo\My backups.brodalf"
+brodalf-cli passphrase C:\BrodalfDemo\My backups.brodalf
+passphrase set
+If the passphrase is ever forgotten, a recovery key is the only other way in. Make one now and
+print its sheet:  brodalf-cli recovery-key "C:\BrodalfDemo\My backups.brodalf" --sheet recovery-sheet.html
+brodalf-cli scan C:\BrodalfDemo\My backups.brodalf
+  scanning C:\BrodalfDemo\Data\Documents
+  scanning C:\BrodalfDemo\Data\Photos
+  scanning C:\BrodalfDemo\Data\Projects
+scanned 85 files in 16 folders: 85 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf-cli roots C:\BrodalfDemo\My backups.brodalf
+Documents                  24 files 2.6 MB     scanned 2026-12-28 08:34 C:\BrodalfDemo\Data\Documents
+Photos                     57 files 13 MB      scanned 2026-12-28 08:34 C:\BrodalfDemo\Data\Photos
+Projects                    4 files 468 KB     scanned 2026-12-28 08:34 C:\BrodalfDemo\Data\Projects
+brodalf-cli encrypt-folder C:\BrodalfDemo\My backups.brodalf Documents Taxes
+Documents/Taxes is encrypted on every drive from its next copy on; copies made before stay as they are
+This PC encrypts about 233 MB a second, so the 1.5 MB set to be encrypted in all take under a second of extra work, done while each copy is written: a backup takes about as long as before. Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+brodalf-cli star C:\BrodalfDemo\My backups.brodalf Documents Letters
+starred Documents/Letters
+starred files also go to extra places, and you have none yet: set one up with
+  brodalf-cli place "C:\BrodalfDemo\My backups.brodalf" <folder> <description>
+brodalf-cli star C:\BrodalfDemo\My backups.brodalf Photos 2023
+starred Photos/2023
+starred files also go to extra places, and you have none yet: set one up with
+  brodalf-cli place "C:\BrodalfDemo\My backups.brodalf" <folder> <description>
+brodalf-cli drive C:\BrodalfDemo\My backups.brodalf C:\BrodalfDemo\Drives\Blue Blue --location Desk drawer at home
+brodalf: warning: drive "Blue" is on the same disk as your files (Documents, Photos, Projects), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+set up C:\BrodalfDemo\Drives\Blue as "Blue"
+brodalf-cli drive C:\BrodalfDemo\My backups.brodalf R:\ Red --location At my sister's
+set up R:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\BrodalfDemo\My backups.brodalf" R:\ write
+brodalf-cli drive C:\BrodalfDemo\My backups.brodalf C:\BrodalfDemo\Drives\Gray Gray --location Office
+brodalf: warning: drive "Gray" is on the same disk as your files (Documents, Photos, Projects), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+set up C:\BrodalfDemo\Drives\Gray as "Gray"
+brodalf-cli place C:\BrodalfDemo\My backups.brodalf C:\BrodalfDemo\Cloud\OneDrive OneDrive folder on this PC --limit 2GB
+set up C:\BrodalfDemo\Cloud\OneDrive as an extra place, "OneDrive folder on this PC"
+it gets a second copy of your starred files (star adds them) when you back up to it;
+its copies never count toward the copies you want, since a synced folder is not a backup drive
+each backup to it also puts a copy of the database there, not encrypted, beside a copy of BRODALF;
+the database names every file in every backup root, not only the starred ones, and those copies count against the limit
+in a synced folder that ends up in the cloud too: use --encrypt to keep it, and your files there, encrypted
+BRODALF itself is copied there only while it fits under the limit beside your starred files
+brodalf-cli backup C:\BrodalfDemo\My backups.brodalf C:\BrodalfDemo\Drives\Blue R:\ C:\BrodalfDemo\Drives\Gray C:\BrodalfDemo\Cloud\OneDrive
+brodalf: warning: drive "Blue" is on the same disk as your files (Documents, Photos, Projects), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+brodalf: warning: drive "Gray" is on the same disk as your files (Documents, Photos, Projects), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+Blue: 85 copied (16 MB), 0 already there, 0 failed
+Red: 85 copied (16 MB), 0 already there, 0 failed
+Gray: 85 copied (16 MB), 0 already there, 0 failed
+OneDrive folder on this PC: 46 copied (9.1 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  85 of 85 files, 16 MB of 16 MB, on "Red"; 85 written, not read back yet
+backup 2: [....................]   0%  0 of 85 files, 0 bytes of 16 MB
+  # read back from the drive, + written but not read back yet: verify "C:\BrodalfDemo\My backups.brodalf" "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+brodalf-cli drive-lost C:\BrodalfDemo\My backups.brodalf Gray broken --yes
+"Gray" is marked broken; need says what to back up again, and to which drive
+85 files are then short of the copies you want and copied again.
+It is on the same disk as the drive "Blue", whose copies still count. If the whole disk is broken, mark it too:
+  brodalf-cli drive-lost "C:\BrodalfDemo\My backups.brodalf" Blue broken
+brodalf-cli scan C:\BrodalfDemo\My backups.brodalf --bitrot
+  scanning C:\BrodalfDemo\Data\Documents
+  scanning C:\BrodalfDemo\Data\Photos
+  scanning C:\BrodalfDemo\Data\Projects
+scanned 86 files in 17 folders: 3 new, 41 changed, 0 moved or renamed, 2 deleted, 0 skipped, 0 errors
+2 files were deleted from their folders (each has a copy on a drive); they stay in the database and are part of
+the change below (deleted lists them)
+WARNING: 43 of the 85 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed "C:\BrodalfDemo\My backups.brodalf"
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore "C:\BrodalfDemo\My backups.brodalf" <folder to restore to> --changed
+no damaged files found
+brodalf-cli status C:\BrodalfDemo\My backups.brodalf
+brodalf: warning: drive "Blue" is on the same disk as your files (Documents, Photos, Projects), so one disk failure would lose both: its copies do not count as a backup. Use a drive on another disk.
+note: drive "Blue" is on the same disk as the drive "Gray", which is marked as lost or broken. If that
+disk is lost or broken, so is "Blue", and its copies still count until it is marked too:
+  brodalf-cli drive-lost "C:\BrodalfDemo\My backups.brodalf" Blue lost
+Blue (kept in Desk drawer at home)  [plugged in at C:\BrodalfDemo\Drives\Blue]
+  held, but not counted: 42 files (7 MB)
+  changed since: 41 files (8.8 MB) have only an older version here
+  not on it:     3 files (300 MB)
+  also holds:    2 deleted files, 41 older versions (8.9 MB)
+  last backup:   2026-12-28 08:34: 85 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 08:34
+  database copy: revision 16, written 2026-12-28 08:34
+  database:      2 copies of the database (50 KB; the newest 27 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as your files (Documents, Photos, Projects), so one disk failure would lose both: its
+                 copies do not count
+  problems:      it is on the same disk as "Gray", which is marked lost or broken: if that disk failed, this
+                 one goes with it
+  not read back: 85 copies written, not read back from the drive yet
+
+Gray (kept in Office)  [marked broken]
+  held, but not counted: 42 files (7 MB)
+  changed since: 41 files (8.8 MB) have only an older version here
+  not on it:     3 files (300 MB)
+  also holds:    2 deleted files, 41 older versions (8.9 MB)
+  last backup:   2026-12-28 08:34: 85 copied
+  last check:    never
+  database copy: revision 18, written 2026-12-28 08:34
+  database:      2 copies of the database (58 KB; the newest 34 KB), as counted 2026-12-28
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 85 copies written, not read back from the drive yet
+
+OneDrive folder on this PC  [plugged in at C:\BrodalfDemo\Cloud\OneDrive]
+  up to date:    4 files (140 KB)
+  changed since: 40 files (8.8 MB) have only an older version here
+  not on it:     1 file (22 KB)
+  also holds:    2 deleted files, 40 older versions (8.9 MB)
+  last backup:   2026-12-28 08:34: 46 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 08:34
+  database copy: revision 19, written 2026-12-28 08:34
+  database:      2 copies of the database (60 KB; the newest 36 KB)
+                 one more at each backup; none is ever removed, so they add up
+  note:          it is on the same disk as your files: if that disk fails, only what is synced elsewhere is left
+  not read back: 46 copies written, not read back from the extra place yet
+
+Red (kept in At my sister's)  [plugged in at R:\]
+  up to date:    42 files (7 MB)
+  changed since: 41 files (8.8 MB) have only an older version here
+  not on it:     3 files (300 MB)
+  also holds:    2 deleted files, 41 older versions (8.9 MB)
+  last backup:   2026-12-28 08:34: 85 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 08:34
+  database copy: revision 17, written 2026-12-28 08:34
+  database:      2 copies of the database (54 KB; the newest 31 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 85 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [....................]   2%  42 of 86 files, 7 MB of 316 MB, on "Red"; 42 written, not read back yet
+backup 2: [....................]   0%  0 of 86 files, 0 bytes of 316 MB
+  # read back from the drive, + written but not read back yet: verify "C:\BrodalfDemo\My backups.brodalf" "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+43 of the 85 files your drives hold changed or were deleted since their last backup, so a
+backup stops for them until you look: see them with
+  brodalf-cli changed "C:\BrodalfDemo\My backups.brodalf"
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
+  brodalf-cli restore "C:\BrodalfDemo\My backups.brodalf" <folder to restore to> --changed
+If you did, the next backup needs your word for it:
+  brodalf-cli backup "C:\BrodalfDemo\My backups.brodalf" <drive name> --accept-changes
+brodalf-cli new C:\BrodalfDemo\Empty.brodalf
+created C:\BrodalfDemo\Empty.brodalf (database f6238a7b-5205-4c52-a809-463b872c223c)
+add folders to back up next:  brodalf-cli add C:\BrodalfDemo\Empty.brodalf <folder>...
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart successfully selected the virtual disk file.
+
+DiskPart successfully detached the virtual disk file.
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully created the virtual disk file.
+
+DiskPart successfully selected the virtual disk file.
+
+  100 percent completed
+
+
+DiskPart successfully attached the virtual disk file.
+
+DiskPart succeeded in creating the specified partition.
+
+    0 percent completed
+    0 percent completed
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+
+DiskPart successfully detached the virtual disk file.
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully created the virtual disk file.
+
+DiskPart successfully selected the virtual disk file.
+
+  100 percent completed
+
+
+DiskPart successfully attached the virtual disk file.
+
+DiskPart succeeded in creating the specified partition.
+
+    0 percent completed
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+brodalf-cli new C:\BrodalfDemo\Waiting questions.brodalf C:\BrodalfDemo\Waiting\Files
+will back up C:\BrodalfDemo\Waiting\Files
+created C:\BrodalfDemo\Waiting questions.brodalf (database cc5850c2-60e0-466b-8993-9086a32e1794)
+scan it next:  brodalf-cli scan "C:\BrodalfDemo\Waiting questions.brodalf"
+brodalf-cli scan C:\BrodalfDemo\Waiting questions.brodalf
+  scanning C:\BrodalfDemo\Waiting\Files
+scanned 3 files in 1 folder: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf-cli drive C:\BrodalfDemo\Waiting questions.brodalf T:\ Tiny --location On the desk
+set up T:\ as "Tiny"
+brodalf: warning: this drive has 29 MB free, but BRODALF keeps 512 MB free on each drive for its database,
+so nothing will fit on it. Use a bigger drive, or, if your database is small, keep less free on every
+drive:  brodalf-cli option "C:\BrodalfDemo\Waiting questions.brodalf" reserve_mb 7MB
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+DiskPart successfully selected the virtual disk file.
+
+DiskPart successfully detached the virtual disk file.
+Sample database ready: C:\BrodalfDemo\My backups.brodalf
+::group::en-light
+08:35:14.388 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | Virtual Disk Service error: | The virtual disk is already detached.
+08:35:16.070 diskpart detach-new.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | Virtual Disk Service error: | The virtual disk is already detached.
+08:35:16.100 ---- questions-that-wait-in-the-warning-bar
+08:35:16.550 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:35:27.615 waiting-questions-scan: over before it could be captured running
+08:35:29.793 shot 001-waiting-questions-scan-finished.png
+08:35:29.793 waiting-questions-scan: the job panel offers nothing
+08:35:30.347 shot 002-warning-bar-a-file-in-use-and-a-link.png
+08:35:31.920 pressing "2 warnings: show them"
+08:35:33.279 shot 003-warning-bar-more-warnings-shown.png
+08:35:33.279 pressing "Don't ask again" on links:1
+08:35:34.832 shot 004-warning-bar-after-don-t-ask-again-on-the-link.png
+08:35:36.407 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:35:45.207 shot 005-waiting-questions-backup-finished-question-1.png: OK
+08:35:47.447 shot 006-warning-bar-a-file-bigger-than-every-drive.png
+08:35:49.002 pressing "Leave it out" on toobig:1
+08:35:58.753 waiting-questions-scan-again: over before it could be captured running
+08:36:00.883 shot 007-waiting-questions-scan-again-finished.png
+08:36:00.883 waiting-questions-scan-again: the job panel offers nothing
+08:36:02.445 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:36:04.091 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:36:06.817 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:36:06.817 ---- questions-that-wait-in-the-warning-bar
+08:36:07.050 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:36:18.179 waiting-questions-scan: over before it could be captured running
+08:36:20.311 shot 008-waiting-questions-scan-finished.png
+08:36:20.311 waiting-questions-scan: the job panel offers nothing
+08:36:20.862 shot 009-warning-bar-a-file-in-use-and-a-link.png
+08:36:22.429 pressing "2 warnings: show them"
+08:36:23.790 shot 010-warning-bar-more-warnings-shown.png
+08:36:23.790 pressing "Don't ask again" on links:1
+08:36:25.343 shot 011-warning-bar-after-don-t-ask-again-on-the-link.png
+08:36:26.772 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:36:35.567 shot 012-waiting-questions-backup-finished-question-1.png: OK
+08:36:37.791 shot 013-warning-bar-a-file-bigger-than-every-drive.png
+08:36:39.371 pressing "Leave it out" on toobig:1
+08:36:49.094 waiting-questions-scan-again: over before it could be captured running
+08:36:51.244 shot 014-waiting-questions-scan-again-finished.png
+08:36:51.244 waiting-questions-scan-again: the job panel offers nothing
+08:36:52.806 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:36:52.832 ---- questions-that-wait-in-the-warning-bar
+08:36:53.070 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:37:04.174 waiting-questions-scan: over before it could be captured running
+08:37:06.307 shot 015-waiting-questions-scan-finished.png
+08:37:06.308 waiting-questions-scan: the job panel offers nothing
+08:37:06.858 shot 016-warning-bar-a-file-in-use-and-a-link.png
+08:37:08.417 pressing "2 warnings: show them"
+08:37:09.774 shot 017-warning-bar-more-warnings-shown.png
+08:37:09.775 pressing "Don't ask again" on links:1
+08:37:11.327 shot 018-warning-bar-after-don-t-ask-again-on-the-link.png
+08:37:12.798 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:37:21.579 shot 019-waiting-questions-backup-finished-question-1.png: OK
+08:37:23.819 shot 020-warning-bar-a-file-bigger-than-every-drive.png
+08:37:25.390 pressing "Leave it out" on toobig:1
+08:37:35.122 waiting-questions-scan-again: over before it could be captured running
+08:37:37.257 shot 021-waiting-questions-scan-again-finished.png
+08:37:37.257 waiting-questions-scan-again: the job panel offers nothing
+08:37:38.837 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:37:40.478 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:37:43.252 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:37:43.252 ---- questions-that-wait-in-the-warning-bar
+08:37:43.484 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:37:54.580 waiting-questions-scan: over before it could be captured running
+08:37:56.729 shot 022-waiting-questions-scan-finished.png
+08:37:56.730 waiting-questions-scan: the job panel offers nothing
+08:37:57.281 shot 023-warning-bar-a-file-in-use-and-a-link.png
+08:37:58.851 pressing "2 warnings: show them"
+08:38:00.208 shot 024-warning-bar-more-warnings-shown.png
+08:38:00.208 pressing "Don't ask again" on links:1
+08:38:01.777 shot 025-warning-bar-after-don-t-ask-again-on-the-link.png
+08:38:03.216 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:38:12.012 shot 026-waiting-questions-backup-finished-question-1.png: OK
+08:38:14.237 shot 027-warning-bar-a-file-bigger-than-every-drive.png
+08:38:15.806 pressing "Leave it out" on toobig:1
+08:38:25.492 waiting-questions-scan-again: over before it could be captured running
+08:38:27.604 shot 028-waiting-questions-scan-again-finished.png
+08:38:27.604 waiting-questions-scan-again: the job panel offers nothing
+08:38:29.666 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:38:29.695 ---- questions-that-wait-in-the-warning-bar
+08:38:30.139 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:38:41.240 waiting-questions-scan: over before it could be captured running
+08:38:43.353 shot 029-waiting-questions-scan-finished.png
+08:38:43.353 waiting-questions-scan: the job panel offers nothing
+08:38:43.906 shot 030-warning-bar-a-file-in-use-and-a-link.png
+08:38:45.480 pressing "2 warnings: show them"
+08:38:46.838 shot 031-warning-bar-more-warnings-shown.png
+08:38:46.838 pressing "Don't ask again" on links:1
+08:38:48.392 shot 032-warning-bar-after-don-t-ask-again-on-the-link.png
+08:38:49.872 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:39:00.219 shot 033-waiting-questions-backup-finished-question-1.png: OK
+08:39:02.465 shot 034-warning-bar-a-file-bigger-than-every-drive.png
+08:39:03.996 pressing "Leave it out" on toobig:1
+08:39:13.626 waiting-questions-scan-again: over before it could be captured running
+08:39:15.752 shot 035-waiting-questions-scan-again-finished.png
+08:39:15.752 waiting-questions-scan-again: the job panel offers nothing
+08:39:17.963 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:39:19.689 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:39:22.496 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:39:22.496 ---- questions-that-wait-in-the-warning-bar
+08:39:22.933 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:39:33.990 waiting-questions-scan: over before it could be captured running
+08:39:36.107 shot 036-waiting-questions-scan-finished.png
+08:39:36.107 waiting-questions-scan: the job panel offers nothing
+08:39:36.676 shot 037-warning-bar-a-file-in-use-and-a-link.png
+08:39:38.265 pressing "2 warnings: show them"
+08:39:39.623 shot 038-warning-bar-more-warnings-shown.png
+08:39:39.623 pressing "Don't ask again" on links:1
+08:39:41.176 shot 039-warning-bar-after-don-t-ask-again-on-the-link.png
+08:39:42.601 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:39:51.427 shot 040-waiting-questions-backup-finished-question-1.png: OK
+08:39:53.651 shot 041-warning-bar-a-file-bigger-than-every-drive.png
+08:39:55.212 pressing "Leave it out" on toobig:1
+08:40:04.998 waiting-questions-scan-again: over before it could be captured running
+08:40:07.134 shot 042-waiting-questions-scan-again-finished.png
+08:40:07.134 waiting-questions-scan-again: the job panel offers nothing
+08:40:08.716 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:40:08.742 ---- questions-that-wait-in-the-warning-bar
+08:40:08.974 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:40:20.068 waiting-questions-scan: over before it could be captured running
+08:40:22.213 shot 043-waiting-questions-scan-finished.png
+08:40:22.215 waiting-questions-scan: the job panel offers nothing
+08:40:22.764 shot 044-warning-bar-a-file-in-use-and-a-link.png
+08:40:24.333 pressing "2 warnings: show them"
+08:40:25.696 shot 045-warning-bar-more-warnings-shown.png
+08:40:25.696 pressing "Don't ask again" on links:1
+08:40:27.248 shot 046-warning-bar-after-don-t-ask-again-on-the-link.png
+08:40:28.718 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:40:37.515 shot 047-waiting-questions-backup-finished-question-1.png: OK
+08:40:39.754 shot 048-warning-bar-a-file-bigger-than-every-drive.png
+08:40:41.323 pressing "Leave it out" on toobig:1
+08:40:51.007 waiting-questions-scan-again: over before it could be captured running
+08:40:53.125 shot 049-waiting-questions-scan-again-finished.png
+08:40:53.125 waiting-questions-scan-again: the job panel offers nothing
+08:40:54.700 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:40:56.353 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:40:59.094 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:40:59.094 ---- questions-that-wait-in-the-warning-bar
+08:40:59.336 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:41:10.445 waiting-questions-scan: over before it could be captured running
+08:41:12.578 shot 050-waiting-questions-scan-finished.png
+08:41:12.578 waiting-questions-scan: the job panel offers nothing
+08:41:13.131 shot 051-warning-bar-a-file-in-use-and-a-link.png
+08:41:14.719 pressing "2 warnings: show them"
+08:41:16.073 shot 052-warning-bar-more-warnings-shown.png
+08:41:16.073 pressing "Don't ask again" on links:1
+08:41:17.641 shot 053-warning-bar-after-don-t-ask-again-on-the-link.png
+08:41:19.105 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:41:27.858 shot 054-waiting-questions-backup-finished-question-1.png: OK
+08:41:30.083 shot 055-warning-bar-a-file-bigger-than-every-drive.png
+08:41:31.652 pressing "Leave it out" on toobig:1
+08:41:41.404 waiting-questions-scan-again: over before it could be captured running
+08:41:43.538 shot 056-waiting-questions-scan-again-finished.png
+08:41:43.538 waiting-questions-scan-again: the job panel offers nothing
+08:41:45.104 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:41:45.130 ---- questions-that-wait-in-the-warning-bar
+08:41:45.364 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:41:56.445 waiting-questions-scan: over before it could be captured running
+08:41:58.572 shot 057-waiting-questions-scan-finished.png
+08:41:58.572 waiting-questions-scan: the job panel offers nothing
+08:41:59.124 shot 058-warning-bar-a-file-in-use-and-a-link.png
+08:42:00.699 pressing "2 warnings: show them"
+08:42:02.070 shot 059-warning-bar-more-warnings-shown.png
+08:42:02.070 pressing "Don't ask again" on links:1
+08:42:03.622 shot 060-warning-bar-after-don-t-ask-again-on-the-link.png
+08:42:05.020 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:42:13.825 shot 061-waiting-questions-backup-finished-question-1.png: OK
+08:42:16.050 shot 062-warning-bar-a-file-bigger-than-every-drive.png
+08:42:17.618 pressing "Leave it out" on toobig:1
+08:42:27.385 waiting-questions-scan-again: over before it could be captured running
+08:42:29.519 shot 063-waiting-questions-scan-again-finished.png
+08:42:29.519 waiting-questions-scan-again: the job panel offers nothing
+08:42:31.075 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:42:32.742 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:42:35.477 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:42:35.477 ---- questions-that-wait-in-the-warning-bar
+08:42:35.711 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:42:46.804 waiting-questions-scan: over before it could be captured running
+08:42:48.933 shot 064-waiting-questions-scan-finished.png
+08:42:48.933 waiting-questions-scan: the job panel offers nothing
+08:42:49.484 shot 065-warning-bar-a-file-in-use-and-a-link.png
+08:42:51.057 pressing "2 warnings: show them"
+08:42:52.430 shot 066-warning-bar-more-warnings-shown.png
+08:42:52.430 pressing "Don't ask again" on links:1
+08:42:53.978 shot 067-warning-bar-after-don-t-ask-again-on-the-link.png
+08:42:55.355 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:43:04.136 shot 068-waiting-questions-backup-finished-question-1.png: OK
+08:43:06.374 shot 069-warning-bar-a-file-bigger-than-every-drive.png
+08:43:07.938 pressing "Leave it out" on toobig:1
+08:43:17.700 waiting-questions-scan-again: over before it could be captured running
+08:43:19.828 shot 070-waiting-questions-scan-again-finished.png
+08:43:19.828 waiting-questions-scan-again: the job panel offers nothing
+08:43:21.407 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:43:21.433 ---- questions-that-wait-in-the-warning-bar
+08:43:21.667 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:43:32.811 waiting-questions-scan: over before it could be captured running
+08:43:34.928 shot 071-waiting-questions-scan-finished.png
+08:43:34.928 waiting-questions-scan: the job panel offers nothing
+08:43:35.478 shot 072-warning-bar-a-file-in-use-and-a-link.png
+08:43:37.051 pressing "2 warnings: show them"
+08:43:38.424 shot 073-warning-bar-more-warnings-shown.png
+08:43:38.424 pressing "Don't ask again" on links:1
+08:43:39.974 shot 074-warning-bar-after-don-t-ask-again-on-the-link.png
+08:43:41.481 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:43:50.276 shot 075-waiting-questions-backup-finished-question-1.png: OK
+08:43:52.518 shot 076-warning-bar-a-file-bigger-than-every-drive.png
+08:43:54.087 pressing "Leave it out" on toobig:1
+08:44:03.854 waiting-questions-scan-again: over before it could be captured running
+08:44:05.986 shot 077-waiting-questions-scan-again-finished.png
+08:44:05.986 waiting-questions-scan-again: the job panel offers nothing
+08:44:07.567 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:44:09.228 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:44:11.968 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:44:11.970 ---- questions-that-wait-in-the-warning-bar
+08:44:12.197 BRODALF is open with C:\BrodalfDemo\Waiting questions.brodalf
+08:44:23.385 waiting-questions-scan: over before it could be captured running
+08:44:25.500 shot 078-waiting-questions-scan-finished.png
+08:44:25.501 waiting-questions-scan: the job panel offers nothing
+08:44:26.050 shot 079-warning-bar-a-file-in-use-and-a-link.png
+08:44:27.625 pressing "2 warnings: show them"
+08:44:28.979 shot 080-warning-bar-more-warnings-shown.png
+08:44:28.979 pressing "Don't ask again" on links:1
+08:44:30.528 shot 081-warning-bar-after-don-t-ask-again-on-the-link.png
+08:44:34.650 diskpart attach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+08:44:43.429 shot 082-waiting-questions-backup-finished-question-1.png: OK
+08:44:45.666 shot 083-warning-bar-a-file-bigger-than-every-drive.png
+08:44:47.220 pressing "Leave it out" on toobig:1
+08:44:56.950 waiting-questions-scan-again: over before it could be captured running
+08:44:59.066 shot 084-waiting-questions-scan-again-finished.png
+08:44:59.066 waiting-questions-scan-again: the job panel offers nothing
+08:45:00.650 diskpart detach-tiny.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervm8z2it |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+08:45:00.650 every step did what it should
+en-light: 84 screenshots
+::endgroup::

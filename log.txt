@@ -1,0 +1,388 @@
+
+========== setup
+$ brodalf-cli backup C:\me\db.brodalf Z:\
+backup: 16 copied (7.9 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  16 of 16 files, 7.9 KB of 7.9 KB, on "Red"; 16 written, not read back yet
+backup 2: [....................]   0%  0 of 16 files, 0 bytes of 7.9 KB
+  # read back from the drive, + written but not read back yet: verify C:\me\db.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+  1145	p7.jpg
+100%  
+
+------------------------------------------------------------------------------
+
+               Total    Copied   Skipped  Mismatch    FAILED    Extras
+    Dirs :         7         5         2         0         0         0
+   Files :        26        26         0         0         0         0
+   Bytes :   11.18 m   11.18 m         0         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+
+
+   Speed :           509,740,565 Bytes/sec.
+   Speed :            29,167.590 MegaBytes/min.
+   Ended : Monday, December 28, 2026 5:02:08 AM
+
+
+$ brodalf-cli backup C:\me\db.brodalf Z:\ --scan
+  scanning C:\me\docs
+  scanning C:\me\photos
+scanned 17 files in 3 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (56 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  17 of 17 files, 7.9 KB of 7.9 KB, on "Red"; 17 written, not read back yet
+backup 2: [....................]   0%  0 of 17 files, 0 bytes of 7.9 KB
+  # read back from the drive, + written but not read back yet: verify C:\me\db.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+========== spare_alone_gui
+== the spare alone, at the letter Red had
+windows: [('BRODALF', '#32770'), ('db.brodalf - BRODALF', 'BrodalfMain')]
+shot b1-open
+--- dialog 'BRODALF' #32770
+    Text 'Is Red a copy of another disk?'
+    Text 'It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it.'
+    Button 'Check it now'
+    Button 'Make the disk at Z:\\ a drive of its own'
+    Button 'Not now'
+    Button 'Close'
+[BrodalfMain] 'db.brodalf - BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k...'
+  id=707 Button enabled=True 'Change...'
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True 'C:\\me\\docs'
+  id=131 Static enabled=True '2 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=102 Edit enabled=True '5:02:21 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:02:21 AM   Red is on a different disk than last time (another size), and the disk says no serial number to tell it by.\r\n5:02:21 AM   Red may be a copy of the drive made by cloning it, so its copies do not count until eve
+  id=103 msctls_statusbar32 enabled=True 'Database: db.brodalf'
+pressed Not now
+shot b2-0
+shot b3-backup
+--- dialog '' #32768
+    MenuItem 'Red: its ID turned up on another disk too, so its copies do not count: check every copy on it first\tZ:\\'
+    MenuItem 'Another drive or folder...'
+
+========== gui_menu
+shot b4
+[BrodalfMain] 'db.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (17)...'
+  id=125 Button enabled=True 'Check every copy'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\me\\docs'
+  id=131 Static enabled=True '2 items'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '5:02:21 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:02:21 AM   Red is on a different disk than last time (another size), and the disk says no serial number to tell it by.\r\n5:02:21 AM   Red may be a copy of the drive made by cloning it, so its copies do not count until eve
+  id=103 msctls_statusbar32 enabled=True 'Database: db.brodalf'
+$ brodalf-cli status C:\me\db.brodalf
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\me\db.brodalf Z:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf Z:\ <another name> --new
+Red  [plugged in at Z:\]
+  held, but not counted: 17 files (7.9 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (93 bytes)
+  last backup:   2026-12-28 05:02: 0 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 05:02
+  database copy: revision 10, written 2026-12-28 05:02
+  database:      3 copies of the database (40 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count
+                 until check reads every copy on it
+  not read back: 18 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [....................]   0%  0 of 17 files, 0 bytes of 7.9 KB
+backup 2: [....................]   0%  0 of 17 files, 0 bytes of 7.9 KB
+[exit 0]
+
+
+========== lost
+== PC lost, both plugged in
+Red is at E
+$ brodalf-cli recover Z:\ E:\ C:\rec.brodalf
+looking for database copies in Z:\
+  database 2daf61a7-0bf7-4f7c-94f3-f23daedf9a8d: revision 10, saved 2026-12-28 05:02 (Z:/BRODALF/2daf61a7-0bf7-4f7c-94f3-f23daedf9a8d/catalog-r00000010-ec756def.brodalf)
+    17 files in docs, photos
+looking for database copies in E:\
+  database 2daf61a7-0bf7-4f7c-94f3-f23daedf9a8d: revision 8, saved 2026-12-28 05:02 (E:/BRODALF/2daf61a7-0bf7-4f7c-94f3-f23daedf9a8d/catalog-r00000008-ec756def.brodalf)
+    17 files in docs, photos
+note: drive "Red" is plugged in at two places at once: Z:/, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\rec.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\rec.brodalf E:\ <another name> --new
+  scanning C:\me\docs
+  backup root C:\me\docs is not reachable; skipped (nothing marked deleted)
+  scanning C:\me\photos
+  backup root C:\me\photos is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\rec.brodalf from Z:/BRODALF/2daf61a7-0bf7-4f7c-94f3-f23daedf9a8d/catalog-r00000010-ec756def.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\rec.brodalf "Red"
+  docs was at C:\me\docs, which is not there now
+  photos was at C:\me\photos, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\rec.brodalf C:/back1
+note: drive "Red" is plugged in at two places at once: Z:/, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\rec.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\rec.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+restoring into C:/back1: each backup root's files go into a folder of its name there (C:/back1/docs, C:/back1/photos); --root NAME restores one root straight into it
+  the copy on "Red" is missing: .versions/docs/work/d1.v2.txt
+  no copy of C:\back1\docs\work\d1.txt could be read back right, so it was not restored
+  an older version of C:\back1\docs\work\d1.txt (version 1) has a good copy: run the same restore again to get it
+  the copy on "Red" is missing: docs/thesis.txt
+  no copy of C:\back1\docs\thesis.txt could be read back right, so it was not restored
+restore: 15 restored (7.8 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 2 failed
+[exit 2]
+
+$ brodalf-cli restore C:\rec.brodalf C:/back1
+note: drive "Red" is plugged in at two places at once: Z:/, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\rec.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\rec.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+restoring into C:/back1: each backup root's files go into a folder of its name there (C:/back1/docs, C:/back1/photos); --root NAME restores one root straight into it
+  C:\back1\docs\thesis.txt: every copy of it was found damaged, missing or unreadable, so it was not restored
+  C:\back1\docs\work\d1.txt: restored the version from 2026-12-28 05:02; the newer one has no good copy to restore from
+restore: 1 restored (93 bytes), 15 already there, 0 on drives that are not connected, 0 never backed up, 1 with no good copy left, 0 failed
+1 file came back as an older version: every copy of its newest contents was found damaged, missing or unreadable (each is named above)
+[exit 2]
+
+$ brodalf-cli restore-plan C:\rec.brodalf
+note: drive "Red" is plugged in at two places at once: Z:/, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\rec.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\rec.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+plug these in, in this order:
+  1. Red: 16 files (7.9 KB)  [connected]  [does not count until it is checked]
+17 files to restore, 0 with no copy anywhere, 1 with no good copy left (each copy was found damaged, missing or unreadable)
+1 of them comes back only as an older version (its newest contents were never backed up or read by
+a scan, have no good copy left, or are only on drives marked lost or broken)
+[exit 2]
+
+$ brodalf-cli versions C:\rec.brodalf docs thesis.txt
+note: drive "Red" is plugged in at two places at once: Z:/, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\rec.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\rec.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+v1   current           16 bytes  0d6bd2de266584be...  modified 2026-12-28 05:02:09, found 2026-12-28 05:02  on Red (missing, connected, does not count (drives says why)) docs/thesis.txt
+[exit 0]
+
+E:\BRODALF\2daf61a7-0bf7-4f7c-94f3-f23daedf9a8d\docs\thesis.txt
+
+
+========== gui_restore
+windows: [('BRODALF', '#32770'), ('rec2.brodalf - BRODALF', 'BrodalfMain')]
+shot c1-open
+--- dialog 'BRODALF' #32770
+    Text 'Is Red a copy of another disk?'
+    Text 'It is plugged in twice, at Z:/ and at E:\\. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n\nTo keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own.'
+    Button 'Make the disk at E:\\ a drive of its own'
+    Button 'Not now'
+    Button 'Close'
+pressed Not now
+shot c2
+--- dialog 'BRODALF' #32770
+    Text '"docs" cannot be found'
+    Text 'C:\\me\\docs was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    Button 'It is somewhere else: choose where...'
+    Button 'Restore it from my backup drives...'
+    Button 'Leave it for now'
+    Button 'Close'
+pressed Restore it from my backup drives
+shot c3-0
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-00
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-01
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-02
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-03
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore it from my backup drives
+shot c3-1
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-10
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-11
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-12
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Restore to
+NO BUTTON Restore them
+NO BUTTON Restore
+NO BUTTON Put
+NO BUTTON Yes
+NO BUTTON OK
+shot c4-13
+--- dialog 'BRODALF' #32770
+    Text 'Where should "docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+[BrodalfMain] 'rec2.brodalf - BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k (17)...'
+  id=125 Button enabled=True 'Where is docs now?...'
+  id=123 BrodalfWarnings enabled=True '0\tmissing:1\n1\tmissing:2\n'
+  id=132 Button enabled=True 'Restore it...'
+  id=134 Button enabled=True 'Where is it now?...'
+  id=135 Button enabled=True 'Restore it...'
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=130 Edit enabled=True 'C:\\me\\docs'
+  id=131 Static enabled=True '2 items   ·   Not on this PC: restore it from the drives its copies are on'
+  id=126 Button enabled=True 'Show what went wrong'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '5:02:57 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:02:57 AM   Red is on a different disk than last time (another size), and the disk says no serial number to tell it by.\r\n5:02:57 AM   Red may be a copy of the drive made by cloning it, so its copies do not count until eve
+  id=103 msctls_statusbar32 enabled=True 'Database: rec2.brodalf'
+shot c9
+
+========== gui2
+

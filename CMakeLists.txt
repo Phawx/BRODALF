@@ -1077,7 +1077,7 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-meanwhile)
             add_test(NAME r11_z2_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x3_stories.py
-                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-stories --files --parts 1 2 40 60 70 75 1016 1018 1022 1053 1058)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-stories --files --parts 1 2 40 60 70 75 1016 1018 1022 1053 1058 60007 61007)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

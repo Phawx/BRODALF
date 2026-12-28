@@ -151,7 +151,7 @@ static uint32_t crc_more(uint32_t c, const uint8_t *p, size_t n)
  * type's function (kind says which part of it), which says what comes next: place()
  * for a place further on, of which there may be several, the first comes first. */
 enum { WALKS = 0, WHOLE_TO_THE_END, ODD, BROKEN };
-enum { FAR = 512 }; /* a longer stretch of which nothing was told may have been encrypted */
+enum { FAR = 512 }; /* a longer stretch of which nothing was told, or a quarter of the file, may have been encrypted */
 enum { K_NEXT = 0, K_NAME, K_SIG, K_DATA, K_SEGMENT, K_IFD, K_IFD_ALL, K_JPEG_AT, K_FAT, K_ROOT, K_PAGES, K_ILOC, K_ITEM, K_FRAME, K_AGAIN, K_NOISE };
 
 static void place(bd_follow *l, int64_t at, size_t need, int kind)
@@ -1033,7 +1033,7 @@ int bd_follow_end(bd_follow *l)
     if (l->type == T_JPEG) l->far = 0;
     if (l->type == T_PDF) l->far = INT64_MAX; /* what its streams hold was not looked at */
     if (l->pos - l->done > l->far) l->far = l->pos - l->done;
-    return (l->blocks && !l->doubts) || (l->type != T_NONE && l->far <= (l->type == T_SQLITE ? BD_LOOKS_HEAD : FAR)) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
+    return (l->blocks && !l->doubts) || (l->type != T_NONE && l->far <= (l->type == T_SQLITE ? BD_LOOKS_HEAD : l->pos / 4 < FAR ? l->pos / 4 : FAR)) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
 }
 
 int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)

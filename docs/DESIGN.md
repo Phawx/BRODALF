@@ -523,7 +523,7 @@ bytes before noise proves no type (`BD_LOOKS_WEAK`). Then, bounded in memory and
 - Blocks of 4 KB are tested for noise: all of the first 64 KB, one in 64 KB of the first MB, one in each MB after it.
   Noise in text is `BD_LOOKS_PART`; in what is not packed (WAV, BMP) too; in a file of no known type it is
   `BD_LOOKS_MIXED`. In a packed type it says nothing.
-- `BD_LOOKS_WHOLE`: followed to the end, with no stretch over 512 bytes of which nothing is known, or no 512
+- `BD_LOOKS_WHOLE`: followed to the end, with no stretch over 512 bytes or a quarter of the file of which nothing is known, or no 512
   bytes of noise in any block tested. Else a known type stays `BD_LOOKS_KNOWN`: something in it could be encrypted.
 
 `bd_looks_turned` compares two versions. One *turned* when it was text or of a known type and is neither, or

@@ -233,7 +233,7 @@ def story(seed):
 
 
 NOISY = (".bin", ".sav")  # what they were cannot be told from what they are
-MAYBE = OPAQUE + (".docx", ".xlsx", ".doc", ".pdf") if PARTS else ()  # nor always of these, where some of them is left
+MAYBE = OPAQUE + (".docx", ".xlsx", ".doc", ".pdf", ".mp3") if PARTS else ()  # nor always of these, where some of them is left
 
 
 def newest(what, pc, good, got, said, bad):

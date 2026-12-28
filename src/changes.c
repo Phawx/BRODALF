@@ -907,7 +907,8 @@ static int name_marks(bd_catalog *cat, hits *h, folder_pair *f, size_t nf, stray
         if (v[i].own || (v[i].r->typed == 1 && v[i].like)) continue;
         key.shape = shape_of(v[i].r->name, key.end);
         v[i].mark = bsearch(&key, m, *nm, sizeof(key), by_mark);
-        if (v[i].mark && bd_looks_something(v[i].r->looks) && !v[i].like) v[i].mark->all++; /* of others nothing is told */
+        /* Of others nothing is told, nor of one of a known type of which some may be encrypted. */
+        if (v[i].mark && bd_looks_something(v[i].r->looks) && v[i].r->looks != BD_LOOKS_KNOWN && !v[i].like) v[i].mark->all++;
     }
     /* Shared: by most of what has it; by names with no ending, or each with another one as long, together. */
     enum { LONGEST = 32 };

@@ -5483,8 +5483,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "taken for \"%s\", and its copies do not count; nothing was done. To have those copies count, set the folder up as a drive of its own "
      "(drive ... <another name> --new)",
      N_(L"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is "
-        L"not taken for %ls, and its copies do not count. Nothing was done. To have those copies count, choose that folder with Add a "
-        L"drive."), 0},
+        L"not taken for %ls, and its copies do not count. Nothing was done. To have those copies count, choose that folder with Set up "
+        L"a drive."), 0},
     {"the disk at %p still holds copies of \"%s\" (%n of the %n looked for are right), so it was not wiped; nothing was changed. Set it up again as that drive with its copies still on it instead",
      N_(L"The disk at %ls still holds copies of \"%ls\" (%ls of the %ls looked for are right), so it was not wiped. Nothing was changed. Set it up again as that drive, with its copies still on it, instead.")},
     {"none of the %n copies of \"%s\" looked for are on the disk at %p as they were written: if it is that drive, set it up again as wiped; nothing was changed",

@@ -1852,7 +1852,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done. To have those copies count, choose that folder with Add a drive."
+"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done. To have those copies count, choose that folder with Set up a drive."
 msgstr ""
 
 #, c-format

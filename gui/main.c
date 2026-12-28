@@ -6795,6 +6795,31 @@ static int64_t bad_now(const bd_media_status *ms)
  * the words after its summary (U30). */
 static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary);
 
+/* The other disk of a drive with the most that no drive has: how many versions,
+ * and its name (may be NULL). 0 none. */
+typedef struct { int64_t n; wchar_t *label; } other_most;
+
+static int other_most_cb(void *ctx, const bd_other_disk *o)
+{
+    other_most *m = ctx;
+    if (o->only_there <= m->n) return 0;
+    m->n = o->only_there;
+    if (m->label) {
+        wchar_t *w = widen(o->label);
+        swprintf(m->label, 300, L"%.299ls", w ? w : L"");
+        free(w);
+    }
+    return 0;
+}
+
+static int64_t other_disk_has(int64_t media_id, wchar_t label[300])
+{
+    other_most m = {0, label};
+    if (label) label[0] = 0;
+    if (g_cat && media_id) bd_list_other_disks(g_cat, media_id, other_most_cb, &m);
+    return m.n;
+}
+
 static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out, size_t cap)
 {
     out[0] = 0;
@@ -6834,7 +6859,9 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
                 L"writes them again."),
              (long long)old);
     len = wcslen(out);
-    if (old == 1)
+    if (else_ < old && other_disk_has(media_id, label)) /* the disk it was on before */
+        swprintf(out + len, cap - len, T(L" No drive of yours has a good copy of every one, but %ls has: keep that disk."), label);
+    else if (old == 1)
         swprintf(out + len, cap - len, L" %ls", else_ ? T(L"Another drive has a good copy of its version.")
                                                        : T(L"No other drive has a good copy of its version."));
     else
@@ -17170,7 +17197,8 @@ static int64_t old_bad_on(int64_t media_id)
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     if (!g_cat || !media_id || bd_media_status_light(g_cat, media_id, &ms) != BD_OK) return 0;
-    return ms.copies_bad_old;
+    /* Not while the disk it was on before has them: they are not to be given up. */
+    return ms.copies_bad_old > ms.copies_bad_old_elsewhere && other_disk_has(media_id, NULL) ? 0 : ms.copies_bad_old;
 }
 
 static void accept_old_ui(int64_t media_id)

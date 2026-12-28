@@ -3644,6 +3644,11 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#, c-format
+msgid ""
+" No drive of yours has a good copy of every one, but %ls has: keep that disk."
+msgstr ""
+
 msgid "Another drive has a good copy of its version."
 msgstr ""
 

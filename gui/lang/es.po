@@ -4182,6 +4182,12 @@ msgstr[0] ""
 msgstr[1] ""
 " %lld son de versiones anteriores (o de archivos eliminados): solo se hace copia de seguridad de los archivos tal como están ahora, así que ninguna copia de seguridad las volverá a escribir."
 
+#, c-format
+msgid ""
+" No drive of yours has a good copy of every one, but %ls has: keep that disk."
+msgstr ""
+" Ninguna de tus unidades tiene una copia buena de todas, pero %ls sí: conserva ese disco."
+
 msgid "Another drive has a good copy of its version."
 msgstr "Otra unidad tiene una copia buena de su versión."
 

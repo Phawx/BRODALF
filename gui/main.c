@@ -9018,7 +9018,7 @@ static DWORD WINAPI worker(LPVOID arg)
                 int64_t own = 0, kept = 0;
                 change_log lo = {j->before_change ? T(L"Your own work, in its newest version: %ls") : T(L"Left out, as it is your own work, newer where it is: %ls"), 0, 1},
                            lk = {j->before_change ? T(L"In its newest version, though it cannot be told whether that change left it so: %ls")
-                                                  : T(L"Left out, as it cannot be told whether that change left it so: %ls"), 0};
+                                                  : T(L"Left out, as it cannot be told whether that change left it so: %ls"), 0, 0};
                 bd_list_change_files(g_cat, since, j->source_id, j->rel, BD_CHANGE_OWN, change_log_cb, &lo, &own);
                 bd_list_change_files(g_cat, since, j->source_id, j->rel, BD_CHANGE_KEPT, change_log_cb, &lk, &kept);
                 if (own)

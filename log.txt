@@ -1,0 +1,1129 @@
+
+################# half (21, '')
+windows: [('f21.brodalf - BRODALF', 'BrodalfMain')]
+-- f21 step 0
+DIALOG 'BRODALF' #32770
+   Text: 30 files here changed, in a change of many files at once
+   Text: That is what ransomware encrypting your files looks like. Your drives hold the files as they were before.
+   Button FOCUS: Restore the files as they were before the change
+   Button: Restore what is in the folders now
+   Button: Cancel
+   Button: Close
+shot f21-q0
+-- f21 step 1
+DIALOG 'BRODALF' #32770
+   Text: Is this PC clean?
+   Text: Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:
+
+1. Leave every backup drive unplugged, and take this PC off the network.
+
+2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.
+
+3. Then plug in one backup drive at a time.
+   Button FOCUS: Not yet
+   Button: This PC is clean, or it was not ransomware
+   Button: Close
+   Button: Close
+shot f21-q1
+shot f21-pick2
+shot f21-restored
+LOG
+ it takes these drives, in this order:
+    1. Red: 47 files (660 KB), plugged in
+17 files come back only as an older version: their newest contents were never backed up, have no good copy left, or are only on drives marked lost or broken.
+
+Last restore, today at 9:16 PM: Restored 30 files (316 KB) into C:\t\f21-back.
+
+Edit: 9:16:38 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+9:16:38 PM   1 backup drive is plugged in.
+9:16:38 PM   Red is plugged in.
+9:16:38 PM   Scanning C:\f21\Documents
+9:16:38 PM   Scanning C:\f21\Pictures
+9:16:38 PM   Scan done: 80 files. Since the last scan: 0 new, 30 changed, 0 moved or renamed, 0 deleted; 316 KB read.
+9:16:52 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+9:16:55 PM   Restored 30 files (316 KB) into C:\t\f21-back.
+
+## half '': Restore everything, default: want 80 got 30; missing 50 ['Documents/Holiday 2015/IMG_3094.mp3', 'Documents/Holiday 2015/IMG_9079.txt', 'Documents/Holiday 2015/photographs_2001.docx', 'Documents/Holiday 2015/scan658.pdf', 'Documents/Recipes 2010/all garden.odt', 'Documents/Recipes 2010/and recipe.zip', 'Documents/Recipes 2010/meeting_2007.html', 'Documents/Recipes 2010/scan510.pdf']; other 0 []; extra 0 []
+
+################# half (22, '.lockd')
+windows: [('f22.brodalf - BRODALF', 'BrodalfMain')]
+-- f22 step 0
+DIALOG 'BRODALF' #32770
+   Text: 38 files are gone from here, in a change of many files at once
+   Text: That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders now leaves them out.
+
+38 new files came in that change. No drive holds them.
+   Button FOCUS: Restore the files as they were before the change
+   Button: Restore what is in the folders now
+   Button: Cancel
+   Button: Close
+shot f22-q0
+-- f22 step 1
+DIALOG 'BRODALF' #32770
+   Text: Is this PC clean?
+   Text: Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:
+
+1. Leave every backup drive unplugged, and take this PC off the network.
+
+2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.
+
+3. Then plug in one backup drive at a time.
+   Button FOCUS: Not yet
+   Button: This PC is clean, or it was not ransomware
+   Button: Close
+   Button: Close
+shot f22-q1
+shot f22-pick2
+shot f22-restored
+LOG
+t. Your drives hold them: press Restore the changed files as they were... to get them back.
+21 new files came in that change. No drive holds them.
+Restoring it takes these drives, in this order:
+    1. Red: 26 files (342 KB), plugged in
+
+Last restore, today at 9:17 PM: Restored 38 files (448 KB) into C:\t\f22-back.
+
+Edit: 9:17:13 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+9:17:13 PM   1 backup drive is plugged in.
+9:17:13 PM   Red is plugged in.
+9:17:13 PM   Scanning C:\f22\Documents
+9:17:13 PM   Scanning C:\f22\Pictures
+9:17:13 PM   Scan done: 80 files. Since the last scan: 38 new, 0 changed, 0 moved or renamed, 38 deleted; 449 KB read.
+9:17:27 PM   You said that this PC is clean: BRODALF goes on with your backup drives.
+9:17:30 PM   Restored 38 files (448 KB) into C:\t\f22-back.
+
+## half '.lockd': Restore everything, default: want 80 got 38; missing 42 ['Documents/Holiday 2015/DSC09665.html', 'Documents/Holiday 2015/IMG_4439.zip', 'Documents/Holiday 2015/photographs_2001.docx', 'Documents/Holiday 2015/scan658.pdf', 'Documents/Recipes 2010/all garden.odt', 'Documents/Recipes 2010/and recipe.zip', 'Documents/Recipes 2010/DSC01773.docx', 'Documents/Recipes 2010/scan510.pdf']; other 0 []; extra 0 []
+
+################# away ()
+$ brodalf-cli backup C:\t\aw.brodalf Red
+backup: 14 copied (29 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  94 of 94 files, 986 KB of 986 KB, on "Red"; 94 written, not read back yet
+backup 2: [+++++++++++++++++++.]  97%  80 of 94 files, 957 KB of 986 KB, on "Blue"; 80 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\t\aw.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\t\aw.brodalf
+  scanning C:\aw\Documents
+  scanning C:\aw\Pictures
+scanned 94 files in 19 folders: 14 new, 0 changed, 0 moved or renamed, 14 deleted, 0 skipped, 0 errors
+14 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+windows: [('aw.brodalf - BRODALF', 'BrodalfMain')]
+-- aw step 0
+DIALOG 'BRODALF' #32770
+   Text: Many files had changed: 12/28/2026 9:17 PM
+   Text: 14 files were rewritten or replaced from 12/28/2026 9:17 PM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+   Button FOCUS: Restore everything, with the files that this hit as they were before 12/28/2026 9:17 PM
+   Button: Restore everything as it was before 12/28/2026 9:17 PM
+   Button: Restore everything as it was backed up last
+   Button: Close
+   Button: Close
+shot aw-q0
+shot aw-pick1
+-- aw step 2
+DIALOG 'BRODALF' #32770
+   Text: Restore into C:\t\aw-gui?
+   Text: Restoring 94 files needs these drives:
+
+    1. Blue: 80 files (957 KB), plugged in
+    2. Red: 14 files (29 KB)
+
+BRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press Continue the restore that waits for drives on the Restore tab to go on with its files.
+
+   Button FOCUS: Restore 80 files to aw-gui
+   Button: Choose another folder...
+   Button: Don't restore
+   Button: Close
+shot aw-q2
+shot aw-end
+LOG
+7 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+Button: Restore the changed files as they were...
+Button: Continue the restore that waits for drives
+Edit: Selected on the Files tab: C:\aw\Documents
+Restoring it takes these drives, in this order:
+    1. Blue: 47 files (660 KB), plugged in
+    2. Red: 14 files (30 KB)
+BRODALF restores what the plugged-in drives hold first; then plug in each other drive and press Continue.
+
+Last restore, today at 9:18 PM: Restored 80 files (957 KB) into C:\t\aw-gui. 14 files are as they were before the change of many files hit them; the log names them. 14 files were new with that change, so they are left out (the log names them). 14 are on drives that are not plugged in.
+
+A restore into C:\t\aw-gui is waiting for these drives:
+    1. Red: 14 files (29 KB)
+    80 files are back: each was compared with its backup, and has not changed since.
+
+Edit: 15 PM   Documents\Thesis\chapter 4.txt: brought back as it was before 2026-12-28 21:17, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+9:18:15 PM   Documents\Thesis\chapter 5.txt: brought back as it was before 2026-12-28 21:17, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+9:18:15 PM   Documents\Thesis\chapter 6.txt: brought back as it was before 2026-12-28 21:17, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+9:18:15 PM   Documents\Thesis\chapter 7.txt: brought back as it was before 2026-12-28 21:17, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+9:18:15 PM   Documents\Thesis\chapter 8.txt: brought back as it was before 2026-12-28 21:17, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+9:18:15 PM   Documents\Thesis\chapter 9.txt: brought back as it was before 2026-12-28 21:17, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+9:18:15 PM   Documents\Thesis\chapter 0.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 1.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 10.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 11.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 12.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 13.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 2.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 3.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 4.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 5.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 6.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 7.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 8.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Documents\Thesis\chapter 9.txt.lockd: came with the change of many files, so it is left out. The drives keep it.
+9:18:15 PM   Restore not finished: 14 files wait for Red. Restored 80 files (957 KB) into C:\t\aw-gui. 14 files are as they were before the change of many files hit them; the log names them. 14 files were new with that change, so they are left out (the log names them). 14 are on drives that are not plugged in.
+9:18:15 PM   14 files are on drives that are not plugged in. Plug these in, one at a time, and press Restore... after each to continue:
+    1. Red: 14 files (29 KB) 
+
+## away: GUI default: want 94 got 80; missing 14 ['Documents/Thesis/chapter 0.txt', 'Documents/Thesis/chapter 1.txt', 'Documents/Thesis/chapter 10.txt', 'Documents/Thesis/chapter 11.txt', 'Documents/Thesis/chapter 12.txt', 'Documents/Thesis/chapter 13.txt', 'Documents/Thesis/chapter 2.txt', 'Documents/Thesis/chapter 3.txt']; other 0 []; extra 0 []
+
+################# one ('aes',)
+$ brodalf-cli recover V:\ C:\t\aes.brodalf
+looking for database copies in V:\
+  database 1a923c62-e173-446a-bb9c-b7c3b13a556e: revision 15, saved 2026-05-26 21:07 (V:/BRODALF/1a923c62-e173-446a-bb9c-b7c3b13a556e/catalog-r00000015-a09ad87c.brodalf)
+    63 files in Documents, Pictures
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\t\aes.brodalf V:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\t\aes.brodalf V:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+  scanning /home/claude/blind/s2/w/xaes/pc/Documents
+  backup root /home/claude/blind/s2/w/xaes/pc/Documents is not reachable; skipped (nothing marked deleted)
+  scanning /home/claude/blind/s2/w/xaes/pc/Pictures
+  backup root /home/claude/blind/s2/w/xaes/pc/Pictures is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\t\aes.brodalf from V:/BRODALF/1a923c62-e173-446a-bb9c-b7c3b13a556e/catalog-r00000015-a09ad87c.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-05-26 21:07, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\t\aes.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\t\aes.brodalf "Blue"
+  brodalf-cli check C:\t\aes.brodalf "Red"
+  Documents was at /home/claude/blind/s2/w/xaes/pc/Documents, which is not there now
+  Pictures was at /home/claude/blind/s2/w/xaes/pc/Pictures, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\t\aes.brodalf C:\t\aes-cli
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\t\aes.brodalf V:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\t\aes.brodalf V:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+"Red" is plugged in at V:\
+restoring into C:\t\aes-cli: each backup root's files go into a folder of its name there (C:\t\aes-cli\Documents, C:\t\aes-cli\Pictures); --root NAME restores one root straight into it
+restore: 63 restored (468 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+NOTE: 5 files come back as a scan found them from 2026-04-06 21:02 on: they look encrypted since, and an earlier version of each
+does not: Documents/Holiday 2013/DSC03633.csv, Documents/Holiday 2013/amount_2016.odt, Documents/Holiday 2013/scan114.docx, Documents/Holiday 2013/total grandmother.pdf, Documents/Music 2012/Old/DSC07895.png
+If you encrypted them yourself, all is well, and this says so no more:  brodalf-cli catch-up C:\t\aes.brodalf --accept-changes
+If not, it can be ransomware: this brings them back as before, and every other file as it was last:
+  brodalf-cli restore C:\t\aes.brodalf <folder to restore to> --before-change
+1 file was changed since then too, but found by another scan, and is as a program leaves it: your own work, in its newest version: Documents/Music 2012/Old/scan844.eml
+not in it: 5 files gone from their folders as the new files came that look encrypted: it need not have been
+you who deleted them. Your drives still hold them, and --before-change brings them back in the place of the new ones
+[exit 2]
+
+## aes cli plain: want 63 got 63; missing 0 []; other 0 []; extra 0 []
+windows: [('BRODALF', '#32770'), ('aes.brodalf - BRODALF', 'BrodalfMain')]
+-- aes-open step 0
+DIALOG 'BRODALF' #32770
+   Text: Is Red a copy of another disk?
+   Text: It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it.
+
+Do not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, when both are plugged in.
+   Button FOCUS: Check it now
+   Button: Make the disk at V:\ a drive of its own
+   Button: Not now
+   Button: Close
+shot aes-open-q0
+-- aes-open step 1
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q1
+shot aes-open-pick2
+-- aes-open step 3
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q3
+-- aes-open step 4
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q4
+shot aes-open-pick5
+-- aes-open step 6
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q6
+-- aes-open step 7
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q7
+shot aes-open-pick8
+-- aes-open step 9
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q9
+-- aes-open step 10
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q10
+shot aes-open-pick11
+-- aes-open step 12
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q12
+-- aes-open step 13
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q13
+shot aes-open-pick14
+-- aes-open step 15
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q15
+-- aes-open step 16
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q16
+shot aes-open-pick17
+-- aes-open step 18
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q18
+-- aes-open step 19
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q19
+shot aes-open-pick20
+-- aes-open step 21
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q21
+-- aes-open step 22
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q22
+shot aes-open-pick23
+-- aes-open step 24
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q24
+-- aes-open step 25
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q25
+shot aes-open-pick26
+-- aes-open step 27
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q27
+-- aes-open step 28
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q28
+shot aes-open-pick29
+-- aes-open step 30
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q30
+-- aes-open step 31
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q31
+shot aes-open-pick32
+-- aes-open step 33
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q33
+-- aes-open step 34
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q34
+shot aes-open-pick35
+shot aes-open-pick36
+-- aes-open step 37
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q37
+-- aes-open step 38
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q38
+shot aes-open-pick39
+-- aes-open step 40
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q40
+-- aes-open step 41
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q41
+shot aes-open-pick42
+-- aes-open step 43
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q43
+-- aes-open step 44
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q44
+shot aes-open-pick45
+-- aes-open step 46
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q46
+-- aes-open step 47
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q47
+shot aes-open-pick48
+-- aes-open step 49
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q49
+-- aes-open step 50
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q50
+shot aes-open-pick51
+-- aes-open step 52
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q52
+-- aes-open step 53
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q53
+shot aes-open-pick54
+-- aes-open step 55
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q55
+-- aes-open step 56
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q56
+shot aes-open-pick57
+-- aes-open step 58
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\aes-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot aes-open-q58
+-- aes-open step 59
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xaes/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot aes-open-q59
+shot aes-tab
+did not close by itself
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\main.py", line 87, in <module>
+    try: f(*a)
+         ^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 59, in one
+    walk(app,tag+"-open",W/f"{tag}-x",maxstep=3); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.shot(tag+"-tab"); app.button("Restore everything...")
+                                                                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 114, in button
+    if c.is_visible() and c.window_text().replace("&", "").startswith(text): c.click(); time.sleep(.7); return True
+                                                                             ^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\controls\win32_controls.py", line 218, in click
+    hwndwrapper.HwndWrapper.click(self, button, pressed, coords, double, absolute)
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\controls\hwndwrapper.py", line 749, in click
+    self.verify_actionable()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\base_wrapper.py", line 681, in verify_actionable
+    self.verify_enabled()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\base_wrapper.py", line 692, in verify_enabled
+    raise ElementNotEnabled()
+pywinauto.base_wrapper.ElementNotEnabled
+
+################# one ('gpg',)
+$ brodalf-cli recover U:\ C:\t\gpg.brodalf
+looking for database copies in U:\
+  database 65a4396d-3fbc-4a04-89bf-5df94bd02da8: revision 15, saved 2026-05-26 21:07 (U:/BRODALF/65a4396d-3fbc-4a04-89bf-5df94bd02da8/catalog-r00000015-a91af29c.brodalf)
+    63 files in Documents, Pictures
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\t\gpg.brodalf U:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\t\gpg.brodalf U:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+  scanning /home/claude/blind/s2/w/xgpg/pc/Documents
+  backup root /home/claude/blind/s2/w/xgpg/pc/Documents is not reachable; skipped (nothing marked deleted)
+  scanning /home/claude/blind/s2/w/xgpg/pc/Pictures
+  backup root /home/claude/blind/s2/w/xgpg/pc/Pictures is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\t\gpg.brodalf from U:/BRODALF/65a4396d-3fbc-4a04-89bf-5df94bd02da8/catalog-r00000015-a91af29c.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Blue". If it was backed up after 2026-05-26 21:07, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\t\gpg.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\t\gpg.brodalf "Blue"
+  brodalf-cli check C:\t\gpg.brodalf "Red"
+  Documents was at /home/claude/blind/s2/w/xgpg/pc/Documents, which is not there now
+  Pictures was at /home/claude/blind/s2/w/xgpg/pc/Pictures, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\t\gpg.brodalf C:\t\gpg-cli
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\t\gpg.brodalf U:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\t\gpg.brodalf U:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+"Red" is plugged in at U:\
+restoring into C:\t\gpg-cli: each backup root's files go into a folder of its name there (C:\t\gpg-cli\Documents, C:\t\gpg-cli\Pictures); --root NAME restores one root straight into it
+restore: 63 restored (464 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+NOTE: 5 files come back as a scan found them from 2026-04-06 21:02 on: they look encrypted since, and an earlier version of each
+does not: Documents/Holiday 2013/DSC03633.csv, Documents/Holiday 2013/amount_2016.odt, Documents/Holiday 2013/scan114.docx, Documents/Holiday 2013/total grandmother.pdf, Documents/Music 2012/Old/DSC07895.png
+If you encrypted them yourself, all is well, and this says so no more:  brodalf-cli catch-up C:\t\gpg.brodalf --accept-changes
+If not, it can be ransomware: this brings them back as before, and every other file as it was last:
+  brodalf-cli restore C:\t\gpg.brodalf <folder to restore to> --before-change --before "2026-04-06 21:02:37"
+5 files came with it and is left out, though it may be yours: the restore names each
+not in it: 5 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+[exit 2]
+
+## gpg cli plain: want 63 got 63; missing 0 []; other 0 []; extra 0 []
+windows: [('BRODALF', '#32770'), ('gpg.brodalf - BRODALF', 'BrodalfMain')]
+-- gpg-open step 0
+DIALOG 'BRODALF' #32770
+   Text: Is Red a copy of another disk?
+   Text: It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it.
+
+Do not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, when both are plugged in.
+   Button FOCUS: Check it now
+   Button: Make the disk at U:\ a drive of its own
+   Button: Not now
+   Button: Close
+shot gpg-open-q0
+-- gpg-open step 1
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q1
+shot gpg-open-pick2
+-- gpg-open step 3
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q3
+-- gpg-open step 4
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q4
+shot gpg-open-pick5
+-- gpg-open step 6
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q6
+-- gpg-open step 7
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q7
+shot gpg-open-pick8
+-- gpg-open step 9
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q9
+-- gpg-open step 10
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q10
+shot gpg-open-pick11
+-- gpg-open step 12
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q12
+-- gpg-open step 13
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q13
+shot gpg-open-pick14
+-- gpg-open step 15
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q15
+-- gpg-open step 16
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q16
+shot gpg-open-pick17
+-- gpg-open step 18
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q18
+-- gpg-open step 19
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q19
+shot gpg-open-pick20
+-- gpg-open step 21
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q21
+-- gpg-open step 22
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q22
+shot gpg-open-pick23
+-- gpg-open step 24
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q24
+-- gpg-open step 25
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q25
+shot gpg-open-pick26
+-- gpg-open step 27
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q27
+-- gpg-open step 28
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q28
+shot gpg-open-pick29
+-- gpg-open step 30
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q30
+-- gpg-open step 31
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q31
+shot gpg-open-pick32
+-- gpg-open step 33
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q33
+-- gpg-open step 34
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q34
+shot gpg-open-pick35
+-- gpg-open step 36
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q36
+-- gpg-open step 37
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q37
+shot gpg-open-pick38
+-- gpg-open step 39
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q39
+-- gpg-open step 40
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q40
+shot gpg-open-pick41
+-- gpg-open step 42
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q42
+-- gpg-open step 43
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q43
+shot gpg-open-pick44
+-- gpg-open step 45
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q45
+-- gpg-open step 46
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q46
+shot gpg-open-pick47
+-- gpg-open step 48
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q48
+-- gpg-open step 49
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q49
+shot gpg-open-pick50
+-- gpg-open step 51
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q51
+-- gpg-open step 52
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q52
+shot gpg-open-pick53
+-- gpg-open step 54
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q54
+-- gpg-open step 55
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q55
+shot gpg-open-pick56
+-- gpg-open step 57
+DIALOG 'BRODALF' #32770
+   Text: Use this empty folder anyway?
+   Text: C:\t\gpg-x is empty. If BRODALF backs up this folder, every file of "Documents" will look deleted.
+
+To get the files back instead, choose No and restore the backup root from your drives.
+   Button: Use it anyway
+   Button FOCUS: Cancel
+   Button: Close
+shot gpg-open-q57
+-- gpg-open step 58
+DIALOG 'BRODALF' #32770
+   Text: "Documents" cannot be found
+   Text: /home/claude/blind/s2/w/xgpg/pc/Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button FOCUS: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+shot gpg-open-q58
+shot gpg-open-pick59
+shot gpg-tab
+did not close by itself
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\main.py", line 87, in <module>
+    try: f(*a)
+         ^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 59, in one
+    walk(app,tag+"-open",W/f"{tag}-x",maxstep=3); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.shot(tag+"-tab"); app.button("Restore everything...")
+                                                                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 114, in button
+    if c.is_visible() and c.window_text().replace("&", "").startswith(text): c.click(); time.sleep(.7); return True
+                                                                             ^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\controls\win32_controls.py", line 218, in click
+    hwndwrapper.HwndWrapper.click(self, button, pressed, coords, double, absolute)
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\controls\hwndwrapper.py", line 749, in click
+    self.verify_actionable()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\base_wrapper.py", line 681, in verify_actionable
+    self.verify_enabled()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\base_wrapper.py", line 692, in verify_enabled
+    raise ElementNotEnabled()
+pywinauto.base_wrapper.ElementNotEnabled

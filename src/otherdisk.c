@@ -493,7 +493,8 @@ static int64_t partly_add(bd_catalog *cat, int64_t other, int64_t *ids, int64_t 
  * has no good one of, by what is recorded of it and of its other disks, where
  * they are on that disk, by name and size. other is the drive itself when it
  * turned up on such a disk: it may have what one of the others has. fresh 0: it
- * was looked at since, so what was found there of its own copies holds. How many
+ * was looked at since, so what was found there of its own copies holds; 2: but for
+ * those that were gone, and are there. How many
  * copies were found that were not on record there. */
 static int64_t look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root, const bd_disk_ident *now, int fresh)
 {
@@ -505,7 +506,8 @@ static int64_t look_partly(bd_catalog *cat, int64_t drive, int64_t other, const 
         n = copies_there(cat, dir, "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=?2", drive, other, 0, &ids);
         for (int64_t i = 0; i < n; i++) run(cat, "DELETE FROM copies WHERE id=?1", ids[i], 0, 0, NULL);
     } else if (fresh) { /* what went from the disk it was on before */
-        n = copies_there(cat, dir, "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=?1 AND state<>'ok'", drive, other, 1, &ids);
+        n = copies_there(cat, dir, "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=?1 AND (state='missing' OR (state<>'ok' AND ?2<>0))", drive, fresh == 1, 1, &ids);
+        found += n;
         for (int64_t i = 0; i < n; i++) {
             run(cat, "UPDATE copies SET state='ok', last_quick_check_ms=?2, last_full_check_ms=NULL WHERE id=?1", ids[i], bd_now_ms(), 0, NULL);
             run(cat, "DELETE FROM copies_accepted WHERE copy_id=?1", ids[i], 0, 0, NULL);
@@ -557,11 +559,11 @@ void bd_other_disks_look_again(bd_catalog *cat, int64_t drive)
     free(root);
 }
 
-int bd_other_disk_tells(bd_catalog *cat, int64_t drive, const char *root, const bd_disk_ident *now)
+int bd_other_disk_tells(bd_catalog *cat, int64_t drive, const char *root, const bd_disk_ident *now, int back)
 {
     int own = bd_has_other_disks(cat, drive) ? bd_txn_begin(cat) : -1;
     if (own < 0) return 0;
-    int64_t n = look_partly(cat, drive, drive, root, now, 0);
+    int64_t n = look_partly(cat, drive, drive, root, now, back ? 2 : 0);
     return bd_txn_end(cat, own, 1) == 0 && n > 0;
 }
 

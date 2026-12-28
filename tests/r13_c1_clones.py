@@ -523,6 +523,29 @@ def lost_on_one(w):
 
 
 @case
+def image_from_before(w):
+    """Two files were found gone from the drive; an image of its disk from before that
+    is used alone: they are there."""
+    begin(w)
+    w.copy_disk("red", "spare", True)
+    w.disks["spare"].size = w.disks["red"].size
+    for k in [v for v in w.contents("red").values() if v.endswith(("docs/d4.txt", "docs/d5.txt"))]:
+        os.remove(os.path.join(w.top("red"), "BRODALF", k))
+    os.remove(w.p("PC/Home/docs/d5.txt"))
+    w.cli("scan", w.db, code=0)
+    w.cli("check", w.db, "Red", code=2)
+    w.unplug("red")
+    w.plug("spare", "E")
+    w.cli("deleted", w.db, code=0)
+    never(w, "no good copy")
+    want(w.drives()["Red"]["uncounted"], "it counts before a check", w)
+    got = w.restored("--deleted")
+    want(got.get("docs/d5.txt") == w.docs["docs/d5.txt"].encode(), "d5.txt does not come back", w)
+    w.cli("check", w.db, "Red", code=0)
+    want(not w.drives()["Red"]["uncounted"], "it does not count after a check", w)
+
+
+@case
 def third_alike(w):
     """Three disks that say no serial number, the third an image of the second: it
     has what only the second is on record for, and is not taken for the first."""

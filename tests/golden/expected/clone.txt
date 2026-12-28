@@ -2538,7 +2538,8 @@ $ restore-plan --json
  "files_no_good_copy": 0,
  "files_older_version": 0,
  "files_left_out": 0,
- "files_deleted_not_in_it": 0
+ "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0
 }
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
 !   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
@@ -2591,7 +2592,8 @@ $ restore-plan --root Docs --json
  "files_no_good_copy": 0,
  "files_older_version": 0,
  "files_left_out": 0,
- "files_deleted_not_in_it": 0
+ "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0
 }
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
 !   brodalf-cli check <W>/my.brodalf "<W>/Red copy"
@@ -2624,6 +2626,7 @@ $ restore-plan --deleted --json
  "files_older_version": 0,
  "files_left_out": 0,
  "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0,
  "nothing_to_restore": "no file was deleted from its folder (deleted lists those that were)"
 }
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
@@ -2677,6 +2680,7 @@ $ restore-plan --before 2100-01-01 --json
  "files_older_version": 0,
  "files_left_out": 0,
  "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0,
  "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,

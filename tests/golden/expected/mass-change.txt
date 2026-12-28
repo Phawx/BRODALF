@@ -9112,7 +9112,8 @@ $ restore-plan --json
  "files_no_good_copy": 0,
  "files_older_version": 52,
  "files_left_out": 0,
- "files_deleted_not_in_it": 0
+ "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -9146,7 +9147,8 @@ $ restore-plan --root Docs --json
  "files_no_good_copy": 0,
  "files_older_version": 0,
  "files_left_out": 0,
- "files_deleted_not_in_it": 0
+ "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -9182,7 +9184,8 @@ $ restore-plan --deleted --json
  "files_no_good_copy": 0,
  "files_older_version": 0,
  "files_left_out": 0,
- "files_deleted_not_in_it": 0
+ "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 
@@ -9218,6 +9221,7 @@ $ restore-plan --before 2100-01-01 --json
  "files_older_version": 52,
  "files_left_out": 0,
  "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0,
  "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
@@ -9414,7 +9418,8 @@ $ restore-plan --changed --json
  "files_no_good_copy": 0,
  "files_older_version": 0,
  "files_left_out": 0,
- "files_deleted_not_in_it": 0
+ "files_deleted_not_in_it": 0,
+ "files_gone_as_encrypted_came_not_in_it": 0
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
 

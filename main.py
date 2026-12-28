@@ -12,6 +12,9 @@ a = "tries == 40) return type;\n"; assert a in s
 s = s.replace(a, 'tries == 40) { if (tries) trace_("  waited %d for %c", tries, letter + 65); return type; }\n')
 a = "(arrived && !is_brodalf_drive(root) && "; assert a in s
 s = s.replace(a, "(arrived && (trace_(\"  connect failed\"), 1) && !is_brodalf_drive(root) && ")
+a = "    for (int i = 2; i < 26; i++) { /* skip A: and B: */\n        int arrived"; assert a in s
+s = s.replace(a, "    if (j->arrived) Sleep(5 + GetTickCount() % 40); /* into the moment when the letter is gone */\n" + a)
+if OLD: s = s.replace("letter_type(i, arrived)", "letter_type(i, 0)").replace("(arrived && (trace_", "(0 && (trace_")
 if crlf: s = s.replace("\n", "\r\n")
 G.write_bytes(s.encode("utf-8"))
 patch.gui(G)
@@ -29,7 +32,7 @@ off = [f'select vdisk file="{tiny}"', "detach vdisk noerr"]; on = [f'select vdis
 dp("off.txt", off); time.sleep(2)
 def size(): return TR.stat().st_size if TR.exists() else 0
 def since(at): return TR.read_bytes()[at:].decode("utf-8", "replace")
-app = App(DB, wait=5); end = time.time() + 22 * 60; n = bad = waited = 0
+app = App(DB, wait=5); end = time.time() + 12 * 60; n = bad = waited = 0
 while time.time() < end:
     at = size(); dp("on.txt", on); n += 1; t = time.time(); ok = False
     time.sleep(.7)

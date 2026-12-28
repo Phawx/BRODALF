@@ -237,7 +237,8 @@ class Life:
         want = {p.split("/")[-1]: b for p, b in self.good.items() if p.startswith(folder + "/") and b in self.held}
         got = {p.split("/")[-1]: b for p, b in got.items()}
         words = named_in(words)
-        lost = [p for p in want if got.get(p) != want[p] and "Docs/%s/%s" % (folder, p) not in words]
+        there = set(got.values())  # as in check(): under the last name that a drive has heard of
+        lost = [p for p in want if got.get(p) != want[p] and "Docs/%s/%s" % (folder, p) not in words and (p in got or want[p] not in there)]
         expect("--path %s: each file is there, or named: %s" % (folder, lost[:5]), not lost)
         return best
 

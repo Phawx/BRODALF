@@ -1,0 +1,52 @@
+UpdateCTestConfiguration  from :D:/a/BRODALF/BRODALF/src-app/build/DartConfiguration.tcl
+Test project D:/a/BRODALF/BRODALF/src-app/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added setup test test_tmp_make required by fixture brodalf_test_tmp
+Added cleanup test test_tmp_remove required by fixture brodalf_test_tmp
+Added 2 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 64
+    Start 64: test_tmp_make
+
+64: Test command: "C:\Program Files\CMake\bin\cmake.exe" "-E" "make_directory" "D:/a/BRODALF/BRODALF/src-app/build/test-tmp"
+64: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+64: Environment variables: 
+64:  BRODALF_AUDIT=1
+64: Test timeout computed to be: 10000000
+1/3 Test #64: test_tmp_make ....................   Passed    0.03 sec
+test 19
+    Start 19: flow_shadow
+
+19: Test command: D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_tests.exe "shadow"
+19: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+19: Environment variables: 
+19:  TMPDIR=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+19:  TMP=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+19:  TEMP=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+19:  BRODALF_AUDIT=1
+19: Test timeout computed to be: 10000000
+19: working in D:/a/BRODALF/BRODALF/src-app/build/test-tmp/brodalf-flow-tests-05f9d41b
+19: shadow
+19: all flow-tests checks passed
+2/3 Test #19: flow_shadow ......................   Passed   16.22 sec
+test 65
+    Start 65: test_tmp_remove
+
+65: Test command: "C:\Program Files\CMake\bin\cmake.exe" "-E" "remove_directory" "D:/a/BRODALF/BRODALF/src-app/build/test-tmp"
+65: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+65: Environment variables: 
+65:  BRODALF_AUDIT=1
+65: Test timeout computed to be: 10000000
+3/3 Test #65: test_tmp_remove ..................   Passed    0.02 sec
+
+The following tests passed:
+	test_tmp_make
+	flow_shadow
+	test_tmp_remove
+
+100% tests passed out of 3
+
+Total Test time (real) =  16.28 sec

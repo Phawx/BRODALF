@@ -1,0 +1,123 @@
+UpdateCTestConfiguration  from :D:/a/BRODALF/BRODALF/src-app/build/DartConfiguration.tcl
+Test project D:/a/BRODALF/BRODALF/src-app/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added setup test test_tmp_make required by fixture brodalf_test_tmp
+Added cleanup test test_tmp_remove required by fixture brodalf_test_tmp
+Added 2 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 64
+    Start 64: test_tmp_make
+
+64: Test command: "C:\Program Files\CMake\bin\cmake.exe" "-E" "make_directory" "D:/a/BRODALF/BRODALF/src-app/build/test-tmp"
+64: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+64: Environment variables: 
+64:  BRODALF_AUDIT=1
+64: Test timeout computed to be: 10000000
+1/4 Test #64: test_tmp_make ....................   Passed    0.02 sec
+test 18
+    Start 18: flow_tests
+
+18: Test command: D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_tests.exe "disk"
+18: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+18: Environment variables: 
+18:  TMPDIR=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+18:  TMP=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+18:  TEMP=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+18:  BRODALF_AUDIT=1
+18: Test timeout computed to be: 10000000
+18: working in D:/a/BRODALF/BRODALF/src-app/build/test-tmp/brodalf-flow-tests-30925ba2
+18: hw
+18:   C:\: rc 0, vendor "Msft", model "Virtual Disk", bus "SAS", firmware "1.0", disk 161061273600 bytes, file system "NTFS", volume "Windows" 7091-F5DD, SMART 0, health "", -1 C, -1 hours on, note ""
+18:   D:/a/BRODALF/BRODALF/src-app/build/test-tmp/brodalf-flow-tests-30925ba2/hw: rc 0, vendor "Msft", model "Virtual Disk", bus "SAS", firmware "1.0", disk 161061273600 bytes, file system "NTFS", volume "Temporary Storage" 60F1-FB97, SMART 0, health "", -1 C, -1 hours on, note ""
+18:   serial number "", not one BRODALF tells disks apart by
+18:   so the same-disk check is not made
+18: all flow-tests checks passed
+2/4 Test #18: flow_tests .......................   Passed    0.25 sec
+test 20
+    Start 20: windows_volumes
+
+20: Test command: D:\a\BRODALF\BRODALF\src-app\build\Release\test_windows_volumes.exe
+20: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+20: Environment variables: 
+20:  TMPDIR=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+20:  TMP=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+20:  TEMP=D:/a/BRODALF/BRODALF/src-app/build/test-tmp
+20:  BRODALF_AUDIT=1
+20: Test timeout computed to be: 10000000
+20: working in D:/a/BRODALF/BRODALF/src-app/build/test-tmp/brodalf-volumes-526a6c68
+20: volume-FAT32
+20:   Z:\: BRODALF reads the file system as "FAT32"
+20:   Z:\: rc 0, model "Virtual Disk", bus "Virtual disk file", file system "FAT32", volume "BDFAT32" 28DE-2B0A, disk 161061273600 bytes, note "a virtual disk file; the disk named is the one that holds it"
+20:   Z:\: 1068421120 of 1068433408 bytes free, allocation unit 4096 bytes
+20:   Z:\: BRODALF reads the allocation unit as 4096 bytes
+20:   Z:\: the backup flushed the volume whole 5 time(s); not done by the drive 0, failed 0
+20:   Z:\: the preview counted 57 bytes to copy; the drive gave up 118784 bytes (20 files of 1 byte, units of 4096)
+20:   Z:\: copies' times off by 1876543300 and 1500000000 ns (it stores them in steps of 2000000000 ns)
+20:   Z:\: what came between flushed the volume whole 1 time(s); not done by the drive 0, failed 0
+20:   Z:\: a restore to NTFS flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Z:\: a restore onto it flushed the volume whole 3 time(s); not done by the drive 0, failed 0
+20:   Z:\: what came between flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Z:\: a backup into folders already there flushed the volume whole 6 time(s); not done by the drive 0, failed 0
+20:   Z:\: what came between flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Z:\: bd_fsync_volume flushed the volume whole 1 time(s); not done by the drive 0, failed 0
+20:   Z:\: bd_fsync_volume on NTFS flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Z:\: what came between flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Z:\: a backup that adopts a copy in a folder another run made flushed the volume whole 5 time(s); not done by the drive 0, failed 0
+20: volume-exFAT
+20:   Y:\: BRODALF reads the file system as "exFAT"
+20:   Y:\: rc 0, model "Virtual Disk", bus "Virtual disk file", file system "exFAT", volume "BDEXFAT" 1CDF-4E03, disk 161061273600 bytes, note "a virtual disk file; the disk named is the one that holds it"
+20:   Y:\: 1022656512 of 1072431104 bytes free, allocation unit 32768 bytes
+20:   Y:\: BRODALF reads the allocation unit as 32768 bytes
+20:   Y:\: the backup flushed the volume whole 5 time(s); not done by the drive 0, failed 0
+20:   Y:\: the preview counted 57 bytes to copy; the drive gave up 851968 bytes (20 files of 1 byte, units of 32768)
+20:   Y:\: copies' times off by 1876543300 and 1500000000 ns (it stores them in steps of 2000000000 ns)
+20:   Y:\: what came between flushed the volume whole 1 time(s); not done by the drive 0, failed 0
+20:   Y:\: a restore to NTFS flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Y:\: a restore onto it flushed the volume whole 3 time(s); not done by the drive 0, failed 0
+20:   Y:\: what came between flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Y:\: a backup into folders already there flushed the volume whole 6 time(s); not done by the drive 0, failed 0
+20:   Y:\: what came between flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Y:\: bd_fsync_volume flushed the volume whole 1 time(s); not done by the drive 0, failed 0
+20:   Y:\: bd_fsync_volume on NTFS flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Y:\: what came between flushed the volume whole 0 time(s); not done by the drive 0, failed 0
+20:   Y:\: a backup that adopts a copy in a folder another run made flushed the volume whole 8 time(s); not done by the drive 0, failed 0
+20: too-big
+20:   exFAT: 1 copied, 1 with no room, 0 failed, 0 too big
+20: long-path
+20:   the file's own path is 250 characters
+20:   copies with a long path there: 1 after the backup
+20:   its copy's path is 313 characters
+20:   restored to a path of 333 characters
+20: which-disk
+20:   D:\a\_temp\brodalf-volumes\share: disk:1@\\?\Volume{bdd9e15d-0000-0000-0000-100000000000}\, 60F1-FB97; Z:\: disk:1@\\?\Volume{bdd9e15d-0000-0000-0000-100000000000}\, 28DE-2B0A
+20:   \\localhost\BrodalfTest: disk:1@\\?\Volume{bdd9e15d-0000-0000-0000-100000000000}\, 60F1-FB97
+20:   \\127.0.0.1\BrodalfTest: disk:1@\\?\Volume{bdd9e15d-0000-0000-0000-100000000000}\, 60F1-FB97
+20: dirty
+20: dirty
+20: share
+20:   removing \\localhost\BrodalfTest: 0
+20:   sharing \\localhost\BrodalfTest again: 0
+20: all Windows volume checks passed
+3/4 Test #20: windows_volumes ..................   Passed    4.21 sec
+test 65
+    Start 65: test_tmp_remove
+
+65: Test command: "C:\Program Files\CMake\bin\cmake.exe" "-E" "remove_directory" "D:/a/BRODALF/BRODALF/src-app/build/test-tmp"
+65: Working Directory: D:/a/BRODALF/BRODALF/src-app/build
+65: Environment variables: 
+65:  BRODALF_AUDIT=1
+65: Test timeout computed to be: 10000000
+4/4 Test #65: test_tmp_remove ..................   Passed    0.03 sec
+
+The following tests passed:
+	test_tmp_make
+	flow_tests
+	windows_volumes
+	test_tmp_remove
+
+100% tests passed out of 4
+
+Total Test time (real) =   4.51 sec

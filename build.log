@@ -1,0 +1,279 @@
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Assembling D:\a\BRODALF\BRODALF\src-app\third_party\blake3\blake3_sse2_x86-64_windows_msvc.asm...
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  monocypher.c
+  Assembling D:\a\BRODALF\BRODALF\src-app\third_party\blake3\blake3_sse41_x86-64_windows_msvc.asm...
+  Assembling D:\a\BRODALF\BRODALF\src-app\third_party\blake3\blake3_avx2_x86-64_windows_msvc.asm...
+  Assembling D:\a\BRODALF\BRODALF\src-app\third_party\blake3\blake3_avx512_x86-64_windows_msvc.asm...
+  zstd.c
+  brodalf_monocypher.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf_monocypher.lib
+  blake3.c
+  blake3_dispatch.c
+  sqlite3.c
+  brodalf_zstd.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf_zstd.lib
+  crashfs_win_run.c
+  crashfs_win_run.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\crashfs_win_run.exe
+  blake3_portable.c
+  hashjoin.c
+  Generating Code...
+  brodalf_blake3.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf_blake3.lib
+  crashfs_win.c
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  win_ctrl_c.c
+  test_win_ctrl_c.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_win_ctrl_c.exe
+  crashfs_win.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\crashfs_win.dll
+  brodalf_sqlite.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf_sqlite.lib
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  backup.c
+  changes.c
+  catalog.c
+  compress.c
+  crypto.c
+  dbcopy.c
+  dbheader.c
+  drive_hw.c
+  drivetest.c
+  hashfast.c
+  crew.c
+  jobcut.c
+  lineage.c
+  store_local.c
+  marks.c
+  disks.c
+  drivelist.c
+  drivefind.c
+  drivelook.c
+  drivesays.c
+  Generating Code...
+  Compiling...
+  looked.c
+  media.c
+  names.c
+  newest.c
+  pagefile.c
+  behind.c
+  takein.c
+  history.c
+  platform_posix.c
+  platform_win32.c
+  query.c
+  pass.c
+  facts.c
+  queue.c
+  survey.c
+  recover.c
+  rootdisk.c
+  report.c
+  risk.c
+  scan.c
+  Generating Code...
+  Compiling...
+  shadow.c
+  sheet.c
+  status.c
+  unlisted.c
+  reread.c
+  util.c
+  known.c
+  looks.c
+  walk.c
+  Generating Code...
+  fastseal.c
+  brodalf_core.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf_core.lib
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt
+  bench_scan.c
+  test_walk.c
+  r2_rE_open.c
+  test_read_back.c
+  test_windows_volumes.c
+  prof_win.c
+  test_still_missing.c
+  test_r2_rE_open.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_r2_rE_open.exe
+  r1_e5.c
+  Generating Code...
+  bench_copy.c
+  test_walk.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_walk.exe
+  test_read_back.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_read_back.exe
+  test_flow_scan.c
+  test_windows_volumes.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_windows_volumes.exe
+  test_flow_main.c
+  test_flow_016.c
+  bench_scan.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\bench_scan.exe
+  test_r1_e5.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_r1_e5.exe
+  r1_e4_busy.c
+  test_power_jobs.c
+  test_flow_016.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_016.exe
+  test_still_missing.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_still_missing.exe
+  test_r1_e1.c
+  test_pagefile.c
+  test_flow_scan.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_scan.exe
+  test_hashfast.c
+  test_gaps.c
+  test_r1_e4_busy.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_r1_e4_busy.exe
+  test_r1_e1.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_r1_e1.exe
+  test_flow_main.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_main.exe
+  test_power_jobs.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_power_jobs.exe
+  test_pagefile.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_pagefile.exe
+  test_open_recovery.c
+  test_needs_check.c
+  test_fixes_026f.c
+  test_disks.c
+  test_gaps.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_gaps.exe
+  test_misc.c
+  test_fixes_026f.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_fixes_026f.exe
+  test_hashfast.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_hashfast.exe
+  test_needs_check.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_needs_check.exe
+  test_flow_rescan.c
+  test_flow_cli.c
+  test_disks.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_disks.exe
+  test_fixes_026i.c
+  test_misc.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_misc.exe
+  test_catalog_saves.c
+  test_big.c
+  r3_m4_twopcs.c
+  test_flow_cli.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_cli.exe
+  test_open_recovery.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_open_recovery.exe
+  test_memory.c
+  test_catalog_saves.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_catalog_saves.exe
+  test_fixes_026i.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_fixes_026i.exe
+  test_gui_counts_025l4.c
+  test_big.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_big.exe
+  r3_m2_ransom.c
+  test_flow_rescan.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_rescan.exe
+  test_gui_counts_025l4.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_gui_counts_025l4.exe
+  test_drive_fills.c
+  r2_sW_scan.c
+  r3_m4_twopcs.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r3_m4_twopcs.exe
+  test_core.c
+  r3_m5_engine.c
+  test_memory.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_memory.exe
+  r2_sW_scan.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_sW_scan.exe
+  test_drive_fills.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_drive_fills.exe
+  r3_m2_ransom.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r3_m2_ransom.exe
+  test_flow_tests.c
+  test_flow_restore.c
+  r2_rS_copy.c
+  r2_rA_facts.c
+  test_flow_restore.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_restore.exe
+  prof_win.c
+  r3_m5_engine.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r3_m5_engine.exe
+  r2_rA_facts.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_rA_facts.exe
+  test_flow_tests.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_tests.exe
+  r2_k2_engine.c
+  r2_h1_history.c
+  r2_h1_behind.c
+  test_flow_drives.c
+  test_fixes_026h.c
+  test_fixes_026c.c
+  r2_k2_engine.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_k2_engine.exe
+  r2_h1_behind.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_h1_behind.exe
+  r2_rS_copy.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_rS_copy.exe
+  test_fixes_026h.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_fixes_026h.exe
+  r2_h1_history.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_h1_history.exe
+  test_flow_drives.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_flow_drives.exe
+  main.c
+  bench_many.c
+  prof_win.c
+  Generating Code...
+  test_fixes_026c.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_fixes_026c.exe
+  bench_many.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\bench_many.exe
+  test_drive_content.c
+  test_crypto.c
+  test_blake3.c
+  test_drive_content.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_drive_content.exe
+  Generating Code...
+  test_core.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_core.exe
+  r2_g3_says.c
+  test_crypto.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_crypto.exe
+  r2_g3_figures.c
+  r2_g1_says.c
+  test_blake3.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\test_blake3.exe
+  r7_u1_first.c
+  r2_g3_case.c
+  r2_g1_says.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_g1_says.exe
+  r1_f2_says.c
+  r7_u1_first.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r7_u1_first.exe
+  bench_copy.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\bench_copy.exe
+  r2_g3_figures.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_g3_figures.exe
+  r1_f2_says.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r1_f2_says.exe
+  r2_g3_says.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_g3_says.exe
+  r1_e6_eta.c
+  cli_fixture.c
+  bench_hashwalk.c
+  r2_g3_case.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r2_g3_case.exe
+  r1_e3_engine.c
+  r1_e6_eta.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r1_e6_eta.exe
+  main.c
+  cli_fixture.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\cli_fixture.exe
+  r1_e3_engine.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\r1_e3_engine.exe
+  bench_hashwalk.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\bench_hashwalk.exe
+  brodalf-cli.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf-cli.exe
+  brodalf.vcxproj -> D:\a\BRODALF\BRODALF\src-app\build\Release\brodalf.exe
+  Building Custom Rule D:/a/BRODALF/BRODALF/src-app/CMakeLists.txt

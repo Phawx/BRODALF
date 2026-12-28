@@ -14,6 +14,8 @@ def run(name, *a, env=None, show=None):
     return r.returncode
 sha = subprocess.run(["git", "rev-parse", "HEAD"], stdout=subprocess.PIPE).stdout.decode().strip()
 print("commit", sha)
+first = subprocess.run([sys.executable, os.path.join(HERE, "real.py")], cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+print(first.stdout.decode("utf-8", "replace"))
 genv = os.path.join(HERE, "genv.txt"); open(genv, "w").close()
 run("volumes", "pwsh", "-NoProfile", "-File", os.path.join(HERE, "volumes.ps1"), env=dict(os.environ, GITHUB_ENV=genv), show="NTFS|FAT|error|Exception")
 env = dict(os.environ, PYTHONIOENCODING="")
@@ -25,7 +27,8 @@ run("configure", "cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release"
 if run("build", "cmake", "--build", "build", "--config", "Release", "--parallel", show=r"error|warning C"): sys.exit(1)
 C = ["ctest", "--test-dir", "build", "-C", "Release"]
 S = r"\*\*\*|FAIL|check failed|tests passed|Total Test|^\s+\d+ - |Not Run"
-bad = run("quick", *C, "--output-on-failure", "-E", "^(flow_tests|flow_shadow|windows_volumes)$", env=env, show=S)
+print("(tests start)", flush=True)
+bad = first.returncode | run("quick", *C, "--output-on-failure", "-E", "^(flow_tests|flow_shadow|windows_volumes)$", env=env, show=S)
 bad |= run("disks", *C, "-V", "-R", "^(flow_tests|windows_volumes)$", env=env, show=S)
 bad |= run("shadow", *C, "-V", "-R", "^flow_shadow$", env=env, show=S)
 sys.exit(bad)

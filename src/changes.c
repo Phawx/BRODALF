@@ -1663,13 +1663,19 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms)
     return any < 0 || bd_exec(cat, "DELETE FROM temp.change_pick") != 0 ? -1 : any ? pick_since(cat, since_ms) : 0;
 }
 
+/* SQL: the file n, there now, looks encrypted, and what it held before did not. */
+#define TURNED_NOW                                                                                          \
+    "(NOT n.deleted AND cv.looks IN (" BD_STR(LOOKS_NOISE) "," BD_STR(LOOKS_MARK) "," BD_STR(LOOKS_PART) ") AND EXISTS(SELECT 1 FROM versions pv"  \
+    " WHERE pv.node_id=n.id AND pv.version_no<cv.version_no AND pv.looks IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) "," BD_STR(LOOKS_WHOLE) ")"  \
+    " AND (cv.looks=" BD_STR(LOOKS_NOISE) " OR cv.size>=pv.size)))"
+
 /* Taken as nobody can tell whether the change left it so, and kept in its newest version. */
 #define KEPT_NOW "(n.deleted=0 AND ch.how=" BD_STR(CHANGE_KEPT) " AND ch.ev IN (SELECT ev FROM temp.change_pick))"
 bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel_prefix, bd_change_file kind, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     static const char what[] = "list the files of a change of many";
     static const char cols[] = "SELECT n.id, s.name, n.rel_path, COALESCE(gv.version_no,0), cv.version_no, COALESCE(gv.size,0), cv.size, COALESCE(" BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") ",0),"
-                               " n.deleted<>0, COALESCE(gv.id,0) FROM ";
+                               " n.deleted<>0, COALESCE(gv.id,0)";
     static const char joins[] = " JOIN sources s ON s.id=n.source_id JOIN versions cv ON cv.id=n.current_version_id LEFT JOIN temp.change_ver ch ON ch.id=cv.id"
                                 " LEFT JOIN versions gv ON gv.id=" BD_SQL_BEFORE_CHANGE("n") " WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE;
     int64_t from = 0, reads = cat->reads_failed;
@@ -1695,8 +1701,8 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
                                   " OR EXISTS(SELECT 1 FROM temp.change_went iw WHERE iw.node_id=n.id AND iw.ev=" ITS_EV "))";
 #undef ITS_EV
         sql = kind == BD_CHANGE_OWN
-                  ? bd_sprintf("%snodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY 2, 3", cols, joins)
-                  : bd_sprintf("%s" BD_CHANGE_FROM "%s AND %s%s ORDER BY 2, 3", cols, joins,
+                  ? bd_sprintf("%s, " TURNED_NOW " AS turned FROM nodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY turned DESC, 2, 3", cols, joins)
+                  : bd_sprintf("%s, 0 FROM " BD_CHANGE_FROM "%s AND %s%s ORDER BY 2, 3", cols, joins,
                                kind == BD_CHANGE_HIT || kind == BD_CHANGE_ITS ? BD_SQL_HIT_NOW("n") " AND (n.deleted OR COALESCE(ch.how,0)<>" BD_STR(CHANGE_KEPT) ") AND NOT " BD_SQL_UNSURE_IN("n") " AND gv.id IS NOT NULL"
                                : kind == BD_CHANGE_KEPT ? KEPT_NOW : "(" KEPT_NOW " OR (" BD_SQL_HIT_NOW("n") " AND " BD_SQL_UNSURE_IN("n") ") OR " CAME_UNTOLD("n") ")",
                                kind == BD_CHANGE_ITS ? its : "");
@@ -1723,6 +1729,7 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
             c.changed_ms = sqlite3_column_int64(q, 7);
             c.deleted = sqlite3_column_int(q, 8);
             c.version_id_on_drive = sqlite3_column_int64(q, 9);
+            c.turned = sqlite3_column_int(q, 10);
             stop = fn(ctx, &c);
         }
         s = bd_rows_ok(cat, reads, BD_OK);

@@ -4097,6 +4097,9 @@ msgstr[1] ""
 msgid " (deleted)"
 msgstr " (eliminado)"
 
+msgid " (looks encrypted)"
+msgstr " (parece cifrado)"
+
 msgid ", less than a minute left"
 msgstr ", queda menos de un minuto"
 

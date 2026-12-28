@@ -6532,13 +6532,15 @@ static int held_root_cb(void *ctx, const bd_root_left_out *r)
 /* Files of a change (bd_list_change_files), each a line in the log: the first
  * LATER_LOGGED of them. */
 enum { LATER_LOGGED = 200 };
+/* What to say behind the name of a file that is the person's own work. */
+static const wchar_t *own_note(const bd_changed_info *c) { return c->deleted ? T(L" (deleted)") : c->turned ? T(L" (looks encrypted)") : L""; }
 typedef struct { const wchar_t *words; int n, own; } change_log;
 static int change_log_cb(void *ctx, const bd_changed_info *c)
 {
     change_log *k = ctx;
     wchar_t *root = widen(c->source_name), *w = widen(c->rel_path), file[1000], line[1300];
     for (wchar_t *p = w; p && *p; p++) if (*p == L'/') *p = L'\\';
-    swprintf(file, 1000, L"%.200ls\\%.760ls%.30ls", root ? root : L"", w ? w : L"", k->own && c->deleted ? T(L" (deleted)") : L"");
+    swprintf(file, 1000, L"%.200ls\\%.760ls%.30ls", root ? root : L"", w ? w : L"", k->own ? own_note(c) : L"");
     swprintf(line, 1300, k->words, file);
     free(root);
     free(w);
@@ -24049,7 +24051,7 @@ static int later_name_cb(void *ctx, const bd_changed_info *c)
     wchar_t *root = widen(c->source_name), *w = widen(c->rel_path);
     for (wchar_t *p = w; p && *p; p++) if (*p == L'/') *p = L'\\';
     wadd(l->t, l->n ? L", %ls\\%ls" : L"%ls\\%ls", root ? root : L"", w ? w : L"");
-    if (l->own && c->deleted) wadd(l->t, L"%ls", T(L" (deleted)"));
+    if (l->own) wadd(l->t, L"%ls", own_note(c));
     free(root);
     free(w);
     return ++l->n >= LATER_NAMED;

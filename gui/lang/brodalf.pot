@@ -3570,6 +3570,9 @@ msgstr[1] ""
 msgid " (deleted)"
 msgstr ""
 
+msgid " (looks encrypted)"
+msgstr ""
+
 msgid ", less than a minute left"
 msgstr ""
 

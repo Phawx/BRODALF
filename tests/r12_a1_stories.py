@@ -34,6 +34,11 @@ CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 KEEP = "--keep" in sys.argv
 
 
+def named_in(said):
+    """What is said to be the person's own is not named as lost, unless it says what it looks like."""
+    return "\n".join(re.findall(r"Docs/[^,]*(?= \(looks encrypted\))", said)) + re.sub(r"(?m)^.*own work.*$", "", said)
+
+
 class Life:
     def __init__(self, seed):
         self.r = r = random.Random(seed)
@@ -167,7 +172,8 @@ class Life:
             files = [p for p in files if p in self.good]
             if meanwhile:
                 pc.run("scan", pc.db, ok=(0, 2))
-            self.hit += files
+            # What the streams of a PDF hold is not looked at: every other block of one tells nothing.
+            self.hit += [p for p in files if not (every and p.endswith(".pdf"))]
             before = set(self.good.values())
             pc.hit(files, way, keep, every)
             self.bad |= set(tree(pc.docs).values()) - before
@@ -189,7 +195,7 @@ class Life:
 
     def check(self, what, got, said, whole=True):
         pc = self.pc
-        said = re.sub(r"(?m)^.*own work.*$", "", said)  # what is said to be the person's is not named as lost
+        said = named_in(said)
         there = set(got.values())  # a name that no drive has heard of: it comes under the last one that one has
         lost = [p for p in self.good if got.get(p) != self.good[p] and self.good[p] in self.held and "Docs/" + p not in said and (whole or p in got) and (p in got or self.good[p] not in there) and p not in self.unknown]
         left = [p for p in got if got[p] in self.bad and "Docs/" + p.replace(".locked", "") not in said and p not in self.unknown]
@@ -230,7 +236,7 @@ class Life:
         got, words = pc.restored("--before-change", "--path", folder, ok=(0, 1, 2))
         want = {p.split("/")[-1]: b for p, b in self.good.items() if p.startswith(folder + "/") and b in self.held}
         got = {p.split("/")[-1]: b for p, b in got.items()}
-        words = re.sub(r"(?m)^.*own work.*$", "", words)
+        words = named_in(words)
         lost = [p for p in want if got.get(p) != want[p] and "Docs/%s/%s" % (folder, p) not in words]
         expect("--path %s: each file is there, or named: %s" % (folder, lost[:5]), not lost)
         return best

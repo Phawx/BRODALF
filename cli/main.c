@@ -1999,7 +1999,7 @@ static int change_name_cb(void *ctx, const bd_changed_info *c)
 {
     change_names *k = ctx;
     if (!k->lines) {
-        fprintf(k->to, "%s%s/%s%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path), k->own && c->deleted ? " (deleted)" : "");
+        fprintf(k->to, "%s%s/%s%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path), !k->own ? "" : c->deleted ? " (deleted)" : c->turned ? " (looks encrypted)" : "");
         return ++k->n >= CHANGE_NAMED && !k->all;
     }
     char day[48];

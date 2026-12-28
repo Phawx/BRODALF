@@ -2183,6 +2183,7 @@ typedef struct {
     int64_t version_id_on_drive; /* the version the drive holds, to restore it (bd_restore_version) */
     int64_t gone_ms;           /* deleted: when a scan found it gone, 0 if not known (critique 0.25.0, 59) */
     int gone_before;           /* deleted before the change, and backups went through since (bd_list_gone_before) */
+    int turned;                /* BD_CHANGE_OWN: it looks encrypted, and an earlier version does not: too few to speak of a change */
 } bd_changed_info;
 typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
 /* When the first scan began that saw one of the files counted in

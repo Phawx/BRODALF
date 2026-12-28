@@ -275,6 +275,25 @@ def second_wave(name):
     return pc
 
 
+def two_only(name):
+    """A big job of the person's, and weeks later two files are hit: too few to speak of a change, but
+    they are not called the person's own work without a word on what they look like."""
+    pc = begun(name, 0)
+    files = sorted(tree(pc.docs))
+    for p in files[::2]:
+        os.remove(os.path.join(pc.docs, p))
+    backup(pc)
+    pc.days(20)
+    left = sorted(p for p in tree(pc.docs) if p.endswith(".txt"))
+    for p in left[5:14]:
+        pc.write(p, contents(pc.r, "txt"))
+    attack(pc, left[-2:], "inplace")
+    backup(pc)
+    said = pc.restored("--before-change")[1]
+    expect("both are said to look encrypted", all("Docs/%s (looks encrypted)" % p in said for p in left[-2:]) and said.count("(looks encrypted)") == 2)
+    return pc
+
+
 def twice(name):
     """An attack that was undone, and months later another."""
     pc = begun(name, 6)
@@ -335,7 +354,7 @@ for a in ((0, "inplace", "bin"), (14, "inplace", "bin"), (60, "rename", "bin"), 
 STORIES.update({"one-scan-" + w: (one_scan, (w,)) for w in ("inplace", "rename")})
 STORIES.update({"own-after-" + w: (own_after, (w,)) for w in ("gpg", "inplace")})
 STORIES.update({"slow-" + w: (slow, (w,)) for w in ("inplace", "rename")})
-STORIES.update({"second-wave": (second_wave, ())})
+STORIES.update({"second-wave": (second_wave, ()), "two-only": (two_only, ())})
 STORIES.update({"by-its-date": (by_its_date, ()), "twice": (twice, ())})
 STORIES.update({"net-" + w: (net, (w,)) for w in ("plain", "change", "changed", "path", "dated")})
 

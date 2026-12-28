@@ -4782,8 +4782,9 @@ static void tell_lost_partners(bd_catalog *cat)
  * another, not told until it is plugged in once (fix check 0.26.0, 4, 20).
  * tell: 1 each said, with the command that settles it. taken: wiped ones
  * whose disk is set up as a new drive since: said, but nothing is in doubt,
- * and only marking the old one lost is left to do. */
-typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id, hit; bd_catalog *cat; int moved; } doubt_ctx;
+ * and only marking the old one lost is left to do. back: of the ones moved,
+ * those whose copies count again once the folder is where it was. */
+typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id, hit; bd_catalog *cat; int moved, back; } doubt_ctx;
 
 static int doubt_cb(void *ctx, const bd_media_info *m)
 {
@@ -4828,6 +4829,7 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
     }
     if (m->moved) {
         d->moved++;
+        if (!m->same_disk_all_roots) d->back++;
         char words[NOTE_CAP];
         moved_note_cb(words, m);
         if (d->tell && !told(m->media_id)) fprintf(msg_out(), "note: drive %s\n", words);
@@ -8790,7 +8792,9 @@ static int other_help_cb(void *ctx, const bd_risk_help *h)
 }
 
 /* 1 if any file is short of the copies you want (exit 2). */
-static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_wiped)
+#define PUT_BACK "put the BRODALF folder back to where it was, as said above: the copies on that drive count again then"
+
+static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_wiped, int n_moved)
 {
     bd_target t;
     bd_target_get(cat, &t);
@@ -8940,6 +8944,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
                           "  brodalf-cli drive <database> <drive folder> <name>"));
             else if (uh.files_no_room && !uh.files_no_drive)
                 say_no_room(&uh);
+            else if (n_moved)
+                puts(PUT_BACK);
             else if (n_wiped)
                 /* The wiped drive said first is the one to use again (fix
                  * check 0.26.0, 20). */
@@ -13447,6 +13453,18 @@ static int run(int argc, char **argv)
                         "To start a new one:  brodalf-cli new %s <folder to back up>\n", path, sh_word(path), sh_word(path));
         return 1;
     }
+    /* A file there may be the sheet of the recovery key that works now (one
+     * not printed yet, or one a run cut short left). It is never written
+     * over: a run cut short would leave the key that works with no sheet.
+     * Refused before the database is opened, which would take in the log a
+     * cut left beside it. */
+    const char *new_sheet = strcmp(cmd, "recovery-key") == 0 ? opt(argc, argv, "--sheet") : NULL;
+    if (new_sheet && path_exists(new_sheet)) {
+        char m[4600];
+        snprintf(m, sizeof(m), "%s is already there, and may be the sheet of the recovery key that works now: "
+                               "give --sheet a file name that is not there yet (no recovery key was made)", new_sheet);
+        return refuse(NULL, m);
+    }
     int reading = only_reads(cmd, argc, argv, npos);
     static const char *const jobs[] = {"backup", "catch-up", "check", "compress", "restore", "restore-version", "scan", "take-in", "verify"};
     for (size_t i = 0; i < sizeof(jobs) / sizeof(jobs[0]) && !reading; i++)
@@ -13529,6 +13547,13 @@ static int run(int argc, char **argv)
      * looks itself, and keeps what it found (close_cat). A copy just found
      * bad is said; what else there is to say of the drives, status and
      * drives say. */
+    if (strcmp(cmd, "drive-lost") == 0 && (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0))) {
+        usage_because("say lost or broken after the drive's name");
+        close_cat(cat);
+        return 1;
+    }
+    /* Refused before the drives are looked at: what is refused changes nothing. */
+    if (strcmp(cmd, "drive-lost") == 0 && !path_exists(pos[0]) && !media_id_to_change(cat, pos[0])) { close_cat(cat); return 1; }
     if (looks_at_copies(cmd)) {
         plug_roots r;
         memset(&r, 0, sizeof(r));
@@ -14673,7 +14698,7 @@ static int run(int argc, char **argv)
             fprintf(msg_out(), CATF("note: %s is stopped, so its files are not counted here and get no new copies; to back it "
                                     "up again:  brodalf-cli root-resume <database> %s\n"),
                     rs.name, sh_word(rs.name));
-        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped) || doubts) problems = 1;
+        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped, doubt.back) || doubts) problems = 1;
         if (!g_json && !source_id) bd_list_source_rows(cat, stopped_root_line, NULL);
     } else if (strcmp(cmd, "largest") == 0) {
         long long n = 20;
@@ -14855,11 +14880,6 @@ static int run(int argc, char **argv)
         else printf("cleared where \"%s\" is kept\n", was_name);
         save = 1;
     } else if (strcmp(cmd, "drive-lost") == 0) {
-        if (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0)) {
-            usage_because("say lost or broken after the drive's name");
-            close_cat(cat);
-            return 1;
-        }
         int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { close_cat(cat); return 1; }
         char name[256];
@@ -15043,16 +15063,6 @@ static int run(int argc, char **argv)
         int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0, unplaced = 0, never_shown = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
-            /* A file there may be the sheet of the key that works now (one
-             * not printed yet, or one a run cut short left). It is
-             * never written over: a run cut short would leave the key that
-             * works with no sheet. */
-            if (sheet && path_exists(sheet)) {
-                fprintf(stderr, "brodalf: %s is already there, and may be the sheet of the recovery key that works now: "
-                                "give --sheet a file name that is not there yet (no recovery key was made)\n", sheet);
-                close_cat(cat);
-                return 1;
-            }
             /* The key there now may be written down or printed: replaced
              * only when the user says so (UX review D). One that was never
              * shown, because the run that made it was cut off just after,
@@ -16479,7 +16489,6 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0) {
         int one = strcmp(cmd, "restore-version") == 0;
         if (npos < (one ? 4 : 1)) { usage(); close_cat(cat); return 1; }
-        if ((rc_drv = connect_reading(cat, argc, argv)) != 0) { close_cat(cat); return rc_drv; }
         /* BRODALF_PASSPHRASE or --recovery-key unlocks from the start; on a
          * terminal the passphrase is asked for before the restore starts,
          * when files need it (UX review 0.19.0, 35a). */
@@ -16599,6 +16608,9 @@ static int run(int argc, char **argv)
             if (!has_flag(argc, argv, "--yes")) { free(what); close_cat(cat); return 1; }
         }
         free(what);
+        /* Once it is to be done: a mistake in how it was typed is refused
+         * above, before the drives are looked at, and so changes nothing. */
+        if ((rc_drv = connect_reading(cat, argc, argv)) != 0) { close_cat(cat); return rc_drv; }
         int64_t need = 0, freeb = -1;
         bd_status room = bd_restore_room(cat, one ? 0 : source_id, rel, dest, &ro, version_id, &need, &freeb);
         if (room == BD_ERR_CANCELLED) return stopped_more(cat, "restore", ": run the same restore again to carry on");
@@ -17026,6 +17038,9 @@ static int run(int argc, char **argv)
                          * and yet another drive). */
                         printf("  %s only the wiped drive can take: set it up again as said above, then back up to it\n",
                                count_of(un.files_no_drive, "file", "files"));
+                    else if (left > 0 && un.files_no_drive > rh.most && doubt.back)
+                        printf("  %s only the drive whose folder was moved can take: put it back as said above, then back up to it\n",
+                               count_of(un.files_no_drive, "file", "files"));
                     else if (left > 0 && un.files_no_drive > rh.most)
                         printf("  %s no drive of yours can give a copy that counts: set up another drive, on another disk\n",
                                count_of(un.files_no_drive, "file", "files"));
@@ -17065,8 +17080,10 @@ static int run(int argc, char **argv)
                     /* They count, but are full (critique 0.26.0, 50). */
                     else if (un.files_no_room && !un.files_no_drive)
                         say_no_room(&un);
-                    else if (doubt.moved)
-                        puts("put the BRODALF folder back to where it was, as said above: the copies on that drive count again then");
+                    else if (doubt.back) {
+                        puts(PUT_BACK);
+                        if (un.drives_more <= doubt.back) goal_said = 1;
+                    }
                     /* The wiped drive said above is the one to use again. */
                     else if (doubt.wiped) {
                         puts("set the wiped drive up again as said above, then back up to it");
@@ -17103,15 +17120,19 @@ static int run(int argc, char **argv)
             }
             /* A goal of more copies than there are drives that count can
              * never be met by any backup (U110). */
-            /* A wiped drive set up again counts again. */
-            int64_t more = un.drives_more - doubt.wiped;
+            /* A wiped drive set up again counts again, and one whose folder
+             * is put back. */
+            int64_t more = un.drives_more - doubt.wiped - doubt.back;
             if (helpable > 0 && more > 0 && !goal_said) {
                 char counted[64];
                 drives_counted_text(&un, counted, sizeof(counted));
                 printf(CATF("your goal is %d %s of every file, each on a separate disk, but %s: %sset up %s more, on other disks\n"
                             "  brodalf-cli drive <database> <drive folder> <name>\n"),
                        un.copies_wanted, un.copies_wanted == 1 ? "copy" : "copies", counted,
-                       doubt.wiped ? "besides the wiped one, " : "", count_of(more, "drive", "drives"));
+                       doubt.wiped && doubt.back ? "besides those said above, " : doubt.wiped ? "besides the wiped one, "
+                                                                    : doubt.back    ? "once that folder is back, "
+                                                                                    : "",
+                       count_of(more, "drive", "drives"));
             }
         }
         if (!g_json) {

@@ -1278,6 +1278,14 @@ the drive needs a check. Nothing goes into a database that was met damaged:
 the command says so and ends with 1. So a damaged copy, a drive found wiped or one
 plugged in with its clone counts for no later command either.
 
+A command that is refused changes nothing either: names, folders and paths
+are looked up before the drives are, as a look at a drive plugged in notes
+when it was seen and how much is free on it. Two things are written all the
+same. The first command that opens the database to change it after a job was
+cut short takes in the log beside it and closes that job, whatever becomes of
+the command. And `drive-lost` asks its question with what the drives hold
+now, so a no to it leaves that note.
+
 Whole files that no list names, which a backup cut off leaves, are looked for
 separately (see [Files no list names](#files-no-list-names)).
 
@@ -3155,7 +3163,10 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   disconnected and every drive letter with a `BRODALF.media` for this
   database is connected (read only: identity, free space, health data). A
   drive due for a check offers one, once a session; a disk BRODALF does not
-  know offers to be set up. Nothing is started without the user.
+  know offers to be set up. Nothing is started without the user. A letter
+  that Windows said arrived is waited for, up to two seconds, when its turn
+  comes (`letter_type`): it may be gone again for a moment while the volume
+  is given it once more, and no second word need come.
   A `BRODALF.media` for this database that is damaged
   (`bd_media_id_damaged`) leaves the disk unused: the log says so once a
   session, and a disk just plugged in is asked about. Setting such a disk

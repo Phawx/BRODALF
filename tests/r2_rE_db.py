@@ -180,7 +180,7 @@ if tests("cut"):
     if os.listdir(os.path.dirname(db)) != ["c.brodalf"]:
         bad("cut: status with the drive there did not keep that it was gone through")
     j = json.loads(run("status", db, "Red", "--json")[1].splitlines()[0])[0]
-    if not 4096 <= j["files_current"] + j["files_held"] <= 4700:
+    if not 4096 <= j["files_held"] <= 4700:
         bad("cut: the group before the kill are not recorded: %r" % j)
     shutil.rmtree(os.path.dirname(db))
     shutil.move(kept, os.path.dirname(db))

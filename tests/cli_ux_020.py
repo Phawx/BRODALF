@@ -180,7 +180,7 @@ if st.f_bavail * st.f_frsize < 1000 * 1024 ** 3:
     if "nothing fits on" not in o + e:
         bad("2: backup does not say why nothing fitted\n%s%s" % (o, e))
     expect(2, "2: need does not send you to a drive where nothing fits", "need", small, no_out="Tiny2",
-           out="none of your drives can help")
+           out="none of your drives has the room for 1 file")
 else:
     print("2: skipped: more than 1000 GB free here")
 

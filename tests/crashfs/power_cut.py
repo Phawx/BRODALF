@@ -769,6 +769,15 @@ def remove_locks(base):
             os.remove(os.path.join(d, fn))
 
 
+def out_of_the_way(drive):
+    """The drive is away. Not beside where it was, with another name: on a
+    disk that is still there BRODALF finds it, and says that it was moved."""
+    away = os.path.join(os.path.dirname(drive) + "-as-recorded", "drive")
+    shutil.rmtree(away, ignore_errors=True)
+    os.makedirs(os.path.dirname(away), exist_ok=True)
+    os.rename(drive, away)
+
+
 def catalog_folder(drive):
     """BRODALF/<catalog id> on a drive (the folder with the drive's ID file)."""
     top = os.path.join(drive, "BRODALF")
@@ -1865,28 +1874,22 @@ class RecoveryKey(PassphraseScenario):
     def again(self, case, base, ctx, bad):
         first = self.sheets(base)[0]
         if os.path.lexists(os.path.join(base, first)):
-            # The same command first: it must refuse and change nothing but
-            # what the cut left to finish: opening the database to change it
-            # takes in the log beside it and closes the job cut short. Run
-            # once more, not a byte changes.
+            # The same command first: it must refuse and change not a byte,
+            # what the cut left beside the database included. (Whether the
+            # keys open it is asked before: that looks at the drives, and
+            # may note what it found of them.)
             def there():
                 return {d: tree(os.path.join(base, d)) for d in ("cat", "drive", "dest")}
 
             def works():
                 return [k for k in self.keys(case, ctx) if self.opens_key(case, base, k)]
-            before, key = there(), works()
-            settled = not os.path.exists(os.path.join(base, CAT + "-wal"))
-            for n in range(1 if settled else 2):
-                rc, out = case.main(base, self.cmd(base, first), split=True)
-                if rc[0] != 1 or "no recovery key was made" not in out:
-                    bad.append("a new recovery key with --sheet naming the sheet there: exit %d, expected 1: %s" %
-                               (rc[0], (rc[1] + out).strip()[-300:]))
-                remove_locks(base)
-                now = there()
-                if now["drive"] != before["drive"] or now["dest"] != before["dest"] or \
-                        (settled or n) and now != before or works() != key:
-                    bad.append("a new recovery key with --sheet naming the sheet there changed something")
-                before = now
+            key, before = works(), there()
+            rc, out = case.main(base, self.cmd(base, first), split=True)
+            if rc[0] != 1 or "no recovery key was made" not in out:
+                bad.append("a new recovery key with --sheet naming the sheet there: exit %d, expected 1: %s" %
+                           (rc[0], (rc[1] + out).strip()[-300:]))
+            if there() != before or works() != key:
+                bad.append("a new recovery key with --sheet naming the sheet there changed something")
         sheet = self.sheet(base)
         rc, out = case.main(base, self.cmd(base, sheet), split=True)
         if rc[0] != case.code:
@@ -2097,7 +2100,7 @@ class Case(Run):
         # One disk is never at two places in a real power cut.
         drive = os.path.join(self.run, "drive")
         if os.path.isdir(drive):
-            os.rename(drive, drive + "-as-recorded")
+            out_of_the_way(drive)
 
     def points(self, budget, rnd):
         """Every point (budget 0), or: the start, the end and the barriers
@@ -2377,8 +2380,7 @@ def record_again(case, base1, variant):
     # the way, so the second cut's states hold the only copy of the drive.
     drive = os.path.join(base1, "drive")
     if os.path.isdir(drive):
-        shutil.rmtree(drive + "-as-recorded", ignore_errors=True)
-        os.rename(drive, drive + "-as-recorded")
+        out_of_the_way(drive)
     return rr, bad + [p for p in rr.problems if not case.scen.excused(p)]
 
 

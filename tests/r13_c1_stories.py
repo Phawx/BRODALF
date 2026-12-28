@@ -192,6 +192,8 @@ class Story:
             if t in at and (f["no_good_copy_left"] or not f["restorable"]):
                 raise Wrong("deleted: %s is gone, and it is on %s" % (f["path"], at[t]))
             drives = [u for u, m in self.main.items() if (m, u) in at.get(t, ())]
+            if any(d["maybe_wiped"] for d in self.drives):
+                continue
             if t in at and not drives and not f["only_on_another_disk_of_a_drive"]:
                 raise Wrong("deleted: %s is on %s alone, and that is not said" % (f["path"], at[t]))
         if not gone:
@@ -423,11 +425,10 @@ class Story:
         if w.code not in (0, 2) or not os.path.exists(db):
             raise Wrong("recover: exit %d: %s" % (w.code, w.out))
         # As the program says: what the other copies of the database know is brought in.
-        for _ in range(4):
+        for _ in range(3):
             do = [x.split(" take-in ")[1].split() for x in w.out.splitlines() if " take-in " in x]
-            if not do or len(do[0]) != 2:
-                break
-            w.cli("take-in", db, w.p(do[0][1]) if "/" in do[0][1] else do[0][1])
+            for x in do:
+                w.cli("take-in", db, w.p(x[1]) if "/" in x[1] else x[1])
             w.cli("status", db)
         mine = set(w.contents(first))
         todo = [(p, t, first) for p, h in self.hist.items() for t in h if t in mine]

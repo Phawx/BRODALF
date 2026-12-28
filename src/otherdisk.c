@@ -499,6 +499,8 @@ int64_t bd_other_disk_beside(bd_catalog *cat, int64_t drive, const char *root, b
     }
     int ok = other && bd_media_record_connected(cat, other, root) == BD_OK;
     if (ok) {
+        /* Marked lost, and here it is. */
+        run(cat, "UPDATE media SET retired_ms=NULL, standing=standing & ~3 WHERE id=?1 AND retired_ms IS NOT NULL", other, 0, 0, NULL);
         bd_media_found_there(cat, other, hw.volume_serial);
         if (read) {
             bd_hw_keep(cat, other, &hw);

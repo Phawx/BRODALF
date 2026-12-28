@@ -3673,7 +3673,7 @@ static int g_lacks_newer; /* a drive plugged in holds newer versions that the op
  * was used on another PC, or the open one is an older copy (recovered from a
  * drive that missed the last backups). Said only, and once a command for
  * each drive. */
-static void note_drive_database(bd_catalog *cat, int64_t id)
+static void note_database_at(bd_catalog *cat, int64_t id, const char *at)
 {
     static int64_t told[64];
     static int n_told;
@@ -3703,9 +3703,22 @@ static void note_drive_database(bd_catalog *cat, int64_t id)
         else if (la.new_files + la.newer_files)
             fprintf(msg_out(), "This one does not know the last backup of %s there (%lld new, %lld changed since).\n", count_of(la.new_files + la.newer_files, "file", "files"),
                     (long long)la.new_files, (long long)la.newer_files);
-        fprintf(msg_out(), "Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in %s %s\n", CATT("<database>"), sh_word(label_of(cat, id)));
+        fprintf(msg_out(), "Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in %s %s\n", CATT("<database>"), sh_word(at ? at : label_of(cat, id)));
     }
     free(dc.path);
+}
+
+/* The other disk of a drive, plugged in beside it: by its folder. */
+static int note_other_database_cb(void *ctx, const bd_other_disk *o)
+{
+    if (o->connected) note_database_at(ctx, o->media_id, o->last_root);
+    return 0;
+}
+
+static void note_drive_database(bd_catalog *cat, int64_t id)
+{
+    note_database_at(cat, id, NULL);
+    bd_list_other_disks(cat, id, note_other_database_cb, cat);
 }
 
 /* Connect a drive by its root. Nothing on it is read but its BRODALF.media

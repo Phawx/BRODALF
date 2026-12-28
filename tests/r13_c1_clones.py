@@ -308,6 +308,13 @@ def lost(w):
     words(w)
     w.plug("red", "F")
     both_back(w)
+    # Marked lost by mistake, it is found by being plugged in.
+    w.unplug("red")
+    w.cli("drive-lost", w.db, "Red (other disk)", "lost", "--yes", code=0)
+    w.plug("red", "F")
+    both_back(w)
+    w.cli("drives", w.db, code=0)
+    want("marked lost" not in w.out, "the other disk is plugged in, and not lost", w)
 
 
 @case

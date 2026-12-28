@@ -4304,6 +4304,18 @@ msgstr[0] ""
 msgstr[1] ""
 " Nota: %lld archivos destacados (%ls) superan el límite de %ls que pusiste para %ls, así que no se copiaron allí. Sube el límite o destaca menos."
 
+#, c-format
+msgid ""
+" The copies on %ls do not count yet: files copied to it last are not on it. Check every copy on it (Check drive...), and they count again."
+msgstr ""
+" Las copias de %ls aún no cuentan: faltan los últimos archivos copiados en ella. Comprueba todas sus copias (\"Comprobar unidad...\") y volverán a contar."
+
+#, c-format
+msgid ""
+" The copies on %ls do not count yet: its drive ID turned up on another disk too. Check every copy on it (Check drive...), and they count again."
+msgstr ""
+" Las copias de %ls aún no cuentan: su identificador de unidad apareció también en otro disco. Comprueba todas sus copias (\"Comprobar unidad...\") y volverán a contar."
+
 msgid ""
 "These copies do not count as a backup: this drive is on the same disk as your files, so one disk failure would lose both. Use a drive on another disk."
 msgstr ""
@@ -6733,6 +6745,12 @@ msgstr "Unidad marcada como perdida o averiada: no cuenta"
 msgid "Drive looks wiped: this copy is gone"
 msgstr "La unidad parece borrada: esta copia ya no existe"
 
+msgid "Good, plugged in, on the drive's other disk: does not count"
+msgstr "Buena, conectada, en el otro disco de la unidad: no cuenta"
+
+msgid "Good, on the drive's other disk: does not count"
+msgstr "Buena, en el otro disco de la unidad: no cuenta"
+
 msgid ""
 "BRODALF's folder on the drive was moved: does not count until it is back"
 msgstr ""
@@ -6795,6 +6813,92 @@ msgstr " (cifrada)"
 
 msgid "For example: desk drawer at home"
 msgstr "Por ejemplo: cajón del escritorio en casa"
+
+msgid "serial number"
+msgstr "número de serie"
+
+msgid "a disk that says nothing about itself"
+msgstr "un disco que no dice nada de sí mismo"
+
+#, c-format
+msgid "%ls; plugged in now at %ls"
+msgstr "%ls; conectado ahora en %ls"
+
+#, c-format
+msgid "%ls; last plugged in %ls"
+msgstr "%ls; última conexión: %ls"
+
+#, c-format
+msgid ""
+"%lld version of a file is on another disk than your drives: keep that disk"
+msgid_plural ""
+"%lld versions of files are on another disk than your drives: keep that disk"
+msgstr[0] ""
+"%lld versión de un archivo está en un disco que no es ninguna de tus unidades: conserva ese disco"
+msgstr[1] ""
+"%lld versiones de archivos están en un disco que no es ninguna de tus unidades: conserva ese disco"
+
+#, c-format
+msgid "%ls (%ls) has the same drive ID as %ls."
+msgstr "%ls (%ls) tiene el mismo identificador de unidad que %ls."
+
+#, c-format
+msgid ""
+"%ls (%ls) is the disk that %ls was on before, if they are two and not one."
+msgstr ""
+"%ls (%ls) es el disco en el que estaba %ls antes, si son dos y no uno."
+
+#, c-format
+msgid "%ls (%ls) is the disk that %ls was on before."
+msgstr "%ls (%ls) es el disco en el que estaba %ls antes."
+
+msgid "No drive of yours has that: do not erase the disk or give it away."
+msgstr "Ninguna de tus unidades lo tiene: no borres ese disco ni lo regales."
+
+msgid "A restore reads from it too."
+msgstr "Una restauración también lee de él."
+
+msgid "To get it back, plug the disk in and restore again."
+msgstr "Para recuperarlo, conecta el disco y vuelve a restaurar."
+
+msgid ""
+"To have what is on it count, make it a drive of its own: BRODALF asks when it is plugged in."
+msgstr ""
+"Para que cuente lo que contiene, conviértelo en una unidad propia: BRODALF lo pregunta cuando está conectado."
+
+msgid "I no longer have that disk..."
+msgstr "Ya no tengo ese disco..."
+
+#, c-format
+msgid ""
+"Is the disk %ls lost, broken or erased?\n"
+"\n"
+"%lld version of a file is on it and on no drive of yours: BRODALF then says that it cannot be brought back. If the disk turns up after all, plug it in and restore again."
+msgid_plural ""
+"Is the disk %ls lost, broken or erased?\n"
+"\n"
+"%lld versions of files are on it and on no drive of yours: BRODALF then says that they cannot be brought back. If the disk turns up after all, plug it in and restore again."
+msgstr[0] ""
+"¿El disco %ls está perdido, averiado o borrado?\n"
+"\n"
+"%lld versión de un archivo está en él y en ninguna de tus unidades: BRODALF dirá entonces que no se puede recuperar. Si al final aparece el disco, conéctalo y vuelve a restaurar."
+msgstr[1] ""
+"¿El disco %ls está perdido, averiado o borrado?\n"
+"\n"
+"%lld versiones de archivos están en él y en ninguna de tus unidades: BRODALF dirá entonces que no se pueden recuperar. Si al final aparece el disco, conéctalo y vuelve a restaurar."
+
+msgid "I no longer have it"
+msgstr "Ya no lo tengo"
+
+msgid "I still have it"
+msgstr "Todavía lo tengo"
+
+msgid "The disk could not be marked."
+msgstr "No se pudo marcar el disco."
+
+#, c-format
+msgid "%ls is marked lost."
+msgstr "%ls está marcado como perdido."
 
 msgid ""
 "The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it."
@@ -6949,14 +7053,14 @@ msgstr ""
 "Sus copias de tus archivos de %ls no cuentan: está en el mismo disco que ellos, así que un solo fallo del disco haría perder ambos. Sus copias de otros archivos sí cuentan."
 
 msgid ""
-"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. Check every copy on it, and they count again."
+"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. Check every copy on it, and they count again. Do not erase the other disk before that: it may have files that this one lacks."
 msgstr ""
-"Sus copias no cuentan: faltan en ella los últimos archivos copiados, como cuando se restaura una imagen anterior. Comprueba todas las copias que hay en ella y volverán a contar."
+"Sus copias no cuentan: faltan los últimos archivos copiados en ella, como cuando se restaura una imagen anterior. Comprueba todas sus copias y volverán a contar. No borres antes el otro disco: puede tener archivos que faltan en este."
 
 msgid ""
-"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again."
+"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again. Do not erase the other disk before that: it may have files that this one lacks."
 msgstr ""
-"Sus copias no cuentan: su identificador ha aparecido también en otro disco, como cuando se clona una unidad. Comprueba todas las copias que hay en ella y volverán a contar."
+"Sus copias no cuentan: su identificador de unidad apareció también en otro disco, como cuando se clona una unidad. Comprueba todas sus copias y volverán a contar. No borres antes el otro disco: puede tener archivos que faltan en este."
 
 #, c-format
 msgid ""
@@ -7799,6 +7903,30 @@ msgstr ""
 
 msgid "Copies count"
 msgstr "Recuento de copias"
+
+msgid "Its other disk"
+msgstr "Su otro disco"
+
+msgid "It was wiped since: nothing comes back from it."
+msgstr "Se borró después: de él no se recupera nada."
+
+msgid ""
+"Marked lost. If it turns up after all, plug it in: a restore reads from it then."
+msgstr ""
+"Marcado como perdido. Si al final aparece, conéctalo: una restauración leerá entonces de él."
+
+#, c-format
+msgid ""
+"%lld version of a file is on it alone: do not erase it or give it away."
+msgid_plural ""
+"%lld versions of files are on it alone: do not erase it or give it away."
+msgstr[0] ""
+"%lld versión de un archivo está solo en él: no lo borres ni lo regales."
+msgstr[1] ""
+"%lld versiones de archivos están solo en él: no lo borres ni lo regales."
+
+msgid "What was recorded on it is on your drives too."
+msgstr "Lo que constaba en él está también en tus unidades."
 
 msgid "Drive test"
 msgstr "Prueba de la unidad"
@@ -9012,6 +9140,16 @@ msgid ""
 "its ID turned up on another disk too: its copies do not count until every copy on it is checked"
 msgstr ""
 "su identificador ha aparecido también en otro disco: sus copias no cuentan hasta que se comprueben todas"
+
+#, c-format
+msgid ""
+"%lld version of a file is only on the disk it was on before (%ls): keep that disk"
+msgid_plural ""
+"%lld versions of files are only on the disk it was on before (%ls): keep that disk"
+msgstr[0] ""
+"%lld versión de un archivo está solo en el disco en el que estaba antes (%ls): conserva ese disco"
+msgstr[1] ""
+"%lld versiones de archivos están solo en el disco en el que estaba antes (%ls): conserva ese disco"
 
 msgid "on a RAM disk: nothing on it outlasts a restart"
 msgstr "en un disco RAM: nada de lo que contiene sobrevive a un reinicio"
@@ -10832,6 +10970,11 @@ msgid ""
 "It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it."
 msgstr ""
 "Está en un disco distinto al de la última vez. Eso pasa cuando se clona una unidad en un disco nuevo, y también cuando se pone un disco en otra caja o adaptador. Un clon no tiene lo que BRODALF copió al otro disco desde entonces, así que sus copias no cuentan hasta que una comprobación lea cada copia que tiene."
+
+msgid ""
+"Do not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, when both are plugged in."
+msgstr ""
+"No borres antes el otro disco: puede tener archivos que faltan en este. Hasta entonces, una restauración lee de los dos si ambos están conectados."
 
 #, c-format
 msgid ""
@@ -13250,6 +13393,10 @@ msgid "left out by a skip rule"
 msgstr "fuera por una regla de exclusión"
 
 #, c-format
+msgid "Only on %ls: keep that disk"
+msgstr "Solo en %ls: conserva ese disco"
+
+#, c-format
 msgid "An older version on %ls"
 msgstr "Una versión anterior en %ls"
 
@@ -13400,6 +13547,24 @@ msgstr "No se ha podido registrar eso."
 
 msgid "Select the files to forget first."
 msgstr "Primero selecciona los archivos que quieres olvidar."
+
+#, c-format
+msgid ""
+"Forget %d deleted file?\n"
+"\n"
+"Its only good copy is on the disk that a drive of yours was on before: plug that disk in, and the file can be restored. Forgotten, BRODALF can no longer restore it. This cannot be undone."
+msgid_plural ""
+"Forget %d deleted files?\n"
+"\n"
+"Some have their only good copy on the disk that a drive of yours was on before: plug that disk in, and they can be restored. Forgotten, BRODALF can no longer restore them. This cannot be undone."
+msgstr[0] ""
+"¿Olvidar %d archivo eliminado?\n"
+"\n"
+"Su única copia buena está en el disco en el que estaba antes una de tus unidades: conéctalo y el archivo se podrá restaurar. Si lo olvidas, BRODALF ya no podrá restaurarlo. Esto no se puede deshacer."
+msgstr[1] ""
+"¿Olvidar %d archivos eliminados?\n"
+"\n"
+"Algunos tienen su única copia buena en el disco en el que estaba antes una de tus unidades: conéctalo y se podrán restaurar. Si los olvidas, BRODALF ya no podrá restaurarlos. Esto no se puede deshacer."
 
 #, c-format
 msgid ""
@@ -19660,6 +19825,10 @@ msgstr ""
 msgid "No copy of a BRODALF database was found there."
 msgstr ""
 "No se ha encontrado ahí ninguna copia de una base de datos de BRODALF."
+
+#, c-format
+msgid "%ls (other disk)"
+msgstr "%ls (otro disco)"
 
 msgid "Name this drive"
 msgstr "Nombrar esta unidad"

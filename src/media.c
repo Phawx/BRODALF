@@ -1521,7 +1521,7 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
     /* ...else the drive last plugged in there. */
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, m.last_root FROM media m WHERE m.retired_ms IS NULL"
+                           "SELECT m.id, m.last_root FROM media m WHERE m.retired_ms IS NULL AND m.secondary<>" BD_STR(BD_OTHER_DISK)
                            " AND m.last_root IS NOT NULL AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " ORDER BY COALESCE(m.last_seen_ms,0) DESC",
                            -1, &q, NULL) != SQLITE_OK)

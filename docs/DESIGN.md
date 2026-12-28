@@ -2782,6 +2782,11 @@ settings. What was recorded on the other is kept in a row of its own
   where the drive, or another of its disks, had them. The same is looked for when
   the drive itself is on a disk not seen before; and where that disk was another
   drive's, whose folder this one's was copied over, so are that one's copies.
+- **No serial number says which disk it is**, or another one than last time while all
+  else is the same: it is taken for the same disk, unless it has copies that only
+  another of its disks is on record for, or, with the other serial number, that were
+  gone from it before (`bd_other_disk_tells`). A serial number that one of its other
+  disks has is that disk's (`bd_other_disk_known`).
 - **Every copy on the drive was checked**: what it lacks and another of its disks
   has was that one's, no copy that this one lost: it leaves the drive's list
   (`bd_other_disks_settle`).

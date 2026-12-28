@@ -1700,6 +1700,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: it had changed with many others in a scan of the week before too, and was backed up like that. It comes as that scan found it. If that was not you, its list of versions on the Files tab has the ones before."
+msgstr ""
+"%ls: ya había cambiado con muchos otros en un análisis de la semana anterior, y se copió así. Vuelve como lo encontró ese análisis. Si no fuiste tú, su lista de versiones en la pestaña \"Archivos\" tiene las anteriores."
+
+#, c-format
+msgid ""
 "%ls: brought back as it was before %ls, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version."
 msgstr ""
 "%ls: se recuperó tal como estaba antes del %ls, cuando un análisis lo encontró reescrito a la vez que muchos de los otros archivos cambiados. Lo que encontró entonces se conserva como versión anterior."
@@ -4100,6 +4106,18 @@ msgstr " (eliminado)"
 msgid " (looks encrypted)"
 msgstr " (parece cifrado)"
 
+#, c-format
+msgid "... and %d more like these: the log file names them all, %.900ls"
+msgstr ""
+"... y %d más como estos: el archivo de registro los nombra todos, %.900ls"
+
+#, c-format
+msgid "You said on %ls that this change was yours."
+msgstr "El %ls dijiste que ese cambio era tuyo."
+
+msgid "You said before that this change was yours."
+msgstr "Dijiste antes que ese cambio era tuyo."
+
 msgid ", less than a minute left"
 msgstr ", queda menos de un minuto"
 
@@ -4972,6 +4990,16 @@ msgstr[1] " Se pusieron al día %lld archivos."
 
 #, c-format
 msgid ""
+" %lld file had changed or was gone at once by the scan of %ls, elsewhere or before the database was recovered. %ls So it is brought up to date like any other."
+msgid_plural ""
+" %lld files had changed or were gone at once by the scan of %ls, elsewhere or before the database was recovered. %ls So they are brought up to date like any other."
+msgstr[0] ""
+" %lld archivo había cambiado o ya no estaba en el análisis del %ls, en otro sitio o antes de recuperar la base de datos. %ls Por eso se pone al día como cualquier otro."
+msgstr[1] ""
+" %lld archivos habían cambiado o ya no estaban, todos a la vez, en el análisis del %ls, en otro sitio o antes de recuperar la base de datos. %ls Por eso se ponen al día como los demás."
+
+#, c-format
+msgid ""
 " %lld file is here now as an older version, as no drive has its last contents; the log names it."
 msgid_plural ""
 " %lld files are here now as older versions, as no drive has their last contents; the log names them."
@@ -5729,6 +5757,21 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld file had changed or was gone at once by the scan of %ls, and is as that left it. %ls"
+msgid_plural ""
+" %lld files had changed or were gone at once by the scan of %ls, and are as that left them. %ls"
+msgstr[0] ""
+" %lld archivo había cambiado o ya no estaba en el análisis del %ls, y está como quedó entonces. %ls"
+msgstr[1] ""
+" %lld archivos habían cambiado o ya no estaban, todos a la vez, en el análisis del %ls, y están como quedaron entonces. %ls"
+
+msgid ""
+" They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right."
+msgstr ""
+" Son las versiones más nuevas de archivos de los que no se pudo saber si un cambio de muchos archivos los alcanzó: míralas y quédate con las correctas."
+
+#, c-format
+msgid ""
 " %lld file is as it was before the change of many files hit it; the log names it."
 msgid_plural ""
 " %lld files are as they were before the change of many files hit them; the log names them."
@@ -5777,13 +5820,39 @@ msgstr "No incluido, porque no se puede saber si ese cambio lo dejó así: %ls"
 
 #, c-format
 msgid ""
-" %lld file was changed since then too, but not by that change: it is your own work, in its newest version (the log names it)."
+"Gone from its folder as files came that look encrypted, and not restored: %ls"
+msgstr ""
+"Desapareció de su carpeta cuando llegaron archivos que parecen cifrados, y no se restauró: %ls"
+
+#, c-format
+msgid ""
+" No drive has the newer version of %lld of them: it is only where the file is, on this PC, if it is still there."
 msgid_plural ""
-" %lld files were changed since then too, but not by that change: they are your own work, in their newest version (the log names them)."
+" No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."
 msgstr[0] ""
-" %lld archivo también cambió desde entonces, pero no por ese cambio: es trabajo tuyo, en su versión más nueva (el registro lo nombra)."
+" De %lld de ellos ninguna unidad tiene la versión más nueva: solo está donde está el archivo, en este PC, si sigue ahí."
 msgstr[1] ""
-" %lld archivos también cambiaron desde entonces, pero no por ese cambio: son trabajo tuyo, en su versión más nueva (el registro los nombra)."
+" De %lld de ellos ninguna unidad tiene la versión más nueva: solo está donde están los archivos, en este PC, si siguen ahí."
+
+#, c-format
+msgid ""
+" %lld file is gone since, found by a scan that also found new files that look encrypted: who deleted it cannot be told, and it is not in this (the log names it). Restore deleted files... on the Tools menu brings it back."
+msgid_plural ""
+" %lld files are gone since, found by a scan that also found new files that look encrypted: who deleted them cannot be told, and they are not in this (the log names them). Restore deleted files... on the Tools menu brings them back."
+msgstr[0] ""
+" %lld archivo falta desde entonces. El análisis que lo vio encontró también archivos nuevos que parecen cifrados: no se puede saber quién lo eliminó, y no está incluido (el registro lo nombra). \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", lo trae de vuelta."
+msgstr[1] ""
+" %lld archivos faltan desde entonces. El análisis que lo vio encontró también archivos nuevos que parecen cifrados: no se puede saber quién los eliminó, y no están incluidos (el registro los nombra). \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", los trae de vuelta."
+
+#, c-format
+msgid ""
+" %lld file was changed since then too, but found by another scan: it is your own work, in its newest version (the log names it)."
+msgid_plural ""
+" %lld files were changed since then too, but found by other scans: they are your own work, in their newest version (the log names them)."
+msgstr[0] ""
+" %lld archivo también cambió desde entonces, pero lo encontró otro análisis: es trabajo tuyo, en su versión más nueva (el registro lo nombra)."
+msgstr[1] ""
+" %lld archivos también cambiaron desde entonces, pero los encontraron otros análisis: son trabajo tuyo, en su versión más nueva (el registro los nombra)."
 
 #, c-format
 msgid ""
@@ -6005,6 +6074,21 @@ msgstr[0] ""
 " %lld archivo volvió a como estaba antes de una oleada anterior del mismo cambio (el registro lo indica); lo que escribió esa oleada se guarda como versión anterior."
 msgstr[1] ""
 " %lld archivos volvieron a como estaban antes de una oleada anterior del mismo cambio (el registro los indica); lo que escribió esa oleada se guarda como versión anterior."
+
+msgid ""
+" That scan may have found your own work: then look for the newer version where the files are; your drives keep it too."
+msgstr ""
+" Ese análisis pudo encontrar trabajo tuyo: entonces busca la versión más nueva donde están los archivos; tus unidades también la conservan."
+
+#, c-format
+msgid ""
+" %lld file is as such an earlier scan found it, just before this change (the log names it): if that was not you, look at it, and take an older version."
+msgid_plural ""
+" %lld files are as such an earlier scan found them, just before this change (the log names them): if that was not you, look at them, and take older versions."
+msgstr[0] ""
+" %lld archivo está como lo encontró un análisis anterior así, justo antes de este cambio (el registro lo nombra): si no fuiste tú, míralo y toma una versión anterior."
+msgstr[1] ""
+" %lld archivos están como los encontró un análisis anterior así, justo antes de este cambio (el registro los nombra): si no fuiste tú, míralos y toma versiones anteriores."
 
 #, c-format
 msgid " %lld needs the passphrase."
@@ -12609,6 +12693,16 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%lld of them looks encrypted since; the others can still be read, or nothing is told of them."
+msgid_plural ""
+"%lld of them look encrypted since; the others can still be read, or nothing is told of them."
+msgstr[0] ""
+"%lld de ellos parece cifrado desde entonces; los demás aún se pueden leer, o no se sabe."
+msgstr[1] ""
+"%lld de ellos parecen cifrados desde entonces; los demás aún se pueden leer, o no se sabe."
+
+#, c-format
+msgid ""
 "%lld more had changed or was gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
 msgid_plural ""
 "%lld more had changed or were gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
@@ -12627,33 +12721,67 @@ msgstr[1] "Eso deshace también un cambio posterior, que cifró %lld archivos m�
 
 #, c-format
 msgid ""
-"%lld file that was changed since then too, but not by that, is left out, as it is your own work: "
+"%lld file that was changed since then too, but found by another scan, is left out, as it is your own work: "
 msgid_plural ""
-"%lld files that were changed since then too, but not by that, are left out, as they are your own work: "
+"%lld files that were changed since then too, but found by other scans, are left out, as they are your own work: "
 msgstr[0] ""
-"%lld archivo que también cambió desde entonces, pero no por eso, no se incluye, porque es trabajo tuyo: "
+"%lld archivo que también cambió desde entonces, pero que encontró otro análisis, no se incluye, porque es trabajo tuyo: "
 msgstr[1] ""
-"%lld archivos que también cambiaron desde entonces, pero no por eso, no se incluyen, porque son trabajo tuyo: "
+"%lld archivos que también cambiaron desde entonces, pero que encontraron otros análisis, no se incluyen, porque son trabajo tuyo: "
 
 #, c-format
 msgid ""
-"%lld file was changed since then too, but not by that: it is your own work, and comes in its newest version: "
+"%lld file was changed since then too, but found by another scan: it is your own work, and comes in its newest version: "
 msgid_plural ""
-"%lld files were changed since then too, but not by that: they are your own work, and come in their newest version: "
+"%lld files were changed since then too, but found by other scans: they are your own work, and come in their newest version: "
 msgstr[0] ""
-"%lld archivo también cambió desde entonces, pero no por eso: es trabajo tuyo y vuelve en su versión más nueva: "
+"%lld archivo también cambió desde entonces, pero lo encontró otro análisis: es trabajo tuyo y vuelve en su versión más nueva: "
 msgstr[1] ""
-"%lld archivos también cambiaron desde entonces, pero no por eso: son trabajo tuyo y vuelven en su versión más nueva: "
+"%lld archivos también cambiaron desde entonces, pero los encontraron otros análisis: son trabajo tuyo y vuelven en su versión más nueva: "
 
 #, c-format
 msgid ""
-"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: "
+"Whether that hit %lld file cannot be told: found with it, it can still be read, or is like a vault or a film. It comes as before too; your drives keep the newer version: "
 msgid_plural ""
-"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "
+"Whether that hit %lld files cannot be told: found with it, they can still be read, or are like a vault or a film. They come as before too; your drives keep the newer versions: "
 msgstr[0] ""
-"No se puede saber por su contenido si eso afectó a %lld archivo (como en una caja fuerte cifrada o una película). Tus unidades conservan todas sus versiones, y el registro dice cuál vuelve: "
+"No se puede saber si eso alcanzó %lld archivo: se encontró a la vez, pero aún se puede leer, o es como una caja fuerte o una película. También vuelve como antes; tus unidades conservan la versión más nueva: "
 msgstr[1] ""
-"No se puede saber por su contenido si eso afectó a %lld archivos (como en una caja fuerte cifrada o una película). Tus unidades conservan todas sus versiones, y el registro dice cuál vuelve: "
+"No se puede saber si eso alcanzó %lld archivos: se encontraron a la vez, pero aún se pueden leer, o son como una caja fuerte o una película. También vuelven como antes; tus unidades conservan las versiones más nuevas: "
+
+#, c-format
+msgid "Nor can it be told of %lld file found around it, which is left out: "
+msgid_plural ""
+"Nor can it be told of %lld files found around it, which are left out: "
+msgstr[0] ""
+"Tampoco se puede saber de %lld archivo encontrado por entonces, que no se incluye: "
+msgstr[1] ""
+"Tampoco se puede saber de %lld archivos encontrados por entonces, que no se incluyen: "
+
+#, c-format
+msgid ""
+"Nor can it be told of %lld file found around it, which comes in its newest version: "
+msgid_plural ""
+"Nor can it be told of %lld files found around it, which come in their newest version: "
+msgstr[0] ""
+"Tampoco se puede saber de %lld archivo encontrado por entonces, que vuelve en su versión más nueva: "
+msgstr[1] ""
+"Tampoco se puede saber de %lld archivos encontrados por entonces, que vuelven en su versión más nueva: "
+
+#, c-format
+msgid ""
+"%lld file is gone since, as new files came that look encrypted. It is not in this; Restore deleted files... on the Tools menu has it: "
+msgid_plural ""
+"%lld files are gone since, as new files came that look encrypted. They are not in this; Restore deleted files... on the Tools menu has them: "
+msgstr[0] ""
+"%lld archivo falta desde que llegaron archivos nuevos que parecen cifrados. No está incluido; \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", lo tiene: "
+msgstr[1] ""
+"%lld archivos faltan desde que llegaron archivos nuevos que parecen cifrados. No están incluidos; \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", los tiene: "
+
+msgid ""
+"Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise. Your drives still hold the files as they were before."
+msgstr ""
+"Nada de eso parece cifrado, así que se queda como lo dejaste si no eliges otra cosa. Tus unidades aún tienen los archivos como estaban antes."
 
 msgid ""
 "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
@@ -12911,6 +13039,11 @@ msgstr[1] ""
 
 msgid "Only the files there now"
 msgstr "Solo los archivos que hay ahora"
+
+msgid ""
+"Choose another folder than the last restore's for the newer versions. Folders inside keep their structure; nothing there is overwritten."
+msgstr ""
+"Elige para las versiones más nuevas una carpeta distinta de la última restauración. Las subcarpetas conservan su estructura; allí no se sobrescribe nada."
 
 msgid ""
 "Choose where to put the files as they were before the change. Folders inside keep their structure; nothing there is overwritten."
@@ -16232,6 +16365,16 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%lld file had changed by the scan of %ls, more than usual. %ls Should it not have been, Restore the changed files as they were... brings it back as it was before."
+msgid_plural ""
+"%lld files had changed by the scan of %ls, more than usual. %ls Should it not have been, Restore the changed files as they were... brings them back as they were before."
+msgstr[0] ""
+"%lld archivo había cambiado en el análisis del %ls, más de lo habitual. %ls Si no lo fue, \"Restaurar los archivos cambiados como estaban...\" lo trae como estaba antes."
+msgstr[1] ""
+"%lld archivos habían cambiado en el análisis del %ls, más de lo habitual. %ls Si no lo fue, \"Restaurar los archivos cambiados como estaban...\" los trae como estaban antes."
+
+#, c-format
+msgid ""
 "%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
 msgid_plural ""
 "%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
@@ -18380,6 +18523,15 @@ msgstr[0] ""
 "Restaurado, con %lld archivo como lo dejó un cambio de muchos a la vez"
 msgstr[1] ""
 "Restaurado, con %lld archivos como los dejó un cambio de muchos a la vez"
+
+#, c-format
+msgid "Restored, with %lld file to look at"
+msgid_plural "Restored, with %lld files to look at"
+msgstr[0] "Restaurado, con %lld archivo por revisar"
+msgstr[1] "Restaurado, con %lld archivos por revisar"
+
+msgid "Restore their newer versions..."
+msgstr "Restaurar sus versiones más nuevas..."
 
 #, c-format
 msgid ""

@@ -223,7 +223,10 @@ def one(seed):
                     if p in should and b not in should[p] and p not in known:
                         bad.append("--changed: %s comes, not as it should be, and is not named" % p)
             if way == ("--before-change",) and new.asked and (new.said_yes or not new.new_pc) and (new.what in ("inplace", "rename") or new.what in MISTAKES):
+                held = set(tree(new.pc.at["Red"]).values()) | set(tree(new.pc.at["Blue"]).values())
                 for p in should:
+                    if new.new_pc and not should[p] & held:  # nothing there knows that it was
+                        continue
                     if got.get(p) not in should[p] and p not in known and p not in new.quiet:
                         bad.append("--before-change: %s is %s, and is not named" % (p, "missing" if p not in got else "not right"))
             wrong = [p for p in should if way == ("--before-change",) and got.get(p) not in should[p] | new.ever.get(p, set()) and p not in new.quiet]

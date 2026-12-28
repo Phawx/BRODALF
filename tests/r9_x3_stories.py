@@ -389,6 +389,7 @@ def files_story(seed):
             pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
             if not asked and r2.random() < .5:
                 pc.days(.1)
+                pc.near |= worked
                 continue  # nothing of it is on a drive but what the backup met
             pc.run("backup", pc.db, *(pc.at[d] for d in to), ok=(0, 2, 5))
             expect("once a backup met many files that changed, the next asks", pc.code == 5 or not asked)

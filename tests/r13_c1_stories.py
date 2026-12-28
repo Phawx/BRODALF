@@ -47,6 +47,7 @@ class Story:
         self.away = set()  # disks changed while the program could not see it
         self.lost = set()  # disks marked lost
         self.images = []
+        self.mixed = set() # disks with the BRODALF folder of two drives in one
         self.n = 0
 
     # ---- the PC and the disks
@@ -183,6 +184,7 @@ class Story:
             if says > len(true):
                 raise Wrong("at-risk: %s has %d copies, and it is on %s" % (p, says, [(self.label[u], m) for m, u in true.items()] or "no drive"))
         # What was deleted.
+        held = {t for m in set(self.main.values()) for t in w.contents(m)}
         gone = set()  # versions that nothing has any more
         for h in self.hist.values():
             gone |= {t for t in h if t not in at}
@@ -191,10 +193,9 @@ class Story:
             t = self.hist[f["path"]][-1]
             if t in at and (f["no_good_copy_left"] or not f["restorable"]):
                 raise Wrong("deleted: %s is gone, and it is on %s" % (f["path"], at[t]))
-            drives = [u for u, m in self.main.items() if (m, u) in at.get(t, ())]
             if any(d["maybe_wiped"] for d in self.drives):
                 continue
-            if t in at and not drives and not f["only_on_another_disk_of_a_drive"]:
+            if t in at and t not in held and not f["only_on_another_disk_of_a_drive"]:
                 raise Wrong("deleted: %s is on %s alone, and that is not said" % (f["path"], at[t]))
         if not gone:
             forget = any(not f["only_on_another_disk_of_a_drive"] for f in listed)
@@ -206,7 +207,7 @@ class Story:
         # Disks that have what no drive has.
         only = {}
         for t, where in at.items():
-            if not any(self.main.get(u) == d for d, u in where):
+            if t not in held:
                 for d, u in where:
                     only.setdefault(u, set()).add(d)
         for u, disks in only.items():
@@ -323,6 +324,8 @@ class Story:
         src = r.choice(src)
         dst = self.add_disk()
         w.copy_disk(src, dst, image=r.random() < 0.4)
+        if src in self.mixed:
+            self.mixed.add(dst)
         self.away.add(dst)
         if r.random() < 0.5 and w.disks[src].at:
             at = w.disks[src].at
@@ -354,6 +357,7 @@ class Story:
         w.say("# the BRODALF folder of", a, "is copied to", b)
         shutil.copytree(os.path.join(w.top(a), "BRODALF"), os.path.join(w.top(b), "BRODALF"), dirs_exist_ok=True)
         self.away.add(b)
+        self.mixed.add(b)
 
     def wipe(self):
         w, r = self.w, self.r
@@ -364,7 +368,8 @@ class Story:
     def tidy(self):
         """Some copies taken off a disk that is plugged in."""
         w, r = self.w, self.r
-        up = [d.name for d in w.plugged() if self.w.contents(d.name)]
+        # Under hidden names, the same contents may be there twice, once unknown.
+        up = [d.name for d in w.plugged() if self.w.contents(d.name) and not (w.kind == "hidden" and d.name in self.mixed)]
         if up:
             d = r.choice(up)
             has = sorted(w.contents(d).values())

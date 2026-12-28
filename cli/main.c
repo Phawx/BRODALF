@@ -4388,6 +4388,7 @@ by_folder:;
     /* The folder of a drive from before it was set up again, named to get
      * something back from it. */
     if (s == BD_ERR_EXISTS && g_from_older && bd_media_id_old(cat, target)) s = older_copies(cat, target, id);
+    if (s == BD_OK) bd_media_stay(cat, *id);
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     g_target_kind = 0;

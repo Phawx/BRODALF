@@ -2411,6 +2411,11 @@ static int look_for_those_back(bd_catalog *cat, int64_t media_id, const char *ro
     return ok;
 }
 
+void bd_media_stay(bd_catalog *cat, int64_t media_id)
+{
+    cat->stays = media_id;
+}
+
 static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
 {
     int64_t before = cat->changes;
@@ -2480,7 +2485,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
         char *first = NULL, *second = NULL;
         int known = bd_media_suspect(cat, id, &second, &first) == 1 && first && second &&
                     ((bd_same_root(first, was) && bd_same_root(second, root)) || (bd_same_root(first, root) && bd_same_root(second, was)));
-        int now_first = known ? bd_same_root(first, root) : now_is_original(cat, id, was, root);
+        int now_first = cat->stays == id ? 0 : known ? bd_same_root(first, root) : now_is_original(cat, id, was, root);
         free(first);
         free(second);
         if (!known) {

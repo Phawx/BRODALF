@@ -1054,6 +1054,15 @@ When a drive does look hit:
 A drive copied to another disk (cloned) has the same drive ID on both. With
 both plugged in, or when the drive turns up on another disk than before,
 BRODALF says so once and its copies stop counting, as the two may differ.
+What was on the disk it was on before is not forgotten: that disk is listed
+under the drive as its other disk ("Blue WD (other disk)", with its model,
+serial number and when it was plugged in last), and what only it has is said
+to be there, not lost. **Do not erase it or give it away** while BRODALF says
+that files are on it alone. Plug it in to get them back: with both plugged in
+a restore looks for each file on both, and `--drive X:\` reads that folder.
+It does not count as a second copy, and nothing is backed up to it, until you
+make it a drive of its own (below). If you no longer have it, say so in the
+window's warning, or with `drive-lost family.brodalf "Blue WD (other disk)" lost`.
 A drive in another USB case, which gives it another serial number, is known
 by its partition table and its volume and goes on counting; so does a
 sector-by-sector copy plugged in instead of it, as long as the files copied
@@ -1064,7 +1073,7 @@ is `drive family.brodalf X:\ "Second drive" --new`. The copies on it are
 not copied again: they count once they were read back (the window reads
 them at once; `check "Second drive"` on the command line). Its old ID file
 stays beside the new one as `BRODALF.media.copied`. The other disk goes on
-as the drive it was. A drive that hides file names cannot be split this
+as the drive it was, with what was recorded on it. A drive that hides file names cannot be split this
 way.
 After a wiped drive is set up again, its next backup writes each file's
 current version at its own plain path again; an older version whose copy
@@ -1835,7 +1844,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files of which it cannot be told whether such a change hit them, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files of which it cannot be told whether such a change hit them, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, a backup to a drive whose copies do not count until a check, as its ID is on two disks or it is an older copy of itself, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
 | 5 | many files changed at once, before the backup or while it ran, and nothing more was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

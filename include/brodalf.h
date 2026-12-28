@@ -1250,6 +1250,9 @@ typedef struct {
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);
+/* The person named the folder the drive was just connected at: that disk is the
+ * one meant, whichever other disk with its ID is found later. */
+void bd_media_stay(bd_catalog *cat, int64_t media_id);
 /* A backup to the drives connected from now on (on 1) follows at once: it
  * looks for every copy on them, so connecting them does not do it too. */
 void bd_catalog_backup_follows(bd_catalog *cat, int on);

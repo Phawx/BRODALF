@@ -1,3 +1,4 @@
+import time
 from lab import *
 import traceback, shutil, random
 C=Path("C:/me"); C.mkdir(exist_ok=True)
@@ -6,6 +7,17 @@ def w(p,t):
     p=Path(p);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(t)
 def mk(n=12):
     for i in range(n): w(C/f"docs/work/d{i}.txt",f"doc {i} "+"x"*(i*37+50)); w(C/f"photos/p{i}.jpg",f"photo {i} "+"y"*(i*91+500))
+import lab as _lab
+def _timed(name):
+    f=getattr(_lab,name)
+    def g(*a,**k):
+        t=time.time()
+        try: return f(*a,**k)
+        finally:
+            d=time.time()-t
+            if d>8: print(f"   [{name} took {d:.0f} s: {str(a)[:120]}]")
+    setattr(_lab,name,g); return g
+cli=_timed("cli"); ps=_timed("ps"); diskpart=_timed("diskpart")
 APPS=[]
 _I=App.__init__
 def _i(self,*a,**k): APPS.append(self); _I(self,*a,**k)

@@ -1,4 +1,6 @@
 from util import *
+import util
+cli=util.cli; ps=util.ps; diskpart=util.diskpart
 S={}
 def at(d,l):
     diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(4)

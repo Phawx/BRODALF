@@ -953,7 +953,7 @@ static int by_node(const void *a, const void *b)
 }
 
 /* How a name is made: how long it is before the ending, and whether of hex digits alone. */
-typedef struct { int64_t job, src; int is; } name_shape;
+typedef struct { int64_t job, src; int is; int64_t ms, n; } name_shape;
 
 static int by_shape(const void *a, const void *b)
 {
@@ -964,7 +964,7 @@ static int by_shape(const void *a, const void *b)
 static name_shape shape_in(int64_t job, int64_t src, const char *name)
 {
     const size_t n = strcspn(name, ".");
-    return (name_shape){job, src, n < 8 ? 0 : (int)n * 2 + (strspn(name, "0123456789abcdefABCDEF-") >= n)};
+    return (name_shape){job, src, n < 8 ? 0 : (int)n * 2 + (strspn(name, "0123456789abcdefABCDEF-") >= n), 0, 0};
 }
 
 /* The names that those have that are no whole files of their ending, and none of what went in the same scan:
@@ -990,15 +990,42 @@ static int shapes_find(const hits *h, name_shape **out, size_t *n)
     return 0;
 }
 
+/* Those that ENCRYPTS_MIN files or more of a scan have: other scans may have found files of the same hand. */
+static int hands_find(const hits *h, name_shape **out, size_t *n)
+{
+    size_t k = 0;
+    if (shapes_find(h, out, n) != 0) return -1;
+    name_shape *v = *out;
+    for (size_t i = 0; i < h->n && *n; i++) {
+        const hit_row *r = &h->v[i];
+        if (!r->first || r->pair != PAIR_SCAN || r->mine) continue;
+        const name_shape key = shape_in(r->job, r->src, r->name);
+        name_shape *is = bsearch(&key, v, *n, sizeof(key), by_shape);
+        if (!is) continue;
+        is->n++;
+        is->ms = r->ms;
+    }
+    for (size_t i = 0; i < *n; i++) if (v[i].n >= ENCRYPTS_MIN) v[k++] = v[i];
+    *n = k;
+    return 0;
+}
+
+static int of_hand(const name_shape *v, size_t n, const name_shape *key, int64_t ms)
+{
+    for (size_t i = 0; i < n; i++) if (v[i].src == key->src && v[i].is == key->is && llabs(v[i].ms - ms) <= AROUND_MS) return 1;
+    return 0;
+}
+
 /* New files in folders from which more went than came under other names: the original of such a one is among
- * those, if a part of it is encrypted and none could tell. One that is whole has to be as long as one that went. */
-static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
+ * those, if a part of it is encrypted and none could tell. One that is whole has to be as long as one that went.
+ * hands (NULL: of the scans that have an attack): in the others, those alone with a name as one of them gave. */
+static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf, const name_shape *hands, size_t nh)
 {
     sqlite3_stmt *q, *put;
     int rc = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_open(job INTEGER PRIMARY KEY); DELETE FROM temp.change_open"), any = 0;
     if (rc || sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_open VALUES(?1)", -1, &put, NULL) != SQLITE_OK) return -1;
     for (size_t i = 0; i < nf && !rc; i++) {
-        f[i].open = f[i].dir != POOL && f[i].went > f[i].any && f[i].stands;
+        f[i].open = f[i].dir != POOL && f[i].went > f[i].any && !f[i].stands == !!hands;
         if (!f[i].open) continue;
         sqlite3_bind_int64(put, 1, f[i].job);
         rc = sqlite3_step(put) == SQLITE_DONE ? 0 : -1;
@@ -1014,7 +1041,14 @@ static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
     size_t k = had, ns = 0;
     name_shape *shapes = NULL;
     int64_t (*seen)[2] = malloc((had + 1) * sizeof(*seen)); /* the versions there were, and where */
-    if (!seen || shapes_find(h, &shapes, &ns) != 0) {
+    if (seen && hands && (shapes = malloc((h->nw + 1) * sizeof(*shapes))) != NULL) { /* what went had such names: a program's own */
+        for (size_t i = 0; i < h->nw; i++) {
+            const name_shape key = shape_in(h->w[i].job, h->w[i].src, h->w[i].name);
+            if (of_hand(hands, nh, &key, h->w[i].ms)) shapes[ns++] = key;
+        }
+        qsort(shapes, ns, sizeof(*shapes), by_shape);
+    }
+    if (!seen || (hands ? !shapes : shapes_find(h, &shapes, &ns) != 0)) {
         free(seen);
         return -1;
     }
@@ -1028,14 +1062,16 @@ static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
         const int64_t *was = bsearch(&r->ver, seen, had, sizeof(*seen), by_id);
         hit_row *of = was ? &h->v[was[1]] : r;
         folder_pair *at = folder_of(f, nf, r->job, r->src, r->dir);
-        const int may = at && at->open && ((r->looks != BD_LOOKS_TEXT && r->looks != BD_LOOKS_WHOLE) || same_size_went(h, r));
+        const name_shape key = shape_in(r->job, r->src, r->name);
+        const int alike = ns && bsearch(&key, shapes, ns, sizeof(key), by_shape);
+        const int may = at && at->open && ((r->looks != BD_LOOKS_TEXT && r->looks != BD_LOOKS_WHOLE) || same_size_went(h, r)) &&
+                        (!hands || (!alike && of_hand(hands, nh, &key, r->ms)));
         if (!was && !may) {
             free(r->name);
             continue;
         }
         if (may && !of->pair && !of->maybe) {
-            const name_shape key = shape_in(r->job, r->src, r->name);
-            of->sure = ns && bsearch(&key, shapes, ns, sizeof(key), by_shape);
+            of->sure = hands || alike;
             if (of->sure) of->pair = PAIR_SCAN;
             else of->maybe = 1;
             at->any++;
@@ -1143,7 +1179,12 @@ static int names_find(bd_catalog *cat, hits *h)
     }
     free(v);
     v = NULL;
-    if (!rc && any) rc = maybes_find(cat, h, f, nf);
+    if (!rc && any) rc = maybes_find(cat, h, f, nf, NULL, 0);
+    name_shape *hands = NULL;
+    size_t nh = 0;
+    if (!rc && any) rc = hands_find(h, &hands, &nh);
+    if (!rc && nh) rc = maybes_find(cat, h, f, nf, hands, nh);
+    free(hands);
     for (size_t i = 0; i < h->nw && !rc && any; i++) {
         went_row *g = &h->w[i];
         const folder_pair *at = folder_of(f, nf, g->job, g->src, g->dir);

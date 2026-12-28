@@ -511,7 +511,8 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   same folders, a quarter of them text or of a known type, and, in one folder alone, half of them fit in name or size (`fits`).
   A mark found once in a scan that stands counts everywhere. In a scan that raised an alarm, looking encrypted is enough.
   What else came there and cannot be told is of the attack too where its name is made like that of one that is evident by its type (as long
-  before the ending, hex digits or not) and none that went has such a name (`shapes_find`); else it is named (`hit_row.maybe`, `maybes_find`).
+  before the ending, hex digits or not) and none that went has such a name (`shapes_find`); else it is named (`hit_row.maybe`, `maybes_find`). Where three or more have it, so is
+  what came with such a name in other scans within 35 days (`hands_find`).
 - In place, a file with a `bd_ending_typed` ending that became something that is no type at all (`TURN_OTHER`) turned.
 - **What was found with a change belongs to it, whatever it looks like.** The scan or backup that raised the alarm, and each
   other of that alarm in which files turned (`job_hit`), is of the change as a whole (`whole_event`): a file in it that did not turn

@@ -6,7 +6,9 @@
  * with the PC's own disk among them (src/disks.c).
  *
  * A disk is one string, as its folder reads:
- *     model|serial|bytes|volume serial|device|table ID
+ *     model|serial|bytes|volume serial|device|table ID|partitions
+ * and that folder is the top of a volume of its own, while it is there; with
+ * "locked" for a volume that BitLocker keeps locked.
  * Wrongly one disk loses a counted copy, wrongly two lets one failure take
  * two: each doubtful row says in a comment how it is decided. */
 #include "disks.h"
@@ -95,6 +97,9 @@ static int reads(const char *root, bd_drive_hw *hw)
     field(&says, hw->volume_serial, sizeof(hw->volume_serial));
     field(&says, hw->disk_now, sizeof(hw->disk_now));
     field(&says, hw->disk_id, sizeof(hw->disk_id));
+    char parts[8];
+    field(&says, parts, sizeof(parts));
+    hw->partitions = atoi(parts);
     if (bytes[0]) hw->disk_bytes = strtoll(bytes, NULL, 10);
     /* As the real readers: nothing but the device is no reading. */
     return hw->model[0] || hw->serial[0] || hw->volume_serial[0] || hw->disk_id[0] ? 0 : -1;
@@ -108,6 +113,33 @@ static int folder_key(const char *root, char *out, size_t cap)
     int w = snprintf(out, cap, "%s", full ? full : root);
     free(full);
     return w > 0 && (size_t)w < cap ? 0 : -1;
+}
+
+/* ... and the top of one, plugged in while it is there. */
+static int volume_top(const char *path, char **top, int *detachable)
+{
+    char *full = bd_full_path(path);
+    const char *p = full ? full : path;
+    size_t best = 0;
+    *top = NULL;
+    for (int i = 0; i < g_disks; i++) {
+        size_t n = strlen(g_disk[i].folder);
+        bd_stat_t st;
+        if (n <= best || strncmp(p, g_disk[i].folder, n) != 0 || (p[n] && p[n] != '/' && p[n] != '\\') || bd_stat(g_disk[i].folder, &st) != 0) continue;
+        best = n;
+        free(*top);
+        *top = bd_strdup(g_disk[i].folder);
+    }
+    free(full);
+    *detachable = 1;
+    return *top ? 0 : 1;
+}
+
+static int is_locked(const char *root)
+{
+    for (int i = 0; i < g_disks; i++)
+        if (strcmp(g_disk[i].folder, root) == 0) return strstr(g_disk[i].says, "locked") != NULL;
+    return 0;
 }
 
 /* ---- What is asked ----------------------------------------------------------- */
@@ -179,20 +211,22 @@ static void quiet(void *ctx, const char *msg) { (void)ctx; (void)msg; }
 /* ---- Plugging in and out ------------------------------------------------------ */
 
 static int g_run;
-static char g_dir[40];
+static char g_dir[40], g_mounts[900];
 
 static const char *in(const char *rel)
 {
     static char b[4][200];
     static int i;
     i = (i + 1) % 4;
-    snprintf(b[i], sizeof(b[i]), "%s/%s", g_dir, rel);
+    snprintf(b[i], sizeof(b[i]), "%s/%.150s", g_dir, rel);
     return b[i];
 }
 
 static bd_catalog *begin(const char *pc)
 {
     snprintf(g_dir, sizeof(g_dir), "r%d", ++g_run);
+    snprintf(g_mounts, sizeof(g_mounts), "%s", at(g_dir));
+    bd_test_mounts = g_mounts;
     g_disks = 0;
     bd_mkdirs(at(in("Files")));
     FILE *f = bd_fopen(at(in("Files/a.txt")), "wb");
@@ -226,7 +260,10 @@ static void unplug(bd_catalog *cat, int64_t id, const char *name)
 {
     bd_media_disconnect(cat, id);
     char away[900];
-    snprintf(away, sizeof(away), "%s-away", at(in(name)));
+    /* Not among the volumes. */
+    snprintf(away, sizeof(away), "%s-away", at(g_dir));
+    bd_mkdirs(away);
+    snprintf(away, sizeof(away), "%s-away/%s", at(g_dir), name);
     CHECK(bd_rename_noreplace(at(in(name)), away) == 0);
 }
 
@@ -235,7 +272,7 @@ static void plug(bd_catalog *cat, const char *name, const char *d)
     char away[900];
     int64_t id;
     bd_stat_t st;
-    snprintf(away, sizeof(away), "%s-away", at(in(name)));
+    snprintf(away, sizeof(away), "%s-away/%s", at(g_dir), name);
     if (bd_stat(away, &st) == 0) CHECK(bd_rename_noreplace(away, at(in(name))) == 0);
     if (d) disk(at(in(name)), d);
     OK(bd_media_connect(cat, at(in(name)), &id, quiet, NULL), cat);
@@ -713,8 +750,13 @@ static void test_wiped(void)
         {"formatted in another case", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|CASE-77|" TB "|VOL-N|blk:8:16|gpt:a/" TB, 1, 0},
         {"formatted, table's ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:a/" TB, 1, 0},
         /* The one number it had is gone, or another: it may be any disk. */
-        {"re-partitioned, no serial number", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 0},
-        {"formatted, no number", "||" TB "|VOL-A|blk:8:0|", "||" TB "|VOL-N|blk:8:0|", 0, 1},
+        {"re-partitioned, no serial number", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 2},
+        {"formatted, no number", "||" TB "|VOL-A|blk:8:0|", "||" TB "|VOL-N|blk:8:0|", 0, 2},
+        {"it says nothing at all", "||" TB "|VOL-A|blk:8:0|", "||||blk:8:0|", 0, 1},
+        /* Of its size, but it says of itself that it is another one. */
+        {"another make", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Other||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 0},
+        /* Another partition got its letter: it is not gone from its own. */
+        {"several partitions", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB "|2", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB "|2", 1, 0},
         {"emptied, volume number", "||" TB "|V-AAAA|blk:8:0|", "||" TB "|V-AAAA|blk:8:0|", 1, 0},
         {"another disk", "D|SER-A001|" TB "|VOL-A|blk:8:0|", "D|SER-B002|" TB "|VOL-B|blk:8:16|", 0, 0},
     };
@@ -729,11 +771,11 @@ static void test_wiped(void)
         bd_media_note_wiped(cat);
         for (int k = 0; k < 2; k++) {
             says s = of(cat, a);
-            CHECK(s.wiped == HOW[i].wiped && s.uncounted == (s.wiped ? 5 : 0) && places(cat) == !s.wiped);
+            CHECK(s.wiped == HOW[i].wiped && s.uncounted == (s.wiped ? 5 : s.maybe_wiped == 2 ? 8 : 0) && places(cat) == !s.uncounted);
             CHECK(s.maybe_wiped == HOW[i].maybe);
             cat = again(cat); /* it lasts */
         }
-        if (HOW[i].wiped) {
+        if (HOW[i].wiped || HOW[i].maybe == 2) {
             /* Set up again as that drive: nothing of the old disk is held
              * against it. */
             bd_backup_stats bs;
@@ -763,6 +805,234 @@ static void test_wiped(void)
     bd_catalog_close(cat);
 }
 
+/* The disk of a drive that is away turns up somewhere else, without its
+ * copies: surely it (2), one that may be it (1), or not said of it (0). */
+static void test_elsewhere(void)
+{
+    static const struct { const char *name, *was, *now; int is; } HOW[] = {
+        {"emptied, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, 2},
+        {"formatted, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:a/" TB "|1", 2},
+        {"partitioned anew, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:n/" TB "|3", 1}, /* or another disk in that dock */
+        {"emptied, no serial number", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, 1}, /* or a sector copy of it */
+        {"formatted, table's ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:a/" TB "|1", 1},
+        {"emptied, volume number alone", "||" TB "|V-AAAA|blk:8:0|", "||" TB "|V-AAAA|blk:8:0|", 1},
+        /* One of several partitions: the drive's may be the one beside it. */
+        {"a partition beside it", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:a/" TB "|2", 1},
+        {"emptied in another case, or a clone", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|CASE-77|" TB "|VOL-A|blk:8:0|gpt:a/" TB, 1},
+        /* The same make and size, and no number: the j1 case, at another letter. */
+        {"partitioned anew, no serial number", "Stick||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Stick||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 1},
+        {"of another make", "Stick||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Card||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0},
+        {"of another size", "Stick||" TB "|VOL-A|blk:8:0|", "Stick||1000204140000|VOL-N|blk:8:0|", 0},
+        {"it says no make", "||" TB "|VOL-A|blk:8:0|", "||" TB "|VOL-N|blk:8:0|", 0},
+        {"it says nothing", "||" TB "|VOL-A|blk:8:0|", "||||blk:8:0|", 0},
+        {"another serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|", "D|SER-B002|" TB "|VOL-B|blk:8:16|", 0},
+        {"a sector copy to a disk of another number, formatted", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-B002|" TB "|VOL-N|blk:8:16|gpt:b/" TB, 0},
+        {"the drive says nothing", "|||||", "D|SER-B002|" TB "|VOL-B|blk:8:16|", 0},
+        {"locked", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "||blk:8:0|gpt:a/" TB "|1|locked", 0},
+    };
+    for (size_t i = 0; i < sizeof(HOW) / sizeof(HOW[0]); i++) {
+        snprintf(g_case, sizeof(g_case), "elsewhere: %s", HOW[i].name);
+        bd_catalog *cat = begin(PC);
+        int64_t a = set_up(cat, "A", HOW[i].was);
+        unplug(cat, a, "A");
+        cat = again(cat);
+        bd_mkdirs(at(in("M")));
+        disk(at(in("M")), HOW[i].now);
+        for (int k = 0; k < 2; k++) {
+            bd_media_note_wiped(cat);
+            says s = of(cat, a);
+            CHECK(s.wiped == (HOW[i].is == 2) && s.maybe_wiped == (HOW[i].is == 1 ? 2 : 0));
+            CHECK(places(cat) == !HOW[i].is);
+            cat = again(cat);
+        }
+        int64_t it = 0;
+        if (HOW[i].is == 2) CHECK(bd_media_match_disk(cat, at(in("M")), &it) == BD_OK && it == a);
+        /* That disk goes: what was seen of the drive holds. */
+        CHECK(bd_rmdir_empty(at(in("M"))) == 0);
+        bd_media_note_wiped(cat);
+        CHECK(places(cat) == !HOW[i].is);
+        /* The drive itself is plugged in: it counts, and that disk is not it,
+         * from now on, unless it says that it is. */
+        plug(cat, "A", HOW[i].was);
+        CHECK(places(cat) == 1 && !of(cat, a).maybe_wiped && !of(cat, a).wiped);
+        unplug(cat, a, "A");
+        cat = again(cat);
+        bd_mkdirs(at(in("M")));
+        bd_media_note_wiped(cat);
+        CHECK(places(cat) == (HOW[i].is != 2 && !(HOW[i].is && strstr(HOW[i].now, "VOL-A")) && !(HOW[i].is && strstr(HOW[i].now, "V-AAAA"))));
+        whole(cat);
+        bd_catalog_close(cat);
+    }
+
+    /* Another drive, of the same make and with no number either, is plugged
+     * in: it is itself, never the one that is away. */
+    snprintf(g_case, sizeof(g_case), "elsewhere: two alike");
+    bd_catalog *cat = begin(PC);
+    int64_t a = set_up(cat, "A", "Stick||" TB "|VOL-A|blk:8:0|gpt:a/" TB), b;
+    unplug(cat, a, "A");
+    b = set_up(cat, "B", "Stick||" TB "|VOL-B|blk:8:16|gpt:b/" TB);
+    bd_media_note_wiped(cat);
+    CHECK(places(cat) == 2 && !of(cat, a).maybe_wiped);
+    /* Nor when it is emptied: that one is the other drive. */
+    unplug(cat, b, "B");
+    bd_mkdirs(at(in("M")));
+    disk(at(in("M")), "Stick||" TB "|VOL-B|blk:8:16|gpt:b/" TB);
+    bd_media_note_wiped(cat);
+    CHECK(of(cat, b).maybe_wiped == 2 && !of(cat, a).wiped && !of(cat, a).maybe_wiped && places(cat) == 1);
+    bd_catalog_close(cat);
+
+    /* Two partitions of a disk are two drives: one is plugged in, the other
+     * locked, or has no letter. */
+    for (int locked = 0; locked < 2; locked++) {
+        snprintf(g_case, sizeof(g_case), "elsewhere: two partitions, one %s", locked ? "locked" : "not there");
+        cat = begin(PC);
+        a = set_up(cat, "A", "D|SER-A001|" TB "|VOL-A|blk:8:0@8:1|gpt:a/" TB "|2");
+        b = set_up(cat, "B", "D|SER-A001|" TB "|VOL-B|blk:8:0@8:2|gpt:a/" TB "|2");
+        unplug(cat, a, "A");
+        if (locked) {
+            bd_mkdirs(at(in("A")));
+            disk(at(in("A")), "D|SER-A001|" TB "||blk:8:0@8:1|gpt:a/" TB "|2|locked");
+        }
+        cat = again(cat);
+        plug(cat, "B", NULL);
+        bd_media_note_wiped(cat);
+        CHECK(!of(cat, a).wiped && !of(cat, a).maybe_wiped && of(cat, a).counts);
+        bd_catalog_close(cat);
+    }
+
+    /* The folder a drive was set up in is gone from its disk. */
+    for (int k = 0; k < 3; k++) {
+        static const char *const NOW[] = {"D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "E|SER-B002|" TB "|VOL-B|blk:8:16|gpt:b/" TB, "||||blk:8:0|"};
+        snprintf(g_case, sizeof(g_case), "a folder of a disk, gone: %d", k);
+        cat = begin(PC);
+        disk(at(in("A")), NOW[0]);
+        a = set_up(cat, "A/Saves", NOW[0]);
+        g_disks--; /* a folder of A, no volume */
+        CHECK(places(cat) == 1);
+        bd_media_disconnect(cat, a);
+        char away[900];
+        snprintf(away, sizeof(away), "%s-away", at(g_dir));
+        CHECK(bd_rename_noreplace(at(in("A/Saves")), away) == 0);
+        disk(at(in("A")), NOW[k]);
+        cat = again(cat);
+        bd_media_note_wiped(cat);
+        CHECK(of(cat, a).wiped == (k == 0) && of(cat, a).counts == (k != 0) && of(cat, a).maybe_wiped == (k == 2));
+        if (k == 0) {
+            /* Set up again, it is that folder. */
+            OK(bd_media_erased(cat, a, at(in("A/Saves"))), cat);
+            CHECK(of(cat, a).counts && !of(cat, a).wiped && places(cat) == 0);
+        }
+        bd_catalog_close(cat);
+    }
+
+    /* Another drive's folder was put over its own: its disk is there, and none
+     * of its copies. */
+    snprintf(g_case, sizeof(g_case), "under another drive's folder");
+    cat = begin(PC);
+    a = set_up(cat, "A", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB);
+    b = set_up(cat, "B", "E|SER-B002|" TB "|VOL-B|blk:8:16|gpt:b/" TB);
+    unplug(cat, b, "B");
+    char from[900], to[900];
+    snprintf(from, sizeof(from), "%s-away/B", at(g_dir));
+    CHECK(bd_rename_noreplace(from, at(in("B"))) == 0);
+    snprintf(to, sizeof(to), "%s-away/its-own", at(g_dir));
+    CHECK(bd_rename_noreplace(at(in("B/BRODALF")), to) == 0);
+    {
+        copy_tree t;
+        snprintf(t.from, sizeof(t.from), "%s", at(in("A/BRODALF")));
+        snprintf(t.to, sizeof(t.to), "%s", at(in("B/BRODALF")));
+        bd_mkdirs(t.to);
+        CHECK(bd_walk(t.from, copy_cb, NULL, &t) == 0);
+    }
+    unplug(cat, a, "A");
+    cat = again(cat);
+    plug(cat, "B", NULL);
+    CHECK(of(cat, a).suspect == 2); /* A's folder, on another disk */
+    bd_media_note_wiped(cat);
+    CHECK(of(cat, b).wiped && places(cat) == 0);
+    bd_catalog_close(cat);
+}
+
+/* This database's folder is on the drive's disk under another name, or in
+ * another folder: the drive is not wiped, and is told where it is. */
+static char g_from[1024], g_to[1024];
+static int moved_info_cb(void *ctx, const bd_media_info *m)
+{
+    (void)ctx;
+    snprintf(g_from, sizeof(g_from), "%s", m->moved_from);
+    snprintf(g_to, sizeof(g_to), "%s", m->moved_to);
+    for (char *p = g_from; *p; p++) if (*p == '\\') *p = '/';
+    for (char *p = g_to; *p; p++) if (*p == '\\') *p = '/';
+    return m->uncounted;
+}
+
+static void test_moved(void)
+{
+    char id[40];
+    static const struct { const char *name, *from, *to, *said_from, *said_to; int found; } HOW[] = {
+        {"into a folder", "BRODALF", "Backups/BRODALF", "Backups/BRODALF", "BRODALF", 1},
+        {"two folders down", "BRODALF", "Old things/2024/BRODALF", "Old things/2024/BRODALF", "BRODALF", 1},
+        {"another name", "BRODALF", "BRODALF photos", "BRODALF photos", "BRODALF", 1},
+        {"a name of their own", "BRODALF", "Safe copies", "Safe copies", "BRODALF", 1},
+        {"another name, two folders down", "BRODALF", "a/b/Safe copies", "", "", 0},
+        {"the database's folder, another name", "BRODALF/@", "BRODALF/@.old", "BRODALF/@.old", "BRODALF/@", 1},
+        {"the database's folder, a name of its own", "BRODALF/@", "BRODALF/mine", "BRODALF/mine", "BRODALF/@", 1},
+        {"the database's folder at the top", "BRODALF/@", "@", "@", "BRODALF/@", 1},
+        {"deeper than is looked", "BRODALF", "a/b/c/d/BRODALF", "", "", 0},
+        {"off the disk", "BRODALF", "../r-off", "", "", 0},
+    };
+    for (size_t i = 0; i < sizeof(HOW) / sizeof(HOW[0]); i++)
+        for (int elsewhere = 0; elsewhere < 2; elsewhere++) {
+            snprintf(g_case, sizeof(g_case), "moved: %s%s", HOW[i].name, elsewhere ? ", at another place" : "");
+            bd_catalog *cat = begin(PC);
+            int64_t a = set_up(cat, "A", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB);
+            const char *root = elsewhere ? "M" : "A";
+            char path[4][900];
+            const char *text[4] = {HOW[i].from, HOW[i].to, HOW[i].said_from, HOW[i].said_to};
+            snprintf(id, sizeof(id), "%s", bd_catalog_uuid(cat));
+            bd_media_disconnect(cat, a);
+            if (elsewhere) {
+                CHECK(bd_rename_noreplace(at(in("A")), at(in("M"))) == 0);
+                disk(at(in("M")), "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB);
+            }
+            for (int k = 0; k < 4; k++) {
+                const char *star = strchr(text[k], '@');
+                char rel[300];
+                snprintf(rel, sizeof(rel), "%s/%.*s%s%s", root, star ? (int)(star - text[k]) : (int)strlen(text[k]), text[k], star ? id : "", star ? star + 1 : "");
+                snprintf(path[k], sizeof(path[k]), "%s", text[k][0] ? at(in(rel)) : "");
+            }
+            char up[900];
+            snprintf(up, sizeof(up), "%s", path[1]);
+            *strrchr(up, '/') = '\0';
+            bd_mkdirs(up);
+            CHECK(bd_rename_noreplace(path[0], path[1]) == 0);
+            cat = again(cat);
+            for (int k = 0; k < 2; k++) {
+                bd_media_note_wiped(cat);
+                says s = of(cat, a);
+                bd_media_get(cat, a, 0, moved_info_cb, NULL);
+                CHECK(s.uncounted == (HOW[i].found ? 7 : 5) && places(cat) == 0);
+                CHECK(strcmp(g_from, path[2]) == 0);
+                CHECK(strcmp(g_to, path[3]) == 0);
+                cat = again(cat);
+            }
+            if (HOW[i].found) {
+                /* Not set up again, not as a new drive; put back, it counts. */
+                int64_t it = 0;
+                CHECK(bd_media_erased(cat, a, at(in(root))) == BD_ERR_EXISTS);
+                CHECK(bd_media_init(cat, at(in(root)), "New", BD_MEDIA_COPY_LATER, &it) == BD_ERR_EXISTS);
+                CHECK(bd_media_match_disk(cat, at(in(root)), &it) == BD_ERR_EXISTS && it == 0);
+                CHECK(strcmp(path[3], path[0]) == 0);
+                CHECK(bd_rename_noreplace(path[2], path[3]) == 0);
+            } else
+                CHECK(bd_rename_noreplace(path[1], path[0]) == 0);
+            OK(bd_media_connect(cat, at(in(root)), &a, quiet, NULL), cat);
+            CHECK(places(cat) == 1 && of(cat, a).uncounted == 0);
+            whole(cat);
+            bd_catalog_close(cat);
+        }
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -779,12 +1049,16 @@ int main(void)
     free(full);
     bd_test_hw_read = reads;
     bd_test_volume_key = folder_key;
+    bd_test_volume_top = volume_top;
+    bd_test_volume_locked = is_locked;
     test_pairs();
     test_turns_up();
     test_and_the_pc();
     test_more();
     test_clones();
     test_wiped();
+    test_elsewhere();
+    test_moved();
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

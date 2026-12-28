@@ -862,6 +862,8 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     }
     bd_status s = plugged_in(cat, id, root, NULL, NULL);
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "add drive");
+    /* Set up as a new drive: it is no other one that it only looked like. */
+    if (s == BD_OK && !secondary) bd_media_note_wiped(cat);
     if (s == BD_OK && out_media_id) *out_media_id = id;
     /* Every drive gets the latest catalog as soon as it is added. A copy
      * that fails here is put there by the next backup. */
@@ -1669,7 +1671,11 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     if (bd_root_locked(root)) return fail_locked(cat, root);
     snprintf(mf.catalog_uuid, sizeof(mf.catalog_uuid), "%s", cat->uuid);
     bd_stat_t st;
-    if (bd_stat(root, &st) != 0 || !st.is_dir) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a drive or folder", root);
+    /* The folder it was set up in went with its copies: it is made again. */
+    char *last = bd_media_last_root(cat, media_id);
+    int its_own = last && bd_stat_ex(root, &st) == 1 && bd_same_root(last, root) && bd_wiped_disk_there(cat, media_id);
+    free(last);
+    if (!its_own && (bd_stat(root, &st) != 0 || !st.is_dir)) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a drive or folder", root);
     char *path;
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
     bd_media_file old;
@@ -2033,11 +2039,31 @@ static int mounts_add(char ***v, size_t *n, size_t *cap, const char *dir, int de
 
 const char *bd_test_mounts = NULL;
 
+#ifdef _WIN32
+typedef struct { char **v; size_t n; } made_up_tops;
+
+static int made_up_top(void *ctx, const char *name, int is_dir)
+{
+    made_up_tops *t = ctx;
+    char **more = is_dir ? realloc(t->v, (t->n + 2) * sizeof(*more)) : NULL;
+    if (!more) return 0;
+    t->v = more;
+    if ((t->v[t->n] = bd_sprintf("%s/%s", bd_test_mounts, name)) != NULL) t->n++;
+    t->v[t->n] = NULL;
+    return 0;
+}
+#endif
+
 char **bd_volume_tops(void)
 {
     char **v = NULL;
     size_t n = 0;
 #ifdef _WIN32
+    if (bd_test_mounts) { /* tests alone: its folders are the volumes there are */
+        made_up_tops t = {NULL, 0};
+        bd_list_kinds(bd_test_mounts, made_up_top, &t);
+        return t.v;
+    }
     unsigned letters = bd_drive_letters();
     v = calloc(27, sizeof(*v));
     for (int i = 2; v && i < 26; i++)
@@ -2455,6 +2481,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
     /* Its copies of the database may say which earlier version of a file
      * was current last (U40). */
     bd_drive_test_tidy(cat, id, log, log_ctx);
+    if (bd_renamed_back(cat, id, root)) bd_unlisted_due_set(cat, id, 1);
     int back = adopted || (!was_connected && look_for_those_back(cat, id, root));
     if (back) {
         /* What a drive that was not wiped after all has: said in those words. */

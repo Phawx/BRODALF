@@ -796,6 +796,242 @@ static void beside_moved(looker *k)
     if (!wrong) k->f.strangers = k->f.strangers > same ? k->f.strangers - same : 0;
 }
 
+/* ---- Copies under another name ------------------------------------------- */
+
+/* Folders whose copies are gone, and that are there under another name or in
+ * another folder of BRODALF's: a person renamed or moved them. For how long
+ * they are looked for, in how many folders, and how many are kept. */
+enum { ELSEWHERE_MS = 1500, ELSEWHERE_FOLDERS = 4000, ELSEWHERE_KEPT = 8, ELSEWHERE_ASKED = 5 };
+
+typedef struct { char *tail; int64_t size, mtime_ns; } sample_file;
+typedef struct { char *was, *is; int64_t n; sample_file s[ELSEWHERE_ASKED]; int n_s; } elsewhere;
+
+static void renamed_key(char key[48], int64_t media_id)
+{
+    snprintf(key, 48, "renamed_inside:%lld", (long long)media_id);
+}
+
+static void elsewhere_free(elsewhere *v, int n)
+{
+    for (int i = 0; i < n; i++) {
+        free(v[i].was);
+        free(v[i].is);
+        for (int k = 0; k < v[i].n_s; k++) free(v[i].s[k].tail);
+    }
+}
+
+/* Some of the copies that were in the folder, with what is asked of them. */
+static void elsewhere_sample(looker *k, elsewhere *e)
+{
+    sqlite3_stmt *q;
+    char *from = bd_sprintf("%s/", e->was), *to = bd_sprintf("%s0", e->was); /* '0' follows '/' */
+    if (from && to && sqlite3_prepare_v2(k->db, "SELECT path_on_media, stored_size, stored_mtime_ns FROM copies WHERE media_id=?1 AND path_on_media>=?2 AND path_on_media<?3"
+                                                " AND stored_size>0 ORDER BY (id*7919)%1009 LIMIT ?4", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, k->media);
+        sqlite3_bind_text(q, 2, from, -1, SQLITE_STATIC);
+        sqlite3_bind_text(q, 3, to, -1, SQLITE_STATIC);
+        sqlite3_bind_int(q, 4, ELSEWHERE_ASKED);
+        while (e->n_s < ELSEWHERE_ASKED && bd_row(k->cat, q)) {
+            sample_file *s = &e->s[e->n_s];
+            s->tail = bd_strdup((const char *)sqlite3_column_text(q, 0) + strlen(from));
+            s->size = sqlite3_column_int64(q, 1);
+            s->mtime_ns = sqlite3_column_int64(q, 2);
+            if (s->tail) e->n_s++;
+        }
+        sqlite3_finalize(q);
+    }
+    free(from);
+    free(to);
+}
+
+/* The folder at (rel, under k->dir) holds what the other one held: each of
+ * those asked for, by its name, size and date. */
+static int elsewhere_is(const looker *k, const elsewhere *e, const char *rel)
+{
+    for (int i = 0; i < e->n_s; i++) {
+        char *p = bd_sprintf("%s%s/%s", k->dir, rel, e->s[i].tail);
+        bd_stat_t st;
+        int64_t off = 0;
+        int is = p && bd_stat(p, &st) == 0 && st.is_file && st.size == e->s[i].size;
+        if (is) off = st.mtime_ns > e->s[i].mtime_ns ? st.mtime_ns - e->s[i].mtime_ns : e->s[i].mtime_ns - st.mtime_ns;
+        free(p);
+        if (!is || off > (int64_t)2 * 1000000000) return 0; /* FAT keeps two seconds */
+    }
+    return e->n_s > 0;
+}
+
+typedef struct { const looker *k; elsewhere *v; int n; char **dirs; size_t nd, cap; const char *at; int64_t until; } elsewhere_walk;
+
+static int elsewhere_dir(void *ctx, const char *name, int is_dir)
+{
+    elsewhere_walk *w = ctx;
+    if (!is_dir || w->nd >= ELSEWHERE_FOLDERS) return 0;
+    if (w->nd == w->cap) {
+        size_t cap = w->cap ? w->cap * 2 : 64;
+        char **more = realloc(w->dirs, cap * sizeof(*more));
+        if (!more) return 1;
+        w->dirs = more;
+        w->cap = cap;
+    }
+    char *rel = *w->at ? bd_sprintf("%s/%s", w->at, name) : bd_strdup(name);
+    if (rel) w->dirs[w->nd++] = rel;
+    return bd_now_ms() >= w->until;
+}
+
+/* The folders that are gone looked for among all there are. */
+static void look_renamed(looker *k)
+{
+    elsewhere v[ELSEWHERE_KEPT];
+    int n = 0, left;
+    memset(v, 0, sizeof(v));
+    if (k->list || k->hidden) return;
+    for (size_t i = 0; i < k->n_in && n < ELSEWHERE_KEPT; i++) {
+        if (k->in[i].what != GONE_FOLDER) continue;
+        v[n].was = bd_strdup(k->in[i].folder);
+        v[n].n = k->in[i].n;
+        if (!v[n].was) continue;
+        elsewhere_sample(k, &v[n]);
+        n++;
+    }
+    left = n;
+    elsewhere_walk w = {k, v, n, NULL, 0, 0, "", bd_now_ms() + ELSEWHERE_MS};
+    if (n) bd_list_kinds(k->dir, elsewhere_dir, &w);
+    for (size_t i = 0; i < w.nd && left; i++) {
+        for (int e = 0; e < n; e++)
+            if (!v[e].is && strcmp(v[e].was, w.dirs[i]) != 0 && elsewhere_is(k, &v[e], w.dirs[i])) {
+                v[e].is = bd_strdup(w.dirs[i]);
+                left--;
+            }
+        if (bd_now_ms() >= w.until) break;
+        char *path = bd_sprintf("%s%s", k->dir, w.dirs[i]), *rel = bd_strdup(w.dirs[i]);
+        w.at = rel;
+        if (path && rel && w.nd < ELSEWHERE_FOLDERS) bd_list_kinds(path, elsewhere_dir, &w);
+        free(path);
+        free(rel);
+    }
+    for (size_t i = 0; i < w.nd; i++) free(w.dirs[i]);
+    free(w.dirs);
+    /* Kept, to be said until they are back. */
+    char key[48], *text = NULL;
+    renamed_key(key, k->media_id);
+    char *had = malloc(16384);
+    if (had && !bd_setting_get(k->cat, key, had, 16384)) had[0] = '\0';
+    if (had) text = bd_strdup(had);
+    for (int e = 0; e < n && text; e++) {
+        if (!v[e].is) continue;
+        char *line = bd_sprintf("%s\t%s\t%lld\n", v[e].was, v[e].is, (long long)v[e].n);
+        if (line && !strstr(text, line) && strlen(text) + strlen(line) < 16000) {
+            char *more = bd_sprintf("%s%s", text, line);
+            free(text);
+            text = more;
+        }
+        free(line);
+    }
+    if (text && had && strcmp(text, had) != 0) bd_setting_set(k->cat, key, text);
+    free(text);
+    free(had);
+    elsewhere_free(v, n);
+}
+
+/* Each line of the setting: fn not 0: that line goes. How many are left. */
+typedef int (*renamed_line)(void *ctx, const char *was, const char *is, int64_t n);
+
+static int renamed_lines(bd_catalog *cat, int64_t media_id, renamed_line fn, void *ctx)
+{
+    char key[48], *v = malloc(16384), *kept = NULL;
+    int left = 0, went = 0;
+    renamed_key(key, media_id);
+    if (!v || !bd_setting_get(cat, key, v, 16384)) {
+        free(v);
+        return 0;
+    }
+    kept = bd_strdup("");
+    for (char *line = v, *end; *line && (end = strchr(line, '\n')) != NULL; line = end + 1) {
+        *end = '\0';
+        char *is = strchr(line, '\t'), *n = is ? strchr(is + 1, '\t') : NULL;
+        if (!n) continue;
+        *is++ = *n++ = '\0';
+        if (fn(ctx, line, is, strtoll(n, NULL, 10))) {
+            went++;
+            continue;
+        }
+        left++;
+        char *more = kept ? bd_sprintf("%s%s\t%s\t%s\n", kept, line, is, n) : NULL;
+        free(kept);
+        kept = more;
+    }
+    if (went && kept) {
+        if (*kept) bd_setting_set(cat, key, kept);
+        else bd_setting_del(cat, key);
+    }
+    free(kept);
+    free(v);
+    return left;
+}
+
+typedef struct { const char *dir; int back; } renamed_ctx;
+
+static int renamed_back_cb(void *ctx, const char *was, const char *is, int64_t n)
+{
+    renamed_ctx *r = ctx;
+    char *a = bd_sprintf("%s/%s", r->dir, was), *b = bd_sprintf("%s/%s", r->dir, is);
+    bd_stat_t st;
+    int back = a && bd_stat(a, &st) == 0 && st.is_dir, there = b && bd_stat(b, &st) == 0 && st.is_dir;
+    (void)n;
+    free(a);
+    free(b);
+    r->back |= back;
+    return back || !there;
+}
+
+int bd_renamed_back(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    renamed_ctx r = {bd_media_catalog_dir(cat, root), 0};
+    bd_stat_t st;
+    if (r.dir && bd_stat(r.dir, &st) == 0) renamed_lines(cat, media_id, renamed_back_cb, &r);
+    free((char *)r.dir);
+    return r.back;
+}
+
+typedef struct { bd_renamed_fn fn; void *ctx; int64_t media_id; int stop; } list_ctx;
+
+static int renamed_list_cb(void *ctx, const char *was, const char *is, int64_t n)
+{
+    list_ctx *l = ctx;
+    if (!l->stop) l->stop = l->fn(l->ctx, l->media_id, was, is, n);
+    return 0;
+}
+
+int bd_list_renamed_inside(bd_catalog *cat, int64_t media_id, bd_renamed_fn fn, void *ctx)
+{
+    list_ctx l = {fn, ctx, media_id, 0};
+    return cat && cat->db ? renamed_lines(cat, media_id, renamed_list_cb, &l) : 0;
+}
+
+/* rel is in a folder that is there under another name. */
+typedef struct { const char *rel; int in; } in_renamed;
+
+static int in_renamed_cb(void *ctx, const char *was, const char *is, int64_t n)
+{
+    in_renamed *r = ctx;
+    size_t len = strlen(was);
+    (void)is;
+    (void)n;
+    r->in |= strncmp(r->rel, was, len) == 0 && r->rel[len] == '/';
+    return 0;
+}
+
+typedef struct { const char *label; bd_log_fn log; void *log_ctx; } say_renamed_ctx;
+
+static int say_renamed_cb(void *ctx, const char *was, const char *is, int64_t n)
+{
+    say_renamed_ctx *s = ctx;
+    bd_logf(s->log, s->log_ctx, n == 1 ? "%lld copy on \"%s\" is there under another name: the folder \"%s\" is \"%s\" now. Give it its old name and place back, and it counts again"
+                                       : "%lld copies on \"%s\" are there under another name: the folder \"%s\" is \"%s\" now. Give it its old name and place back, and they count again",
+            (long long)n, s->label, was, is);
+    return 0;
+}
+
 /* The open database's list held against those on the drive: where one of them
  * has other contents, or knows that the drive was emptied since, and the drive
  * is so, the open one's is out of date. Before anything is counted: by size
@@ -931,7 +1167,7 @@ static void say_no_more(looker *k, const int64_t *ids, size_t n, bd_log_fn log, 
     if (!n || sqlite3_prepare_v2(k->cat->db,
                                  "SELECT s.name, n.rel_path, n.deleted<>0, v.version_no, EXISTS(SELECT 1 FROM versions v2 JOIN copies c2 ON c2.version_id=v2.id"
                                  "  JOIN media m2 ON m2.id=c2.media_id WHERE v2.hash=v.hash AND c2.state='ok' AND m2.retired_ms IS NULL"
-                                 "  AND NOT drive_wiped(m2.standing) AND NOT drive_hit(m2.standing))"
+                                 "  AND NOT drive_wiped(m2.standing) AND NOT drive_hit(m2.standing)), c.path_on_media"
                                  " FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id JOIN sources s ON s.id=n.source_id"
                                  " WHERE c.id=? AND c.state<>'ok' AND (n.deleted<>0 OR n.current_version_id IS NOT v.id)",
                                  -1, &q, NULL) != SQLITE_OK)
@@ -944,6 +1180,9 @@ static void say_no_more(looker *k, const int64_t *ids, size_t n, bd_log_fn log, 
             held++;
             continue;
         }
+        in_renamed r = {(const char *)sqlite3_column_text(q, 5), 0};
+        renamed_lines(k->cat, k->media_id, in_renamed_cb, &r);
+        if (r.in) continue; /* said with its folder */
         if (++lost > SAY_FILES) continue;
         const char *root = (const char *)sqlite3_column_text(q, 0), *rel = (const char *)sqlite3_column_text(q, 1);
         if (sqlite3_column_int(q, 2))
@@ -1198,7 +1437,10 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     if (dropped == 0) {
         changed |= any || hit;
         if (hit && other_hit && !bd_looks_replaced(&k.f)) k.f = other; /* what says so */
+        if (!hit) look_renamed(&k);
         say_look(&k, label ? label : "?", hit, k.read_errors && !erred, when == LOOK_BACKUP || cat->look_at_backup, log, log_ctx);
+        say_renamed_ctx sr = {label ? label : "?", log, log_ctx};
+        if (!hit && k.f.gone) renamed_lines(cat, media_id, say_renamed_cb, &sr);
         if (!hit) say_no_more(&k, ids, n_ids, log, log_ctx);
         if (!hit && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
     }

@@ -213,7 +213,8 @@ if want("U161"):
     copies = held()
     for new in ("old-" + uid, uid.upper() + " (1)", "Kestrel backup, kept"):
         os.rename(os.path.join(top, uid), os.path.join(top, new))
-        said = ["under another name, BRODALF/" + new, "Rename it back"]
+        # Where it is now, and where it belongs: the same is said of one that was moved.
+        said = ["BRODALF/" + new, "it back to", "BRODALF/" + uid]
         for cmd in (("backup", db, k), ("backup", db, "Kestrel"), ("check", db, k), ("drive", db, k, "Kestrel"),
                     ("drive", db, k, "Other one"), ("drive", db, k, "Other one", "--new"),
                     ("drive", db, k, "--wiped", "Kestrel", "--yes")):

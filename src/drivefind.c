@@ -122,21 +122,23 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
      * file: another such file shows the same disk. */
     int shared = me_tells && (hw->virtual_file || bd_serial_shared(cat, &me));
     int big = as_big(total_of(cat, media_id), total), several = hw->partitions > 1, one = hw->partitions == 1;
-    int new_table = was.table[0] && me.table[0];
+    int new_table = was.table[0] && me.table[0], same_table = 0;
     bd_disk_ident a = was, b = me; /* the volume is new on a formatted disk */
     a.volume[0] = b.volume[0] = '\0';
     bd_disk_same same = bd_disk_compare(&a, &b, 1);
     if (new_table) {
         a.serial[0] = b.serial[0] = '\0';
         new_table = bd_disk_compare(&a, &b, 1) == BD_DISK_OTHER;
+        same_table = !new_table && !hw->virtual_file; /* of a virtual disk it is that of the disk that holds the file */
     }
     int serial = was_tells && me_tells && same == BD_DISK_SERIAL;
-    /* The disk itself, partitioned anew: nothing of what was on it is left. */
-    if (serial && !shared && new_table) return 2;
+    /* In its place, partitioned anew: nothing of what was on it is left. */
+    if (in_place && serial && !shared && new_table) return 2;
     if (!vol && volume_is_anothers(cat, media_id, &me)) return 0;
+    if (volume_is_apart(cat, media_id, me.volume)) return 0;
     /* One of the same make and size that says no number, where the numbers
      * partitioning gave it are others: partitioned anew, or another one. */
-    int alike = !was_tells && !me_tells && known && was.bytes == me.bytes && bd_same_serial(was.model, me.model) && !volume_is_apart(cat, media_id, me.volume);
+    int alike = !was_tells && !me_tells && known && was.bytes == me.bytes && bd_same_serial(was.model, me.model);
     if (in_place) {
         if (was_tells && me_tells) {
             if (!serial) return same == BD_DISK_CASE ? 2 : 0;
@@ -147,19 +149,15 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
         if (same == BD_DISK_TABLE) return !vol && several && !big ? 1 : 2;
         /* A disk that says a serial number where the drive's said none. */
         if (me_tells) return 0;
-        return vol && known ? 2 : !volume_is_apart(cat, media_id, me.volume);
+        return vol && known ? 2 : 1;
     }
-    if (!known || !volume_tells(me.volume) || volume_is_apart(cat, media_id, me.volume)) return 0;
-    int twin = !serial && one_number(cat, "SELECT EXISTS(SELECT 1 FROM media m JOIN disks d ON d.id=m.disk_id WHERE m.id=?1 AND d.twin<>0)", media_id, NULL, 0);
-    if (vol) {
-        if (same == BD_DISK_OTHER) return 0;
-        return same == BD_DISK_CASE || was_tells != me_tells || twin ? 1 : 2;
-    }
-    if ((serial && !shared) || (same == BD_DISK_TABLE && !hw->virtual_file)) {
-        if (several) return big; /* it, formatted, or the partition beside it */
-        return (one || big) && !twin ? 2 : 1;
-    }
-    if (same == BD_DISK_CASE || shared) return big;
+    if (!known || !volume_tells(me.volume)) return 0;
+    /* Surely, by its own serial number and what is on it: a dock or a USB case
+     * gives every disk in it one number, and a sector copy has all the others. */
+    if (serial && !shared && (vol || (same_table && one))) return 2;
+    if (vol) return same != BD_DISK_OTHER;
+    if (same_table) return !several || big; /* it, formatted, or the partition beside it */
+    if (serial) return new_table || big;
     return alike && me.model[0];
 }
 
@@ -382,7 +380,8 @@ static int moved_cb(void *ctx, const char *folder, int id_file)
          * that is on another disk. */
         char *up = above(folder), *top = up ? above(up) : NULL, *last = whose ? bd_media_last_root(m->cat, whose) : NULL;
         char *inside = path_in(m->root, BD_MEDIA_DIR);
-        int there = top && last && *last && bd_same_root(top, last), in_ours = up && inside && bd_same_root(up, inside);
+        int there = top && last && *last && same_nocase(name_of(folder), m->cat->uuid) && strcmp(name_of(up), BD_MEDIA_DIR) == 0 && bd_same_root(top, last);
+        int in_ours = up && inside && bd_same_root(up, inside);
         int not_it = !in_ours && (!whose || !bd_wiped_disk_is(m->cat, whose, m->root));
         free(up);
         free(top);
@@ -651,7 +650,14 @@ static int on_one_disk(bd_catalog *cat, int64_t media_id, int64_t other)
  * same, as when the other one's folder was copied over its own. */
 static int under_another(bd_catalog *cat, const away_drive *a, int64_t whose, volume *v)
 {
-    return whose != a->id && on_one_disk(cat, a->id, whose) && disk_is(cat, a->id, &v->hw, v->total, 0) == 2 ? 2 : 0;
+    bd_disk_ident was, me;
+    bd_disk_last(cat, a->id, &was);
+    bd_disk_ident_of(&v->hw, &me);
+    if (whose == a->id || !volume_tells(was.volume) || !same_nocase(was.volume, me.volume) || !on_one_disk(cat, a->id, whose)) return 0;
+    int is = disk_is(cat, a->id, &v->hw, v->total, 0);
+    /* With no serial number it may be a sector copy, set up as that other
+     * drive: not one whose folder just turned up on a disk that is not its. */
+    return is == 2 || (is && bd_drive_stands(cat, whose, BD_STAND_OTHER_DISK)) ? 2 : 0;
 }
 
 /* Is the disk of drive a plugged in, with none of its copies where they
@@ -717,6 +723,21 @@ static void disk_look(bd_catalog *cat, const away_drive *a, volumes *l, disk_fou
         } else
             free(root);
     }
+}
+
+int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id)
+{
+    away_drive a = {media_id, bd_media_last_root(cat, media_id), NULL, NULL, 0};
+    volumes l;
+    disk_found f;
+    if (!a.last) return 0;
+    volumes_load(&l);
+    disk_look(cat, &a, &l, &f);
+    int is = f.is && bd_same_root(f.root, a.last);
+    free(f.root);
+    volumes_free(&l);
+    free(a.last);
+    return is;
 }
 
 static void places_set(bd_catalog *cat, int64_t media_id, const char *seen_at, const char *belongs_at)

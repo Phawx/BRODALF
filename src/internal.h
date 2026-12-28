@@ -518,6 +518,9 @@ int bd_looked_put(bd_catalog *cat, struct bd_looked *l);
 void bd_looked_drop(struct bd_looked *l);
 int bd_look_due(bd_catalog *cat, int64_t media_id);
 void bd_look_due_set(bd_catalog *cat, int64_t media_id, int due);
+/* A folder in BRODALF's folder on the drive that was found under another name
+ * (bd_list_renamed_inside) has its own again: 1. */
+int bd_renamed_back(bd_catalog *cat, int64_t media_id, const char *root);
 void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
 /* drivefind.c. The disk at root, which has none of the drive's copies where
  * they belong and where the drive was last: 2 it is that drive's disk, so they
@@ -525,6 +528,8 @@ void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_
  * it is another disk, or it is the volume of another drive or a backup root.
  * bd_media_disk_elsewhere: the same for a disk that is somewhere else. */
 int bd_wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root);
+/* The drive was set up in a folder that is gone, and its disk is there. */
+int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id);
 int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root);
 /* The drive is plugged in with its ID file, on a volume with this serial number. */
 void bd_media_found_there(bd_catalog *cat, int64_t media_id, const char *volume);

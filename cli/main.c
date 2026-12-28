@@ -3620,7 +3620,8 @@ static int seen_here_cb(void *ctx, const bd_media_info *m)
 {
     seen_here *h = ctx;
     if (m->secondary || m->lost_ms || m->connected) return 0;
-    if (!same_folder(m->last_root, h->folder)) return 0;
+    /* Its disk may be there now, at another place than its own. */
+    if (!same_folder(m->maybe_at && m->maybe_at[0] ? m->maybe_at : m->last_root, h->folder)) return 0;
     if (!h->n++) {
         snprintf(h->label, sizeof(h->label), "%s", m->label);
         h->id = m->media_id;
@@ -3807,6 +3808,38 @@ static void target_classify(bd_catalog *cat, const char *target)
     snprintf(g_target_what, sizeof(g_target_what),
              CATF("%s is not a backup drive of this database; nothing was done. To make it one:  brodalf-cli drive <database> %s <name>"),
              target, sh_word(target));
+}
+
+/* A folder in BRODALF's folder on a drive that goes by another name there. */
+static int renamed_line_cb(void *ctx, int64_t media_id, const char *was, const char *is, int64_t n)
+{
+    (void)ctx;
+    (void)media_id;
+    printf("  renamed:       the folder \"%s\" is called \"%s\" there now, with %s in it:\n"
+           "                 give it its old name back (or move what is in it back to the old folder, if that is\n"
+           "                 there again), and %s again\n",
+           was, is, count_of(n, "copy", "copies"), n == 1 ? "it counts" : "they count");
+    return 0;
+}
+
+typedef struct { bd_catalog *cat; const char *label; } renamed_of;
+
+static int renamed_say_cb(void *ctx, int64_t media_id, const char *was, const char *is, int64_t n)
+{
+    const renamed_of *r = ctx;
+    (void)media_id;
+    printf("on \"%s\" the folder \"%s\" is called \"%s\" now, with %s in it: give it its old name\n"
+           "back (or move what is in it back to the old folder, if that is there again), and %s again\n",
+           r->label, was, is, count_of(n, "copy", "copies"), n == 1 ? "it counts" : "they count");
+    return 0;
+}
+
+static int renamed_drive_cb(void *ctx, const bd_media_info *m)
+{
+    renamed_of *r = ctx;
+    r->label = m->label;
+    if (!m->lost_ms) bd_list_renamed_inside(r->cat, m->media_id, renamed_say_cb, r);
+    return 0;
 }
 
 /* What follows the error when the drive named could not be used. */
@@ -7965,6 +7998,7 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (m->ram_disk && !m->lost_ms)
         printf("  problems:      it is on a RAM disk: everything on it is gone when the computer restarts, so it is\n"
                "                 never suggested to back up to\n");
+    if (!m->lost_ms) bd_list_renamed_inside(sc->cat, m->media_id, renamed_line_cb, NULL);
     if (m->uncounted == 4 && !m->lost_ms)
         printf(CATF("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
                "                 and nothing is backed up to it (drive-lost <database> \"%s\" broken, or test it again)\n"),
@@ -13589,6 +13623,10 @@ static int run(int argc, char **argv)
                            ds.left_out == 1 ? "it" : "them", ds.left_out == 1 ? "it was" : "they were", ds.left_out == 1 ? "it" : "them", where,
                            ds.left_out_own && ds.left_out_own < ds.left_out ? CATT("; brodalf-cli skip <database> shows those for every root") : "");
                 }
+                /* Copies in a folder that goes by another name there are not
+                 * lost. */
+                renamed_of rn = {cat, ""};
+                if (ds.bad) bd_list_media_light(cat, renamed_drive_cb, &rn);
                 /* A restore only for those it can bring back (U180). */
                 /* "it" for one (full pass 0.23.0, U81). */
                 const char *them = count == 1 ? "it" : "them";

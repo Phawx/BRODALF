@@ -2481,10 +2481,17 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
     /* Its copies of the database may say which earlier version of a file
      * was current last (U40). */
     bd_drive_test_tidy(cat, id, log, log_ctx);
-    if (bd_renamed_back(cat, id, root)) bd_unlisted_due_set(cat, id, 1);
-    int back = adopted || (!was_connected && look_for_those_back(cat, id, root));
+    int renamed = bd_renamed_back(cat, id, root);
+    if (renamed) bd_unlisted_due_set(cat, id, 1);
+    int back = adopted || renamed || (!was_connected && look_for_those_back(cat, id, root));
+    /* A command that only reads leaves the reading of them to a later one,
+     * which says the same. */
+    char put_back[48], was_back[8];
+    snprintf(put_back, sizeof(put_back), "put_back:%lld", (long long)id);
+    back |= bd_unlisted_due(cat, id) && bd_setting_get(cat, put_back, was_back, sizeof(was_back));
     if (back) {
-        /* What a drive that was not wiped after all has: said in those words. */
+        /* What a drive that was not wiped after all has, or a folder in it that
+         * has its own name again: said in those words. */
         int64_t had = good_copies(cat, id);
         bd_unlisted_look(cat, id, NULL, NULL);
         int64_t more = good_copies(cat, id) - had;
@@ -2492,6 +2499,8 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
             bd_logf(log, log_ctx, more == 1 ? "%lld copy on \"%s\" counts again: read it back to be sure it is whole (check)"
                                             : "%lld copies on \"%s\" count again: read them back to be sure they are whole (check)",
                     (long long)more, mf.label);
+        if (bd_unlisted_due(cat, id)) bd_setting_set(cat, put_back, "1");
+        else bd_setting_del(cat, put_back);
     } else
         bd_unlisted_look(cat, id, log, log_ctx);
     if (out_media_id) *out_media_id = id;

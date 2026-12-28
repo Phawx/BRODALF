@@ -980,8 +980,10 @@ static int renamed_back_cb(void *ctx, const char *was, const char *is, int64_t n
     (void)n;
     free(a);
     free(b);
-    r->back |= back;
-    return back || !there;
+    /* Both there: a backup made the folder again, and the copies are still in
+     * the other. */
+    r->back |= back && !there;
+    return !there;
 }
 
 int bd_renamed_back(bd_catalog *cat, int64_t media_id, const char *root)
@@ -1026,8 +1028,8 @@ typedef struct { const char *label; bd_log_fn log; void *log_ctx; } say_renamed_
 static int say_renamed_cb(void *ctx, const char *was, const char *is, int64_t n)
 {
     say_renamed_ctx *s = ctx;
-    bd_logf(s->log, s->log_ctx, n == 1 ? "%lld copy on \"%s\" is there under another name: the folder \"%s\" is \"%s\" now. Give it its old name and place back, and it counts again"
-                                       : "%lld copies on \"%s\" are there under another name: the folder \"%s\" is \"%s\" now. Give it its old name and place back, and they count again",
+    bd_logf(s->log, s->log_ctx, n == 1 ? "%lld copy on \"%s\" is there under another name: the folder \"%s\" is \"%s\" now. Give it its old name back, or move what is in it back to the old folder if that is there again, and it counts again"
+                                       : "%lld copies on \"%s\" are there under another name: the folder \"%s\" is \"%s\" now. Give it its old name back, or move what is in it back to the old folder if that is there again, and they count again",
             (long long)n, s->label, was, is);
     return 0;
 }

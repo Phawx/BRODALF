@@ -1078,6 +1078,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 #define WIPED_PLACE_TAKEN                                                                                        \
     "drive_wiped(m.standing) AND o.last_root=m.last_root AND o.id<>m.id AND o.secondary=0"     \
     " AND o.retired_ms IS NULL AND COALESCE(o.last_seen_ms,0)>=COALESCE(m.last_seen_ms,0)"                         \
+    " AND (COALESCE(o.last_seen_ms,0)>=COALESCE(m.wiped_ms,0) OR (o.disk_id IS m.disk_id AND o.disk_id IS NOT NULL)" \
+    "  OR EXISTS(SELECT 1 FROM temp.connected ko WHERE ko.media_id=o.id))"                                         \
     " AND NOT drive_wiped(o.standing) ORDER BY o.last_seen_ms DESC, o.id LIMIT 1"
 /* SQL: ... and it is on m's own disk: the wiped disk set up as a new drive.
  * Where a disk tells nothing, by when it was set up. */

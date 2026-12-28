@@ -1325,7 +1325,7 @@ int bd_media_unnamed(bd_catalog *cat, const char *root, bd_unnamed_drive *out);
 int bd_media_note_unnamed(bd_catalog *cat, const char *root);
 /* Folders of copies on the drive that a person renamed or moved inside
  * BRODALF's folder, as last looked: was and is are their places there, n how
- * many copies are in one. With its old name back each of them is read, and
+ * many copies are in one. Back in the old folder each of them is read, and
  * counts. fn not 0: stop. How many. */
 typedef int (*bd_renamed_fn)(void *ctx, int64_t media_id, const char *was, const char *is, int64_t n);
 int bd_list_renamed_inside(bd_catalog *cat, int64_t media_id, bd_renamed_fn fn, void *ctx);

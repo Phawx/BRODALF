@@ -2216,6 +2216,7 @@ typedef struct {
                               ransomware begins: when the first such began; 0 none did */
     int64_t files_earlier; /* how many those scans found rewritten, or gone with others in their place */
     int64_t files_back;    /* how many files changed_only with before_ms brings back, of source_id and rel_prefix */
+    int64_t files_its;     /* how many of files_back this one hit itself, not only one after it */
     int64_t files_later;   /* and how many it leaves out, as they are the person's own: changed since then too, but not by
                               it, also in the same scan: they are still what they were by their contents (BD_CHANGE_OWN) */
     int64_t files_came;    /* how many files without a known type came with it and are among those there now, of source_id: what a
@@ -2237,17 +2238,21 @@ bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_
 /* The person says that they made those there were: bd_mass_past.unasked and
  * brought are 0 from then on. The way back stays. */
 bd_status bd_mass_past_mine(bd_catalog *cat);
-/* Where no change of many files is known: files that are there now and look
- * encrypted, though an earlier version of each does not, three or more, found
- * no more than five weeks apart. No warning is raised for them: the person may
- * have encrypted them. *n: 1 when source_id and rel_prefix have any (the oldest
- * such, few set, before_ms the date before the first), else 0. */
-bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int *n);
+/* Of no change of many files: files that are there now and look encrypted, though an
+ * earlier version of each does not, three or more. No warning is raised for them: the
+ * person may have encrypted them. At most cap, newest first (few set, before_ms the
+ * date before the first file); *n: how many. Those that one hand did within a week of one
+ * another are one, or within five weeks while no scan found that it was over; files that
+ * got an ending which a program gives (gpg, 7z) are never one with others. */
+bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
 /* The before_ms of the change that a restore undoes where it is not said which
- * (bd_restore_opts.before_change): the one that waits, else the newest of the files
- * that look encrypted, or of a change that encrypted, else the newest there is. 0:
- * none, -1 that fails. */
+ * (bd_restore_opts.before_change): the one that waits, else the newest that encrypted
+ * (files too few for a change too; one with the endings that programs give after any
+ * other of five weeks before), else the newest there is. 0: none, -1 that fails. */
 int64_t bd_change_since(bd_catalog *cat);
+/* 1 when undoing the change of since_ms undoes the one of before_ms too (both
+ * bd_mass_past.before_ms), 0 when it leaves that as it is, or -1. */
+int bd_change_undoes(bd_catalog *cat, int64_t since_ms, int64_t before_ms);
 /* The files of source_id and rel_prefix (0, "" or NULL: all) that a change of many
  * at once left so (HIT: they are encrypted, or went, or all that it changed where it
  * did not encrypt), of which that cannot be told (UNSURE; KEPT: those of them that a
@@ -2255,8 +2260,9 @@ int64_t bd_change_since(bd_catalog *cat);
  * changed since it began (OWN). since_ms: bd_mass_past.before_ms, for that change and
  * those after it, or 0, for the one that waits or the newest. By name: version_on_drive
  * is the last from before it, version_now what is there, changed_ms when the scan began
- * that found it. fn may be NULL; *count (may be NULL) gets how many. */
-typedef enum { BD_CHANGE_HIT = 1, BD_CHANGE_UNSURE, BD_CHANGE_OWN, BD_CHANGE_KEPT } bd_change_file;
+ * that found it. ITS: as HIT, but not what only those after it hit. fn may be NULL;
+ * *count (may be NULL) gets how many. */
+typedef enum { BD_CHANGE_HIT = 1, BD_CHANGE_UNSURE, BD_CHANGE_OWN, BD_CHANGE_KEPT, BD_CHANGE_ITS } bd_change_file;
 bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel_prefix, bd_change_file kind, bd_changed_fn fn, void *ctx, int64_t *count);
 /* Files deleted from their folder earlier that a restore of the changed
  * files (bd_restore_opts.changed_only) brings back too, though they no
@@ -2657,6 +2663,10 @@ typedef struct {
     int64_t files_as_before;  /* bd_restore_opts.before_change, or changed_only with before_ms: given as they were before the
                                  change that hit them; the log names each one */
     int64_t files_unsure;     /* ... of which it cannot be told whether it did (BD_CHANGE_UNSURE), given as before too */
+    int64_t files_came_left_out; /* bd_restore_opts.before_change: not in it, as they were new with that change; the log names each */
+    int64_t files_came_unsure; /* ... of which some may be the person's own: no program that encrypts gave them such a name for certain */
+    int64_t files_unaccounted; /* files that were to come back of which nothing else here says what became of them: a fault of BRODALF's,
+                                  and no such restore is a success. The log names each */
     int64_t files_came_since; /* of files_no_copy: they came with a change of many files at once (bd_restore_hit) */
     int64_t files_no_room;    /* of files_cannot_write: their disk had no room for them (bd_list_restore_no_room) */
     int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */

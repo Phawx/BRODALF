@@ -677,10 +677,12 @@ static void behind_alike_end(bd_catalog *cat, int held)
     " FROM parted d JOIN nodes n ON n.id=d.node_id JOIN sources s ON s.id=n.source_id AND s.id IN (SELECT source_id FROM temp.known_here) LEFT JOIN versions v ON v.id=d.version_id" \
     " WHERE (?1=0 OR n.source_id=?1)"
 
-/* Of several changes, the one that encrypted is asked about before one that did
- * not, then the older. */
-#define NOT_ENCRYPTED (1LL << 40)
-#define ASKED_FIRST "(e.first+CASE WHEN e.encrypts THEN 0 ELSE 1099511627776 END)"
+/* Of several changes one is asked about, and undone, at a time: one that encrypted
+ * before one that did not, one that is likely the person's own (event.mine in
+ * changes.c) after others, then the newest, as bd_change_since has it: what an older one
+ * left is what the newest found. The least of them is it; its first job. */
+#define ASKED_FIRST "(CASE WHEN e.encrypts THEN 0 ELSE 4503599627370496 END+CASE WHEN e.mine THEN 2251799813685248 ELSE 0 END+1099511627776-e.first)"
+#define ASKED_JOB(key) ((1LL << 40) - ((key) & ((1LL << 40) - 1)))
 
 /* The change_* of out: which of the files listed a change of many left so. */
 static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *out)
@@ -720,7 +722,7 @@ static bd_status behind_change(bd_catalog *cat, int64_t source_id, bd_behind *ou
     }
     sqlite3_finalize(q);
     if (first == INT64_MAX) return BD_OK;
-    if (first >= NOT_ENCRYPTED) first -= NOT_ENCRYPTED;
+    first = ASKED_JOB(first);
     if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT started_ms FROM jobs WHERE id=?1), (SELECT COUNT(*) FROM (SELECT cv.node_id FROM temp.change_ev e JOIN temp.change_ver cv ON cv.ev=e.ev JOIN versions v ON v.id=cv.id"
                                     "  WHERE e.first=?1 AND cv.how<>" BD_STR(CHANGE_KEPT) " AND " BD_SQL_NOT_FIRST("v") " UNION SELECT cw.node_id FROM temp.change_ev e JOIN temp.change_went cw ON cw.ev=e.ev WHERE e.first=?1)),"
                                     " (SELECT MAX(few) FROM temp.change_ev WHERE first=?1)", -1, &q, NULL) != SQLITE_OK)
@@ -1502,22 +1504,22 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
 #define FROM_PICKED(v) "EXISTS(SELECT 1 FROM temp.change_ver pv JOIN temp.change_pick pp ON pp.ev=pv.ev WHERE pv.id=" v " AND pv.job>=pp.from_job AND pv.how<>" BD_STR(CHANGE_KEPT) ")"
 #define SCOPE "(?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
     static const char *const DO[] = {
-        "CREATE TEMP TABLE IF NOT EXISTS undo(id INTEGER PRIMARY KEY, v INTEGER, was_gone INTEGER NOT NULL, unknown INTEGER NOT NULL, unsure INTEGER NOT NULL)",
+        "CREATE TEMP TABLE IF NOT EXISTS undo(id INTEGER PRIMARY KEY, v INTEGER, was_gone INTEGER NOT NULL, unknown INTEGER NOT NULL, unsure INTEGER NOT NULL, told INTEGER NOT NULL)",
         "DELETE FROM temp.undo",
         "INSERT OR IGNORE INTO temp.change_pick(ev, from_job) SELECT ev, 0 FROM ("
         "  SELECT cv.ev FROM nodes n JOIN temp.change_ver cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND " SCOPE
         "  UNION SELECT cv.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_ver cv ON cv.id=d.version_id WHERE d.kind=" BD_STR(BD_PARTED_CONTENTS) " AND " SCOPE
         "  UNION SELECT cw.ev FROM parted d JOIN nodes n ON n.id=d.node_id JOIN temp.change_went cw ON cw.node_id=n.id WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND " SCOPE ") WHERE ?3=0",
-        /* Beside one that encrypted, another is asked about on its own later: it may be the person's. */
-        "DELETE FROM temp.change_pick WHERE ?3=0 AND ev IN (SELECT ev FROM temp.change_ev WHERE NOT encrypts) AND EXISTS(SELECT 1 FROM temp.change_pick p JOIN temp.change_ev e ON e.ev=p.ev WHERE e.encrypts)",
+        /* The one asked about (behind_change); another is on its own later: it may be the person's. */
+        "DELETE FROM temp.change_pick WHERE ?3=0 AND ev<>(SELECT e.ev FROM temp.change_pick p JOIN temp.change_ev e ON e.ev=p.ev ORDER BY " ASKED_FIRST " LIMIT 1)",
         "INSERT INTO temp.undo SELECT n.id, " BD_SQL_BEFORE_CHANGE("n") ", n.deleted<>0, EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id),"
-        "   " BD_SQL_UNSURE_IN("n")
+        "   " BD_SQL_UNSURE_IN("n") ", EXISTS(SELECT 1 FROM temp.change_ver tv WHERE tv.id=n.current_version_id AND tv.told)"
         "  FROM nodes n WHERE n.is_dir=0 AND n.left_out=0 AND n.current_version_id IS NOT NULL AND " BD_SQL_ACTIVE("n") " AND " SCOPE
         "   AND CASE WHEN n.deleted THEN EXISTS(SELECT 1 FROM temp.change_went cw JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE cw.node_id=n.id AND cw.job>=cp.from_job AND cw.job=" BD_SQL_WENT_AT("n") ")"
         "    ELSE " FROM_PICKED("n.current_version_id") " AND (" BD_SQL_BEHIND("n") " OR EXISTS(SELECT 1 FROM settings ks WHERE ks.key='" KEY "'||n.source_id)) END AND ?3=?3",
         /* Still here, and gone there by the change alone: with a later version
          * from before that, which was never here. */
-        "INSERT OR IGNORE INTO temp.undo SELECT n.id, gv.id, 2, 0, 0 FROM parted d JOIN nodes n ON n.id=d.node_id JOIN versions cv ON cv.id=n.current_version_id JOIN versions gv ON gv.id="
+        "INSERT OR IGNORE INTO temp.undo SELECT n.id, gv.id, 2, 0, 0, 1 FROM parted d JOIN nodes n ON n.id=d.node_id JOIN versions cv ON cv.id=n.current_version_id JOIN versions gv ON gv.id="
         "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND NOT " BD_SQL_HIT("ov") " AND ov.first_job>cv.first_job AND " BD_SQL_RESTORABLE_OWN("ov.id") " ORDER BY ov.first_job DESC LIMIT 1)"
         "  WHERE d.kind=" BD_STR(BD_PARTED_DELETED) " AND n.deleted=0 AND n.unread=0 AND " SCOPE
         "   AND EXISTS(SELECT 1 FROM temp.change_went cw JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE cw.node_id=n.id AND cw.job>=cp.from_job) AND ?3=?3",
@@ -1578,23 +1580,24 @@ static void change_undone(bd_catalog *cat, int64_t files, int64_t left, int64_t 
     if (left)
         bd_logf(log, log_ctx, left == 1 ? "%lld file that was new with that change is left out; it is listed with the deleted files" : "%lld files that were new with that change are left out; they are listed with the deleted files",
                 (long long)left);
-    /* Those of which it cannot be told are named, each: a newer one may be good. */
+    /* Those of which it cannot be told are named, each: a newer one may be good. And all that is left out. */
     sqlite3_stmt *q;
-    if ((!unsure && !named) || !log ||
-        sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, CASE WHEN u.v IS NULL THEN 1 WHEN u.unsure THEN 0 ELSE 2 END FROM temp.undo u JOIN nodes n ON n.id=u.id JOIN sources s ON s.id=n.source_id"
-                                    " WHERE u.unsure OR (?1 AND u.v IS NOT NULL) ORDER BY 1", -1, &q, NULL) != SQLITE_OK) return;
+    if ((!unsure && !left && !named) || !log ||
+        sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path, CASE WHEN u.v IS NULL THEN CASE WHEN u.unsure OR NOT u.told THEN 1 ELSE 3 END WHEN u.unsure THEN 0 ELSE 2 END FROM temp.undo u JOIN nodes n ON n.id=u.id JOIN sources s ON s.id=n.source_id"
+                                    " WHERE u.unsure OR ?1 OR u.v IS NULL ORDER BY 1", -1, &q, NULL) != SQLITE_OK) return;
     sqlite3_bind_int(q, 1, named);
     while (bd_row(cat, q)) {
         const char *file = (const char *)sqlite3_column_text(q, 0);
         const int as = sqlite3_column_int(q, 1);
         if (as == 2) bd_logf(log, log_ctx, "%s: taken as it was before the change of many files; what that left is kept (versions lists it)", file);
+        else if (as == 3) bd_logf(log, log_ctx, "%s: came with the change of many files, so it is left out; the drives keep it (deleted lists it)", file);
         else if (as) bd_logf(log, log_ctx, "%s: whether that change left it cannot be told from its contents: it came with it, and is left out; the drives keep it (deleted lists it)", file);
         else bd_logf(log, log_ctx, "%s: whether that change hit it cannot be told from its contents: taken as it was before; the drives keep the newer one too (versions lists it)", file);
     }
     sqlite3_finalize(q);
 }
 
-bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, int64_t *files, int64_t *unsure, bd_log_fn log, void *log_ctx)
+bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
     int64_t n = 0, left = 0, not_sure = 0;
     /* Also where the folder is still to be made. */
@@ -1602,11 +1605,13 @@ bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_p
     snprintf(key, sizeof(key), KEY "%lld", (long long)source_id);
     if (before_ms <= 0 || !bd_setting_get(cat, key, v, sizeof(v))) return BD_OK;
     if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n, &left, &not_sure) != 0) return bd_fail_db(cat, "take the files as they were before the change");
-    change_undone(cat, n, left, not_sure, files != NULL, log, log_ctx);
-    if (files) {
+    change_undone(cat, n, left, not_sure, stats != NULL, log, log_ctx);
+    if (stats) {
         const int64_t back = one(cat, "SELECT COUNT(*) FROM temp.undo WHERE unsure AND v IS NOT NULL AND ?1=0", 0);
-        *files += n - back;
-        *unsure += back;
+        stats->files_as_before += n - back;
+        stats->files_unsure += back;
+        stats->files_came_left_out += left;
+        stats->files_came_unsure += one(cat, "SELECT COUNT(*) FROM temp.undo WHERE v IS NULL AND (unsure OR NOT told) AND ?1=0", 0);
     }
     return BD_OK;
 }

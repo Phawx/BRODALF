@@ -92,16 +92,19 @@ def second(way, keep, n):
 
 
 def first_drive():
-    """No drive has anything yet."""
+    """No drive has any of them yet, only a few others."""
     pc = begun("first", 80, first=False)
     pc.held = set()
     good, bad = hit_all(pc, "inplace", 0)
+    for p in sorted(good)[:20]:  # copied before it began
+        pc.write(p, good[p])
     said = pc.run("backup", pc.db, pc.at["Red"], ok=(5,))
     expect("the backup says why it stops", "ransomware" in said)
     n = on_drives(pc, bad)
     expect("%d encrypted files on the drive" % n, n <= 25)
     said = pc.run("need", pc.db, ok=(0, 1, 2, 3, 5)) + pc.run("status", pc.db, ok=(0, 1, 2, 3, 5))
     expect("need and status tell of it", said.count("ransomware") >= 2)
+    expect("and that no drive has them as they were", said.count("no drive has them as they were") == 2 and "--changed" not in said)
     return pc
 
 

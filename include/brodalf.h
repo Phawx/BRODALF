@@ -2163,6 +2163,9 @@ typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
  * (critique 0.26.0, 12). */
 int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id);
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx); /* media_id 0: every drive */
+/* 1 when many files changed at once and that list is empty: a backup met them as they
+ * changed (stats.mass_change), and no drive has any of them as it was. */
+int bd_mass_change_met(bd_catalog *cat);
 /* While a mass change is found, or waits for the user's word: the files
  * whose contents now came from an earlier, smaller burst of it (a scan in
  * the week before that rewrote many files at once, too few to warn about)

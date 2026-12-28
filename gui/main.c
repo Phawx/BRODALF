@@ -11791,7 +11791,7 @@ typedef struct figures {
     int64_t not_read; /* files no scan has read as they are now, online-only ones too: not backed up so (critique 0.23.0, U25; 0.26.0, 1) */
     int mass;              /* many files changed at once, not accepted yet (bd_mass_change) */
     int64_t mass_files;    /* ... how many */
-    int mass_met;          /* ... and the first backup met them: no drive has one as it was before */
+    int mass_met;          /* ... and no drive has one as it was before (bd_mass_change_met) */
     wchar_t help_away_name[128]; /* of the drives that would help and are not plugged in, the one that helps most */
     int64_t held_id; /* no drive plugged in or not would help, but this one would once its test data is read back or
                         it is checked (bd_list_risk_held; critique 0.26.0, 28); 0 none */
@@ -12124,7 +12124,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     {
         int64_t held = 0;
         if (bd_mass_change(g_cat, &held, &f->mass_files, NULL, &f->mass) != BD_OK) f->mass = 0;
-        f->mass_met = f->mass && !held;
+        f->mass_met = f->mass && bd_mass_change_met(g_cat);
     }
     bd_safety safety;
     f->has_risk = bd_safety_get(g_cat, 0, &safety) == BD_OK;
@@ -16158,9 +16158,7 @@ static void table_changed(HWND lv)
                  TN(ms.files_behind, L"No change that no drive holds yet. %ls holds only an older version of %lld file: back up to it to bring it up to date.",
                     L"No change that no drive holds yet. %ls holds only an older version of %lld files: back up to it to bring them up to date."),
                  name, (long long)ms.files_behind);
-    int64_t mass_held = 0, mass_changed = 0;
-    int mass = 0;
-    if (bd_mass_change(g_cat, &mass_held, &mass_changed, NULL, &mass) == BD_OK && mass && !mass_held)
+    if (!t.total && bd_mass_change_met(g_cat))
         swprintf(g_table_empty, 400, L"%ls", T(L"The files changed while a backup ran, and no drive has them as they were before. Open some of them in their folder."));
     int64_t changed = t.total - t.deleted;
     if (!t.total) text[0] = 0;

@@ -7238,13 +7238,13 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
                CATT("<database>"));
 }
 
-/* The first backup there is met the change: no drive has any file as it was, and
- * there is nothing to put back or to compare with. 1 when that was said. */
+/* A backup met the change, and no drive has any of its files as it was: there is
+ * nothing to put back or to compare with. 1 when that was said. */
 static int mass_met(int64_t n, const char *begin)
 {
     int64_t held = 0, changed = 0;
     int mass = 0;
-    if (!g_cat || bd_mass_change((bd_catalog *)g_cat, &held, &changed, NULL, &mass) != BD_OK || !mass || held) return 0;
+    if (!g_cat || !bd_mass_change_met((bd_catalog *)g_cat) || bd_mass_change((bd_catalog *)g_cat, &held, &changed, NULL, &mass) != BD_OK) return 0;
     if (n < changed) n = changed;
     printf("%s%s changed at once while a backup ran, and no drive has %s as %s before. That is what\n"
            "ransomware encrypting your files looks like: open some of them. If they are not as you know them,\n"

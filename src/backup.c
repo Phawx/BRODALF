@@ -5578,6 +5578,20 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
     return bd_rows_ok(cat, reads, BD_OK);
 }
 
+static int one_is_enough(void *ctx, const bd_changed_info *c)
+{
+    (void)c;
+    *(int *)ctx = 1;
+    return 1;
+}
+
+int bd_mass_change_met(bd_catalog *cat)
+{
+    int64_t held = 0, changed = 0;
+    int mass = 0, any = 0;
+    return bd_mass_change(cat, &held, &changed, NULL, &mass) == BD_OK && mass && bd_list_changed_on_media(cat, 0, one_is_enough, &any) == BD_OK && !any;
+}
+
 int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;

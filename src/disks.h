@@ -114,6 +114,10 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t media_id, const char *root, cons
 int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root);
 /* now is one of the drive's other disks, by its serial number. */
 int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now);
+/* The drive is at root, and no serial number says on which disk: it has copies there that
+ * only another of its disks is on record for, so it is a copy of that one. They
+ * are on its record now, for a check to read. */
+int bd_other_disk_tells(bd_catalog *cat, int64_t drive, const char *root, const bd_disk_ident *now);
 /* The drive is plugged in, and its ID is at root too: that disk is connected as
  * the other one. Its row, or 0. */
 int64_t bd_other_disk_beside(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);

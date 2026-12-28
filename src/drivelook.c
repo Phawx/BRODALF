@@ -1425,9 +1425,11 @@ static int look_at(bd_catalog *cat, int64_t media_id, const char *root, look_whe
         if (k.heed && bd_cancelled(cat)) goto done;
         hit |= bd_looks_replaced(&k.f);
     }
-    /* In doubt which disk it is: what the other one has is kept apart by now
-     * (otherdisk.c), or, from before that was done, here. */
-    if (doubt && !kept && bd_other_disk_keep(cat, media_id, root, NULL, 1) != 0) bd_copy_marks_free(&marks);
+    /* In doubt which disk it is, and its serial number does not tell: what it had
+     * may be on the other one (otherdisk.c). */
+    bd_disk_ident on;
+    int sure = bd_disk_last(cat, media_id, &on) && bd_serial_tells(on.serial) && !bd_other_disk_known(cat, media_id, &on);
+    if (doubt && !kept && !sure && bd_other_disk_keep(cat, media_id, root, NULL, 1) != 0) bd_copy_marks_free(&marks);
     if (cat->other_swaps != swaps) goto done;
     size_t n_ids = 0;
     int64_t *ids = marks.n ? malloc(marks.n * sizeof(*ids)) : NULL;

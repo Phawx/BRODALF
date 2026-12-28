@@ -50,6 +50,7 @@ class Story:
         self.images = []
         self.over = {}   # drive ID that another one's folder was copied over: what is on record of it still
         self.mixed = {}  # disks with the BRODALF folder of two drives in one: what the ID that is left had
+        self.taken = set()  # contents taken off a disk by hand: another version may have their place on record
         self.n = 0
 
     # ---- the PC and the disks
@@ -390,8 +391,10 @@ class Story:
         if up:
             d = r.choice(up)
             has = sorted(w.contents(d).values())
+            its = {rel: t for t, rel in w.contents(d).items()}
             for rel in r.sample(has, min(len(has), r.randint(1, 2))):
                 w.say("# taken off", d, rel)
+                self.taken.add(its[rel])
                 os.remove(os.path.join(w.top(d), "BRODALF", rel))
 
     def check_drive(self):
@@ -458,7 +461,7 @@ class Story:
             self.version(db, p, t, d)
         # What the others have, as far as it is known now.
         for d in w.plugged():
-            its = set(w.contents(d.name)) - mine
+            its = set(w.contents(d.name)) - mine - self.taken
             todo = [(p, t) for p, h in self.hist.items() for t in h if t in its]
             for p, t in r.sample(todo, min(len(todo), 3)):
                 if any(v["bytes"] == len(t) for v in w.js("versions", db, "Home", p)):

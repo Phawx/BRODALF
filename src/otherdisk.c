@@ -269,7 +269,7 @@ static char *cols_of(bd_catalog *cat, int i)
     return cols;
 }
 
-static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root, const bd_disk_ident *now, int fresh);
+static int64_t look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root, const bd_disk_ident *now, int fresh);
 
 /* All that is recorded of the disk that row from is, for row to as well. */
 static int rows_copy(bd_catalog *cat, int64_t from, int64_t to)
@@ -364,7 +364,9 @@ static void drop_covered(bd_catalog *cat, int64_t drive, int64_t kept)
     sqlite3_finalize(q);
     for (int i = 0; i < n; i++) {
         if (!bd_disk_last(cat, ids[i], &o)) memset(&o, 0, sizeof(o));
-        if (bd_disk_compare(&k, &o, 1) < 0 || number(cat, "SELECT EXISTS(SELECT 1 FROM copies x WHERE x.media_id=?1 AND x.state='ok' AND NOT EXISTS(SELECT 1 FROM copies y"
+        int same = (int)bd_disk_compare(&k, &o, 1);
+        /* Two serial numbers are two disks, whatever else is the same. */
+        if (same < 0 || same == BD_DISK_CASE || number(cat, "SELECT EXISTS(SELECT 1 FROM copies x WHERE x.media_id=?1 AND x.state='ok' AND NOT EXISTS(SELECT 1 FROM copies y"
                                                           " WHERE y.media_id=?2 AND y.version_id=x.version_id AND y.state='ok'))", ids[i], kept) != 0)
             continue;
         run(cat, "DELETE FROM media WHERE id=?1", ids[i], 0, 0, NULL);
@@ -473,8 +475,8 @@ static int64_t copies_there(bd_catalog *cat, const char *dir, const char *sql, i
     return n;
 }
 
-/* The copies ids (freed here) are on the disk other as well. */
-static void partly_add(bd_catalog *cat, int64_t other, int64_t *ids, int64_t n)
+/* The copies ids (freed here) are on the disk other as well. How many. */
+static int64_t partly_add(bd_catalog *cat, int64_t other, int64_t *ids, int64_t n)
 {
     for (int64_t i = 0; i < n; i++) {
         /* Nor is another version there, where this one is. */
@@ -484,19 +486,21 @@ static void partly_add(bd_catalog *cat, int64_t other, int64_t *ids, int64_t n)
                  " SELECT ?2,version_id,path_on_media,encrypted,stored_size,stored_mtime_ns,written_ms,job FROM copies WHERE id=?1", ids[i], other, 0, NULL);
     }
     free(ids);
+    return n;
 }
 
 /* Of a disk that was never the drive (BD_STAND_PARTLY): the copies that the drive
  * has no good one of, by what is recorded of it and of its other disks, where
  * they are on that disk, by name and size. other is the drive itself when it
  * turned up on such a disk: it may have what one of the others has. fresh 0: it
- * was looked at since, so what was found there of its own copies holds. */
-static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root, const bd_disk_ident *now, int fresh)
+ * was looked at since, so what was found there of its own copies holds. How many
+ * copies were found that were not on record there. */
+static int64_t look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root, const bd_disk_ident *now, int fresh)
 {
     char *own = bd_media_catalog_dir(cat, root), *dir = own ? bd_sprintf("%s/", own) : NULL;
-    int64_t *ids = NULL, n;
+    int64_t *ids = NULL, n, found = 0;
     free(own);
-    if (!dir) return;
+    if (!dir) return 0;
     if (other != drive) { /* what went from it since */
         n = copies_there(cat, dir, "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=?2", drive, other, 0, &ids);
         for (int64_t i = 0; i < n; i++) run(cat, "DELETE FROM copies WHERE id=?1", ids[i], 0, 0, NULL);
@@ -514,7 +518,7 @@ static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const cha
                                " AND NOT EXISTS(SELECT 1 FROM copies o WHERE o.media_id=?2 AND o.version_id=c.version_id AND o.state='ok')"
                                /* at another place than one found missing or damaged there */
                                " AND NOT EXISTS(SELECT 1 FROM copies b WHERE b.media_id=?2 AND b.version_id=c.version_id AND b.path_on_media=c.path_on_media)", drive, other, 1, &ids);
-    partly_add(cat, other, ids, n);
+    found += partly_add(cat, other, ids, n);
     /* This disk was another drive's, and the folder of this one was copied over
      * that one's: what was backed up there is there still. */
     int64_t drives[64];
@@ -532,9 +536,10 @@ static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const cha
     for (int i = 0; i < m; i++) {
         n = copies_there(cat, dir, "SELECT c.id, c.path_on_media, c.stored_size FROM copies c WHERE c.media_id=?1 AND c.state='ok'"
                                    " AND NOT EXISTS(SELECT 1 FROM copies o WHERE o.media_id=?2 AND o.version_id=c.version_id AND (o.state='ok' OR o.path_on_media=c.path_on_media))", drives[i], other, 1, &ids);
-        partly_add(cat, other, ids, n);
+        found += partly_add(cat, other, ids, n);
     }
     free(dir);
+    return found;
 }
 
 void bd_other_disks_look_again(bd_catalog *cat, int64_t drive)
@@ -550,6 +555,14 @@ void bd_other_disks_look_again(bd_catalog *cat, int64_t drive)
         bd_txn_end(cat, own, 1);
     }
     free(root);
+}
+
+int bd_other_disk_tells(bd_catalog *cat, int64_t drive, const char *root, const bd_disk_ident *now)
+{
+    int own = bd_has_other_disks(cat, drive) ? bd_txn_begin(cat) : -1;
+    if (own < 0) return 0;
+    int64_t n = look_partly(cat, drive, drive, root, now, 0);
+    return bd_txn_end(cat, own, 1) == 0 && n > 0;
 }
 
 void bd_other_disks_look_drive(bd_catalog *cat, int64_t drive, const char *root)

@@ -492,6 +492,65 @@ def in_turn(w):
 
 
 @case
+def lost_on_one(w):
+    """An image, both disks with a serial number of their own. While the one in use
+    is in doubt, a file goes from it: the other one has it still, and that one is
+    named, not a disk that never was."""
+    begin(w)
+    w.copy_disk("red", "spare", True)
+    w.disks["spare"].size = w.disks["red"].size
+    w.unplug("red")
+    w.plug("spare", "E")
+    w.cli("status", w.db, code=0)
+    w.unplug("spare")
+    w.plug("red", "E")
+    w.cli("status", w.db, code=0)
+    w.plug("spare", "F")
+    w.cli("status", w.db, code=0)
+    w.unplug("spare")
+    w.write("docs/new.txt", w.text())
+    w.cli("backup", w.db, w.p("mnt/E"), "--scan", code=2)
+    k = [v for v in w.contents("red").values() if v.endswith("docs/d5.txt")][0]
+    os.remove(os.path.join(w.top("red"), "BRODALF", k))
+    os.remove(w.p("PC/Home/docs/d5.txt"))
+    w.cli("scan", w.db, code=0)
+    w.cli("check", w.db, "Red")
+    w.cli("deleted", w.db, code=0)
+    never(w, *LOST)
+    want("S2-0002" in w.out and "W1-0001" not in w.out, "not the spare is named", w)
+    w.plug("spare", "F")
+    want(w.restored("--deleted").get("docs/d5.txt") == w.docs["docs/d5.txt"].encode(), "d5.txt does not come back", w)
+
+
+@case
+def third_alike(w):
+    """Three disks that say no serial number, the third an image of the second: it
+    has what only the second is on record for, and is not taken for the first."""
+    begin(w, serial=("", ""))
+    for d in ("spare", "third"):
+        if d == "third":
+            w.disk("third", serial="", size=1000)
+        w.disks[d].size, w.disks[d].model = w.disks["red"].size, w.disks["red"].model
+        w.copy_disk("red", d, True)
+    w.cli("status", w.db, code=0)
+    w.disks["spare"].size = 4000  # this one is told apart
+    w.unplug("red")
+    w.plug("spare", "E")
+    new = w.text("only there")
+    w.write("docs/new.txt", new)
+    w.cli("backup", w.db, "--plugged", "--scan", code=2)
+    os.remove(w.p("PC/Home/docs/new.txt"))
+    w.cli("scan", w.db, code=0)
+    w.copy_disk("spare", "third", True)
+    w.unplug("spare")
+    w.plug("red", "E")
+    w.cli("status", w.db, code=0)
+    w.unplug("red")
+    w.plug("third", "E")
+    want(w.restored("--deleted").get("docs/new.txt") == new.encode(), "new.txt does not come back from the third", w)
+
+
+@case
 def over_another(w):
     """The BRODALF folder of a drive copied over that of another one: what only that
     one had is there still, and is found."""

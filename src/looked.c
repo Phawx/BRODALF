@@ -304,6 +304,25 @@ static int put_row(bd_catalog *cat, const row_was *r, sqlite3_stmt **u, const ro
     return rc || there ? rc : put_row_new(cat, r);
 }
 
+/* The copies the look took away, and what was under the numbers of those it
+ * added: they go before any row is put in, as a file has one copy on a drive,
+ * and a number that got free is given again. */
+static int copies_go(bd_catalog *cat, const struct bd_looked *l)
+{
+    sqlite3_stmt *d;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM copies WHERE id=?1", -1, &d, NULL) != SQLITE_OK) return -1;
+    int rc = 0;
+    for (size_t i = 0; i < l->n_copies + l->n_rows && !rc; i++) {
+        const row_was *r = i < l->n_copies ? NULL : &l->rows[i - l->n_copies];
+        if (r ? strcmp(r->table, "copies") != 0 : l->copies[i].state != 0) continue;
+        sqlite3_reset(d);
+        sqlite3_bind_int64(d, 1, r ? r->row : l->copies[i].row);
+        rc = sqlite3_step(d) == SQLITE_DONE ? 0 : -1;
+    }
+    sqlite3_finalize(d);
+    return rc;
+}
+
 int bd_looked_put(bd_catalog *cat, struct bd_looked *l)
 {
     char id[sizeof(l->save_id)];
@@ -319,6 +338,7 @@ int bd_looked_put(bd_catalog *cat, struct bd_looked *l)
         if (sqlite3_exec(cat->db, "PRAGMA defer_foreign_keys=ON", NULL, NULL, NULL) != SQLITE_OK) rc = -1;
         sqlite3_stmt *u = NULL;
         const row_was *was = NULL;
+        if (!rc) rc = copies_go(cat, l);
         for (size_t i = 0; i < l->n_rows && !rc; i++) rc = put_row(cat, &l->rows[i], &u, &was);
         sqlite3_finalize(u);
         if (!rc) rc = put_copies(cat, l);

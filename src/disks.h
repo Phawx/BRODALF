@@ -70,10 +70,12 @@ enum {
     BD_STAND_OLDER = 32,      /* files copied to it last are not on it: an older copy of it */
     BD_STAND_FAILING = 64,    /* its health data says so */
     BD_STAND_TEST_FAILED = 128, /* it holds less than it says */
-    BD_STAND_MAYBE_WIPED = 256, /* as last looked: a disk is where it was, without its copies, that does not say which
-                                   it is; its copies count */
+    BD_STAND_MAYBE_WIPED = 256, /* as last looked: a disk is where it was, without its copies, that says nothing of
+                                   itself; its copies count */
     BD_STAND_HIT = 512,       /* many of its copies were found replaced by other files or contents, as ransomware leaves
                                  them: nothing is written to it until every copy on it was checked, or it is set up again */
+    BD_STAND_MOVED = 2048,     /* its BRODALF folder was found on its disk under another name or in another folder (media.seen_at, belongs_at) */
+    BD_STAND_LIKELY_WIPED = 4096, /* a disk was found without its copies that looks like its own, and says too little to be sure (seen_at) */
     BD_STAND_READ_ERRORS = 1024 /* it gave read errors, and no check read every copy on it since; its other copies count */
 };
 #define BD_STAND_TEST_FAILED_NO 128 /* for SQL */

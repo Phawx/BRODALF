@@ -453,6 +453,18 @@ static void read_disk_id(HANDLE h, bd_drive_hw *hw)
     if (hw->disk_bytes <= 0 || !DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, NULL, 0, &buf, sizeof(buf), &got, NULL) ||
         got < offsetof(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry))
         return;
+    /* {e3c9e316-0b5c-4db8-817d-f92df00215ae}, {c12a7328-f81f-11d2-ba4b-00a0c93ec93b}:
+     * what Windows keeps for itself, and what a PC starts from. */
+    static const GUID reserved = {0xe3c9e316, 0x0b5c, 0x4db8, {0x81, 0x7d, 0xf9, 0x2d, 0xf0, 0x02, 0x15, 0xae}};
+    static const GUID efi = {0xc12a7328, 0xf81f, 0x11d2, {0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b}};
+    for (DWORD i = 0; i < buf.l.PartitionCount && offsetof(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry) + (i + 1) * sizeof(buf.l.PartitionEntry[0]) <= got; i++) {
+        const PARTITION_INFORMATION_EX *p = &buf.l.PartitionEntry[i];
+        if (p->PartitionLength.QuadPart <= 0) continue;
+        if (buf.l.PartitionStyle == PARTITION_STYLE_GPT)
+            hw->partitions += memcmp(&p->Gpt.PartitionType, &reserved, sizeof(GUID)) != 0 && memcmp(&p->Gpt.PartitionType, &efi, sizeof(GUID)) != 0;
+        else if (buf.l.PartitionStyle == PARTITION_STYLE_MBR)
+            hw->partitions += p->Mbr.PartitionType != 0 && p->Mbr.PartitionType != 5 && p->Mbr.PartitionType != 15; /* unused, extended */
+    }
     if (buf.l.PartitionStyle == PARTITION_STYLE_MBR && buf.l.Mbr.Signature != 0) {
         snprintf(hw->disk_id, sizeof(hw->disk_id), "mbr:%08lx/%lld", (unsigned long)buf.l.Mbr.Signature, (long long)hw->disk_bytes);
     } else if (buf.l.PartitionStyle == PARTITION_STYLE_GPT) {
@@ -871,6 +883,25 @@ static void read_udev_disk_id(const char *udev, const char *devno, bd_drive_hw *
              uuid, (long long)hw->disk_bytes);
 }
 
+/* How many partitions the disk dev (a sysfs device folder) has: 0 when it is
+ * not known, 1 when all of it is one volume. */
+static int partitions_of(const char *dev)
+{
+    DIR *d = opendir(dev);
+    if (!d) return 0;
+    int n = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        char p[PATH_MAX + 300];
+        struct stat st;
+        if (e->d_name[0] == '.') continue;
+        snprintf(p, sizeof(p), "%s/%s/partition", dev, e->d_name);
+        n += stat(p, &st) == 0;
+    }
+    closedir(d);
+    return n ? n : 1;
+}
+
 /* bd_drive_hw_read for a folder on block device major:minor, read from the
  * sysfs at sys ("/sys"), the list of file system UUIDs at uuids
  * ("/dev/disk/by-uuid") and udev's database at udev ("/run/udev/data").
@@ -895,6 +926,7 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
      * one disk even when it says no model, no serial and no volume serial
      * (fix check 0.24.0, U104), and two folders on one volume too
      * (critique 0.25.0, 28). */
+    hw->partitions = partitions_of(dev);
     if (read_sys(dev, "dev", devno, sizeof(devno)) == 0)
         snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s@%u:%u", devno, maj, min);
     snprintf(device, sizeof(device), "%s/device", dev);

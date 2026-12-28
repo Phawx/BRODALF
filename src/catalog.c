@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 108
+#define BD_SCHEMA_VERSION 109
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -151,6 +151,10 @@ static const char *SCHEMA_SQL =
     "  retired_ms INTEGER,"              /* when it was marked lost or broken */
     "  doubt_root TEXT, doubt_other TEXT," /* where its ID was found when it is in doubt (bd_media_suspect) */
     "  wiped_ms INTEGER,"                /* when it was found wiped */
+    /* Its folder was found under another name or place (BD_STAND_MOVED): what was
+     * moved, and where it belongs; or the disk that may be it, wiped
+     * (BD_STAND_LIKELY_WIPED), in seen_at alone. */
+    "  seen_at TEXT, belongs_at TEXT,"
     "  secondary INTEGER NOT NULL DEFAULT 0," /* an extra place for starred files (Dropbox folder, share): not one of the N copies */
     "  limit_bytes INTEGER,"             /* an extra place: at most this much of starred files; NULL no limit */
     "  hide_names INTEGER NOT NULL DEFAULT 0," /* encrypted drive whose file and folder names are hidden (names.c) */
@@ -1500,6 +1504,7 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char 
     /* What is on this PC may be older than it, and lost_copy knows more. */
     if (s == BD_OK && (s = bd_behind_begin(cat)) == BD_OK && lost_copy) bd_recover_lacks_set(cat, bd_catalog_saved_ms(cat), lost_copy);
     if (s == BD_OK) s = recovered_files(cat, copy, files_key, found);
+    if (s == BD_OK) bd_media_copy_was_at(cat, copy);
     /* What changed many files at once came with the copy: that is said until it
      * is old, and so is what no alarm in it says. */
     if (s == BD_OK && (bd_exec(cat, "BEGIN") != 0 || bd_exec(cat, "UPDATE alarms SET how=" BD_STR(BD_ALARM_BROUGHT) " WHERE how=" BD_STR(BD_ALARM_HERE)) != 0 ||

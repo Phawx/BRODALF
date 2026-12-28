@@ -128,6 +128,28 @@ def folder_emptied(w):
 
 
 @case
+def files_on_it(w):
+    """Its own disk, formatted, and then files of the PC are on it that are backed
+    up from there: that does not say that its copies are anywhere."""
+    for folder in ("Backups", ""):
+        w.__init__(CLI, w.t)
+        setup(w, folder)
+        w.unplug("twin")
+        w.plug("blue", "B")
+        maybe(w, False, "plugged in")
+        w.unplug("blue")
+        w.format("blue")
+        w.plug("blue", "D")
+        maybe(w, True, "formatted")
+        os.makedirs(w.p("mnt/D/Work"))
+        with open(w.p("mnt/D/Work/a.txt"), "w") as f:
+            f.write("new work\n")
+        w.cli("add", w.db, w.p("mnt/D/Work"), code=0)
+        w.cli("scan", w.db, code=0)
+        maybe(w, True, "files backed up from it")
+
+
+@case
 def folder_recovered(w):
     """A folder in the drive's folder renamed, or that moved, and the PC lost: the
     database is recovered, and it is said to put it back where it was."""

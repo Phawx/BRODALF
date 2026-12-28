@@ -54,13 +54,21 @@ static int one_number(bd_catalog *cat, const char *sql, int64_t id, const char *
     return is;
 }
 
-/* The volume is the one another drive or a backup root was last read on. */
-static int volume_is_anothers(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
+/* The volume is the one another drive was last read on. */
+static int volume_of_drive(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
 {
     return volume_tells(me->volume) &&
+           one_number(cat, "SELECT EXISTS(SELECT 1 FROM media_hardware WHERE media_id<>?1 AND upper(trim(volume_serial))=upper(trim(?2)) AND COALESCE(disk_bytes,0)=?3)",
+                      media_id, me->volume, me->bytes);
+}
+
+/* ... or a backup root. */
+static int volume_is_anothers(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
+{
+    if (volume_of_drive(cat, media_id, me)) return 1;
+    return volume_tells(me->volume) &&
            one_number(cat,
-                      "SELECT EXISTS(SELECT 1 FROM media_hardware WHERE media_id<>?1 AND upper(trim(volume_serial))=upper(trim(?2)) AND COALESCE(disk_bytes,0)=?3)"
-                      " OR EXISTS(SELECT 1 FROM sources s JOIN disks d ON d.id=s.disk_id WHERE s.active<>0 AND upper(trim(d.volume_serial))=upper(trim(?2))"
+                      "SELECT ?1<>0 AND EXISTS(SELECT 1 FROM sources s JOIN disks d ON d.id=s.disk_id WHERE s.active<>0 AND upper(trim(d.volume_serial))=upper(trim(?2))"
                       "  AND COALESCE(d.bytes,0)=?3)",
                       media_id, me->volume, me->bytes);
 }
@@ -783,7 +791,8 @@ static void likely_key(char key[48], int64_t media_id)
 /* The volume that was taken for the drive, wiped, is there, and was just looked
  * at: it is not the drive's any more. Where it was then, though the drive's
  * folder is not on it (another drive was set up at its top); at another letter
- * only when it is known whose it is. With it away nothing of it is known. */
+ * only when it is another drive's. That files of the PC are backed up from it by
+ * now does not say that it never was the drive. With it away nothing is known. */
 static int taken_is_another(bd_catalog *cat, const away_drive *a, const volumes *l, const disk_found *f)
 {
     bd_stat_t st;
@@ -797,7 +806,8 @@ static int taken_is_another(bd_catalog *cat, const away_drive *a, const volumes 
         if (!volume_ask(v) || v->locked || !same_nocase(v->hw.volume_serial, was)) continue;
         if (f->unread && on_volume(a->last, v->top)) continue;
         bd_disk_ident_of(&v->hw, &me);
-        if (on_volume(a->seen_at, v->top) || volume_is_anothers(cat, a->id, &me)) return 1;
+        if (volume_of_drive(cat, a->id, &me)) return 1;
+        if (on_volume(a->seen_at, v->top)) return volume_is_apart(cat, a->id, me.volume) || !volume_is_anothers(cat, a->id, &me);
     }
     /* On none of the volumes that are looked at: a folder kept as a drive. */
     if (!a->seen_at[0] || bd_stat(a->seen_at, &st) != 0) return 0;

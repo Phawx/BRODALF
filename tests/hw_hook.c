@@ -305,12 +305,7 @@ __attribute__((constructor)) static void set_hw_hook(void)
     if (look_ms) bd_test_look_ms = strtoll(look_ms, NULL, 10);
     if (look_wait) bd_test_look_wait = strtoll(look_wait, NULL, 10);
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");
-    static char disks[4096];
-    const char *each = getenv("BRODALF_TEST_DISKS");
-    if (each) snprintf(disks, sizeof(disks), "%.*s", (int)strcspn(each, "|"), each);
-    /* With made-up disks no real volume is plugged in. */
-    if (disks[0]) bd_test_mounts = disks;
-    else if (getenv("BRODALF_TEST_HW")) bd_test_mounts = "/no volumes";
+    if (getenv("BRODALF_TEST_HW") || getenv("BRODALF_TEST_DISKS")) bd_test_mounts = "/no volumes"; /* no real one beside made-up disks */
     if (mounts && *mounts) bd_test_mounts = mounts;
     /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */
     const char *unreadable = getenv("BRODALF_TEST_UNREADABLE");

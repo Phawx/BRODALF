@@ -16264,7 +16264,7 @@ static int run(int argc, char **argv)
                 if (cs.read_errors) say_read_errors(label_of(cat, media_id));
                 /* Only the files as they are now are backed up: a copy of an
                  * older version is never written again (U30). */
-                int64_t found = cs.missing + cs.bad, old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
+                int64_t found = cs.missing + cs.bad, all_old = ms.copies_bad_old + cs.other_disk_old, old = all_old < found ? all_old : found, cur = found - old;
                 /* Found hit by this very command: no word of the next backup. */
                 int hit_now = bd_ransom_get(cat, &after) == BD_OK && after.unsaid && after.media_id == media_id &&
                               (!before.unsaid || before.media_id != media_id);
@@ -16277,7 +16277,7 @@ static int run(int argc, char **argv)
                                : cur == 1 ? "that copy" : "those copies",
                            cur == 1 ? "s" : "", cur == 1 ? "it" : "them");
                 if (old) {
-                    int64_t else_ = ms.copies_bad_old_elsewhere < old ? ms.copies_bad_old_elsewhere : old;
+                    int64_t all_else = ms.copies_bad_old_elsewhere + cs.other_disk_old_elsewhere, else_ = all_else < old ? all_else : old;
                     char how[600];
                     other_has oh = {0, ""};
                     bd_list_other_disks(cat, media_id, other_has_cb, &oh);

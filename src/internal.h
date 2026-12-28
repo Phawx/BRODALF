@@ -1610,6 +1610,12 @@ int bd_media_copy_headless(bd_catalog *cat, int64_t media_id, int64_t after_ms, 
 
 void bd_uuid_v4(char out[37]);
 
+/* Copies that a drive made of another disk of one was given (bd_media_split) are
+ * not good ones until they are read back. An older version, or a deleted file,
+ * that no other drive has is on record there all the same, and not gone: it counts
+ * for no file as it is now. Asked for wherever a file becomes that. */
+int bd_given_copies_told(bd_catalog *cat);
+
 /* Hidden names (names.c): the key for one drive, and a path on it as it
  * is written there. NULL when out of memory. */
 void bd_names_key(const uint8_t master[32], const char *media_uuid, uint8_t out[32]);

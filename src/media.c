@@ -924,7 +924,7 @@ bd_status bd_media_mark_lost(bd_catalog *cat, int64_t media_id, const char *why)
     sqlite3_finalize(u);
     if (rc != SQLITE_DONE) return bd_fail_db(cat, "mark the drive");
     if (sqlite3_changes(cat->db) == 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
-    return BD_OK;
+    return bd_given_copies_told(cat) == 0 ? BD_OK : bd_fail_db(cat, "mark the drive");
 }
 
 bd_status bd_media_found(bd_catalog *cat, int64_t media_id)
@@ -2601,11 +2601,26 @@ int bd_media_twice_now(bd_catalog *cat, int64_t media_id, char **other_root)
     return both;
 }
 
+int bd_given_copies_told(bd_catalog *cat)
+{
+#define GIVEN "copies.state='missing' AND copies.last_quick_check_ms IS NULL AND copies.last_full_check_ms IS NULL" \
+              " AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.current_version_id=copies.version_id AND n.deleted=0)" \
+              " AND NOT EXISTS(SELECT 1 FROM copies y JOIN media m ON m.id=y.media_id WHERE y.version_id=copies.version_id AND y.state='ok'" \
+              "  AND m.secondary=0 AND NOT drive_gone(m.standing))"
+    sqlite3_stmt *q;
+    int any = 0;
+    /* Asked for first: a scan that changes nothing writes nothing. */
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media d JOIN copies ON copies.media_id=d.id AND copies.state<>'ok' WHERE " GIVEN " LIMIT 1", -1, &q, NULL) != SQLITE_OK) return -1;
+    any = bd_row(cat, q);
+    sqlite3_finalize(q);
+    return any ? bd_exec(cat, "UPDATE copies SET state='ok' WHERE id IN (SELECT copies.id FROM media d JOIN copies ON copies.media_id=d.id AND copies.state<>'ok' WHERE " GIVEN ")") : 0;
+#undef GIVEN
+}
+
 /* The records of the copies drive from has that are at dir too, by name
  * and size, given to drive to, as copies not seen there yet: a check, or
- * the next backup, counts each once it read back right. An older version, or a
- * deleted file, that no other drive has is not said to be gone until then: it
- * counts for no file as it is now. How many, or -1. */
+ * the next backup, counts each once it read back right (bd_given_copies_told).
+ * How many, or -1. */
 static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char *dir)
 {
     sqlite3_stmt *q, *i;
@@ -2615,10 +2630,8 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
         return -1;
     if (sqlite3_prepare_v2(cat->db,
                            "INSERT OR IGNORE INTO copies(version_id, media_id, path_on_media, encrypted, stored_size, stored_mtime_ns,"
-                           " written_ms, job, state) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
-                           " job, CASE WHEN state='ok' AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.current_version_id=copies.version_id AND n.deleted=0)"
-                           "  AND NOT EXISTS(SELECT 1 FROM copies y JOIN media m ON m.id=y.media_id WHERE y.version_id=copies.version_id AND y.state='ok'"
-                           "   AND m.secondary=0 AND NOT drive_gone(m.standing)) THEN 'ok' ELSE 'missing' END FROM copies WHERE id=?1",
+                           " written_ms, job, state, last_quick_check_ms) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
+                           " job, 'missing', CASE WHEN state<>'ok' THEN COALESCE(last_quick_check_ms, last_full_check_ms, written_ms, 1) END FROM copies WHERE id=?1",
                            -1, &i, NULL) != SQLITE_OK) {
         sqlite3_finalize(q);
         return -1;
@@ -2634,6 +2647,7 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
     }
     if (sqlite3_finalize(q) != SQLITE_OK) n = -1;
     sqlite3_finalize(i);
+    if (n > 0 && bd_given_copies_told(cat) != 0) n = -1;
     return bd_txn_end(cat, own, n >= 0) == 0 ? n : -1;
 }
 
@@ -3594,7 +3608,13 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
                                   "this one again", other);
         else {
             bd_drive_doubt_over(cat, media_id);
+            bd_media_status old, now;
+            int others = bd_has_other_disks(cat, media_id) && bd_media_status_light(cat, media_id, &old) == BD_OK;
             bd_other_disks_settle(cat, media_id);
+            if (others && bd_media_status_light(cat, media_id, &now) == BD_OK) {
+                stats->other_disk_old = old.copies_bad_old - now.copies_bad_old;
+                stats->other_disk_old_elsewhere = old.copies_bad_old_elsewhere - now.copies_bad_old_elsewhere;
+            }
             if (!hit || stats->ok)
                 bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
                                           : "every copy on the drive was checked, so what it holds is known: its copies count again");

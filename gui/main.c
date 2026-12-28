@@ -6820,8 +6820,9 @@ static int64_t other_disk_has(int64_t media_id, wchar_t label[300])
     return m.n;
 }
 
-static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out, size_t cap)
+static const wchar_t *rewrite_note(int64_t media_id, const bd_check_stats *cs, wchar_t *out, size_t cap)
 {
+    int64_t found = cs->read_errors ? 0 : cs->bad + cs->missing;
     out[0] = 0;
     if (found <= 0 || !g_cat) return out;
     bd_ransom_info rs;
@@ -6841,7 +6842,7 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     bd_media_status_light(g_cat, media_id, &ms);
-    int64_t old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
+    int64_t all_old = ms.copies_bad_old + cs->other_disk_old, old = all_old < found ? all_old : found, cur = found - old;
     if (old <= 0) {
         swprintf(out, cap, L"%ls", TN(found, L" The next backup to this drive writes it again.", L" The next backup to this drive writes them again."));
         return out;
@@ -6851,7 +6852,7 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
                               L" The next backup to this drive writes %lld of them again, of files as they are now."),
                  (long long)cur);
     size_t len = wcslen(out);
-    int64_t else_ = ms.copies_bad_old_elsewhere < old ? ms.copies_bad_old_elsewhere : old;
+    int64_t all_else = ms.copies_bad_old_elsewhere + cs->other_disk_old_elsewhere, else_ = all_else < old ? all_else : old;
     swprintf(out + len, cap - len,
              TN(old, L" %lld is of an older version (or of a deleted file): only files as they are now are backed up, so no backup "
                      L"writes it again.",
@@ -8709,7 +8710,7 @@ static DWORD WINAPI worker(LPVOID arg)
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %ls.%ls",
                                            L"Read back the copies on %ls: %lld copies, %ls.%ls"),
                      name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
-                     rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                     rewrite_note(j->media_id, &cs, note, 600));
         } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
             wchar_t name[600];
@@ -8720,14 +8721,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %ls.%ls",
                                                L"Checked what was just written to %ls: %lld copies, %ls.%ls"),
                          name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
-                         rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                         rewrite_note(j->media_id, &cs, note, 600));
         } else if (cs.rehashed + cs.unreadable == 0 && s == BD_OK)
             swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy there was checked within the last %d days."), days);
         else
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %ls.%ls",
                                            L"Check done: %lld copies checked, %ls.%ls"),
                      (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
-                     rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                     rewrite_note(j->media_id, &cs, note, 600));
         int64_t found = !j->just_written && cs.rehashed + cs.unreadable == 0 && s == BD_OK ? cs.bad + cs.missing : 0;
         if (found) /* told by their size or date, without reading one: not only "every copy was checked" */
             say(j, TN(found, L" %lld copy is damaged or missing.", L" %lld copies are damaged or missing."), (long long)found);
@@ -8774,7 +8775,7 @@ static DWORD WINAPI worker(LPVOID arg)
         g_job_dest[0] = 0;
         swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %ls.%ls",
                                      L"Check done: %lld copies checked, %ls.%ls"),
-                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable), rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable), rewrite_note(j->media_id, &cs, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -14097,7 +14098,13 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
                       L"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"),
              indent,
              (long long)bad_now(&ms));
-    if (ms.copies_bad_old)
+    wchar_t its_other[300], had[700];
+    if (ms.copies_bad_old > ms.copies_bad_old_elsewhere && other_disk_has(id, its_other)) {
+        swprintf(had, 700, TN(ms.copies_bad_old, L"%lld copy is not on this disk, but %ls has it: keep that disk",
+                              L"%lld copies are not on this disk, but %ls has them: keep that disk"),
+                 (long long)ms.copies_bad_old, its_other);
+        wadd(t, L"%ls    %ls\r\n", indent, had);
+    } else if (ms.copies_bad_old)
         wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: "
                                       L"no backup writes it again\r\n",
                       L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: "
@@ -14429,7 +14436,14 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last looked at: the next backup to it writes it again",
                                                                   L"%lld copies when last looked at: the next backup to it writes them again"),
                        (long long)bad_now(&ms));
-            if (ms.copies_bad_old)
+            wchar_t its_other[300];
+            int kept = ms.copies_bad_old > ms.copies_bad_old_elsewhere && other_disk_has(d->id, its_other);
+            if (kept)
+                kv_row(lv, KV_FACT, T(L"Older versions"),
+                       TN(ms.copies_bad_old, L"%lld copy is not on this disk, but %ls has it: keep that disk",
+                          L"%lld copies are not on this disk, but %ls has them: keep that disk"),
+                       (long long)ms.copies_bad_old, its_other);
+            else if (ms.copies_bad_old)
                 kv_row(lv, KV_FACT, T(L"Older versions"),
                        TN(ms.copies_bad_old, L"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... "
                                              L"offers to stop listing it)",

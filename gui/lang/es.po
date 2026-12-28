@@ -7686,6 +7686,14 @@ msgstr[1] ""
 "%ls    %lld copias faltaban o estaban dañadas la última vez que se miró: la próxima copia de seguridad en ella las volverá a escribir\r\n"
 
 #, c-format
+msgid "%lld copy is not on this disk, but %ls has it: keep that disk"
+msgid_plural "%lld copies are not on this disk, but %ls has them: keep that disk"
+msgstr[0] ""
+"%lld copia no está en este disco, pero %ls sí la tiene: conserva ese disco"
+msgstr[1] ""
+"%lld copias no están en este disco, pero %ls sí las tiene: conserva ese disco"
+
+#, c-format
 msgid ""
 "%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: no backup writes it again\r\n"
 msgid_plural ""

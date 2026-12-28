@@ -1247,6 +1247,10 @@ typedef struct {
      * drive that may say why cannot be read: whether they are newer or
      * damaged is not known. */
     int64_t untold;
+    /* Of missing: copies of older versions or deleted files that another disk
+     * of the drive has (bd_list_other_disks), so they are not on this drive's
+     * list any more; and those of them that another drive has as well. */
+    int64_t other_disk_old, other_disk_old_elsewhere;
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);

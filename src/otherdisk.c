@@ -607,7 +607,9 @@ int64_t bd_other_disk_old(bd_catalog *cat, int64_t drive, const char *root, bd_l
 
 /* A check read every copy on the drive: what its last disk may have besides is
  * known. Where it cannot be told that there is another disk (its files copied
- * last were gone), and that one would have nothing more, there is none. */
+ * last were gone), and that one would have nothing more, there is none. What
+ * only that one has was recorded of it and never of this disk: it is not a copy
+ * that this one lost. */
 void bd_other_disks_settle(bd_catalog *cat, int64_t drive)
 {
     int own = bd_has_other_disks(cat, drive) ? bd_txn_begin(cat) : -1;
@@ -615,6 +617,9 @@ void bd_other_disks_settle(bd_catalog *cat, int64_t drive)
     int rc = run(cat, "DELETE FROM media WHERE id IN (SELECT o.id FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1 AND o.standing & " BD_STR(BD_STAND_MAYBE_OTHER_NO)
              " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id) AND NOT EXISTS(SELECT 1 FROM copies x WHERE x.media_id=o.id AND x.state='ok'"
              "  AND NOT EXISTS(SELECT 1 FROM copies y WHERE y.media_id=m.id AND y.version_id=x.version_id AND y.state='ok')))", drive, 0, 0, NULL);
+    if (!rc)
+        rc = run(cat, "DELETE FROM copies WHERE media_id=?1 AND state='missing' AND version_id IN (SELECT x.version_id FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m")
+                      " JOIN copies x ON x.media_id=o.id AND x.state='ok' WHERE m.id=?1 AND NOT o.standing & " BD_STR(BD_STAND_MAYBE_OTHER_NO) ")", drive, 0, 0, NULL);
     bd_txn_end(cat, own, rc == 0);
 }
 

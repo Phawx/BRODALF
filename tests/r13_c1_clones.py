@@ -116,6 +116,8 @@ def drawer(w):
     """The old disk in a drawer: said, and what a restore cannot do it says."""
     careful(w)
     words(w)
+    w.cli("status", w.db, code=0)
+    never(w, "missing or damaged")  # this disk never had them
     got = w.restored("--deleted")
     want(not got and "Red (other disk)" in w.out and "plug it in" in w.out, "the restore does not say what to plug in", w)
     never(w, *LOST)
@@ -408,6 +410,30 @@ def not_a_copy(w):
     want(len(w.contents("red")) == before, "something was written to the other disk", w)
     w.cli("compress", w.db, "Red (other disk)", "on")
     want(w.code != 0, "the other disk is taken for a drive", w)
+
+
+@case
+def its_own_later(w):
+    """A copy made a drive of its own and not checked yet: a file deleted from the PC
+    after that, and one changed, are not gone, and count for nothing."""
+    begin(w)
+    w.copy_disk("red", "spare")
+    w.plug("spare", "F")
+    w.cli("drive", w.db, w.p("mnt/F"), "Second", "--new", code=0)
+    for d in ("red", "spare"):
+        w.unplug(d)
+    os.remove(w.p("PC/Home/docs/d2.txt"))
+    w.cli("scan", w.db, code=0)
+    n = w.js("need", w.db)
+    want(n["files_at_risk"] == 11, "need", w)
+    w.cli("drive-lost", w.db, "Red", "lost", "--yes", code=0)
+    w.cli("deleted", w.db, code=0)
+    never(w, *LOST[:2])
+    want("Second" in w.out, "d2.txt is on Second", w)
+    n = w.js("need", w.db)
+    want(n["files_at_risk"] == 11, "need", w)
+    w.plug("spare", "F")
+    want(w.restored("--deleted").get("docs/d2.txt") == w.docs["docs/d2.txt"].encode(), "d2.txt does not come back", w)
 
 
 @case

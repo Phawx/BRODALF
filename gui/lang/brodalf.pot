@@ -6714,6 +6714,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid "%lld copy is not on this disk, but %ls has it: keep that disk"
+msgid_plural "%lld copies are not on this disk, but %ls has them: keep that disk"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid ""
 "%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: no backup writes it again\r\n"
 msgid_plural ""

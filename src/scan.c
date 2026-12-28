@@ -6941,7 +6941,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                                     "was kept. Please report this", root, (long long)seen);
         goto done;
     }
-    if (s == BD_OK && (drop_online(&c, 0) != 0 || unread_folders_keep(&c, 1) != 0 || kept_end(&c) != 0)) s = bd_fail_db(cat, "record scan results");
+    if (s == BD_OK && (drop_online(&c, 0) != 0 || unread_folders_keep(&c, 1) != 0 || kept_end(&c) != 0 || bd_given_copies_told(cat) != 0)) s = bd_fail_db(cat, "record scan results");
     /* The scan changed nothing in the catalog for this root: when it was
      * scanned is bookkeeping, no change to save of its own
      * (bd_catalog_defer_bookkeeping). Not so for a root's first scan, or

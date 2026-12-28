@@ -4750,8 +4750,9 @@ static void tell_lost_partners(bd_catalog *cat)
  * another, not told until it is plugged in once (fix check 0.26.0, 4, 20).
  * tell: 1 each said, with the command that settles it. taken: wiped ones
  * whose disk is set up as a new drive since: said, but nothing is in doubt,
- * and only marking the old one lost is left to do. */
-typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id, hit; bd_catalog *cat; int moved; } doubt_ctx;
+ * and only marking the old one lost is left to do. back: of the ones moved,
+ * those whose copies count again once the folder is where it was. */
+typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id, hit; bd_catalog *cat; int moved, back; } doubt_ctx;
 
 static int doubt_cb(void *ctx, const bd_media_info *m)
 {
@@ -4796,6 +4797,7 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
     }
     if (m->moved) {
         d->moved++;
+        if (!m->same_disk_all_roots) d->back++;
         char words[NOTE_CAP];
         moved_note_cb(words, m);
         if (d->tell && !told(m->media_id)) fprintf(msg_out(), "note: drive %s\n", words);
@@ -8758,7 +8760,9 @@ static int other_help_cb(void *ctx, const bd_risk_help *h)
 }
 
 /* 1 if any file is short of the copies you want (exit 2). */
-static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_wiped)
+#define PUT_BACK "put the BRODALF folder back to where it was, as said above: the copies on that drive count again then"
+
+static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_wiped, int n_moved)
 {
     bd_target t;
     bd_target_get(cat, &t);
@@ -8908,6 +8912,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
                           "  brodalf-cli drive <database> <drive folder> <name>"));
             else if (uh.files_no_room && !uh.files_no_drive)
                 say_no_room(&uh);
+            else if (n_moved)
+                puts(PUT_BACK);
             else if (n_wiped)
                 /* The wiped drive said first is the one to use again (fix
                  * check 0.26.0, 20). */
@@ -14631,7 +14637,7 @@ static int run(int argc, char **argv)
             fprintf(msg_out(), CATF("note: %s is stopped, so its files are not counted here and get no new copies; to back it "
                                     "up again:  brodalf-cli root-resume <database> %s\n"),
                     rs.name, sh_word(rs.name));
-        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped) || doubts) problems = 1;
+        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped, doubt.back) || doubts) problems = 1;
         if (!g_json && !source_id) bd_list_source_rows(cat, stopped_root_line, NULL);
     } else if (strcmp(cmd, "largest") == 0) {
         long long n = 20;
@@ -16971,6 +16977,9 @@ static int run(int argc, char **argv)
                          * and yet another drive). */
                         printf("  %s only the wiped drive can take: set it up again as said above, then back up to it\n",
                                count_of(un.files_no_drive, "file", "files"));
+                    else if (left > 0 && un.files_no_drive > rh.most && doubt.back)
+                        printf("  %s only the drive whose folder was moved can take: put it back as said above, then back up to it\n",
+                               count_of(un.files_no_drive, "file", "files"));
                     else if (left > 0 && un.files_no_drive > rh.most)
                         printf("  %s no drive of yours can give a copy that counts: set up another drive, on another disk\n",
                                count_of(un.files_no_drive, "file", "files"));
@@ -17010,8 +17019,10 @@ static int run(int argc, char **argv)
                     /* They count, but are full (critique 0.26.0, 50). */
                     else if (un.files_no_room && !un.files_no_drive)
                         say_no_room(&un);
-                    else if (doubt.moved)
-                        puts("put the BRODALF folder back to where it was, as said above: the copies on that drive count again then");
+                    else if (doubt.back) {
+                        puts(PUT_BACK);
+                        if (un.drives_more <= doubt.back) goal_said = 1;
+                    }
                     /* The wiped drive said above is the one to use again. */
                     else if (doubt.wiped) {
                         puts("set the wiped drive up again as said above, then back up to it");
@@ -17048,15 +17059,19 @@ static int run(int argc, char **argv)
             }
             /* A goal of more copies than there are drives that count can
              * never be met by any backup (U110). */
-            /* A wiped drive set up again counts again. */
-            int64_t more = un.drives_more - doubt.wiped;
+            /* A wiped drive set up again counts again, and one whose folder
+             * is put back. */
+            int64_t more = un.drives_more - doubt.wiped - doubt.back;
             if (helpable > 0 && more > 0 && !goal_said) {
                 char counted[64];
                 drives_counted_text(&un, counted, sizeof(counted));
                 printf(CATF("your goal is %d %s of every file, each on a separate disk, but %s: %sset up %s more, on other disks\n"
                             "  brodalf-cli drive <database> <drive folder> <name>\n"),
                        un.copies_wanted, un.copies_wanted == 1 ? "copy" : "copies", counted,
-                       doubt.wiped ? "besides the wiped one, " : "", count_of(more, "drive", "drives"));
+                       doubt.wiped && doubt.back ? "besides those said above, " : doubt.wiped ? "besides the wiped one, "
+                                                                    : doubt.back    ? "once that folder is back, "
+                                                                                    : "",
+                       count_of(more, "drive", "drives"));
             }
         }
         if (!g_json) {

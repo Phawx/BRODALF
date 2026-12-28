@@ -184,26 +184,36 @@ STORIES["older-own-is-named"] = lambda: older_own_is_named("older_own")
 
 @story("inplace", "rename")
 def own_work_on_the_same_pc(name, way):
+    """What the scan that warned found goes back whole: who changed a file in it that can still be read, nobody can
+    tell. It is named, and said where the newer version is."""
     pc = begun(name, 100)
     yield pc
+    was = dict(pc.good)
     hit, mine, held = wave(pc, 40, way, own=5)
     expect("held back", held)
     got, said = pc.restored("--changed")
-    same("restore --changed: only what the change hit", {p: pc.good[p] for p in hit}, got)
-    named("the own work left out", mine, said)
-    got, said = pc.restored("--before-change")  # of the own work no drive has the newest
-    same("restore --before-change", {p: b for p, b in pc.good.items() if p not in mine}, {p: b for p, b in got.items() if p not in mine})
+    same("restore --changed: all that raised the warning", {p: was[p] for p in hit + mine}, got)
+    got, said = pc.restored("--before-change")
+    same("restore --before-change", was, got)
+    named("the person's work", mine, said)
+    expect("and where its newer version is", pc.code == 2 and "No drive has the newer version" in said)
 
 
 def accepted(name):
     pc = begun(name, 100)
     yield pc
-    wave(pc, 40, own=5, yes=True)
-    got, _ = pc.restored("--before-change")
-    same("after a yes too", pc.good, got)
-    wave(pc, 1)
-    got, _ = pc.restored("--before-change")
-    same("and with one more since", pc.good, got)
+    was = dict(pc.good)
+    _, mine, _ = wave(pc, 40, own=5, yes=True)
+    newer = {p: pc.good[p] for p in mine}
+    for what in ("after a yes too", "and with one more since"):
+        got, said = pc.restored("--before-change")
+        same(what, was, got)
+        named(what + ", the person's work", mine, said)
+        date = re.search(r'--before-change --before "([^"]+)" --not-sure', said)
+        expect(what + ", there is a command for its newer version", date and pc.code == 2)
+        got, _ = pc.restored("--before-change", "--before", date[1], "--not-sure")
+        same(what + ", which brings just that", newer, got)
+        wave(pc, 1)
 
 
 STORIES["accepted"] = lambda: accepted("accepted")

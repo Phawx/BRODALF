@@ -1488,6 +1488,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: it had changed with many others in a scan of the week before too, and was backed up like that. It comes as that scan found it. If that was not you, its list of versions on the Files tab has the ones before."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: brought back as it was before %ls, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version."
 msgstr ""
 
@@ -2277,6 +2282,16 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls files were not restored: they came with the change of many files at once, so they were never backed up. Only the first %ls are named here, the others in the log file."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls came with the change of many files at once and was never backed up, so it was not restored."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls files were not restored: they came with the change of many files at once, so they were never backed up."
 msgstr ""
 
@@ -2429,7 +2444,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls more were not restored for the same reason. Only the first %ls are named here."
+"%ls more were not restored for the same reason. Only the first %ls are named here, the others in the log file."
 msgstr ""
 
 #, c-format
@@ -3573,6 +3588,17 @@ msgstr ""
 msgid " (looks encrypted)"
 msgstr ""
 
+#, c-format
+msgid "... and %d more like these: the log file names them all, %.900ls"
+msgstr ""
+
+#, c-format
+msgid "You said on %ls that this change was yours."
+msgstr ""
+
+msgid "You said before that this change was yours."
+msgstr ""
+
 msgid ", less than a minute left"
 msgstr ""
 
@@ -4335,6 +4361,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld file had changed or was gone at once by the scan of %ls, elsewhere or before the database was recovered. %ls So it is brought up to date like any other."
+msgid_plural ""
+" %lld files had changed or were gone at once by the scan of %ls, elsewhere or before the database was recovered. %ls So they are brought up to date like any other."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 " %lld file is here now as an older version, as no drive has its last contents; the log names it."
 msgid_plural ""
 " %lld files are here now as older versions, as no drive has their last contents; the log names them."
@@ -4947,6 +4981,14 @@ msgid "unknown error"
 msgstr ""
 
 #, c-format
+msgid "As another change of many files left it: %ls"
+msgstr ""
+
+#, c-format
+msgid "New with another change of many files, and restored too: %ls"
+msgstr ""
+
+#, c-format
 msgid "Put %lld file (%ls) back where it was."
 msgid_plural "Put %lld files (%ls) back where they were."
 msgstr[0] ""
@@ -4977,6 +5019,18 @@ msgid_plural ""
 " %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file had changed or was gone at once by the scan of %ls, and is as that left it. %ls"
+msgid_plural ""
+" %lld files had changed or were gone at once by the scan of %ls, and are as that left them. %ls"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+" They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right."
+msgstr ""
 
 #, c-format
 msgid ""
@@ -5021,9 +5075,30 @@ msgstr ""
 
 #, c-format
 msgid ""
-" %lld file was changed since then too, but not by that change: it is your own work, in its newest version (the log names it)."
+"Gone from its folder as files came that look encrypted, and not restored: %ls"
+msgstr ""
+
+#, c-format
+msgid ""
+" No drive has the newer version of %lld of them: it is only where the file is, on this PC, if it is still there."
 msgid_plural ""
-" %lld files were changed since then too, but not by that change: they are your own work, in their newest version (the log names them)."
+" No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file is gone since, found by a scan that also found new files that look encrypted: who deleted it cannot be told, and it is not in this (the log names it). Restore deleted files... on the Tools menu brings it back."
+msgid_plural ""
+" %lld files are gone since, found by a scan that also found new files that look encrypted: who deleted them cannot be told, and they are not in this (the log names them). Restore deleted files... on the Tools menu brings them back."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file was changed since then too, but found by another scan: it is your own work, in its newest version (the log names it)."
+msgid_plural ""
+" %lld files were changed since then too, but found by other scans: they are your own work, in their newest version (the log names them)."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5206,6 +5281,18 @@ msgid ""
 " %lld file went back to how it was before an earlier burst of the same change (the log names it); what that burst wrote is kept as an older version."
 msgid_plural ""
 " %lld files went back to how they were before an earlier burst of the same change (the log names them); what that burst wrote is kept as an older version."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+" That scan may have found your own work: then look for the newer version where the files are; your drives keep it too."
+msgstr ""
+
+#, c-format
+msgid ""
+" %lld file is as such an earlier scan found it, just before this change (the log names it): if that was not you, look at it, and take an older version."
+msgid_plural ""
+" %lld files are as such an earlier scan found them, just before this change (the log names them): if that was not you, look at them, and take older versions."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10873,6 +10960,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%lld of them looks encrypted since; the others can still be read, or nothing is told of them."
+msgid_plural ""
+"%lld of them look encrypted since; the others can still be read, or nothing is told of them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "%lld more had changed or was gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
 msgid_plural ""
 "%lld more had changed or were gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."
@@ -10889,27 +10984,54 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld file that was changed since then too, but not by that, is left out, as it is your own work: "
+"%lld file that was changed since then too, but found by another scan, is left out, as it is your own work: "
 msgid_plural ""
-"%lld files that were changed since then too, but not by that, are left out, as they are your own work: "
+"%lld files that were changed since then too, but found by other scans, are left out, as they are your own work: "
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld file was changed since then too, but not by that: it is your own work, and comes in its newest version: "
+"%lld file was changed since then too, but found by another scan: it is your own work, and comes in its newest version: "
 msgid_plural ""
-"%lld files were changed since then too, but not by that: they are your own work, and come in their newest version: "
+"%lld files were changed since then too, but found by other scans: they are your own work, and come in their newest version: "
 msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
 msgid ""
-"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: "
+"Whether that hit %lld file cannot be told: found with it, it can still be read, or is like a vault or a film. It comes as before too; your drives keep the newer version: "
 msgid_plural ""
-"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "
+"Whether that hit %lld files cannot be told: found with it, they can still be read, or are like a vault or a film. They come as before too; your drives keep the newer versions: "
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid "Nor can it be told of %lld file found around it, which is left out: "
+msgid_plural ""
+"Nor can it be told of %lld files found around it, which are left out: "
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Nor can it be told of %lld file found around it, which comes in its newest version: "
+msgid_plural ""
+"Nor can it be told of %lld files found around it, which come in their newest version: "
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%lld file is gone since, as new files came that look encrypted. It is not in this; Restore deleted files... on the Tools menu has it: "
+msgid_plural ""
+"%lld files are gone since, as new files came that look encrypted. They are not in this; Restore deleted files... on the Tools menu has them: "
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise. Your drives still hold the files as they were before."
+msgstr ""
 
 msgid ""
 "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
@@ -11105,6 +11227,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Only the files there now"
+msgstr ""
+
+msgid ""
+"Choose another folder than the last restore's for the newer versions. Folders inside keep their structure; nothing there is overwritten."
 msgstr ""
 
 msgid ""
@@ -13909,6 +14035,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%lld file had changed by the scan of %ls, more than usual. %ls Should it not have been, Restore the changed files as they were... brings it back as it was before."
+msgid_plural ""
+"%lld files had changed by the scan of %ls, more than usual. %ls Should it not have been, Restore the changed files as they were... brings them back as they were before."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
 msgid_plural ""
 "%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
@@ -15804,6 +15938,15 @@ msgid "Restored, with %lld file as a change of many files at once left it"
 msgid_plural "Restored, with %lld files as a change of many files at once left them"
 msgstr[0] ""
 msgstr[1] ""
+
+#, c-format
+msgid "Restored, with %lld file to look at"
+msgid_plural "Restored, with %lld files to look at"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Restore their newer versions..."
+msgstr ""
 
 #, c-format
 msgid ""

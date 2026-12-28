@@ -760,13 +760,16 @@ int bd_changes_look_back(bd_catalog *cat);
  *    certainly of it: <name>.<an ending of its own>);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
  *    paired: others came in their place;
+ *  temp.change_gone: files gone, of no change, in a job in which new ones came (came) that look like noise;
  *  temp.change_ev: each change: first and last, the first and the last job of it;
- *    own to core_end the scans that were asked about, core the first of them that hit files;
+ *    own to core_end the scans that were asked about, scan the one that raised the alarm, core the
+ *    first of them that hit files; answered, yours: event.answered and event.yours in changes.c;
  *    mine: with an ending that a person's programs give (event.mine in changes.c).
  * 1 when there are any, 0, or -1. */
 #define CHANGE_HIT 1    /* it turned from text or a known type to noise */
-#define CHANGE_UNSURE 2 /* noise before too, or unknown: whether the change left it so cannot be told; taken with it */
-#define CHANGE_KEPT 3   /* the same, but none that turned was found by that scan: no part of it, and named */
+#define CHANGE_UNSURE 2 /* whether the change left it so cannot be told: noise before too, or unknown, or found by the scan
+                         * that raised the alarm, whatever it looks like. Taken with it, and named */
+#define CHANGE_KEPT 3   /* the same, found by a scan that raised none: no part of it, and named */
 #define CHANGE_ALL 4    /* of a change that did not encrypt, which is all that its scans found */
 int bd_change_jobs(bd_catalog *cat);
 /* The scans of the week before the change that waits which look like the beginning of
@@ -782,12 +785,17 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
  * came with another copy of the database keeps the number it had there. */
 #define BD_SQL_NOT_FIRST(v)                                                                                 \
     "(" v ".version_no>1 OR EXISTS(SELECT 1 FROM past ep WHERE ep.node_id=" v ".node_id AND ep.to_job<=" v ".first_job AND ep.version_id<>" v ".id))"
-/* SQL: version v came with a change; with one that is undone (temp.change_pick). Every
+/* SQL: the changes that nothing undoes or holds back unless the person gives their date: they
+ * said that they made them, and nothing in them looks encrypted. */
+#define BD_SQL_YOURS "(SELECT ev FROM temp.change_ev WHERE yours)"
+/* SQL: job j is of one of those: no burst before another change, and nothing to go back behind. */
+#define BD_SQL_YOURS_JOB(j) "EXISTS(SELECT 1 FROM temp.change_ev ye WHERE ye.yours AND " j ">=ye.own AND " j "<ye.core_end)"
+/* SQL: version v came with a change that the person has not said was theirs; with one that is undone (temp.change_pick). Every
  * question about what a change left is asked by the second: undoing one skips what came
  * with it, and nothing that an older one left, or one that is not undone. What a file held
  * just before is what comes back, whatever it looks like: the person's own encrypted file,
  * a vault. */
-#define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) ")"
+#define BD_SQL_OF_CHANGE(v) "EXISTS(SELECT 1 FROM temp.change_ver hv WHERE hv.id=" v ".id AND hv.how<>" BD_STR(CHANGE_KEPT) " AND hv.ev NOT IN " BD_SQL_YOURS ")"
 #define BD_SQL_HIT_ID(vid)                                                                                  \
     "EXISTS(SELECT 1 FROM temp.change_ver hv JOIN temp.change_pick hp ON hp.ev=hv.ev WHERE hv.id=" vid       \
     " AND hv.job>=hp.from_job AND hv.how<>" BD_STR(CHANGE_KEPT) ")"

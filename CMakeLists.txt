@@ -1119,6 +1119,15 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r12_a1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-a1-stories 1-8 101 106 116 133 221 370 408 523 705 5103)
+            # A change goes back whole, one that was answered stays, and random
+            # lives with every way to restore: nothing is missing without a word
+            # (with --old <cli>, no less comes than with that version).
+            add_test(NAME r12_b1_whole
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_b1_whole.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-b1-whole)
+            add_test(NAME r12_b1_against
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_b1_against.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-b1-against 1-12 725 756 811 1093 1094 8052)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

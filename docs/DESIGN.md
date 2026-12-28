@@ -401,7 +401,12 @@ files found deleted while the change waits for the user's word and marked
 as seen since, and files whose contents now came from an earlier, smaller
 burst: a scan in the week before that rewrote at least 10 of the changed
 files, or, while a mass change is found or held, at least 10 other files
-and a twentieth of all of them (`bd_list_earlier_burst` lists those). A
+and a twentieth of all of them (`bd_list_earlier_burst` lists those). It takes every file
+that the question was about, whatever `src/changes.c` makes of it: nothing is left out as the person's own
+work. A file that the change hit comes as just before the change; where an earlier burst, which may have been the person's
+own work, found it, it comes so too (`files_after_burst`, `temp.restore_late`); one that is still as the burst
+left it, or that an earlier scan of the same change found with files that turned (`KEPT_ONCE`), comes as before that (`files_before_burst`, `files_unsure`). All are named, and `files_burst_unsure` ends the command with 2. So does one
+that a scan had found in a newer version before the change, which no backup copied (`files_older_version`). A
 restore plan orders the drives a restore needs, plugged-in ones first, then
 by how many files each covers; while the passphrase is not entered, copies
 that need none come first at each of those two steps, and each step counts
@@ -460,7 +465,11 @@ apart (`files_came_since`), not as files without a copy.
 
 A mass change that was accepted stays in `alarms` with the jobs that found it
 (`first_job` to `accepted_job`), and accepting one that nothing had looked for
-yet records it first. `bd_list_mass_past` lists them for as long as the drives
+yet records it first, and `answered_ms` when that was. An answered change in which nothing
+turned or was noise before, and with which no files came that look encrypted, is *theirs* (`change_ev.yours`, `bd_mass_past.yours`,
+`BD_SQL_YOURS`): `bd_change_since` never picks it, `src/behind.c` takes its files like any other, the window's
+first choice leaves it, and only its own date undoes it. Also within a week of a change that encrypted it stays one of its own
+(`answered_apart`), and its scans are no earlier burst of another change (`BD_SQL_YOURS_JOB`). `bd_list_mass_past` lists them for as long as the drives
 hold 10 or more files as they were before it that are otherwise now (3 where it encrypted): those
 within a week of one another as one, each with the date for a restore
 (`before_ms`), which is from before the first file of it. For a restore to any date within a week of an alarm,
@@ -491,17 +500,25 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 - `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
   same scan, and turned whatever it holds, unless a program or a person gives that ending
   (`bd_ending_usual`) and it holds something; as many new ones that are noise as went from one folder are those (`PAIR_FOLDER`).
-- `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: noise before too, or not looked at, or of a type of which some
+- **What was found with a change belongs to it, whatever it looks like.** The scan or backup that raised the alarm, and each
+  other of that alarm in which files turned (`job_hit`), is of the change as a whole (`whole_event`): a file in it that did not turn
+  is `CHANGE_UNSURE`. So it is in any other scan in which files turned, if that found 10 changed files or more and a quarter of
+  those that were there (`job_sum.large`). In a smaller one, that nobody was asked about, it is `CHANGE_KEPT`. The person's own
+  work (`BD_CHANGE_OWN`) is said only of what another scan found, in which nothing turned, and which is whole by its contents.
+- `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: found with those that did (above), or noise before too, or not looked at, or of a type of which some
   could be encrypted unseen (`TURN_UNTOLD`), in a scan in which others turned: taken with the change, and
-  named. `CHANGE_KEPT`: a new file that is noise in the place of none, or one untold by a change that leaves
+  named. `BD_CHANGE_TAKEN` lists them; `bd_restore_opts.not_sure` (`--not-sure`, **Restore their newer versions...**) brings the
+  versions they had before they were taken back, those alone, where a drive has them. `CHANGE_KEPT`: a new file that is noise in the place of none, or one untold by a change that leaves
   nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named;
   and an untold one that a scan found in which nothing turned, between the first and the last such scan or within a week of
-  them. All else is the person's own work (`BD_CHANGE_OWN`). A restore with
-  untold ones ends with 2. `--changed` picks from the same table.
+  them. A restore with `UNSURE` or `KEPT` ones ends with 2.
+- Files that went in a scan that found new ones that look encrypted, but not as many in their place, are in
+  `temp.change_gone` (`BD_CHANGE_GONE`): not undone, never called the person's deletion, and named with the way to have them (`--deleted`).
 - A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
-  found files gone and as many new ones in the same folder. Files that turned among those are taken by the
-  change that encrypted.
+  found files gone and as many new ones in the same folder. Whether those are of the change nobody can tell:
+  they are `UNSURE`, except while the change still waits, where all of it comes back without a word for each. Files
+  that turned among those are taken by the change that encrypted.
 - Files that turned and are of no change: 3 or more of one hand, as far as it went on, are *a few*
   (`change_ev.few`, `bd_few_turned`); there can be several. A file that was noise before too counts with them if it got the ending
   that 3 or more that turned got (`hit_row.marked`). They raise no warning, and a restore that brings them says so. Three, as one or two are
@@ -512,7 +529,7 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 that as it was before (`restore_back_fill`, `temp.restore_back`). `bd_change_since` says which change is
 meant when none is named: one that waits, then the newest that encrypted, then the newest that did not; never one with the
 endings of a person's programs, which is undone only by its own date. What a change left that is not undone is said with the result, each file by
-name (`bd_change_undoes`), also the one that still waits for an answer where a later date was asked for (`bd_mass_past_waits`),
+name (`bd_change_undoes`; `BD_CHANGE_CAME`: those that were new with it), also the one that still waits for an answer where a later date was asked for (`bd_mass_past_waits`),
 and the command line ends with 2 unless somebody had said that it was right.
 
 **The net below every restore** (`restore_net`, `restore_outcomes`) does not trust any of this. Each file that the restore
@@ -594,7 +611,10 @@ same first (`bd_behind_before`), or the next scan would call the good files olde
 `tests/r10_y1_byfile.py` has the change told file by file; `tests/r9_x3_stories.py` goes through random lives of a PC with and without
 an attack, and with `--files` follows every file through one that hits a few at a time while the person works on;
 `tests/r12_a1_own.py` and `tests/r12_a1_stories.py` have what a person encrypted, and vaults, weeks or days
-before, after and between, and the net.
+before, after and between, and the net;
+`tests/r12_b1_whole.py` has tools that rewrite a folder by mistake, and changes that were answered; `tests/r12_b1_against.py` goes through random
+lives with every way to restore, and checks that no file is missing or wrong without being named; with `--old` it compares with
+another version of the program.
 
 ## History
 

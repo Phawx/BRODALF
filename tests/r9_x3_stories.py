@@ -245,6 +245,14 @@ def newest(what, pc, good, got, said, bad):
         if (p.endswith(NOISY + MAYBE) and named) or p in pc.alone:
             pc.unsure += 1
             continue
+        # Found by the scan that raised the alarm, or that found as many files changed, it is of the change, whatever it looks like: named, and
+        # the newer version is one command away (not_sure).
+        if "--changed" in what and p in pc.near and named and have in pc.past.get(p, ()):
+            continue
+        if p in pc.asked_with and named and have in pc.past.get(p, ()):
+            pc.unsure += 1
+            pc.back_for.add(p)
+            continue
         raise Wrong("%s: %s is %s, not in its newest good state%s%s" % (
             what, p, "missing" if have is None else "encrypted" if have in bad else "older" if have in pc.past.get(p, ()) else "something else",
             "" if good[p] in pc.held else " (which no drive has)", "" if named else ", and not named"))
@@ -253,6 +261,21 @@ def newest(what, pc, good, got, said, bad):
     wrong = [p for p in mine if got.get(p) in bad]
     expect("%s: no encrypted file is called the person's own work: %s" % (what, wrong[:5]), not wrong)
     expect("%s: no encrypted file: %s" % (what, left[:5]), not left)
+
+
+def not_sure(pc, said):
+    """The newer versions of what came older, though nothing tells whether that was the change, by the command that is said."""
+    for date in re.findall(r"--before-change --before \"([0-9: -]+)\" --not-sure", said)[-1:]:
+        pc.newer.update(pc.restored("--before-change", "--before", date, "--not-sure")[0])
+
+
+def newer_came(pc, good, said="", undone=""):
+    if undone and re.search(r"You said on [0-9: -]+ that\s+this\s+change\s+was\s+yours\. If you did not make that change(?:.*\n){1,4}?.*--before \"%s\"" % re.escape(undone), said):
+        return  # the person's own change, taken back by its own date: its files are not in doubt
+    # Named with the drive that has it, where it was backed up after what this PC knew.
+    there = set(re.findall(r"^  Docs/(\S+): v\d+ is from there, on ", said, re.M))
+    missing = [p for p in sorted(pc.back_for - there) if good[p] in pc.held and pc.newer.get(p) != good[p]]
+    expect("the newer versions come: %s" % missing[:5], not missing)
 
 
 WAY = re.compile(r"brodalf-cli restore \S+ <folder to restore to> --before-change(?: --before \"([0-9: -]+)\")?$")
@@ -279,6 +302,9 @@ def files_story(seed):
     yield pc
     pc.attack, pc.yes, pc.past, pc.held, pc.unsure, pc.told, pc.bad = True, 0, {}, set(), 0, False, 0
     pc.alone = set()  # alone: hit where the same scan found none that can be told
+    # What the person changed shortly before: where many at once, or it cannot be told, --changed gives them as before that, and names each.
+    pc.bursts, pc.near, pc.newer = [], set(), {}
+    pc.asked_with, pc.back_for = set(), set()  # the person's work that the scan of an alarm found; and of that what came older
     types = ("txt", "jpg", "docx", "pdf", "mp3", "c", "png", "csv") + r.choice(((), (), ("bin",), ("bin", "sav")))
     r2 = random.Random(seed * 1000003 + 7)  # for --parts alone: the rest of the story is as without
     keep = every = 0
@@ -301,12 +327,23 @@ def files_story(seed):
 
     know()
     pc.held |= set(tree(pc.docs).values())
+    waits = None  # since when a question about the person's own work waits: the attack is found by scans of the same one
     for _ in range(r.randint(0, 3)):
         pc.days(r.randint(1, 9))
+        was, began = tree(pc.docs), time.time() + pc.clock - 3600
         ordinary(pc, r)
-        backup(pc, r, ["Red", "Blue"])
+        worked = {p for p, b in tree(pc.docs).items() if was.get(p, b) != b}
+        if backup(pc, r, ["Red", "Blue"]):
+            waits, pc.asked_with = None, set()
+        else:
+            waits = waits or began
+        if waits:
+            pc.asked_with |= worked
+        else:
+            pc.bursts.append((time.time() + pc.clock, worked))
     pc.days(r.choice((1, 6, 20)))
-    mine = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + pc.clock - 3600))
+    mine = time.strftime("%Y-%m-%d %H:%M", time.localtime(waits or time.time() + pc.clock - 3600))
+    pc.near = {p for at, files in pc.bursts if at > time.time() + pc.clock - 8 * 86400 for p in files}
     good, bad = tree(pc.docs), set()  # good: each file as the person had it last
     order = sorted(good)
     r.shuffle(order)
@@ -332,10 +369,12 @@ def files_story(seed):
         after = tree(pc.docs)
         fresh = {after[p if way == "inplace" else p + ".locked"] for p in now}
         bad |= fresh
+        worked = set()
         if r.random() < .75:  # the person works on, and the same scan finds it
             for p in r.sample(order, min(len(order), r.randint(1, 5))):
                 good[p] = contents(r, p.rsplit(".", 1)[-1])
                 pc.write(p, good[p])
+                worked.add(p)
             for i in range(r.randint(0, 2)):
                 e = r.choice(("txt", "jpg", "docx", "bin"))
                 p = "%s/own%d-%d.%s" % (os.path.dirname(r.choice(sorted(good))), len(order), i, e)
@@ -354,9 +393,17 @@ def files_story(seed):
             pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
             if not asked and r2.random() < .5:
                 pc.days(.1)
+                pc.near |= worked
+                if len(now) + len(worked) >= 10 and 4 * (len(now) + len(worked)) >= len(after):
+                    pc.asked_with |= worked
                 continue  # nothing of it is on a drive but what the backup met
             pc.run("backup", pc.db, *(pc.at[d] for d in to), ok=(0, 2, 5))
             expect("once a backup met many files that changed, the next asks", pc.code == 5 or not asked)
+        if pc.code == 5 or (len(now) + len(worked) >= 10 and 4 * (len(now) + len(worked)) >= len(after)):
+            pc.asked_with |= worked
+        pc.near |= worked
+        if pc.code:
+            pc.asked_with |= pc.near  # it asks about all that a drive has not
         if pc.code == 5:
             if r.random() < .5:
                 refused = True
@@ -384,6 +431,8 @@ def files_story(seed):
         over = [p for p in got if p in good and there.get(p) == good[p] and got[p] != good[p] and "Docs/%s" % p not in said]
         # One or two among many that the person edited: nothing tells what that change was.
         expect("restore --changed gives no older version of the person's own work: %s" % over[:5], not over or seen(there) < 3)
+        not_sure(pc, "".join(pc.log))
+        newer_came(pc, good)
         pc.told = True
         return
     pc.days(1)
@@ -413,7 +462,9 @@ def files_story(seed):
     date = re.search(r'--before-change\n(?:.*\n){0,8}?or every file as it was at that time.*\n.*--before "([0-9: -]+)"', said)
     if how == "date" and date and date[1] > mine:
         more = ["--before", date[1]]
-    said += pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
+    words = pc.run("restore", pc.db, pc.docs, *more, ok=(0, 2))
+    not_sure(pc, words)
+    said += words
     if alone or behind:
         if alone:
             pc.back(other)
@@ -426,6 +477,8 @@ def files_story(seed):
         bad = set()
         good = {p: b for p, b in good.items() if tree(pc.docs).get(p) == b}
     newest("in the end (%s)" % how, pc, good, tree(pc.docs), said, bad)
+    not_sure(pc, "".join(pc.log))
+    newer_came(pc, good, said, more[-1] if more[:2] == ["--before-change", "--before"] else "")
 
 
 def main():

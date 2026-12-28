@@ -48,7 +48,7 @@ def logtext(app):
         except Exception: pass
     return "\n".join(r)
 def one(tag):
-    d=Drive(tag,mb=400); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,filter="fully_trusted"); want=json.loads((HERE/f"{tag}.json").read_text())
+    d=Drive(tag,mb=1600); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,members=None,filter=lambda m,p: None if m.name in(".","./") else m); want=json.loads((HERE/f"{tag}.json").read_text())
     db=W/f"{tag}.brodalf"; cli("recover",d.root,db); cli("restore",db,W/f"{tag}-cli"); compare(tag+" cli plain",want,W/f"{tag}-cli")
     app=App(db,wait=6)
     try:
@@ -57,7 +57,7 @@ def one(tag):
         dests=[p for p in W.iterdir() if p.name==f"{tag}-gui"]; compare(tag+" GUI default",want,dests[0])
     finally: app.close(); d.unplug()
 def native():
-    me=Path("C:/me"); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter="fully_trusted"); a=Drive("RedN",mb=400); b=Drive("BlueN",mb=400); db=W/"n.brodalf"
+    me=Path("C:/me"); me.mkdir(); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter=lambda m,p: None if m.name in(".","./") else m); a=Drive("RedN",mb=1600); b=Drive("BlueN",mb=1600); db=W/"n.brodalf"
     cli("new",db,me/"Documents",me/"Pictures"); cli("scan",db)
     for n,x in(("Red",a),("Blue",b)): cli("drive",db,x.root,n); cli("backup",db,x.root)
     r=random.Random(3); good=tree(me); b.unplug(); fs=sorted(good); hit=[f for f in fs if r.random()<.5]; bak={f:(me/f).read_bytes() for f in hit}

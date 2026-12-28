@@ -56,29 +56,35 @@ def close1():
     for k in("red","blue"):
         try:S[k].unplug()
         except Exception as e:print(e)
+def at(d,l):
+    diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(4)
+    print(ps(f"$n=(Get-DiskImage '{d.vhd}').Number; $p=Get-Partition -DiskNumber $n | ? Type -ne Reserved | select -Last 1; if($p.DriveLetter -ne '{l}'){{ Set-Partition -InputObject $p -NewDriveLetter {l} }}; Get-Volume | ft DriveLetter,FileSystemLabel"))
+    d.letters=[l]; d._wait(True)
 def setup2():
     global DB2
     D=Path("C:/pc2"); DB2=D/"two.brodalf"
     for i in range(8): w(D/f"docs/d{i}.txt",f"two {i} "+"q"*(i*40+9))
-    red=S["r2"]=Drive("ONE",mb=1400); L=red.letters[0]
+    one=S["r2"]=Drive("ONE",mb=1400); L=one.letters[0]
     cli("new",DB2,D/"docs",quiet=True); cli("option",DB2,"reserve_mb","64",quiet=True); cli("scan",DB2,quiet=True)
-    cli("drive",DB2,red.root,"Blue",quiet=True); cli("backup",DB2,red.root,quiet=True); red.unplug()
-    blue=S["b2"]=Drive("TWO",mb=1800)
-    ps(f"Get-Partition -DriveLetter {blue.letters[0]} | Set-Partition -NewDriveLetter {L}"); blue.letters=[L]; blue._wait(True)
-    cli("drive",DB2,blue.root,"Red","--new"); cli("backup",DB2,blue.root,quiet=True); blue.unplug()
-    red.plug(); w(D/"docs/n1.txt","n1"); cli("backup",DB2,red.root,"--scan",quiet=True); red.unplug()
-    blue.plug(); w(D/"docs/thesis.txt","the final thesis"); w(D/"docs/d1.txt","two 1 rewritten since"); cli("backup",DB2,blue.root,"--scan"); blue.unplug()
+    cli("drive",DB2,one.root,"Blue",quiet=True); cli("backup",DB2,one.root,quiet=True); one.unplug()
+    two=S["b2"]=Drive("TWO",mb=1800); two.unplug(); at(two,L)
+    cli("drive",DB2,two.root,"Red","--new"); cli("backup",DB2,two.root,quiet=True); two.unplug()
+    at(one,L); w(D/"docs/n1.txt","n1"); cli("backup",DB2,one.root,"--scan"); one.unplug()
+    at(two,L); w(D/"docs/thesis.txt","the final thesis"); w(D/"docs/d1.txt","two 1 rewritten since"); cli("backup",DB2,two.root,"--scan"); two.unplug()
     print("== the PC is lost; the drive 'Blue' alone is plugged in, at the same letter",L)
-    os.rename(D,"C:/pc2-lost"); red.plug(); S["new"]=Path("C:/new.brodalf")
-    cli("recover",red.root,S["new"]); cli("restore",S["new"],"C:/back"); print(sorted(os.listdir("C:/back")))
+    os.rename(D,"C:/pc2-lost"); at(one,L); S["new"]=Path("C:/new.brodalf")
+    cli("recover",one.root,S["new"]); cli("restore",S["new"],"C:/back"); print(sorted(os.listdir("C:/back")))
     cli("need",S["new"]); cli("drives",S["new"])
+    print("== same, Blue at another letter"); one.unplug(); at(one,"K"); cli("recover",one.root,"C:/new2.brodalf"); one.unplug(); at(one,L)
 def gui_recover():
-    a=S["g"]=App(None,wait=5); print(a.menus()); a.shot("r1")
+    a=S["g"]=App(None,wait=5); a.shot("r1")
     try:a.menu("File->Recover the database from a backup drive...")
     except Exception as e:print("menu:",e)
     time.sleep(6); see(a,"r2")
-    for k,t in enumerate(("Recover","OK","Save","Yes","OK")):
-        if a.dialogs():
-            press(a,t); time.sleep(4); see(a,f"r3-{k}")
-    main_texts(a)
-for f in (setup,story1,story1b,story1c,close1,setup2,gui_recover): step(f)
+    for k,t in enumerate(("Recover","Save","Yes","OK","Not now","Close")):
+        ok=press(a,t)
+        time.sleep(4); see(a,f"r3-{k}")
+    main_texts(a); a.p.kill()
+def gui_open_recovered():
+    a=App("C:/new.brodalf",wait=8); see(a,"s1"); main_texts(a); a.p.kill()
+for f in (setup2,gui_recover,gui_open_recovered): step(f)

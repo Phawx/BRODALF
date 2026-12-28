@@ -1,0 +1,169 @@
+run 52226643078: success; results in /home/claude/blind/n1/win2/result-1
+a1.png
+a10.png
+a2.png
+a3.png
+a4-0.png
+a5.png
+a6.png
+a7-0.png
+a7-1.png
+a8-real-red.png
+a9.png
+for-commit.txt
+log.txt
+r1.png
+r2.png
+r3-0.png
+r3-1.png
+r3-2.png
+r3-3.png
+r3-4.png
+setup.txt
+                                                                        ^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 76, in _wait
+    raise RuntimeError(f"{self.label}: still {'not ' if there else ''}there")
+RuntimeError: ONE: still not there
+
+========== gui_recover
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+&File
+  &New database...	Ctrl+N
+  &Open database...	Ctrl+O
+  &Recover the database from a backup drive...
+  &Close database   (grey)
+  Open the &last database when BRODALF starts
+     (grey)
+  Save a recovery sheet to &print...	Ctrl+P   (grey)
+  &Export the file list (CSV)...   (grey)
+     (grey)
+  E&xit	Alt+F4
+&View
+  &Files	Ctrl+1   (grey)
+  &Next backup	Ctrl+2   (grey)
+  L&ocal backups	Ctrl+3   (grey)
+  &Starred files and extra places	Ctrl+4   (grey)
+  &Encryption	Ctrl+5   (grey)
+  Res&tore	Ctrl+6   (grey)
+  Ne&xt tab	Ctrl+Tab   (grey)
+  &Previous tab	Ctrl+Shift+Tab   (grey)
+     (grey)
+  Sear&ch for a file or folder	Ctrl+F   (grey)
+  Status of every &drive...   (grey)
+  Files at ris&k, and which drive to plug in...   (grey)
+  Lar&gest files...   (grey)
+  Older &versions using the most space...   (grey)
+  Deleted f&iles...   (grey)
+  Da&maged files (found by the damage check)...   (grey)
+  Files that were in &use at the last scan...   (grey)
+  Files t&hat restores left alone...   (grey)
+     (grey)
+  &Refresh   (grey)
+     (grey)
+  &Appearance
+    Like Windows (its app mode, light or dark)
+    Light
+    Dark
+  &Language
+    Like Windows (its display language)
+    English
+    Deutsch
+    Español
+&Tools   (grey)
+  &Add backup root...   (grey)
+  S&can the backup roots for changes now	F5   (grey)
+  C&heck files for damage: read every file again...   (grey)
+  Change &where a backup root is...   (grey)
+     (grey)
+  Back &up...	Ctrl+B   (grey)
+  Back up to &every plugged-in drive   (grey)
+  Chec&k a drive...   (grey)
+     (grey)
+  &Restore what is selected...   (grey)
+  Restore &deleted files...   (grey)
+     (grey)
+  Set up an e&xternal or removable drive...   (grey)
+  Add an extra &place for starred files...   (grey)
+  S&tar or unstar what is selected   (grey)
+  E&ncrypt what is selected, or stop...   (grey)
+  Backup dr&ives and extra places   (grey)
+     (grey)
+  Stop the running &job	Esc   (grey)
+     (grey)
+  &Settings...   (grey)
+&Help
+  Show the app &log
+  Show saved error &reports
+  What the file list &shows
+  How long &encrypting takes
+  &About BRODALF
+shot r1
+menu: 
+shot r2
+--- dialog 'BRODALF' #32770
+    Text 'Which database do you want to use?'
+    Text 'A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves.'
+    Button 'Open the last database'
+    Button 'Open a database...'
+    Button 'Create a new database...'
+    Button 'Recover the database from a backup drive...'
+    CheckBox 'Always open the last database when BRODALF starts'
+    Button 'Cancel'
+    Button 'Close'
+pressed Recover
+shot r3-0
+--- dialog 'BRODALF' #32770
+    Text 'Recover your database from the drive Blue (E:)?'
+    Text 'The newest copy there is version 6, saved 12/28/2026 4:50 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button 'Recover it'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON OK
+shot r3-1
+--- dialog 'BRODALF' #32770
+    Text 'Recover your database from the drive Blue (E:)?'
+    Text 'The newest copy there is version 6, saved 12/28/2026 4:50 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button 'Recover it'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Save
+shot r3-2
+--- dialog 'BRODALF' #32770
+    Text 'Recover your database from the drive Blue (E:)?'
+    Text 'The newest copy there is version 6, saved 12/28/2026 4:50 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button 'Recover it'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON Yes
+shot r3-3
+--- dialog 'BRODALF' #32770
+    Text 'Recover your database from the drive Blue (E:)?'
+    Text 'The newest copy there is version 6, saved 12/28/2026 4:50 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button 'Recover it'
+    Button 'Cancel'
+    Button 'Close'
+NO BUTTON OK
+shot r3-4
+--- dialog 'BRODALF' #32770
+    Text 'Recover your database from the drive Blue (E:)?'
+    Text 'The newest copy there is version 6, saved 12/28/2026 4:50 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    Button 'Recover it'
+    Button 'Cancel'
+    Button 'Close'
+[BrodalfMain] 'BRODALF'
+  id=107 Button enabled=False '&Scan now'
+  id=108 Button enabled=False '&Back up...'
+  id=109 Button enabled=False '&Check drive...'
+  id=110 Button enabled=False '&Restore...'
+  id=112 Button enabled=False '&Drives...'
+  id=111 Button enabled=False 'Settin&gs...'
+  id=113 Button enabled=False 'Files at ris&k...'
+  id=728 Button enabled=True '&Open a database...'
+  id=727 Button enabled=True '&New database...'
+  id=200 Button enabled=False 'Add backup root...'
+  id=201 Button enabled=False 'Star it'
+  id=202 Button enabled=False 'Encrypt it...'
+  id=205 Button enabled=False 'What to leave out...'
+  id=212 Button enabled=False 'More ▾'
+  id=128 Button enabled=True 'Hide the log'
+  id=103 msctls_statusbar32 enabled=True 'No database open'

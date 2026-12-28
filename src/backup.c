@@ -8799,7 +8799,8 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
      * is looked for there too (otherdisk.c). On no list: a number below 0. */  \
     " UNION ALL SELECT c.path_on_media, o.id, (c.encrypted<>0 OR o.encrypted<>0), o.label, -c.id, 9, 9" \
     " FROM temp.connected k JOIN media o ON o.id=k.media_id AND o.standing & " BD_STR(BD_STAND_PARTLY_NO) \
-    " JOIN media m ON m.uuid=substr(o.uuid,1,36) JOIN copies c ON c.media_id=m.id AND c.version_id=?1"  \
+    " CROSS JOIN copies c ON c.version_id=?1 AND c.media_id<>o.id CROSS JOIN media m ON m.id=c.media_id" \
+    " AND substr(m.uuid,1,36)=substr(o.uuid,1,36)"                                                      \
     " WHERE NOT EXISTS(SELECT 1 FROM copies x WHERE x.media_id=o.id AND x.version_id=?1 AND x.state='ok')" \
     " ORDER BY 6, 3, 7, 5"
 

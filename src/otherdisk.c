@@ -164,12 +164,10 @@ static int64_t match(bd_catalog *cat, int64_t drive, const char *root, const bd_
 }
 
 /* What tells a disk from the others with its ID, in the uuid of its row. */
-static void uuid_for(bd_catalog *cat, int64_t row, int64_t drive, char out[80])
+static void uuid_of(bd_catalog *cat, int64_t row, int64_t drive, const bd_disk_ident *d, char out[80])
 {
-    bd_disk_ident d;
     char text[700], uuid[40] = "";
-    if (!bd_disk_last(cat, row, &d)) memset(&d, 0, sizeof(d));
-    snprintf(text, sizeof(text), "%s|%s|%s|%s|%lld", d.model, d.serial, d.volume, d.table, (long long)d.bytes);
+    snprintf(text, sizeof(text), "%s|%s|%s|%s|%lld", d->model, d->serial, d->volume, d->table, (long long)d->bytes);
     uint32_t h = 2166136261u;
     for (const char *p = text; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u;
     sqlite3_stmt *q;
@@ -191,6 +189,13 @@ static void uuid_for(bd_catalog *cat, int64_t row, int64_t drive, char out[80])
     }
 }
 
+static void uuid_for(bd_catalog *cat, int64_t row, int64_t drive, char out[80])
+{
+    bd_disk_ident d;
+    if (!bd_disk_last(cat, row, &d)) memset(&d, 0, sizeof(d));
+    uuid_of(cat, row, drive, &d, out);
+}
+
 /* "Red (other disk)", or with a number when that is taken. */
 static void name_for(bd_catalog *cat, const char *drive, char *out, size_t cap)
 {
@@ -206,6 +211,20 @@ void bd_other_disk_before(bd_catalog *cat, int64_t media_id)
 {
     run(cat, "DELETE FROM temp.media_was WHERE id=?1", media_id, 0, 0, NULL);
     run(cat, "INSERT INTO temp.media_was SELECT * FROM main.media WHERE id=?1", media_id, 0, 0, NULL);
+}
+
+int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    sqlite3_stmt *q;
+    int is = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT last_root, uuid FROM temp.media_was WHERE id=?1 AND last_root<>'' AND secondary=0", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        const char *was = (const char *)sqlite3_column_text(q, 0);
+        is = !bd_same_root(was, root) && bd_holds_media_id(cat, was, (const char *)sqlite3_column_text(q, 1));
+    }
+    sqlite3_finalize(q);
+    return is;
 }
 
 /* An empty row for another disk of drive. 0 when it cannot be made. */
@@ -353,9 +372,23 @@ static int64_t set_aside(bd_catalog *cat, int64_t drive, int maybe)
     return id;
 }
 
+/* All good copies of the drive are recorded of one of its other disks as well. */
+static int kept_already(bd_catalog *cat, int64_t drive)
+{
+    return number(cat, "SELECT EXISTS(SELECT 1 FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1 AND NOT o.standing & " BD_STR(BD_STAND_PARTLY_NO)
+                       " AND NOT EXISTS(SELECT 1 FROM copies x WHERE x.media_id=?1 AND x.state='ok' AND NOT EXISTS(SELECT 1 FROM copies y WHERE y.media_id=o.id"
+                       "  AND y.version_id=x.version_id AND y.state='ok')))", drive, 0) != 0;
+}
+
 int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const bd_disk_ident *now, int maybe)
 {
     if (!root || number(cat, "SELECT secondary FROM media WHERE id=?1", drive, 0) != 0) return 0;
+    if (maybe && kept_already(cat, drive)) return 0;
+    bd_disk_ident last;
+    if (!now) {
+        bd_disk_last(cat, drive, &last);
+        now = &last;
+    }
     int own = bd_txn_begin(cat);
     if (own < 0) return -1;
     int64_t other = match(cat, drive, root, now);
@@ -396,8 +429,9 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
 
 /* ---- Plugged in beside the drive ------------------------------------------ */
 
-/* Of a disk that was never the drive (BD_STAND_PARTLY): the drive's copies that
- * are not good, where they are on that disk, by name and size. */
+/* Of a disk that was never the drive (BD_STAND_PARTLY): the copies that the drive
+ * has no good one of, by what is recorded of it and of its other disks, where
+ * they are on that disk, by name and size. */
 static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const char *root)
 {
     sqlite3_stmt *q, *add;
@@ -414,7 +448,9 @@ static void look_partly(bd_catalog *cat, int64_t drive, int64_t other, const cha
         sqlite3_finalize(q);
         for (int i = 0; i < n; i++) run(cat, "DELETE FROM copies WHERE id=?1", gone[i], 0, 0, NULL);
     }
-    if (sqlite3_prepare_v2(cat->db, "SELECT c.id, c.path_on_media, c.stored_size FROM copies c WHERE c.media_id=?1 AND c.state<>'ok'"
+    if (sqlite3_prepare_v2(cat->db, "SELECT c.id, c.path_on_media, c.stored_size FROM copies c WHERE (c.media_id=?1 AND c.state<>'ok' OR c.media_id IN (SELECT o.id FROM media m"
+                                    "  JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1 AND o.id<>?2)"
+                                    "  AND NOT EXISTS(SELECT 1 FROM copies y WHERE y.media_id=?1 AND y.version_id=c.version_id AND y.state='ok'))"
                                     " AND NOT EXISTS(SELECT 1 FROM copies o WHERE o.media_id=?2 AND o.version_id=c.version_id) ORDER BY c.path_on_media", -1, &q, NULL) != SQLITE_OK) {
         free(dir);
         return;
@@ -558,10 +594,126 @@ int64_t bd_other_disk_at(bd_catalog *cat, int64_t drive, const char *root)
     return id;
 }
 
+int64_t bd_other_disk_of_folder(bd_catalog *cat, int64_t drive, const char *dir)
+{
+    sqlite3_stmt *q;
+    int64_t id = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT k.media_id, k.root FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " JOIN temp.connected k ON k.media_id=o.id WHERE m.id=?1", -1, &q, NULL) !=
+        SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, drive);
+    while (!id && bd_row(cat, q)) {
+        char *own = bd_media_catalog_dir(cat, (const char *)sqlite3_column_text(q, 1));
+        if (own && bd_same_root(own, dir)) id = sqlite3_column_int64(q, 0);
+        free(own);
+    }
+    sqlite3_finalize(q);
+    return id;
+}
+
 void bd_other_disk_drop(bd_catalog *cat, int64_t other)
 {
     if (other) run(cat, "DELETE FROM temp.connected WHERE media_id=?1", other, 0, 0, NULL);
     if (other) run(cat, "DELETE FROM media WHERE id=?1 AND secondary=" BD_STR(BD_OTHER_DISK), other, 0, 0, NULL);
+}
+
+/* ---- Another copy of the database ----------------------------------------- */
+
+typedef struct { int64_t id, to; bd_disk_ident it; char uuid[80]; int other; } side_row;
+enum { SIDE_MAX = 64 };
+
+static int side_load(bd_catalog *cat, const char *schema, const char *uuid, side_row *v)
+{
+    char sql[500];
+    sqlite3_stmt *q;
+    int n = 0;
+    snprintf(sql, sizeof(sql), "SELECT m.id, m.secondary=" BD_STR(BD_OTHER_DISK) ", h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes, m.uuid FROM %s.media m"
+                               " LEFT JOIN %s.media_hardware h ON h.media_id=m.id WHERE substr(m.uuid,1,36)=?1 COLLATE NOCASE AND m.secondary<>1 ORDER BY m.secondary, m.id", schema, schema);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_text(q, 1, uuid, -1, SQLITE_STATIC);
+    while (n < SIDE_MAX && sqlite3_step(q) == SQLITE_ROW) {
+        memset(&v[n], 0, sizeof(v[n]));
+        v[n].id = sqlite3_column_int64(q, 0);
+        v[n].other = sqlite3_column_int(q, 1);
+        snprintf(v[n].uuid, sizeof(v[n].uuid), "%s", (const char *)sqlite3_column_text(q, 7));
+        bd_disk_ident_col(q, 2, &v[n++].it);
+    }
+    return sqlite3_finalize(q) == SQLITE_OK ? n : -1;
+}
+
+static int join_drive(bd_catalog *cat, const char *uuid, int64_t here)
+{
+    side_row *t = malloc(2 * SIDE_MAX * sizeof(*t)), *m = t ? t + SIDE_MAX : NULL;
+    int nt = t ? side_load(cat, "theirs", uuid, t) : -1, nm = t ? side_load(cat, "main", uuid, m) : -1, rc = nt < 0 || nm < 0 ? -1 : 0;
+    /* What the copy has of the drive is of the disk it is on. */
+    for (int j = 0; j < nm && nt > 0 && !t[0].other; j++)
+        if (here && m[j].id == here) {
+            t[0].to = here;
+            m[j].to = t[0].id;
+        }
+    /* The surest first, and of alike ones the drive with the drive. */
+    for (int rank = BD_DISK_SERIAL; rank >= BD_DISK_UNTOLD; rank--)
+        for (int cross = 0; cross < 2; cross++)
+            for (int i = 0; i < nt; i++)
+                for (int j = 0; j < nm && !t[i].to; j++) {
+                    /* Two that say nothing of themselves: one that came from there before. */
+                    int same = rank == BD_DISK_UNTOLD && t[i].other && m[j].other && !strcmp(t[i].uuid + 36, m[j].uuid + 36);
+                    if (m[j].to || (t[i].other != m[j].other) != cross || (rank == BD_DISK_UNTOLD && !same && (cross || t[i].other))) continue;
+                    if ((int)bd_disk_compare(&m[j].it, &t[i].it, 1) != rank) continue;
+                    t[i].to = m[j].id;
+                    m[j].to = t[i].id;
+                }
+    for (int i = 0; i < nt && !rc; i++) {
+        rc = run(cat, "DELETE FROM temp.take_media WHERE t=?1", t[i].id, 0, 0, NULL);
+        if (!rc && t[i].to) rc = run(cat, "INSERT INTO temp.take_media VALUES(?1,?2,0)", t[i].id, t[i].to, 0, NULL);
+    }
+    free(t);
+    return rc;
+}
+
+int bd_other_disks_join(bd_catalog *cat, int64_t here)
+{
+    sqlite3_stmt *q;
+    char (*uuid)[40] = NULL;
+    int n = 0, rc = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.uuid FROM main.media m JOIN theirs.media x ON x.uuid=m.uuid COLLATE NOCASE WHERE m.secondary=0 AND x.secondary=0", -1, &q, NULL) != SQLITE_OK) return -1;
+    while (!rc && sqlite3_step(q) == SQLITE_ROW) {
+        void *more = realloc(uuid, (size_t)(n + 1) * sizeof(*uuid));
+        if (!more) rc = -1;
+        else {
+            uuid = more;
+            snprintf(uuid[n++], sizeof(*uuid), "%s", (const char *)sqlite3_column_text(q, 0));
+        }
+    }
+    if (sqlite3_finalize(q) != SQLITE_OK) rc = -1;
+    for (int i = 0; i < n && !rc; i++) rc = join_drive(cat, uuid[i], here);
+    free(uuid);
+    return rc;
+}
+
+int bd_other_disk_as(bd_catalog *cat, int64_t t, char uuid[80], char *name, size_t cap)
+{
+    sqlite3_stmt *q;
+    bd_disk_ident it;
+    int64_t drive = 0;
+    char *label = NULL;
+    memset(&it, 0, sizeof(it));
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.id, m.label, h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM theirs.media x JOIN main.media m ON m.uuid=substr(x.uuid,1,36) COLLATE NOCASE"
+                                    " LEFT JOIN theirs.media_hardware h ON h.media_id=x.id WHERE x.id=?1 AND x.secondary<>1 AND m.secondary=0", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, t);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        drive = sqlite3_column_int64(q, 0);
+        label = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        bd_disk_ident_col(q, 2, &it);
+    }
+    sqlite3_finalize(q);
+    if (drive) {
+        uuid_of(cat, 0, drive, &it, uuid);
+        name_for(cat, label ? label : "?", name, cap);
+    }
+    free(label);
+    return drive != 0;
 }
 
 /* ---- For the lists -------------------------------------------------------- */

@@ -181,7 +181,7 @@ typedef struct {
     int rows, readings;
 } known_disks;
 
-static void col_ident(sqlite3_stmt *q, int col, bd_disk_ident *out)
+void bd_disk_ident_col(sqlite3_stmt *q, int col, bd_disk_ident *out)
 {
     char *to[4] = {out->model, out->serial, out->volume, out->table};
     size_t cap[4] = {sizeof(out->model), sizeof(out->serial), sizeof(out->volume), sizeof(out->table)};
@@ -212,7 +212,7 @@ static int known_load(bd_catalog *cat, known_disks *k)
         r->maybe = sqlite3_column_int64(q, 1);
         r->sure = sqlite3_column_int(q, 2);
         r->twin = sqlite3_column_int(q, 3);
-        col_ident(q, 4, &r->it);
+        bd_disk_ident_col(q, 4, &r->it);
     }
     sqlite3_finalize(q);
     cap = 0;
@@ -229,7 +229,7 @@ static int known_load(bd_catalog *cat, known_disks *k)
         disk_reading *r = &k->seen[k->readings++];
         r->row = sqlite3_column_int64(q, 0);
         r->media = sqlite3_column_int64(q, 1);
-        col_ident(q, 2, &r->it);
+        bd_disk_ident_col(q, 2, &r->it);
     }
     sqlite3_finalize(q);
     return 0;
@@ -259,7 +259,7 @@ int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out)
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         got = 1;
-        col_ident(q, 0, out);
+        bd_disk_ident_col(q, 0, out);
     }
     sqlite3_finalize(q);
     return got;
@@ -276,7 +276,7 @@ int bd_disk_read_by(sqlite3 *db, const char *schema, int64_t media_id, const bd_
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         memset(&it, 0, sizeof(it));
-        col_ident(q, 0, &it);
+        bd_disk_ident_col(q, 0, &it);
         is = bd_disk_compare(&it, now, 1) >= BD_DISK_VOLUME;
     }
     sqlite3_finalize(q);
@@ -376,7 +376,7 @@ static void near_load(bd_catalog *cat, const known_disks *k, int64_t media_id, i
         d->root = bd_strdup((const char *)sqlite3_column_text(q, 3));
         snprintf(d->uuid, sizeof(d->uuid), "%s", (const char *)sqlite3_column_text(q, 4));
         d->has_last = sqlite3_column_int(q, 5);
-        if (d->has_last) col_ident(q, 6, &d->last);
+        if (d->has_last) bd_disk_ident_col(q, 6, &d->last);
         else if (row_of(k, d->row)) d->last = row_of(k, d->row)->it;
     }
     sqlite3_finalize(q);

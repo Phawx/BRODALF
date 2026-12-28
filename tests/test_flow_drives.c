@@ -641,9 +641,10 @@ static void test_cloned_drive(void)
     REQUIRE_OK(bd_media_connect(cat, at("d8/disk-ORIG"), &id, quiet, NULL), cat);
     CHECK(bd_media_suspect(cat, a, NULL, NULL) == 2);
     CHECK(uncounted_of(cat, a) == 3);
-    /* The check finds the file the original never got, and settles it. */
+    /* What was recorded on the original is known again (src/otherdisk.c): the
+     * file it never got is not missing there. The check settles it. */
     REQUIRE_OK(bd_media_check(cat, a, &cs, quiet, NULL), cat);
-    CHECK(cs.missing == 1);
+    CHECK(cs.missing == 0 && cs.ok == 4);
     CHECK(bd_media_suspect(cat, a, NULL, NULL) == 0);
     CHECK(no_copy(cat) == 1);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);

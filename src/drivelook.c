@@ -1423,7 +1423,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     }
     /* In doubt which disk it is: what the other one has is kept apart by now
      * (otherdisk.c), or, from before that was done, here. */
-    if (doubt && !bd_has_other_disks(cat, media_id) && bd_other_disk_keep(cat, media_id, root, NULL, 1) != 0) bd_copy_marks_free(&marks);
+    if (doubt && bd_other_disk_keep(cat, media_id, root, NULL, 1) != 0) bd_copy_marks_free(&marks);
     size_t n_ids = 0;
     int64_t *ids = marks.n ? malloc(marks.n * sizeof(*ids)) : NULL;
     for (size_t i = 0; ids && i < marks.n; i++)

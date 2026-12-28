@@ -3350,8 +3350,7 @@ static int tell_other_cb(void *ctx, const bd_other_disk *o)
     if (o->connected) snprintf(how, sizeof(how), "%s; plugged in at %s", disk, o->last_root);
     else snprintf(how, sizeof(how), "%s; last plugged in %s%s%s", disk, when, o->last_root[0] ? " at " : "", o->last_root);
     if (o->maybe)
-        fprintf(msg_out(), "note: \"%s\" is the disk that \"%s\" was on before the one now, if they are two: the files copied to it last\n"
-                           "are not on the one now (%s).\n", o->label, o->drive, how);
+        fprintf(msg_out(), "note: \"%s\" is the disk that \"%s\" was on before the one now, if they are two and not one\n(%s).\n", o->label, o->drive, how);
     else if (o->partly) fprintf(msg_out(), "note: \"%s\" is a disk with the ID of \"%s\" too, plugged in beside it (%s).\n", o->label, o->drive, how);
     else fprintf(msg_out(), "note: \"%s\" is the disk that \"%s\" was on before (%s).\n", o->label, o->drive, how);
     fprintf(msg_out(), "%s on it and on no drive of yours: keep it, do not erase it or give it away.\n",
@@ -3389,6 +3388,7 @@ static int print_other_cb(void *ctx, const bd_other_disk *o)
 {
     int in = *(const int *)ctx;
     char disk[500], when[32];
+    if (o->maybe && o->only_there <= 0) return 0; /* most likely the same one in another USB case */
     format_day(o->last_seen_ms, when, sizeof(when));
     printf("  other disk:%*s\"%s\": %s\n", in - 11, "", o->label, other_disk_words(o, disk, sizeof(disk)));
     printf("  %*s%s%s%s%s\n", in, "", o->connected ? "plugged in at " : "last plugged in ", o->connected ? o->last_root : when, !o->connected && o->last_root[0] ? " at " : "",

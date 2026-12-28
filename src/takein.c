@@ -378,15 +378,16 @@ static int media_join(taking *k)
 {
     bd_catalog *cat = k->cat;
     if (bd_exec(cat, "DROP TABLE IF EXISTS temp.take_media; CREATE TEMP TABLE take_media(t INTEGER PRIMARY KEY, m INTEGER NOT NULL, added INTEGER NOT NULL);"
-                     " INSERT INTO temp.take_media SELECT x.id, m.id, 0 FROM theirs.media x JOIN main.media m ON m.uuid=x.uuid COLLATE NOCASE") != 0)
+                     " INSERT INTO temp.take_media SELECT x.id, m.id, 0 FROM theirs.media x JOIN main.media m ON m.uuid=x.uuid COLLATE NOCASE") != 0 ||
+        bd_other_disks_join(cat, k->drive) != 0)
         return -1;
     sqlite3_stmt *q, *add, *map;
-    if (sqlite3_prepare_v2(cat->db, "SELECT x.id, x.label, x.disk_id FROM theirs.media x WHERE x.id NOT IN (SELECT t FROM temp.take_media) ORDER BY x.id", -1, &q, NULL) != SQLITE_OK) return -1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT x.id, x.label, x.disk_id, x.uuid, x.secondary FROM theirs.media x WHERE x.id NOT IN (SELECT t FROM temp.take_media) ORDER BY x.id", -1, &q, NULL) != SQLITE_OK) return -1;
     int rc = sqlite3_prepare_v2(cat->db,
                                 "INSERT INTO main.media(uuid, label, last_root, total_bytes, free_bytes, added_ms, last_seen_ms, encrypted, location, disk_id, standing, retired_ms,"
                                 "  doubt_root, doubt_other, wiped_ms, secondary, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job)"
-                                " SELECT uuid, ?2, last_root, total_bytes, free_bytes, added_ms, last_seen_ms, encrypted, location, ?3, standing, retired_ms,"
-                                "  doubt_root, doubt_other, wiped_ms, secondary, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job"
+                                " SELECT ?4, ?2, last_root, total_bytes, free_bytes, added_ms, last_seen_ms, encrypted, location, ?3, standing, retired_ms,"
+                                "  doubt_root, doubt_other, wiped_ms, ?5, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job"
                                 "  FROM theirs.media WHERE id=?1", -1, &add, NULL) == SQLITE_OK ? 0 : -1;
     if (rc || sqlite3_prepare_v2(cat->db, "INSERT INTO temp.take_media VALUES(?1,?2,1)", -1, &map, NULL) != SQLITE_OK) {
         sqlite3_finalize(q);
@@ -397,7 +398,11 @@ static int media_join(taking *k)
     while (!rc && (step = sqlite3_step(q)) == SQLITE_ROW) {
         int64_t id = sqlite3_column_int64(q, 0), disk = 0;
         const char *label = (const char *)sqlite3_column_text(q, 1);
-        char *name = bd_strdup(label);
+        /* Another disk of a drive that is known here. */
+        char other[80], called[400];
+        int as = bd_other_disk_as(cat, id, other, called, sizeof(called));
+        if (as < 0) { rc = -1; break; }
+        char *name = bd_strdup(as ? called : label);
         for (int i = 2; name && bd_media_named(cat, name, 0) && i < 1000; i++) {
             free(name);
             name = bd_sprintf("%s %d", label, i);
@@ -426,6 +431,8 @@ static int media_join(taking *k)
             sqlite3_bind_text(add, 2, name, -1, SQLITE_STATIC);
             if (disk) sqlite3_bind_int64(add, 3, disk);
             else sqlite3_bind_null(add, 3);
+            sqlite3_bind_text(add, 4, as ? other : (const char *)sqlite3_column_text(q, 3), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int(add, 5, as ? BD_OTHER_DISK : sqlite3_column_int(q, 4));
             rc = done(add);
             sqlite3_bind_int64(map, 1, id);
             sqlite3_bind_int64(map, 2, sqlite3_last_insert_rowid(cat->db));
@@ -473,14 +480,14 @@ static int media_facts(bd_catalog *cat)
 {
     char sql[2600];
     snprintf(sql, sizeof(sql),
-             "UPDATE main.media SET through_job=(SELECT MAX(j.m) FROM theirs.media x JOIN temp.take_jobs j ON j.t<=x.through_job WHERE x.uuid=media.uuid COLLATE NOCASE)"
+             "UPDATE main.media SET through_job=(SELECT MAX(j.m) FROM theirs.media x JOIN temp.take_jobs j ON j.t<=x.through_job WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id))"
              "  WHERE id IN (SELECT m FROM temp.take_media WHERE added);"
              " UPDATE main.media SET through_job=NULLIF(MAX(COALESCE(through_job,0), COALESCE((SELECT MAX(j.m) FROM theirs.media x JOIN temp.take_jobs j ON j.t<=x.through_job"
-             "   WHERE x.uuid=media.uuid COLLATE NOCASE),0)),0),"
-             "  setup_ms=NULLIF(MAX(COALESCE(setup_ms,0), COALESCE((SELECT x.setup_ms FROM theirs.media x WHERE x.uuid=media.uuid COLLATE NOCASE),0)),0),"
-             "  last_seen_ms=MAX(COALESCE(last_seen_ms,0), COALESCE((SELECT x.last_seen_ms FROM theirs.media x WHERE x.uuid=media.uuid COLLATE NOCASE),0)),"
-             "  encrypted=MAX(encrypted, (SELECT x.encrypted FROM theirs.media x WHERE x.uuid=media.uuid COLLATE NOCASE)),"
-             "  hide_names=MAX(hide_names, (SELECT x.hide_names FROM theirs.media x WHERE x.uuid=media.uuid COLLATE NOCASE))"
+             "   WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),0)),0),"
+             "  setup_ms=NULLIF(MAX(COALESCE(setup_ms,0), COALESCE((SELECT x.setup_ms FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),0)),0),"
+             "  last_seen_ms=MAX(COALESCE(last_seen_ms,0), COALESCE((SELECT x.last_seen_ms FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),0)),"
+             "  encrypted=MAX(encrypted, (SELECT x.encrypted FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id))),"
+             "  hide_names=MAX(hide_names, (SELECT x.hide_names FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)))"
              "  WHERE id IN (SELECT m FROM temp.take_media WHERE NOT added);"
              /* Broken, hit by ransomware, smaller than it says: whoever found
               * that, until it was looked at here again. Lost: when it was not
@@ -2174,15 +2181,17 @@ static int keys_differ(bd_catalog *cat, const bd_dbheader *h)
     return one(cat, "SELECT EXISTS(SELECT 1 FROM theirs.copies WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM theirs.media WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM theirs.encrypt_paths)") ? -1 : 0;
 }
 
-/* The number here of the drive that the copy is on; 0 none. */
+/* The number here of the drive that the copy is on; 0 none. Of two disks with
+ * the drive's ID, the one it is on. */
 static int64_t copy_drive(bd_catalog *cat, const char *copy)
 {
     char *dir = bd_folder_of(copy), *id = dir && *dir ? bd_path_join(dir, BD_MEDIA_FILE) : NULL;
     bd_media_file mf;
     int64_t media = id && bd_media_file_read(id, &mf) == 0 && strcmp(mf.catalog_uuid, cat->uuid) == 0 ? bd_media_id_for_uuid(cat, mf.media_uuid) : 0;
+    int64_t other = media && bd_has_other_disks(cat, media) ? bd_other_disk_of_folder(cat, media, dir) : 0;
     free(id);
     free(dir);
-    return media;
+    return other ? other : media;
 }
 
 /* All that the copy knows is held here, but for files beside it on the drive
@@ -2311,14 +2320,14 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
     }
     if (s == BD_OK && bd_exec(cat, "BEGIN IMMEDIATE") != 0) s = fails(&k);
     else if (s == BD_OK) {
+        k.drive = drive[0] ? copy_drive(cat, copy) : 0;
         /* job_as -1: what is written of the past is written here. */
         bd_history_as(cat, -1);
         if (bd_exec(cat, "PRAGMA defer_foreign_keys=ON") != 0 || media_join(&k) != 0 || roots_join(&k) != 0 || jobs_join(&k) != 0 || jobs_add(cat) != 0 || media_facts(cat) != 0 ||
-            media_due(&k, through ? bd_media_id_for_uuid(cat, drive) : 0) != 0 ||
+            media_due(&k, through ? k.drive : 0) != 0 ||
             (k.job = job_begin(cat)) <= 0)
             s = fails(&k);
         if (s == BD_OK) s = files_take(&k);
-        k.drive = drive[0] ? bd_media_id_for_uuid(cat, drive) : 0;
         if (s == BD_OK && k.drive) disk_settled(&k);
         if (s == BD_OK) s = copies_take(&k);
         if (s == BD_OK && (versions_order(&k) != 0 || marks_take(&k) != 0 || alarms_take(&k) != 0 || bd_behind_marks_tidy(cat) != 0)) s = fails(&k);
@@ -2358,7 +2367,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         bd_applog("took in what %s knows: %lld backups, %lld versions, %lld copies; %lld older here, %lld not here, %lld changed in both", copy, (long long)stats->jobs,
                   (long long)stats->versions, (long long)stats->copies, (long long)stats->older, (long long)stats->missing, (long long)stats->both);
         bd_recover_lacks_known(cat);
-        if (drive[0]) stats->media_id = bd_media_id_for_uuid(cat, drive);
+        if (drive[0]) stats->media_id = k.drive ? k.drive : bd_media_id_for_uuid(cat, drive);
         if (stats->media_id) {
             if (!stats->look_again) {
                 bd_unlisted none;

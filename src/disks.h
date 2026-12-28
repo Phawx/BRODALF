@@ -14,6 +14,9 @@ typedef struct {
 } bd_disk_ident;
 
 void bd_disk_ident_of(const bd_drive_hw *hw, bd_disk_ident *out);
+/* From five columns of media_hardware: model, serial, volume_serial, table_id, disk_bytes. */
+struct sqlite3_stmt;
+void bd_disk_ident_col(struct sqlite3_stmt *q, int col, bd_disk_ident *out);
 /* A serial number that tells one disk from another: 4 characters or more,
  * and not only zeros. */
 int bd_serial_tells(const char *s);
@@ -100,11 +103,14 @@ void bd_drive_doubt_over(bd_catalog *cat, int64_t media_id);
 
 /* Before a drive is noted as plugged in: how its row is now. */
 void bd_other_disk_before(bd_catalog *cat, int64_t media_id);
-/* The drive is plugged in at root, on a disk that says now of itself, and it is
+/* The drive is plugged in at root, on a disk that says now of itself, (NULL: as it was read last), and it is
  * not the one it was on: what is recorded of that one is kept as another disk's,
  * and what was once recorded of the one at root is the drive's again. maybe: only
  * its files say so (BD_STAND_OLDER). 0, or -1. */
 int bd_other_disk_keep(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *now, int maybe);
+/* The drive is plugged in at root, and is where it was before as well: two disks,
+ * whatever they say of themselves (a copy made sector by sector). */
+int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root);
 /* The drive is plugged in, and its ID is at root too: that disk is connected as
  * the other one. Its row, or 0. */
 int64_t bd_other_disk_beside(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
@@ -122,7 +128,17 @@ int bd_other_disk_split(bd_catalog *cat, int64_t media_id, const char *root);
 /* The row of the drive's other disk that is connected at root, or 0; and that
  * row, no longer another disk of the drive. */
 int64_t bd_other_disk_at(bd_catalog *cat, int64_t media_id, const char *root);
+/* The same by the database's folder on it (bd_media_catalog_dir). */
+int64_t bd_other_disk_of_folder(bd_catalog *cat, int64_t media_id, const char *dir);
 void bd_other_disk_drop(bd_catalog *cat, int64_t other);
+/* Taking in what another copy of the database knows ("theirs", takein.c): which
+ * of its rows of a drive and its other disks are which here, by the disk, in
+ * temp.take_media(t, m, added). here: the row here of the disk the copy is on, or
+ * 0. Those that no row here is for are left out, for bd_other_disk_as: the uuid
+ * and the name of a row for the disk that row t there is, if the drive is known
+ * here; 1 if so, 0 if it is not. */
+int bd_other_disks_join(bd_catalog *cat, int64_t here);
+int bd_other_disk_as(bd_catalog *cat, int64_t t, char uuid[80], char *name, size_t cap);
 int bd_has_other_disks(bd_catalog *cat, int64_t media_id);
 /* What the disk says of itself is kept with the row. */
 void bd_hw_keep(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);

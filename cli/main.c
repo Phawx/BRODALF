@@ -11411,6 +11411,18 @@ static void say_check_hint(bd_catalog *cat, const char *dest, int newest)
  * BRODALF/<id> only, so until it is named so again the drive counts as
  * not plugged in. Said, and the drive's label into label (fix check
  * 0.24.0, U226). 1 if so. */
+typedef struct { const char *folder; char to[4096], label[256], words[NOTE_CAP]; } moved_copy;
+
+static int moved_copy_cb(void *ctx, const bd_media_info *m)
+{
+    moved_copy *c = ctx;
+    if (c->to[0] || m->lost_ms || !m->moved || !leads_to(m->moved_from, c->folder)) return 0;
+    snprintf(c->to, sizeof(c->to), "%s", m->moved_to);
+    snprintf(c->label, sizeof(c->label), "%s", m->label);
+    moved_note_cb(c->words, m);
+    return 0;
+}
+
 static int say_renamed_folder(bd_catalog *cat, const char *from_path, char *label, size_t cap)
 {
     label[0] = '\0';
@@ -11419,6 +11431,27 @@ static int say_renamed_folder(bd_catalog *cat, const char *from_path, char *labe
     const char *uuid = bd_catalog_uuid(cat);
     size_t n = folder_len(from_path);
     if (n < 1) return 0;
+    /* A drive's folder that was moved, on the drive or by its name: where it
+     * belongs. */
+    char at[4096];
+    snprintf(at, sizeof(at), "%.*s", (int)n, from_path);
+    moved_copy mc;
+    memset(&mc, 0, sizeof(mc));
+    mc.folder = at;
+    bd_list_media_light(cat, moved_copy_cb, &mc);
+    if (mc.to[0]) {
+        snprintf(label, cap, "%s", mc.label);
+        if (g_json) {
+            J_OBJ("renamed_folder");
+            j_str("folder", at);
+            j_str("drive", label);
+            j_str("name_it", mc.to);
+            j_bool("name_taken", path_exists(mc.to));
+            J_END();
+        } else
+            fprintf(msg_out(), "Drive %s\n", mc.words);
+        return 1;
+    }
     size_t start = n;
     while (start > 0 && from_path[start - 1] != '/' && from_path[start - 1] != '\\') start--;
     size_t nl = n - start;

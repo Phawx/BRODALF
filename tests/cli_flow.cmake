@@ -97,6 +97,8 @@ file(GLOB_RECURSE on_f "${WORK}/F/BRODALF/*/a.txt")
 if(NOT on_f)
     fail_check("backup --plugged did not back up F")
 endif()
+# Away, or with folders of another name on a disk that is there: none is there
+# to back up to either way.
 file(RENAME "${WORK}/E" "${WORK}/E-away")
 file(RENAME "${WORK}/F" "${WORK}/F-away")
 run(4 "backup --plugged with none there" backup "${cat}" --plugged)

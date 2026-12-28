@@ -33,12 +33,19 @@
  * BRODALF_TEST_COPY_UNREADABLE=.ext: copies on a drive whose path ends so
  * give a read error, as from a failing disk; "/Red/|.ext": only those with
  * /Red/ in their path.
+ * BRODALF_TEST_DISKS=<folder>[|<depth>], for a folder not in BRODALF_TEST_HW:
+ * each folder in that one (depth 2: in its folders) is a disk of its own,
+ * known by the folder's name, and all else a disk that is always there (the
+ * computer's). So a drive whose folder is renamed is unplugged, whatever the
+ * real disk under the test says: on one disk, BRODALF finds a renamed folder
+ * and says that it was moved.
  * brodalf-cli itself has no such hook. */
 #include "drivelist.h"
 #include "internal.h"
 #include "platform.h"
 
 #include <dirent.h>
+#include <stddef.h>
 #include <sys/stat.h>
 
 #include <stdio.h>
@@ -92,6 +99,30 @@ static int sysdev_hw(const char *path, bd_drive_hw *hw)
 #endif
 }
 
+/* BRODALF_TEST_DISKS. */
+static int folder_hw(const char *path, bd_drive_hw *hw)
+{
+    const char *in = getenv("BRODALF_TEST_DISKS");
+    if (!in || !*in || !path) return -1;
+    size_t n = strcspn(in, "|");
+    int depth = in[n] ? atoi(in + n + 1) : 1;
+    char name[1024] = "computer";
+    if (strncmp(path, in, n) == 0 && path[n] == '/') {
+        const char *end = path + n;
+        for (; depth && *end == '/'; depth--) end += 1 + strcspn(end + 1, "/");
+        if (!depth) snprintf(name, sizeof(name), "%.*s", (int)(end - path - (ptrdiff_t)n - 1), path + n + 1);
+    }
+    unsigned h = 5381;
+    for (const char *c = name; *c; c++) h = h * 33 + (unsigned char)*c;
+    snprintf(hw->model, sizeof(hw->model), "Test disk");
+    snprintf(hw->serial, sizeof(hw->serial), "TEST%08X", h);
+    snprintf(hw->volume_serial, sizeof(hw->volume_serial), "V%08X", h);
+    snprintf(hw->disk_now, sizeof(hw->disk_now), "test%08X", h);
+    hw->disk_bytes = 2000000000000;
+    hw->partitions = 1;
+    return 0;
+}
+
 static int listed_hw(const char *root, bd_drive_hw *hw)
 {
     memset(hw, 0, sizeof(*hw));
@@ -117,6 +148,7 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
     }
     if (!best) {
         int rc = sysdev_hw(path, hw);
+        if (rc && !hw->disk_now[0]) rc = folder_hw(path, hw);
         free(full);
         return rc;
     }

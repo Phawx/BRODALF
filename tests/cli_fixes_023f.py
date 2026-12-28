@@ -52,7 +52,7 @@ def run(*args, env=None):
     if env:
         e.update(env)
     cli = HWCLI if "BRODALF_TEST_FREE" in e else CLI
-    if args and args[0] == "drive-test" and (not cli or cli == CLI):
+    if args and args[0] == "drive-test" and (not cli or "BRODALF_TEST_FREE" not in e):
         raise SystemExit("a drive test without brodalf-cli-hw and BRODALF_TEST_FREE would fill the disk")
     p = subprocess.run([cli] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                        timeout=180)

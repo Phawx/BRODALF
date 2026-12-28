@@ -483,10 +483,13 @@ if want("U67"):
 if want("U68"):
     db, base = fresh("u68")
     d = folder(base, "d")
+    # A disk of its own: beside it on the PC's disk its folder would be found, and said to be moved.
+    HW.update({base: ("PC", "S-PC", 10 ** 12, "V-PC", "pc"), d: ("Stick", "S-1", 10 ** 11, "V-1", "stick")})
     expect(0, "U68: drive", "drive", db, d, "Alpha 3G")
     os.rename(d, d + "-away")
     expect(0, "U68: preview, not plugged in", "preview", db, "Alpha 3G", any_=["not plugged in", "last seen"])
     expect(1, "U68: a typo is still refused", "preview", db, "Alpha 3", err="did you mean")
+    HW.clear()
 
 # ---- U80: each command's help shows every option it takes ----------------------------------------
 if want("U80"):

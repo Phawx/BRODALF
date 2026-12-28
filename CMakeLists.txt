@@ -583,6 +583,13 @@ if(BRODALF_BUILD_TESTS)
                                  --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut-${scenario})
                 set_tests_properties(power_cut_${scenario} PROPERTIES TIMEOUT 3600 PROCESSORS 2)
             endforeach()
+            # In these tests a drive whose folder gets another name is
+            # unplugged: each folder in work (depth 2: in its folders) is a
+            # disk of its own (tests/hw_hook.c). On one real disk that says
+            # what it is, the folder was moved, and BRODALF says that.
+            function(test_disks name work depth)
+                set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT "BRODALF_TEST_DISKS=${work}|${depth}")
+            endfunction()
             # The command line's dead ends (UX review 11): Ctrl+C at a
             # prompt, a lock left by a killed command, help and version,
             # mistakes that are not crashes, drives told apart.
@@ -592,11 +599,13 @@ if(BRODALF_BUILD_TESTS)
             # The command line's findings from the 0.19.0 UX review.
             add_test(NAME cli_ux_019
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_ux_019.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-019)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-019)
+            test_disks(cli_ux_019 ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-019 1)
             # The command line's findings from the 0.20.0 UX review.
             add_test(NAME cli_ux_020
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_ux_020.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-020)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-020)
+            test_disks(cli_ux_020 ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-020 1)
             # The command line's findings from the critique of 0.21.0, part A.
             add_test(NAME cli_critique_021a
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_021a.py
@@ -647,8 +656,9 @@ if(BRODALF_BUILD_TESTS)
             target_link_libraries(kill_at_rename PRIVATE ${CMAKE_DL_LIBS})
             add_test(NAME cli_critique_023e
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023e.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023e
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023e
                              $<TARGET_FILE:kill_at_rename>)
+            test_disks(cli_critique_023e ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023e 1)
             # Family D of the 0.23.0 full pass: interruptions and failed
             # writes, with runs killed at a rename (tests/kill_at_rename.c)
             # and writes refused as on a full or read-only disk
@@ -657,18 +667,21 @@ if(BRODALF_BUILD_TESTS)
             target_link_libraries(fail_io PRIVATE ${CMAKE_DL_LIBS})
             add_test(NAME cli_critique_023d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023d.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023d
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023d
                              $<TARGET_FILE:kill_at_rename> $<TARGET_FILE:fail_io> $<TARGET_FILE:brodalf-cli-hw>)
+            test_disks(cli_critique_023d ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023d 1)
             # Family F of the 0.23.0 full pass: restore and recover.
             add_test(NAME cli_fixes_023f
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023f.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023f
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023f
                              --fixture=$<TARGET_FILE:cli_fixture> --hw=$<TARGET_FILE:brodalf-cli-hw>)
+            test_disks(cli_fixes_023f ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023f 2)
             # Family G of the 0.23.0 full pass: the mass-change guard and
             # deleted files.
             add_test(NAME cli_critique_023g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023g.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023g)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023g)
+            test_disks(cli_critique_023g ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023g 2)
             # Family B of the 0.23.0 full pass: counting copies and space.
             add_test(NAME cli_fixes_023b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023b.py
@@ -696,8 +709,9 @@ if(BRODALF_BUILD_TESTS)
             # saved data.
             add_test(NAME cli_fixes_023m
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023m.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023m
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023m
                              --fixture=$<TARGET_FILE:cli_fixture>)
+            test_disks(cli_fixes_023m ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023m 2)
             # Family L of the 0.23.0 full pass (round 2): counts and wording.
             add_test(NAME cli_fixes_023l
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023l.py
@@ -713,8 +727,9 @@ if(BRODALF_BUILD_TESTS)
             # serial (U104, U223), read through a made-up sysfs.
             add_test(NAME cli_fixes_024h2
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024h2.py
-                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:brodalf-cli-hw>
                              ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024h2)
+            test_disks(cli_fixes_024h2 ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024h2 2)
             # Group P of the 0.24.0 fix check: waiting roots, stars, earlier
             # names, stopped roots and the recovery sheet's temp files.
             add_test(NAME cli_fixes_024p
@@ -732,8 +747,9 @@ if(BRODALF_BUILD_TESTS)
             # the mass-change guard and deleted files.
             add_test(NAME cli_fixes_024fg
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024fg.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024fg
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024fg
                              --fixture=$<TARGET_FILE:cli_fixture> --hw=$<TARGET_FILE:brodalf-cli-hw>)
+            test_disks(cli_fixes_024fg ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024fg 2)
             # Fix check of 0.24.0, group abi: findings 0.24.0 fixed only in part.
             add_test(NAME cli_fixes_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024abi.py
@@ -762,7 +778,8 @@ if(BRODALF_BUILD_TESTS)
             # guard and restoring (findings 6, 7, 12 to 17).
             add_test(NAME cli_fixes_025c
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025c.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025c)
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025c)
+            test_disks(cli_fixes_025c ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025c 2)
             # Helper l3 of the 0.25.0 critique's Low findings: wording, skip
             # lists and small things (27, 31, 33, 34, 39, 42, 46, 49, 60, 61).
             add_test(NAME cli_fixes_025l3
@@ -829,13 +846,15 @@ if(BRODALF_BUILD_TESTS)
             # the earlier passphrase, damaged old copies, files by full path.
             add_test(NAME r1_e4_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e4_cli.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r1-e4-cli $<TARGET_FILE:fail_io>
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e4-cli $<TARGET_FILE:fail_io>
                              $<TARGET_FILE:kill_at_rename>)
+            test_disks(r1_e4_cli ${CMAKE_CURRENT_BINARY_DIR}/r1-e4-cli 2)
             # The database used in place: reading, cuts, full disks, copies.
             add_test(NAME r2_rE_db
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_rE_db.py
-                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/r2-rE-db $<TARGET_FILE:fail_io>
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-rE-db $<TARGET_FILE:fail_io>
                              $<TARGET_FILE:kill_at_rename>)
+            test_disks(r2_rE_db ${CMAKE_CURRENT_BINARY_DIR}/r2-rE-db 2)
             set_tests_properties(r2_rE_db PROPERTIES TIMEOUT 600)
             # The disk with the database pulled out in the middle of any job
             # and put back; any page of the database damaged; the power gone

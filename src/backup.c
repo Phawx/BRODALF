@@ -5369,6 +5369,11 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         }
     }
 
+    if (out->mass_change) { /* met by a backup before a drive had them as they were */
+        if (out->held_changed < out->held_waiting) out->held_changed = out->held_waiting;
+        if (out->files_held < out->held_changed) out->files_held = out->held_changed;
+    }
+
     if (sqlite3_prepare_v2(cat->db, "SELECT MIN(COALESCE(last_scan_ms,0)), SUM(COALESCE(last_scan_ms,0)=0),"
                                 " MIN(NULLIF(last_scan_ms,0)) FROM sources WHERE (?1=0 OR id=?1) AND active<>0"
                                 " AND id NOT IN (SELECT source_id FROM temp.pv_out)", -1, &q, NULL) == SQLITE_OK) {

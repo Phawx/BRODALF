@@ -7238,6 +7238,21 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
                CATT("<database>"));
 }
 
+/* The first backup there is met the change: no drive has any file as it was, and
+ * there is nothing to put back or to compare with. 1 when that was said. */
+static int mass_met(int64_t n, const char *begin)
+{
+    int64_t held = 0, changed = 0;
+    int mass = 0;
+    if (!g_cat || bd_mass_change((bd_catalog *)g_cat, &held, &changed, NULL, &mass) != BD_OK || !mass || held) return 0;
+    if (n < changed) n = changed;
+    printf("%s%s changed at once while a backup ran, and no drive has %s as %s before. That is what\n"
+           "ransomware encrypting your files looks like: open some of them. If they are not as you know them,\n"
+           "unplug your backup drives now, and plug one in only once this PC is clean. Do not back up\n",
+           begin, count_of(n, "file", "files"), n == 1 ? "it" : "them", n == 1 ? "it was" : "they were");
+    return 1;
+}
+
 /* Many files changed at once, as a scan finds it: the warning, naming no
  * drive (the one with the most copies may hold an earlier, smaller burst,
  * U111), and how to look and put them back. 1 when it was said. */
@@ -7248,16 +7263,17 @@ static int mass_warning(bd_catalog *cat)
     bd_mass_change(cat, &held, &held_changed, &held_deleted, &mass);
     if (!mass) return 0;
     g_mass_said = 1;
-    if (held_changed > held) /* the first backup there is met them */
-        printf("WARNING: %lld files changed at once, before a drive had most of them as they were. That is what\n"
-               "ransomware encrypting your files looks", (long long)held_changed);
+    if (mass_met(held_changed, "WARNING: ")) return 1;
+    if (held_changed > held)
+        printf("WARNING: %lld files changed at once, and not all of them are on a drive as they were before. That is\n"
+               "what ransomware encrypting your files looks like. If you did not do this, unplug your backup drives\n"
+               "now, and plug one in only once this PC is clean. Do not back up; look at them with\n", (long long)held_changed);
     else
         printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
-               "their folder, all since their last backup. That is what ransomware encrypting your files looks", (long long)held_changed, (long long)held);
-    printf("\n"
-           "like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is\n"
-           "clean. Do not back up; look at them with\n"
-           "  brodalf-cli changed %s\n", CATT("<database>"));
+               "their folder, all since their last backup. That is what ransomware encrypting your files looks\n"
+               "like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is\n"
+               "clean. Do not back up; look at them with\n", (long long)held_changed, (long long)held);
+    printf("  brodalf-cli changed %s\n", CATT("<database>"));
     mass_change_hint(held_changed, held_deleted);
     return 1;
 }
@@ -7429,21 +7445,22 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
                p->files_need_passphrase == 1 ? "s" : "");
     if (p->mass_change) {
         const char *name = label && label[0] ? label : "<drive name>";
-        if (p->held_everywhere)
+        const int met = mass_met(p->held_changed, "WARNING: ");
+        if (!met && p->held_everywhere)
             printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
                    "their folder, and this drive holds too few of them to tell. That is what ransomware encrypting\n"
                    "your files looks like. If you did not do this, unplug your backup drives now, and plug one in\n"
                    "only once this PC is clean. Do not back up; look at them with\n"
                    "  brodalf-cli changed %s\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"));
-        else
+        else if (!met)
             printf("WARNING: %lld of the %lld files this drive holds have different contents now or are gone from\n"
                    "their folder. That is what ransomware encrypting your files looks like. If you did not do this,\n"
                    "unplug your backup drives now, and plug one in only once this PC is clean. Do not back up; look\n"
                    "at them with\n"
                    "  brodalf-cli changed %s \"%s\"\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name);
-        mass_change_hint(p->held_changed, p->held_deleted);
+        if (!met) mass_change_hint(p->held_changed, p->held_deleted);
     }
 }
 
@@ -8510,6 +8527,10 @@ static void say_mass(int64_t held, int64_t changed, const char *on)
         printf("%lld of the %lld files \"%s\" holds changed or were deleted since its last backup, so a backup to it stops for them\n"
                "until you look: see them with\n"
                "  brodalf-cli changed %s %s\n", (long long)changed, (long long)held, on, CATT("<database>"), sh_word(on));
+    else if (changed > held) /* a backup met them before a drive had each as it was */
+        printf("%lld files changed at once while a backup ran, and not all of them are on a drive as they were\n"
+               "before, so a backup stops for them until you look: see them with\n"
+               "  brodalf-cli changed %s\n", (long long)changed, CATT("<database>"));
     else
         printf("%lld of the %lld files your drives hold changed or were deleted since their last backup, so a\n"
                "backup stops for them until you look: see them with\n"
@@ -8520,12 +8541,14 @@ static void say_mass(int64_t held, int64_t changed, const char *on)
  * named to be plugged in. drive: one that is plugged in, or NULL. */
 static void say_mass_open(int64_t held, int64_t changed, const char *on, const char *drive)
 {
-    say_mass(held, changed, on);
-    printf("If you did not make the change, unplug your backup drives now; once this PC is clean,\n"
-           "put them back with\n"
-           "  brodalf-cli restore %s <folder to restore to> --changed\n"
-           "If you did, the next backup needs your word for it:\n"
-           "  brodalf-cli backup %s %s --accept-changes\n", CATT("<database>"), CATT("<database>"), drive ? sh_word(drive) : "<drive name>");
+    if (!mass_met(changed, "")) {
+        say_mass(held, changed, on);
+        printf("If you did not make the change, it can be ransomware: unplug your backup drives now; once this\n"
+               "PC is clean, put them back with\n"
+               "  brodalf-cli restore %s <folder to restore to> --changed\n", CATT("<database>"));
+    }
+    printf("If you did, the next backup needs your word for it:\n"
+           "  brodalf-cli backup %s %s --accept-changes\n", CATT("<database>"), drive ? sh_word(drive) : "<drive name>");
 }
 
 /* The drives count, but have no room for these files: a bigger one is what
@@ -16823,6 +16846,9 @@ static int run(int argc, char **argv)
             bd_list_source_rows(cat, status_left_out, NULL);
         }
         if (!only) say_lacks(cat, -1);
+        int64_t m_held = 0, m_changed = 0;
+        char mass_on[256];
+        if (!g_json && !only && suggested_mass(cat, NULL, &m_held, &m_changed, mass_on, sizeof(mass_on))) say_mass_open(m_held, m_changed, mass_on, NULL);
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;

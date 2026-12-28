@@ -1067,6 +1067,17 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r10_y1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x3_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y1-stories --files 1 2 53 68 70 152 160 165 196 384 389 5110 7050 7096 7283 7293 11027 13042)
+            # An attack that leaves the start of the files or every other block,
+            # and one that begins while a backup runs.
+            add_test(NAME r11_z2_parts
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r11_z2_parts.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-parts)
+            add_test(NAME r11_z2_meanwhile
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r11_z2_meanwhile.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-meanwhile)
+            add_test(NAME r11_z2_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r9_x3_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z2-stories --files --parts 1 2 40 60 70 75 1016 1018 1022 1053 1058)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

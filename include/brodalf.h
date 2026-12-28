@@ -1785,7 +1785,8 @@ typedef struct {
     int64_t held_changed;
     int64_t held_deleted;      /* of held_changed, those gone from their folder (the rest changed contents) */
     int mass_change;           /* held_changed is a quarter or more of files_held (at least 50 files) */
-    /* The drive holds fewer than 50 files (a new one, say), so files_held
+    /* Files that a backup met as they changed, before a drive had them as they were,
+     * count in both. The drive holds fewer than 50 files (a new one, say), so files_held
      * and the rest are worked out over every drive: files with a good copy
      * on any drive. bd_list_changed_on_media with media_id 0 lists them. */
     int held_everywhere;

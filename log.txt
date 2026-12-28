@@ -1,0 +1,533 @@
+
+======= small (1,)
+$ brodalf-cli new C:\q\small1\my.brodalf C:\q\small1\Docs
+will back up C:\q\small1\Docs
+created C:\q\small1\my.brodalf (database 3dd0a3ea-69f5-4248-8ebc-166d2e0c8ff0)
+scan it next:  brodalf-cli scan C:\q\small1\my.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\q\small1\my.brodalf
+  scanning C:\q\small1\Docs
+scanned 200 files in 9 folders: 200 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\q\small1\my.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q\small1\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\q\small1\my.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q\small1\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\q\small1\my.brodalf --plugged
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Blue: 200 copied (566 KB), 0 already there, 0 failed
+Red: 200 copied (566 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 566 KB of 566 KB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 566 KB of 566 KB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\q\small1\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot small1-all-open
+  -- dialog small1-all-1: 'BRODALF'
+    Window: BRODALF
+    Image: MainInstructionIcon
+    Text: Many files had changed: 12/28/2026 7:09 PM
+    Text: 45 files were rewritten or replaced from 12/28/2026 7:09 PM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+    Button: Restore everything, with the files that this hit as they were before 12/28/2026 7:09 PM
+    Button: Restore everything as it was before 12/28/2026 7:09 PM
+    Button: Restore everything as it was backed up last
+    Button: Close
+    Button: Close
+shot small1-all-1
+  -- dialog small1-all-2: 'Choose the folder for "Docs".'
+    Window: Choose the folder for "Docs".
+    ToolBar: Command Module
+    Button: &Help
+    SplitButton: Details
+    Button: View Slider
+    Button: Organize
+    Button: New folder
+    Pane: Control Host
+    Tree: Navigation Pane
+    ScrollBar: Vertical
+    Button: Line up
+    Thumb: Position
+    Button: Page down
+    Button: Line down
+    TreeItem: Desktop
+    TreeItem: Home
+    TreeItem: Start of Quick Access - Desktop (pinned)
+    TreeItem: Downloads (pinned)
+    TreeItem: Documents (pinned)
+    TreeItem: Pictures (pinned)
+    TreeItem: Music (pinned)
+    TreeItem: End of Quick Access - Videos (pinned)
+    TreeItem: This PC
+    TreeItem: Network
+    Pane: Shell Folder View
+    List: Items View
+    Header: Header
+    SplitButton: Name
+    Button: Filter dropdown
+    SplitButton: Date modified
+    Button: Filter dropdown
+    SplitButton: Type
+    Button: Filter dropdown
+    SplitButton: Size
+    Button: Filter dropdown
+    ListItem: Visual Studio 18
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    Tree: Application Controls
+    Text: BRODALF makes the folder "Docs" in it; nothing there is overwritten.
+    Text: Folder:
+    Edit: Folder:
+    Button: Choose this folder
+    Button: Cancel
+    ToolBar: Navigation buttons
+    Button: Back (Alt + Left Arrow)
+    Button: Forward (Alt + Right Arrow)
+    Button: Recent locations
+    ToolBar: Up band
+    Button: Up to "Desktop" (Alt + Up Arrow)
+    ProgressBar: Loading
+    ToolBar: Address: Documents
+    SplitButton: All locations
+    SplitButton: Documents
+    ToolBar: Address band
+    Button: Previous Locations
+    Button: Refresh "Documents" (F5)
+    Button: Search
+    MenuBar: System
+    MenuItem: System
+    Button: Close
+shot small1-all-2
+shot small1-all-done
+SAYS
+    125: Check Blue
+    123: -	brought:1798484940462
+
+    267: Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+45 files look encrypted since 12/28/2026 7:09 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+    273: Selected on the Files tab: C:\q\small1\Docs
+Restoring it takes these drives, in this order:
+    1. Red: 200 files (566 KB), plugged in
+
+Last restore, today at 7:09 PM: Restored 200 files (566 KB) into C:\q\small1\Restored\Docs. 45 files are as they were before the change of many files hit them; the log names them.
+
+    274: Files that restores left alone: none.
+    102: M   Docs\d7\f175.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Docs\d7\f183.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Docs\d7\f191.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Docs\d7\f199.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Docs\d7\f7.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Docs\d7\f87.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Docs\d7\f95.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:15 PM   Restored 200 files (566 KB) into C:\q\small1\Restored\Docs. 45 files are as they were before the change of many files hit them; the log names them.
+
+RESULT SMALL restore everything, default choices: 200 expected, 200 there, 0 differ []
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot small1-chg-open
+  -- dialog small1-chg-1: 'BRODALF'
+    Window: BRODALF
+    Image: MainInstructionIcon
+    Text: Many files had changed: 12/28/2026 7:09 PM
+    Text: 45 files were rewritten or replaced from 12/28/2026 7:09 PM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+    Button: Restore the changed files as they were before 12/28/2026 7:09 PM
+    Button: Close
+    Button: Close
+shot small1-chg-1
+  -- dialog small1-chg-2: 'Choose where to put the files as they were before the change.'
+    Window: Choose where to put the files as they were before the change.
+    ToolBar: Command Module
+    Button: &Help
+    SplitButton: Details
+    Button: View Slider
+    Button: Organize
+    Button: New folder
+    Pane: Control Host
+    Tree: Navigation Pane
+    ScrollBar: Vertical
+    Button: Line up
+    Button: Page up
+    Thumb: Position
+    Button: Page down
+    Button: Line down
+    TreeItem: Desktop
+    TreeItem: Home
+    TreeItem: Start of Quick Access - Desktop (pinned)
+    TreeItem: Downloads (pinned)
+    TreeItem: Documents (pinned)
+    TreeItem: Pictures (pinned)
+    TreeItem: Music (pinned)
+    TreeItem: End of Quick Access - Videos (pinned)
+    TreeItem: This PC
+    TreeItem: Network
+    Pane: Shell Folder View
+    List: Items View
+    Header: Header
+    SplitButton: Name
+    Button: Filter dropdown
+    SplitButton: Date modified
+    Button: Filter dropdown
+    SplitButton: Type
+    Button: Filter dropdown
+    SplitButton: Size
+    Button: Filter dropdown
+    ListItem: Docs
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    Tree: Application Controls
+    Text: Folders inside keep their structure; nothing there is overwritten.
+    Text: Folder:
+    Edit: Folder:
+    Button: Choose this folder
+    Button: Cancel
+    ToolBar: Navigation buttons
+    Button: Back (Alt + Left Arrow)
+    Button: Forward (Alt + Right Arrow)
+    Button: Recent locations
+    ToolBar: Up band
+    Button: Up to "small1" (Alt + Up Arrow)
+    ProgressBar: Loading
+    ToolBar: Address: C:\q\small1\Restored
+    SplitButton: All locations
+    SplitButton: This PC
+    SplitButton: Windows (C:)
+    SplitButton: ‎q
+    SplitButton: ‎small1
+    SplitButton: ‎Restored
+    ToolBar: Address band
+    Button: Previous Locations
+    Button: Refresh "Restored" (F5)
+    Button: Search
+    MenuBar: System
+    MenuItem: System
+    Button: Close
+shot small1-chg-2
+shot small1-chg-done
+SAYS
+    125: Check Blue
+    123: -	brought:1798484940462
+
+    267: Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+45 files look encrypted since 12/28/2026 7:09 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+    273: Selected on the Files tab: C:\q\small1\Docs
+Restoring it takes these drives, in this order:
+    1. Red: 200 files (566 KB), plugged in
+
+Last restore, today at 7:09 PM: Restored 45 files (113 KB) into C:\q\small1\R2. They are as they were before 12/28/2026 7:09 PM.
+
+    274: Files that restores left alone: none.
+    102: at that left is kept as another version.
+7:09:40 PM   Docs\d7\f175.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Docs\d7\f183.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Docs\d7\f191.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Docs\d7\f199.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Docs\d7\f7.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Docs\d7\f87.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Docs\d7\f95.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:09:40 PM   Restored 45 files (113 KB) into C:\q\small1\R2. They are as they were before 12/28/2026 7:09 PM.
+
+
+======= few ()
+$ brodalf-cli new C:\q\few\my.brodalf C:\q\few\Docs
+will back up C:\q\few\Docs
+created C:\q\few\my.brodalf (database 82dce11d-a7a4-43fb-a77c-5dfeeacceba7)
+scan it next:  brodalf-cli scan C:\q\few\my.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\q\few\my.brodalf
+  scanning C:\q\few\Docs
+scanned 200 files in 9 folders: 200 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\q\few\my.brodalf X:\ Red
+set up X:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q\few\my.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\q\few\my.brodalf W:\ Blue
+set up W:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q\few\my.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\q\few\my.brodalf --plugged
+"Blue" is plugged in at W:\, "Red" at X:\
+Blue: 200 copied (566 KB), 0 already there, 0 failed
+Red: 200 copied (566 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 566 KB of 566 KB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 566 KB of 566 KB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\q\few\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot few-all-open
+  -- dialog few-all-1: 'BRODALF'
+    Window: BRODALF
+    Image: MainInstructionIcon
+    Text: 8 files look encrypted
+    Text: 8 files look encrypted since 12/28/2026 7:09 PM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware.
+They are: Docs\d1\f33.jpg, Docs\d2\f114.docx, Docs\d2\f138.docx, Docs\d2\f18.docx, Docs\d7\f151.csv and 3 more.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+    Button: Restore everything, with the files that this hit as they were before 12/28/2026 7:09 PM
+    Button: Restore everything as it was backed up last
+    Button: Close
+    Button: Close
+shot few-all-1
+  -- dialog few-all-2: 'Choose the folder for "Docs".'
+    Window: Choose the folder for "Docs".
+    ToolBar: Command Module
+    Button: &Help
+    SplitButton: Details
+    Button: View Slider
+    Button: Organize
+    Button: New folder
+    Pane: Control Host
+    Tree: Navigation Pane
+    ScrollBar: Vertical
+    Button: Line up
+    Button: Page up
+    Thumb: Position
+    Button: Page down
+    Button: Line down
+    TreeItem: Desktop
+    TreeItem: Home
+    TreeItem: Start of Quick Access - Desktop (pinned)
+    TreeItem: Downloads (pinned)
+    TreeItem: Documents (pinned)
+    TreeItem: Pictures (pinned)
+    TreeItem: Music (pinned)
+    TreeItem: End of Quick Access - Videos (pinned)
+    TreeItem: This PC
+    TreeItem: Network
+    Pane: Shell Folder View
+    List: Items View
+    Header: Header
+    SplitButton: Name
+    Button: Filter dropdown
+    SplitButton: Date modified
+    Button: Filter dropdown
+    SplitButton: Type
+    Button: Filter dropdown
+    SplitButton: Size
+    Button: Filter dropdown
+    ListItem: d0
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    ListItem: d1
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    ListItem: d2
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    ListItem: d7
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    Tree: Application Controls
+    Text: BRODALF makes the folder "Docs" in it; nothing there is overwritten.
+    Text: Folder:
+    Edit: Folder:
+    Button: Choose this folder
+    Button: Cancel
+    ToolBar: Navigation buttons
+    Button: Back (Alt + Left Arrow)
+    Button: Forward (Alt + Right Arrow)
+    Button: Recent locations
+    ToolBar: Up band
+    Button: Up to "small1" (Alt + Up Arrow)
+    ProgressBar: Loading
+    ToolBar: Address: C:\q\small1\R2
+    SplitButton: All locations
+    SplitButton: This PC
+    SplitButton: Windows (C:)
+    SplitButton: ‎q
+    SplitButton: ‎small1
+    SplitButton: ‎R2
+    ToolBar: Address band
+    Button: Previous Locations
+    Button: Refresh "R2" (F5)
+    Button: Search
+    MenuBar: System
+    MenuItem: System
+    Button: Close
+shot few-all-2
+shot few-all-done
+SAYS
+    125: Check Blue
+    267: Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+8 files look encrypted since 12/28/2026 7:09 PM, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before.
+    273: Selected on the Files tab: C:\q\few\Docs
+Restoring it takes these drives, in this order:
+    1. Red: 200 files (566 KB), plugged in
+
+Last restore, today at 7:10 PM: Restored 200 files (566 KB) into C:\q\few\Restored\Docs. 8 files are as they were before the change of many files hit them; the log names them.
+
+    274: Files that restores left alone: none.
+    102:    Docs\d2\f114.docx: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:12 PM   Docs\d2\f138.docx: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:12 PM   Docs\d2\f18.docx: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:12 PM   Docs\d7\f151.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:13 PM   Docs\d7\f159.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:13 PM   Docs\d7\f183.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:13 PM   Docs\d7\f23.csv: brought back as it was before 2026-12-28 19:09, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:10:13 PM   Restored 200 files (566 KB) into C:\q\few\Restored\Docs. 8 files are as they were before the change of many files hit them; the log names them.
+
+RESULT FEW restore everything, default choices: 200 expected, 200 there, 0 differ []
+
+======= quiet ()
+$ brodalf-cli new C:\q\quiet\my.brodalf C:\q\quiet\Docs
+will back up C:\q\quiet\Docs
+created C:\q\quiet\my.brodalf (database 1f373ada-4301-4cfc-ae7d-97bba5e28547)
+scan it next:  brodalf-cli scan C:\q\quiet\my.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\q\quiet\my.brodalf
+  scanning C:\q\quiet\Docs
+scanned 200 files in 9 folders: 200 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\q\quiet\my.brodalf V:\ Red
+set up V:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q\quiet\my.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\q\quiet\my.brodalf U:\ Blue
+set up U:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\q\quiet\my.brodalf U:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\q\quiet\my.brodalf --plugged
+"Blue" is plugged in at U:\, "Red" at V:\
+Blue: 200 copied (566 KB), 0 already there, 0 failed
+Red: 200 copied (566 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  200 of 200 files, 566 KB of 566 KB, on "Red"; 200 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  200 of 200 files, 566 KB of 566 KB, on "Blue"; 200 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\q\quiet\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot quiet-all-open
+  -- dialog quiet-all-1: 'Choose the folder for "Docs".'
+    Window: Choose the folder for "Docs".
+    ToolBar: Command Module
+    Button: &Help
+    SplitButton: Details
+    Button: View Slider
+    Button: Organize
+    Button: New folder
+    Pane: Control Host
+    Tree: Navigation Pane
+    ScrollBar: Vertical
+    Button: Line up
+    Button: Page up
+    Thumb: Position
+    Button: Page down
+    Button: Line down
+    TreeItem: Desktop
+    TreeItem: Home
+    TreeItem: Start of Quick Access - Desktop (pinned)
+    TreeItem: Downloads (pinned)
+    TreeItem: Documents (pinned)
+    TreeItem: Pictures (pinned)
+    TreeItem: Music (pinned)
+    TreeItem: End of Quick Access - Videos (pinned)
+    TreeItem: This PC
+    TreeItem: Network
+    Pane: Shell Folder View
+    List: Items View
+    Header: Header
+    SplitButton: Name
+    Button: Filter dropdown
+    SplitButton: Date modified
+    Button: Filter dropdown
+    SplitButton: Type
+    Button: Filter dropdown
+    SplitButton: Size
+    Button: Filter dropdown
+    ListItem: Docs
+    Edit: Name
+    Edit: Date modified
+    Edit: Type
+    Edit: Size
+    Tree: Application Controls
+    Text: BRODALF makes the folder "Docs" in it; nothing there is overwritten.
+    Text: Folder:
+    Edit: Folder:
+    Button: Choose this folder
+    Button: Cancel
+    ToolBar: Navigation buttons
+    Button: Back (Alt + Left Arrow)
+    Button: Forward (Alt + Right Arrow)
+    Button: Recent locations
+    ToolBar: Up band
+    Button: Up to "few" (Alt + Up Arrow)
+    ProgressBar: Loading
+    ToolBar: Address: C:\q\few\Restored
+    SplitButton: All locations
+    SplitButton: This PC
+    SplitButton: Windows (C:)
+    SplitButton: ‎q
+    SplitButton: ‎few
+    SplitButton: ‎Restored
+    ToolBar: Address band
+    Button: Previous Locations
+    Button: Refresh "Restored" (F5)
+    Button: Search
+    MenuBar: System
+    MenuItem: System
+    Button: Close
+shot quiet-all-1
+shot quiet-all-done
+SAYS
+    125: Check Blue
+    267: Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+    273: Selected on the Files tab: C:\q\quiet\Docs
+Restoring it takes these drives, in this order:
+    1. Red: 200 files (566 KB), plugged in
+
+Last restore, today at 7:10 PM: Restored 200 files (566 KB) into C:\q\quiet\Restored\Docs.
+
+    274: Files that restores left alone: none.
+    102: 7:10:33 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+7:10:33 PM   2 backup drives are plugged in.
+7:10:33 PM   Blue is plugged in.
+7:10:34 PM   Red is plugged in.
+7:10:34 PM   Scanning C:\q\quiet\Docs
+7:10:34 PM   Scan done: 200 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+7:10:44 PM   Restored 200 files (566 KB) into C:\q\quiet\Restored\Docs.
+
+RESULT QUIET own edits, default choices: 200 expected, 200 there, 0 differ []

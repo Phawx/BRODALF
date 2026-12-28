@@ -135,6 +135,30 @@ def no_false_alarm(w):
     want(not d["wiped"] and not d["maybe_wiped"], "Blue is called wiped", w)
 
 
+@case
+def folder_elsewhere(w):
+    """Set up in a folder, at another letter: there, whatever the disk says."""
+    setup(w, folder="Backups", serial=False)
+    w.unplug("blue")
+    w.plug("blue", "E")
+    w.check("in its folder at another letter")
+    w.cli("need", w.db, code=0)
+    d = w.drives()["Blue"]
+    want(not d["wiped"] and not d["maybe_wiped"], "Blue may be wiped, they say", w)
+
+
+@case
+def two_alike(w):
+    """Two disks of one make without serial numbers, plugged in at once: the one
+    is never the other, wiped."""
+    setup(w, serial=False)
+    w.disk("twin", "D", model="MODEL blue")
+    w.cli("backup", w.db, "--plugged", code=0)
+    w.unplug("blue")
+    w.check("its twin alone")
+    w.cli("need", w.db, code=0)
+
+
 def only_blue(w):
     """A deleted photo and an older version that only Blue has."""
     w.disk("blue", "B", serial="BLUE-1234-9876")

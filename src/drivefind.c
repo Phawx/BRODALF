@@ -610,6 +610,7 @@ typedef struct {
     int hold;     /* it cannot be told now: it stays as it stands */
     char *root;   /* where its BRODALF folder belongs */
     char volume[64];
+    char *itself; /* it is there, with its ID file, in the folder it was set up in on another volume */
 } disk_found;
 
 static void found_set(disk_found *f, int is, char *root, const bd_drive_hw *hw, const bd_disk_ident *was)
@@ -718,7 +719,10 @@ static void disk_look(bd_catalog *cat, const away_drive *a, volumes *l, disk_fou
         if (root && none_of_ours(cat, v->top, &whose)) {
             int is = whose ? under_another(cat, a, whose, v) : disk_is(cat, a->id, &v->hw, v->total, 0);
             int64_t in_place = 0;
-            if (is && *rel && !none_of_ours(cat, root, &in_place)) is = 0;
+            if (is && *rel && (!none_of_ours(cat, root, &in_place) || in_place == a->id)) {
+                is = 0;
+                if (in_place && !f->itself && !bd_media_id_old(cat, root)) f->itself = bd_strdup(root);
+            }
             found_set(f, is, root, &v->hw, &was);
         } else
             free(root);
@@ -734,6 +738,7 @@ int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id)
     volumes_load(&l);
     disk_look(cat, &a, &l, &f);
     int is = f.is && bd_same_root(f.root, a.last);
+    free(f.itself);
     free(f.root);
     volumes_free(&l);
     free(a.last);
@@ -800,12 +805,16 @@ static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
     disk_look(cat, a, l, &f);
     /* Its ID file reads somewhere: it is there, and is connected by whoever
      * looks for the drives. */
-    char *at = f.is || (a->standing & BD_STAND_MOVED) ? bd_media_find_any(cat, a->id, NULL) : NULL;
+    char *at = f.itself ? f.itself : f.is || (a->standing & BD_STAND_MOVED) ? bd_media_find_any(cat, a->id, NULL) : NULL;
     if (at) f.is = 0;
     /* Found moved before, and still there: whatever the disk says. */
     bd_moved_folder m;
     int still = !at && still_moved(cat, a, f.root ? f.root : a->last, &m), changed = 0;
-    if (a->standing & BD_STAND_WIPED) {
+    if (f.itself) {
+        /* Not plugged in as far as this process connected it, and all there. */
+        changed |= bd_drive_stand(cat, a->id, 0, FOUND_BITS);
+        places_set(cat, a->id, NULL, NULL);
+    } else if (a->standing & BD_STAND_WIPED) {
         /* Said before; at another letter since. */
         if (f.is == 2) last_root_set(cat, a->id, f.root);
     } else if (still) {
@@ -833,7 +842,7 @@ static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
          * nothing is said any more. With that disk away it stays said. */
         bd_stat_t st;
         int there = !a->seen_at[0] || bd_stat(a->seen_at, &st) == 0;
-        int off = BD_STAND_MAYBE_WIPED | (there ? BD_STAND_LIKELY_WIPED : 0);
+        int off = BD_STAND_MAYBE_WIPED | (there || at ? BD_STAND_LIKELY_WIPED : 0);
         if (at || ((a->standing & BD_STAND_MOVED) && there && a->last[0] && bd_stat(a->last, &st) == 0)) off |= BD_STAND_MOVED;
         int left = a->standing & (FOUND_BITS & ~BD_STAND_WIPED) & ~off;
         if (bd_drive_stand(cat, a->id, 0, off)) changed |= (a->standing & off & ~BD_STAND_MAYBE_WIPED) != 0;
@@ -907,6 +916,33 @@ int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root)
     return disk_is(cat, media_id, &hw, total, 0);
 }
 
+/* A disk plugged in at the same time as a drive is not that drive, however
+ * alike the two are: kept for drives whose disks say no serial number, for the
+ * day only the other one is there. */
+static void seen_together(bd_catalog *cat, volumes *l)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT k.media_id, k.root FROM temp.connected k JOIN media m ON m.id=k.media_id WHERE m.secondary=0 AND m.retired_ms IS NULL",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    while (bd_row(cat, q)) {
+        int64_t id = sqlite3_column_int64(q, 0);
+        const char *root = (const char *)sqlite3_column_text(q, 1);
+        bd_disk_ident was;
+        bd_disk_last(cat, id, &was);
+        if (!root || bd_serial_tells(was.serial) || !volume_tells(was.volume)) continue;
+        if (!l->n) volumes_load(l);
+        for (int i = 0; i < l->n; i++) {
+            volume *v = &l->v[i];
+            if (on_volume(root, v->top) || !volume_ask(v) || v->locked || !volume_tells(v->hw.volume_serial)) continue;
+            if (same_nocase(v->hw.volume_serial, was.volume) || volume_is_apart(cat, id, v->hw.volume_serial)) continue;
+            if (disk_is(cat, id, &v->hw, v->total, 0)) volume_apart_add(cat, id, v->hw.volume_serial);
+        }
+    }
+    sqlite3_finalize(q);
+}
+
 static void note_wiped(bd_catalog *cat)
 {
     /* A look, as at what is plugged in: no change that needs a save of its
@@ -940,6 +976,7 @@ static void note_wiped(bd_catalog *cat)
     sqlite3_finalize(q);
     volumes l = {NULL, 0};
     if (n) volumes_load(&l);
+    seen_together(cat, &l);
     for (int i = 0; i < n; i++) {
         /* Its folder with no ID file: what is in it tells (once for all the
          * drives last seen here). */

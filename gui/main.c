@@ -40799,8 +40799,7 @@ static void find_on_all_drives(found_list *l)
         bd_find_catalog_copies(root, found_copy_cb, l);
         looked |= (l->n > had || type == DRIVE_REMOTE) ? 1u << i : 0;
     }
-    if (l->n) return;
-    /* None at any top: BRODALF's folder may have been moved or renamed. */
+    /* None at the top: BRODALF's folder may have been moved or renamed. */
     wchar_t windir[MAX_PATH] = L"";
     GetWindowsDirectoryW(windir, MAX_PATH);
     HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));

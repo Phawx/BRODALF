@@ -163,13 +163,18 @@ class Story:
                     break
         elif what == "wrong" and n and n in self.where:
             w.cli("drive", w.db, self.base(n), "--wiped", self.names[n], "--yes")
-            if self.where[n] in SHALLOW and w.code == 0 and "BRODALF" in os.listdir(self.base(n)):
+            if n not in self.touched and self.where[n] in SHALLOW and w.code == 0 and "BRODALF" in os.listdir(self.base(n)):
                 raise Wrong("set up again as wiped, with its folder at %s" % self.where[n])
             self.backup()
         elif what == "check" and n:
             w.cli("check", w.db, self.base(n))
         w.look()
         w.check(what)
+        for n, label in self.names.items():
+            if w.disks[n].at and n not in self.where and n not in self.touched and self.held.get(n):
+                d = w.drives()[label]
+                if d["wiped"] or d["maybe_wiped"] or "folder_is_now" in d:
+                    raise Wrong("%s: %s is plugged in with all its copies, and is said to be wiped or moved" % (what, label))
 
     def put_back(self, n):
         w = self.w

@@ -1010,8 +1010,9 @@ another drive's ID file stands. `disk_is` says how sure it is:
   anew).
 - **0**: another size, model or serial number; the volume of another drive or
   of a backup root; a volume known not to be this drive (`not_its_disk:<id>`,
-  noted when the drive itself turned up after one was taken for it, or when the
-  person said so: `bd_media_not_its_disk`); a volume whose size is not known.
+  noted when the drive itself turned up after one was taken for it, when the two
+  were plugged in at once (`seen_together`), or when the person said so:
+  `bd_media_not_its_disk`); a volume whose size is not known.
 
 A volume that is locked (BitLocker) on such a disk changes nothing, a card
 reader without a card is passed over, and the drive's ID file found anywhere

@@ -4094,6 +4094,9 @@ msgstr[0] ""
 msgstr[1] ""
 "%ls archivos en %ls tienen aún los nombres temporales de una copia de seguridad interrumpida y pueden ser copias enteras. La próxima copia de seguridad, comprobación o restauración los mira."
 
+msgid " (deleted)"
+msgstr " (eliminado)"
+
 msgid ", less than a minute left"
 msgstr ", queda menos de un minuto"
 
@@ -12616,10 +12619,8 @@ msgid ""
 "Going back to before that takes back a later change too, which encrypted %lld more."
 msgid_plural ""
 "Going back to before that takes back a later change too, which encrypted %lld more."
-msgstr[0] ""
-"Eso deshace también un cambio posterior, que cifró %lld archivo más."
-msgstr[1] ""
-"Eso deshace también un cambio posterior, que cifró %lld archivos más."
+msgstr[0] "Eso deshace también un cambio posterior, que cifró %lld archivo más."
+msgstr[1] "Eso deshace también un cambio posterior, que cifró %lld archivos más."
 
 #, c-format
 msgid ""

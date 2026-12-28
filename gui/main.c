@@ -6532,13 +6532,13 @@ static int held_root_cb(void *ctx, const bd_root_left_out *r)
 /* Files of a change (bd_list_change_files), each a line in the log: the first
  * LATER_LOGGED of them. */
 enum { LATER_LOGGED = 200 };
-typedef struct { const wchar_t *words; int n; } change_log;
+typedef struct { const wchar_t *words; int n, own; } change_log;
 static int change_log_cb(void *ctx, const bd_changed_info *c)
 {
     change_log *k = ctx;
     wchar_t *root = widen(c->source_name), *w = widen(c->rel_path), file[1000], line[1300];
     for (wchar_t *p = w; p && *p; p++) if (*p == L'/') *p = L'\\';
-    swprintf(file, 1000, L"%.200ls\\%.780ls", root ? root : L"", w ? w : L"");
+    swprintf(file, 1000, L"%.200ls\\%.760ls%.30ls", root ? root : L"", w ? w : L"", k->own && c->deleted ? T(L" (deleted)") : L"");
     swprintf(line, 1300, k->words, file);
     free(root);
     free(w);
@@ -9014,7 +9014,7 @@ static DWORD WINAPI worker(LPVOID arg)
                     (long long)rs.files_came_left_out);
             if (s == BD_OK && since > 0) {
                 int64_t own = 0, kept = 0;
-                change_log lo = {j->before_change ? T(L"Your own work, in its newest version: %ls") : T(L"Left out, as it is your own work, newer where it is: %ls"), 0},
+                change_log lo = {j->before_change ? T(L"Your own work, in its newest version: %ls") : T(L"Left out, as it is your own work, newer where it is: %ls"), 0, 1},
                            lk = {j->before_change ? T(L"In its newest version, though it cannot be told whether that change left it so: %ls")
                                                   : T(L"Left out, as it cannot be told whether that change left it so: %ls"), 0};
                 bd_list_change_files(g_cat, since, j->source_id, j->rel, BD_CHANGE_OWN, change_log_cb, &lo, &own);
@@ -24042,13 +24042,14 @@ enum { PAST_CHANGES = 6 };
 
 /* A question names the first LATER_NAMED files. */
 enum { LATER_NAMED = 5 };
-typedef struct { wtext *t; int n; } later_names;
+typedef struct { wtext *t; int n, own; } later_names;
 static int later_name_cb(void *ctx, const bd_changed_info *c)
 {
     later_names *l = ctx;
     wchar_t *root = widen(c->source_name), *w = widen(c->rel_path);
     for (wchar_t *p = w; p && *p; p++) if (*p == L'/') *p = L'\\';
     wadd(l->t, l->n ? L", %ls\\%ls" : L"%ls\\%ls", root ? root : L"", w ? w : L"");
+    if (l->own && c->deleted) wadd(l->t, L"%ls", T(L" (deleted)"));
     free(root);
     free(w);
     return ++l->n >= LATER_NAMED;
@@ -24057,7 +24058,7 @@ static int later_name_cb(void *ctx, const bd_changed_info *c)
 /* words, then the files of that kind by name. */
 static void add_change_names(wtext *t, const wchar_t *words, int64_t source_id, const char *rel, int64_t since_ms, bd_change_file kind, int64_t files)
 {
-    later_names l = {t, 0};
+    later_names l = {t, 0, kind == BD_CHANGE_OWN};
     wadd(t, L"\n");
     wadd(t, words, (long long)files);
     bd_list_change_files(g_cat, since_ms, source_id, rel, kind, later_name_cb, &l, NULL);

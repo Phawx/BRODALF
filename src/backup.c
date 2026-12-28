@@ -10358,7 +10358,11 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
     int64_t untried = 0;
     marked_retry(cat, source_id, prefix, opts, 1, &untried, NULL, NULL);
-    if ((dest_root && *dest_root) || restore_special(opts) || (opts && opts->picks)) {
+    /* By the kinds alone, which know of no change, it is not told where that decides which
+     * version comes (BD_SQL_RESTORE_VERSION). */
+    int by_change = bd_change_jobs(cat) > 0 && one_row(cat, "SELECT 1 FROM temp.change_ver lv JOIN nodes n ON n.id=lv.node_id WHERE lv.how IN (1,2) AND n.current_version_id IS NOT lv.id"
+                                                            " AND NOT " BD_SQL_RESTORABLE_OWN("n.current_version_id") " AND ?1 LIMIT 1", 1);
+    if ((dest_root && *dest_root) || restore_special(opts) || (opts && opts->picks) || by_change) {
         free(prefix);
         bd_status ps = plan_each(cat, source_id, rel_prefix, dest_root, opts, fn, ctx, counts, NULL);
         counts->copies_untried = untried;

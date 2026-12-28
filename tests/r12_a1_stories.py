@@ -189,6 +189,7 @@ class Life:
 
     def check(self, what, got, said, whole=True):
         pc = self.pc
+        said = re.sub(r"(?m)^.*own work.*$", "", said)  # what is said to be the person's is not named as lost
         there = set(got.values())  # a name that no drive has heard of: it comes under the last one that one has
         lost = [p for p in self.good if got.get(p) != self.good[p] and self.good[p] in self.held and "Docs/" + p not in said and (whole or p in got) and (p in got or self.good[p] not in there) and p not in self.unknown]
         left = [p for p in got if got[p] in self.bad and "Docs/" + p.replace(".locked", "") not in said and p not in self.unknown]
@@ -229,6 +230,7 @@ class Life:
         got, words = pc.restored("--before-change", "--path", folder, ok=(0, 1, 2))
         want = {p.split("/")[-1]: b for p, b in self.good.items() if p.startswith(folder + "/") and b in self.held}
         got = {p.split("/")[-1]: b for p, b in got.items()}
+        words = re.sub(r"(?m)^.*own work.*$", "", words)
         lost = [p for p in want if got.get(p) != want[p] and "Docs/%s/%s" % (folder, p) not in words]
         expect("--path %s: each file is there, or named: %s" % (folder, lost[:5]), not lost)
         return best

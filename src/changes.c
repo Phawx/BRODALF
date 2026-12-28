@@ -183,6 +183,7 @@ typedef struct {
     int64_t node, ver, job, ms, prev, size, prev_size, src, dir;
     int first, looks, was, pair, sure, how, ev; /* first: the file's first contents; pair: what it took the place of (PAIR_*), looked like was */
     int mine, again;                             /* mine: with PAIR_NAME, the ending is one that a program or a person gives; again: as was (again()) */
+    int marked;                                  /* with PAIR_NAME: ENCRYPTS_MIN files or more that turned got the same ending */
     char *name;                                  /* of a first one */
     size_t more;                                 /* where in it <more> begins, with PAIR_NAME */
 } hit_row;
@@ -568,6 +569,33 @@ static int pairs_by_mark(hits *h)
     return 0;
 }
 
+/* marked, of the files whose contents tell nothing, as they were noise before too. */
+static int marks_find(hits *h)
+{
+    const char **mark = NULL;
+    size_t n = 0, cap = 0, k = 0;
+    for (size_t i = 0; i < h->n; i++) {
+        if (h->v[i].pair != PAIR_NAME || !h->v[i].more || turned_as(&h->v[i]) != TURN_NOISE) continue;
+        if (more_room((void **)&mark, n, &cap, sizeof(*mark)) != 0) {
+            free((void *)mark);
+            return -1;
+        }
+        mark[n++] = h->v[i].name + h->v[i].more;
+    }
+    if (n) qsort((void *)mark, n, sizeof(*mark), by_text);
+    for (size_t i = 0, j; i < n; i = j) {
+        for (j = i + 1; j < n && strcmp(mark[j], mark[i]) == 0; j++) ;
+        if (j - i >= ENCRYPTS_MIN) mark[k++] = mark[i];
+    }
+    for (size_t i = 0; i < h->n && k; i++) {
+        hit_row *r = &h->v[i];
+        const char *of = r->pair == PAIR_NAME && r->more ? r->name + r->more : NULL;
+        r->marked = of && turned_as(r) == TURN_NAMED && bsearch(&of, mark, k, sizeof(*mark), by_text) != NULL;
+    }
+    free((void *)mark);
+    return 0;
+}
+
 /* pair and was of the rows that came where others went; *out: the folders. */
 static int pairs_find(hits *h, folder_pair **out, size_t *n)
 {
@@ -591,7 +619,7 @@ static int pairs_find(hits *h, folder_pair **out, size_t *n)
             }
         }
     }
-    if (pairs_moved(h) != 0 || pairs_by_mark(h) != 0) return -1;
+    if (pairs_moved(h) != 0 || pairs_by_mark(h) != 0 || marks_find(h) != 0) return -1;
     for (size_t i = 0; i < h->n && h->nw; i++) {
         const hit_row *r = &h->v[i];
         if (!r->first || r->pair || r->looks != BD_LOOKS_NOISE) continue;
@@ -688,7 +716,7 @@ static int scans_find(bd_catalog *cat, hits *h)
     return rc == SQLITE_DONE ? 0 : -1;
 }
 
-/* The rows that turned (for a few: into noise) outside the own scans of changes that
+/* The rows that turned (for a few: into noise, or got the ending of others that did) outside the own scans of changes that
  * encrypted and are in none yet: also those that turned into noise among many files
  * that the person deleted or edited. And the folders where at least ENCRYPTS_MIN files did,
  * by their jobs. */
@@ -699,10 +727,11 @@ static int around_find(const hits *h, int few, const folder_pair *f, size_t nf, 
     *n = 0;
     for (size_t i = 0; i < h->n; i++) {
         int as = turned_as(&h->v[i]);
-        if ((h->v[i].how && !(few && h->v[i].how == CHANGE_ALL)) || (as != TURN_NOISE && ((as != TURN_OTHER && as != TURN_NAMED) || few)) || encrypting_event(h, h->v[i].job, h->v[i].src, h->v[i].mine)) continue;
+        if ((h->v[i].how && !(few && h->v[i].how == CHANGE_ALL)) || (as != TURN_NOISE && (as != TURN_NAMED || (few && !h->v[i].marked)) && (as != TURN_OTHER || few)) || encrypting_event(h, h->v[i].job, h->v[i].src, h->v[i].mine)) continue;
         if (as == TURN_OTHER && its_event(h, h->v[i].job, h->v[i].src, h->v[i].mine)) continue;
         if (more_room((void **)out, *n, &cap, sizeof(**out)) != 0) return -1;
-        (*out)[(*n)++] = (around){h->v[i].job, h->v[i].ms, 1, h->v[i].mine, -1};
+        /* A vault that the person encrypts is alone no reason to speak of a change. */
+        (*out)[(*n)++] = (around){h->v[i].job, h->v[i].ms, !(few && as == TURN_NAMED && h->v[i].mine), h->v[i].mine, -1};
     }
     for (size_t i = 0; i < nf; i++) {
         int64_t both = f[i].went < f[i].came ? f[i].went : f[i].came;
@@ -1139,7 +1168,7 @@ static int hits_write(bd_catalog *cat, const hits *h)
     for (size_t i = 0; ok && i < h->n; i++) {
         const hit_row *r = &h->v[i];
         if (!r->how || r->ev < 0) continue;
-        const int64_t x[] = {r->ver, r->node, r->job, r->ev, r->how, !r->first || (r->pair == PAIR_NAME && !r->mine && r->how == CHANGE_HIT)};
+        const int64_t x[] = {r->ver, r->node, r->job, r->ev, r->how, r->first && r->pair == PAIR_NAME && !r->mine && r->how == CHANGE_HIT};
         for (int k = 0; k < 6; k++) sqlite3_bind_int64(v, k + 1, x[k]);
         ok = sqlite3_step(v) == SQLITE_DONE;
         sqlite3_reset(v);
@@ -1455,6 +1484,12 @@ static int scope_ask(bd_catalog *cat, const char *sql, int64_t source_id, const 
     return rc;
 }
 
+/* SQL: node n is there, came with a change picked, and no version of it is older; and it is not
+ * certain that something else than the person gave it its name. */
+#define CAME_UNTOLD(n)                                                                                      \
+    "(NOT " n ".deleted AND " BD_SQL_HOLDS_HIT(n) " AND " BD_SQL_BEFORE_CHANGE(n) " IS NULL"                    \
+    " AND NOT EXISTS(SELECT 1 FROM temp.change_ver tv WHERE tv.node_id=" n ".id AND tv.told))"
+
 /* temp.change_pick, of the changes as they were found (bd_change_pick). */
 static int pick_since(bd_catalog *cat, int64_t since_ms)
 {
@@ -1516,7 +1551,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     }
     if (scope_ask(cat, "SELECT COALESCE(SUM(back),0), COALESCE(SUM(back AND sure),0), COALESCE(SUM(came),0), COALESCE(SUM(unsure),0), COALESCE(SUM(back AND sure AND own AND job<?3),0), COALESCE(SUM(own AND (back OR came)),0), COALESCE(SUM(own AND back AND sure),0) FROM (SELECT"
                        " NOT kept AND (SELECT " BD_SQL_RESTORABLE_OWN("gv.id") " FROM versions gv WHERE gv.id=" BD_SQL_BEFORE_CHANGE("n") ") IS TRUE AS back,"
-                       " NOT kept AND NOT deleted AND first AS came, (NOT deleted AND kept) OR " BD_SQL_UNSURE_IN("n") " AS unsure,"
+                       " NOT kept AND NOT deleted AND first AS came, (NOT deleted AND kept) OR " BD_SQL_UNSURE_IN("n") " OR " CAME_UNTOLD("n") " AS unsure,"
                        " deleted=0 OR how IS NOT NULL OR EXISTS(SELECT 1 FROM temp.change_went cw WHERE cw.node_id=n.id AND cw.paired) AS sure,"
                        " COALESCE(job, (SELECT MIN(cw.job) FROM temp.change_went cw WHERE cw.node_id=n.id)) AS job, own"
                        " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, NOT " BD_SQL_NOT_FIRST("cv") " AS first, ch.how AS how, ch.job AS job, (COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AND NOT n.deleted) AS kept,"
@@ -1663,7 +1698,7 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
                   ? bd_sprintf("%snodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY 2, 3", cols, joins)
                   : bd_sprintf("%s" BD_CHANGE_FROM "%s AND %s%s ORDER BY 2, 3", cols, joins,
                                kind == BD_CHANGE_HIT || kind == BD_CHANGE_ITS ? BD_SQL_HIT_NOW("n") " AND (n.deleted OR COALESCE(ch.how,0)<>" BD_STR(CHANGE_KEPT) ") AND NOT " BD_SQL_UNSURE_IN("n") " AND gv.id IS NOT NULL"
-                               : kind == BD_CHANGE_KEPT ? KEPT_NOW : "(" KEPT_NOW " OR (" BD_SQL_HIT_NOW("n") " AND " BD_SQL_UNSURE_IN("n") "))",
+                               : kind == BD_CHANGE_KEPT ? KEPT_NOW : "(" KEPT_NOW " OR (" BD_SQL_HIT_NOW("n") " AND " BD_SQL_UNSURE_IN("n") ") OR " CAME_UNTOLD("n") ")",
                                kind == BD_CHANGE_ITS ? its : "");
         if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) s = bd_fail_db(cat, what);
     }

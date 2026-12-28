@@ -503,14 +503,15 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   found files gone and as many new ones in the same folder. Files that turned among those are taken by the
   change that encrypted.
 - Files that turned and are of no change: 3 or more of one hand, as far as it went on, are *a few*
-  (`change_ev.few`, `bd_few_turned`); there can be several. They raise no warning, and a restore that brings them says so. Three, as one or two are
+  (`change_ev.few`, `bd_few_turned`); there can be several. A file that was noise before too counts with them if it got the ending
+  that 3 or more that turned got (`hit_row.marked`). They raise no warning, and a restore that brings them says so. Three, as one or two are
   most often the person's: ordinary work (photos edited, tagged or converted, office files saved, archives, builds,
   checkouts, vaults) turned none in the measurement, but encrypting by hand and packing into a format without a mark do.
 
 `changed_only` with `before_ms` brings back only what the change hit; `before_change` everything, with
 that as it was before (`restore_back_fill`, `temp.restore_back`). `bd_change_since` says which change is
-meant when none is named: one that waits, then the newest that encrypted, one with the endings of a person's programs after
-any other of the 35 days before it. What a change left that is not undone is said with the result, each file by
+meant when none is named: one that waits, then the newest that encrypted, then the newest that did not; never one with the
+endings of a person's programs, which is undone only by its own date. What a change left that is not undone is said with the result, each file by
 name (`bd_change_undoes`), and the command line ends with 2 unless somebody had said that it was right.
 
 **The net below every restore** (`restore_net`, `restore_outcomes`) does not trust any of this. Each file that the restore

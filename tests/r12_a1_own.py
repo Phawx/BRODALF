@@ -78,6 +78,7 @@ def attack(pc, files, way, keep=0):
 
 def check(what, good, bad, got, said, whole=True):
     """Every file in its newest good state, or named; nothing encrypted that is not named."""
+    said = re.sub(r"(?m)^.*own work.*$", "", said)  # what is said to be the person's is not named as lost
     lost = [p for p in good if got.get(p) != good[p] and "Docs/" + p not in said and (whole or p in got)]
     expect("%s: every file is as it was last, or named: %s" % (what, [(p, "missing" if p not in got else "encrypted" if got[p] in bad else "older") for p in lost[:4]]), not lost)
     left = [p for p in got if got[p] in bad and "Docs/" + p not in said]
@@ -246,6 +247,34 @@ def slow(name, way):
     return pc
 
 
+def second_wave(name):
+    """Too few to ask, both times, and the second hits only files that nobody could read before
+    either: they got the same new ending."""
+    pc = begun(name, 0)
+    for i in range(4):
+        pc.write("d1/vault%d.hc" % i, contents(pc.r, "hc"))
+    backup(pc)
+    pc.days(20)
+    backup(pc)
+    good = tree(pc.docs)
+    attack(pc, sorted(p for p in good if p.endswith(".txt"))[:4], "rename")
+    expect("too few to ask", backup(pc) == 0)
+    pc.days(.1)
+    pc.write("d0/mine.txt", contents(pc.r, "txt"))
+    good["d0/mine.txt"] = tree(pc.docs)["d0/mine.txt"]
+    attack(pc, ["d1/vault%d.hc" % i for i in range(4)], "rename")
+    os.remove(os.path.join(pc.docs, "d2", sorted(p for p in good if p.startswith("d2/") and p in tree(pc.docs))[0][3:]))
+    gone = [p for p in good if p.startswith("d2/") and p not in tree(pc.docs) and p + ".locked" not in tree(pc.docs)]
+    for p in gone:
+        good.pop(p)
+    expect("nor now", backup(pc) == 0)
+    bad = {b for b in tree(pc.docs).values() if b not in good.values()}
+    all_ways(pc, good, bad)
+    said = pc.restored("--before-change")[1]
+    expect("what the person deleted is not said to be in it", all("Docs/%s (deleted)" % p in said for p in gone))
+    return pc
+
+
 def twice(name):
     """An attack that was undone, and months later another."""
     pc = begun(name, 6)
@@ -306,6 +335,7 @@ for a in ((0, "inplace", "bin"), (14, "inplace", "bin"), (60, "rename", "bin"), 
 STORIES.update({"one-scan-" + w: (one_scan, (w,)) for w in ("inplace", "rename")})
 STORIES.update({"own-after-" + w: (own_after, (w,)) for w in ("gpg", "inplace")})
 STORIES.update({"slow-" + w: (slow, (w,)) for w in ("inplace", "rename")})
+STORIES.update({"second-wave": (second_wave, ())})
 STORIES.update({"by-its-date": (by_its_date, ()), "twice": (twice, ())})
 STORIES.update({"net-" + w: (net, (w,)) for w in ("plain", "change", "changed", "path", "dated")})
 

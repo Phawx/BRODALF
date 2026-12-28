@@ -4123,6 +4123,9 @@ msgstr[0] ""
 msgstr[1] ""
 "%ls Dateien auf %ls haben noch die vorläufigen Namen einer abgebrochenen Sicherung und können vollständige Kopien sein. Die nächste Sicherung, Prüfung oder Wiederherstellung sieht nach."
 
+msgid " (deleted)"
+msgstr " (gelöscht)"
+
 msgid ", less than a minute left"
 msgstr ", noch weniger als eine Minute"
 

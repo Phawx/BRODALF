@@ -3567,6 +3567,9 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+msgid " (deleted)"
+msgstr ""
+
 msgid ", less than a minute left"
 msgstr ""
 

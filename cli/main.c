@@ -1994,12 +1994,12 @@ static void before_words(int64_t ms, char *out, size_t cap)
 /* Files of a change (bd_list_change_files) by name: the first few in a line, or a
  * line for each. */
 enum { CHANGE_NAMED = 5, CHANGE_LISTED = 20 };
-typedef struct { FILE *to; int n, lines, all; } change_names;
+typedef struct { FILE *to; int n, lines, all, own; } change_names;
 static int change_name_cb(void *ctx, const bd_changed_info *c)
 {
     change_names *k = ctx;
     if (!k->lines) {
-        fprintf(k->to, "%s%s/%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path));
+        fprintf(k->to, "%s%s/%s%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path), k->own && c->deleted ? " (deleted)" : "");
         return ++k->n >= CHANGE_NAMED && !k->all;
     }
     char day[48];
@@ -2012,7 +2012,7 @@ static int change_name_cb(void *ctx, const bd_changed_info *c)
 /* ": a, b and 3 more"; or all, where nothing else names them. */
 static void say_change_names(FILE *to, bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel, bd_change_file kind, int all)
 {
-    change_names k = {to, 0, 0, all};
+    change_names k = {to, 0, 0, all, kind == BD_CHANGE_OWN};
     int64_t n = 0;
     fputs(": ", to);
     bd_list_change_files(cat, since_ms, source_id, rel, kind, change_name_cb, &k, &n);

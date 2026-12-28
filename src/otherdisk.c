@@ -518,8 +518,8 @@ static int64_t look_partly(bd_catalog *cat, int64_t drive, int64_t other, const 
                                "  JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1 AND o.id<>?2)"
                                "  AND NOT EXISTS(SELECT 1 FROM copies y WHERE y.media_id=?1 AND y.version_id=c.version_id AND y.state='ok'))"
                                " AND NOT EXISTS(SELECT 1 FROM copies o WHERE o.media_id=?2 AND o.version_id=c.version_id AND o.state='ok')"
-                               /* at another place than one found missing or damaged there */
-                               " AND NOT EXISTS(SELECT 1 FROM copies b WHERE b.media_id=?2 AND b.version_id=c.version_id AND b.path_on_media=c.path_on_media)", drive, other, 1, &ids);
+                               /* at another place than one found missing or damaged there, and not where another version is on record */
+                               " AND NOT EXISTS(SELECT 1 FROM copies b WHERE b.media_id=?2 AND b.path_on_media=c.path_on_media AND (b.version_id=c.version_id OR b.state='ok'))", drive, other, 1, &ids);
     found += partly_add(cat, other, ids, n);
     /* This disk was another drive's, and the folder of this one was copied over
      * that one's: what was backed up there is there still. */
@@ -537,7 +537,7 @@ static int64_t look_partly(bd_catalog *cat, int64_t drive, int64_t other, const 
     }
     for (int i = 0; i < m; i++) {
         n = copies_there(cat, dir, "SELECT c.id, c.path_on_media, c.stored_size FROM copies c WHERE c.media_id=?1 AND c.state='ok'"
-                                   " AND NOT EXISTS(SELECT 1 FROM copies o WHERE o.media_id=?2 AND o.version_id=c.version_id AND (o.state='ok' OR o.path_on_media=c.path_on_media))", drives[i], other, 1, &ids);
+                                   " AND NOT EXISTS(SELECT 1 FROM copies o WHERE o.media_id=?2 AND (o.version_id=c.version_id OR o.path_on_media=c.path_on_media) AND (o.state='ok' OR o.version_id=c.version_id AND o.path_on_media=c.path_on_media))", drives[i], other, 1, &ids);
         found += partly_add(cat, other, ids, n);
     }
     free(dir);

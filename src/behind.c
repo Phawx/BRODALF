@@ -1537,8 +1537,8 @@ static int change_undo(bd_catalog *cat, int64_t source_id, const char *prefix, i
         "  JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE n.id=parted.node_id AND cw.job>=cp.from_job AND " SCOPE ")",
         /* One that waited for the person's word has it, unless files here are still as it left them. */
         "UPDATE alarms SET accepted_job=bd_job() WHERE accepted_job IS NULL AND EXISTS(SELECT 1 FROM temp.change_pick WHERE ev=0)"
-        "  AND NOT EXISTS(SELECT 1 FROM nodes n JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_NOT_FIRST("cv") " AND cv.first_job>=alarms.first_job"
-        "   AND (alarms.source_id IS NULL OR alarms.source_id=n.source_id))",
+        "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver cv JOIN versions cv_v ON cv_v.id=cv.id JOIN nodes n ON n.id=cv.node_id AND n.current_version_id=cv.id WHERE cv.ev=0 AND cv.how<>" BD_STR(CHANGE_KEPT) " AND n.is_dir=0 AND n.deleted=0"
+        "   AND " BD_SQL_NOT_FIRST("cv_v") " AND (alarms.source_id IS NULL OR alarms.source_id=n.source_id))",
     };
 #undef FROM_PICKED
 #undef SCOPE

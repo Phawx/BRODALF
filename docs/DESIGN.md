@@ -461,7 +461,7 @@ apart (`files_came_since`), not as files without a copy.
 A mass change that was accepted stays in `alarms` with the jobs that found it
 (`first_job` to `accepted_job`), and accepting one that nothing had looked for
 yet records it first. `bd_list_mass_past` lists them for as long as the drives
-hold 10 or more files as they were before it that are otherwise now: those
+hold 10 or more files as they were before it that are otherwise now (3 where it encrypted): those
 within a week of one another as one, each with the date for a restore
 (`before_ms`), which is from before the first file of it. For a restore to any date within a week of an alarm,
 `bd_restore_went_get` counts the files that went in the week

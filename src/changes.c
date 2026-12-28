@@ -885,15 +885,15 @@ static void went_judge(hits *h, const folder_pair *f, size_t nf, const around *v
 
 /* Changes that encrypted, one after the other and no longer than AROUND_MS apart, are
  * one: the later says what the earlier was, whatever the person took that for. Not one
- * that came with another copy of the database into the one that waits here: it is said
- * on its own. */
+ * that was answered in another copy of the database, into the one that waits here: it
+ * is said on its own. */
 static void events_join(hits *h)
 {
     for (int i = 0; i < h->ne; i++) {
         event *was = &h->e[i], *next = NULL;
         for (int j = 0; j < h->ne && was->encrypts; j++) {
             event *e = &h->e[j];
-            if (!e->encrypts || e->lo <= was->hi || e->lo_ms - was->hi_ms > AROUND_MS || (!e->ev && was->brought)) continue;
+            if (!e->encrypts || e->lo <= was->hi || e->lo_ms - was->hi_ms > AROUND_MS || (!e->ev && was->brought && was->asked)) continue;
             if (!next || e->lo < next->lo) next = e;
         }
         if (!next) continue;
@@ -1333,10 +1333,11 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     const int64_t left = x[5]; /* of this change itself */
     if (p->few) return left >= (source_id || *prefix ? 1 : FEW_MIN);
     if (source_id || *prefix) return left > 0;
-    /* A few are what is left of one that was undone, where somebody was asked or
-     * nothing tells which files they are; and one or two that turned later, with
-     * nothing left of the change's own scans, may be the person's own. */
-    return left >= BURST_MIN_FILES || (e[4] && p->unasked && (x[4] > 0 || left >= FEW_MIN)) || (!e[4] && left && p->files_back + p->files_later >= BURST_MIN_FILES);
+    /* Where it encrypted, what is left of it is told by the contents: three or more, or
+     * fewer that its own scans found, where nobody was asked; one or two may be the
+     * person's own. Else a few are what is left of one that was undone. */
+    if (e[4]) return left >= FEW_MIN || (p->unasked && x[4] > 0);
+    return left >= BURST_MIN_FILES || (left && p->files_back + p->files_later >= BURST_MIN_FILES);
 }
 
 /* One statement at a time looks at temp.change_pick: under the lock. */

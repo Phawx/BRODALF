@@ -12,8 +12,27 @@ a = "tries == 40) return type;\n"; assert a in s
 s = s.replace(a, 'tries == 40) { if (tries) trace_("  waited %d for %c", tries, letter + 65); return type; }\n')
 a = "(arrived && !is_brodalf_drive(root) && "; assert a in s
 s = s.replace(a, "(arrived && (trace_(\"  connect failed\"), 1) && !is_brodalf_drive(root) && ")
-a = "    for (int i = 2; i < 26; i++) { /* skip A: and B: */\n        int arrived"; assert a in s
-s = s.replace(a, "    if (j->arrived) Sleep(5 + GetTickCount() % 40); /* into the moment when the letter is gone */\n" + a)
+a = "    case JOB_DRIVES: {\n        int gone = "; assert a in s
+s = s.replace(a, """    case JOB_DRIVES: {
+        if (j->arrived & (1u << 19) && GetVolumeNameForVolumeMountPointW(L"T:\\\\", vn_, 60)) { /* the letter goes for a moment, and Windows says nothing of it */
+            mute_ = GetTickCount() + 2500;
+            trace_("  letter taken: %d", DeleteVolumeMountPointW(L"T:\\\\"));
+            CloseHandle(CreateThread(NULL, 0, back_, NULL, 0, NULL));
+        }
+        int gone = """)
+a = "static DWORD WINAPI worker(LPVOID arg)\n{"; assert s.count(a) == 1
+s = s.replace(a, """static wchar_t vn_[60];
+static DWORD WINAPI back_(LPVOID a)
+{
+    (void)a;
+    Sleep(400);
+    trace_("  letter back: %d", SetVolumeMountPointW(L"T:\\\\", vn_));
+    return 0;
+}
+""" + a)
+s = s.replace("typedef enum { JOB_DRIVES,", "static volatile DWORD mute_;\ntypedef enum { JOB_DRIVES,")
+a = "        if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) {\n"; assert s.count(a) == 1
+s = s.replace(a, "        if (GetTickCount() < mute_) return TRUE;\n" + a)
 if OLD: s = s.replace("letter_type(i, arrived)", "letter_type(i, 0)").replace("(arrived && (trace_", "(0 && (trace_")
 if crlf: s = s.replace("\n", "\r\n")
 G.write_bytes(s.encode("utf-8"))
@@ -32,11 +51,11 @@ off = [f'select vdisk file="{tiny}"', "detach vdisk noerr"]; on = [f'select vdis
 dp("off.txt", off); time.sleep(2)
 def size(): return TR.stat().st_size if TR.exists() else 0
 def since(at): return TR.read_bytes()[at:].decode("utf-8", "replace")
-app = App(DB, wait=5); end = time.time() + 12 * 60; n = bad = waited = 0
+app = App(DB, wait=5); end = time.time() + 6 * 60; n = bad = waited = 0
 while time.time() < end:
     at = size(); dp("on.txt", on); n += 1; t = time.time(); ok = False
     time.sleep(.7)
-    time.sleep(2)
+    time.sleep(3)
     x = since(at)
     while "drives job" in x[x.rfind("  end: "):] and time.time() - t < 8: time.sleep(.2); x = since(at)
     e = [l for l in x.splitlines() if "  end: " in l]; ok = bool(e) and "1 backup drive is plugged in" in e[-1]

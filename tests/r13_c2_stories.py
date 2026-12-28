@@ -229,9 +229,9 @@ class Life:
             ways.append((plain, code, back, code2))
             spoken = bool(SAYS.search(said))
             if not self.hit:
-                if (spoken or code) and not self.odd:
+                if (spoken or code) and not self.odd and not self.yes:  # of a change that was asked about it speaks
                     bad.append(where + "the plain restore speaks of the person's own work (exit %d)" % code)
-                if back != plain:
+                if back != plain and not self.yes:
                     bad.append(where + "--before-change takes the person's own work back: %s" % ", ".join(sorted(p for p in set(back) | set(plain) if back.get(p) != plain.get(p))[:5]))
                 if plain != known:
                     bad.append(where + "the plain restore is not as it was: %s" % ", ".join(sorted(p for p in set(known) | set(plain) if known.get(p) != plain.get(p))[:5]))
@@ -246,7 +246,7 @@ class Life:
                 if back.get(p) != b and b not in brought and p not in self.few and not self.named(p, words) and not (p in self.unsaved and self.unsaved[p] == b):
                     bad.append("%s--before-change: %s %s, and not a word (exit %d)" % (where, p, "is encrypted" if back.get(p) in self.enc else "is not in it" if p not in back else "is another version", code2))
             for p, b in sorted(back.items()):
-                if b in self.enc and p not in self.unseen and p not in self.few and not self.named(p, words):
+                if b in self.enc and p not in self.unseen and p not in self.few and not self.named(p, words) and not any(self.named(o, words) for o, q in self.hit.items() if q == p):
                     bad.append(where + "--before-change brings %s, which is encrypted, and not a word" % p)
         if len(ways) == 2 and ways[0] != ways[1]:
             bad.append("another PC restores otherwise: plain %s, before the change %s; exits %s and %s" % (ways[0][0] == ways[1][0], ways[0][2] == ways[1][2], ways[0][1::2], ways[1][1::2]))
@@ -261,7 +261,7 @@ class Life:
         pc = self.pc
         out = pc.run("backup", pc.db, "--plugged", *(["--scan"] if scan else []), ok=(0, 2, 5))
         held = "is there, but" in out
-        self.asked = pc.code == 5
+        self.asked = pc.code == 5 or (yes and "--accept-changes" in out)  # or one drive of two is
         if self.asked and yes:
             self.yes = True
             pc.run("backup", pc.db, "--plugged", "--accept-changes", ok=(0, 2, 5))

@@ -9558,8 +9558,9 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
     }
     if (went)
         printf("not in it: %s gone from %s as the new files came that look encrypted: it need not have been\n"
-               "you who deleted %s. Your drives still hold %s, and --before-change brings %s back in the place of the new ones\n",
-               count_of(went, "file", "files"), went == 1 ? "its folder" : "their folders", went == 1 ? "it" : "them", went == 1 ? "it" : "them", went == 1 ? "it" : "them");
+               "you who deleted %s. Your drives still hold %s, and %s brings %s back%s\n",
+               count_of(went, "file", "files"), went == 1 ? "its folder" : "their folders", went == 1 ? "it" : "them", went == 1 ? "it" : "them",
+               ro->before_change ? "--deleted" : "--before-change", went == 1 ? "it" : "them", ro->before_change ? "" : " in the place of the new ones");
     if (deleted)
         printf("not in it: %s deleted from %s before, which your drives still hold: --deleted\nrestores %s, and deleted lists %s\n",
                count_of(deleted, "file", "files"), deleted == 1 ? "its folder" : "their folders", deleted == 1 ? "it" : "them", deleted == 1 ? "it" : "them");

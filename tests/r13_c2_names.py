@@ -198,6 +198,21 @@ def rotated(pc_before, name, end):
     return before, do
 
 
+def camera():
+    """Other photos from the card in the place of those of the last trip, one of them damaged."""
+    def put(pc, at):
+        for i in range(at, at + 9):
+            pc.write("Trip/IMG_%04d.%s" % (i, "heic" if i % 3 else "jpg"), contents(pc.r, "heic" if i % 3 else "jpg", 6000))
+
+    def do(pc):
+        for p in tree(pc.docs):
+            if p.startswith("Trip/"):
+                os.remove(os.path.join(pc.docs, p))
+        put(pc, 2140)
+        pc.write("Trip/IMG_2142.jpg", contents(pc.r, "jpg", 6000)[:700] + pc.r.randbytes(5000))
+    return lambda pc: put(pc, 1090), do
+
+
 def downloads(end, n):
     def before(pc):
         for i in range(14):
@@ -224,7 +239,7 @@ ORDINARY = {
     "cache": folder("Cache", (lambda r: r.randbytes(20).hex().upper(), web), also=5), "thumbnails": folder("Thumbs", (lambda r: r.randbytes(16).hex() + ".png", lambda r: contents(r, "png"))),
     "git": folder("p/.git/objects", (lambda r: r.randbytes(19).hex(), lambda r: contents(r, "obj")), also=4), "music": folder("Music", (lambda r: r.randbytes(20).hex() + ".file", lambda r: r.randbytes(5000)), also=4),
     "chat-backups": rotated(None, "msgstore", ".db.crypt15"), "backup-set": rotated(None, "set", ".dblock"),
-    "downloads-mp4": downloads(".mp4", 6), "downloads-firmware": downloads(".fwu", 3), "downloads-not-done": downloads(".!ut", 4),
+    "camera": camera(), "downloads-mp4": downloads(".mp4", 6), "downloads-firmware": downloads(".fwu", 3), "downloads-not-done": downloads(".!ut", 4),
 }
 
 
@@ -253,6 +268,7 @@ for how in ("random", "bare", "replace"):
     for n in (5, 20):
         CASES["names-%s-%d" % (how, n)] = lambda how=how, n=n: names(how, n)
 CASES["kept"] = lambda: small(TYPES, 20, how="kept", keep=0)
+CASES["kept-parts"] = lambda: small(("docx", "zip", "pdf", "mp4", "heic", "xlsx", "csv"), 10, 4000, how="kept", keep=512)  # most of them look like what they were
 CASES["waves"] = waves
 CASES["pieces-all"] = lambda: small(("txt", "csv", "docx", "jpg"), 26)
 CASES["pieces-texts"] = lambda: small(("txt", "csv", "c"), 8, 6000, 0)

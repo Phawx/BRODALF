@@ -951,6 +951,44 @@ static int by_node(const void *a, const void *b)
     return x->node != y->node ? (x->node < y->node ? -1 : 1) : x->job != y->job ? (x->job < y->job ? -1 : 1) : (x->ver > y->ver) - (x->ver < y->ver);
 }
 
+/* How a name is made: how long it is before the ending, and whether of hex digits alone. */
+typedef struct { int64_t job, src; int is; } name_shape;
+
+static int by_shape(const void *a, const void *b)
+{
+    const name_shape *x = a, *y = b;
+    return x->job != y->job ? (x->job < y->job ? -1 : 1) : x->src != y->src ? (x->src < y->src ? -1 : 1) : (x->is > y->is) - (x->is < y->is);
+}
+
+static name_shape shape_in(int64_t job, int64_t src, const char *name)
+{
+    const size_t n = strcspn(name, ".");
+    return (name_shape){job, src, n < 8 ? 0 : (int)n * 2 + (strspn(name, "0123456789abcdefABCDEF-") >= n)};
+}
+
+/* The names that those have that are no whole files of their ending, and none of what went in the same scan:
+ * all that came there with such a name is of one hand, also that of which it cannot be told by what it holds. */
+static int shapes_find(const hits *h, name_shape **out, size_t *n)
+{
+    size_t k = 0;
+    name_shape *v = malloc((h->n + 1) * sizeof(*v));
+    if (!v) return -1;
+    for (size_t i = 0; i < h->n; i++) {
+        const hit_row *r = &h->v[i];
+        if (r->first && r->pair == PAIR_SCAN && r->typed == 1) v[k++] = shape_in(r->job, r->src, r->name);
+    }
+    qsort(v, k, sizeof(*v), by_shape);
+    *n = 0;
+    for (size_t i = 0; i < k; i++) if (v[i].is && (!*n || by_shape(&v[*n - 1], &v[i]) != 0)) v[(*n)++] = v[i];
+    for (size_t i = 0; i < h->nw && *n; i++) {
+        const name_shape key = shape_in(h->w[i].job, h->w[i].src, h->w[i].name);
+        name_shape *is = bsearch(&key, v, *n, sizeof(key), by_shape);
+        if (is) memmove(is, is + 1, (size_t)(v + --*n - is) * sizeof(*is));
+    }
+    *out = v;
+    return 0;
+}
+
 /* New files in folders from which more went than came under other names: the original of such a one is among
  * those, if a part of it is encrypted and none could tell. One that is whole has to be as long as one that went. */
 static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
@@ -972,9 +1010,13 @@ static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
                                     " AND NOT " BD_SQL_NOT_FIRST("v") "", -1, &q, NULL) != SQLITE_OK) return -1;
     const size_t had = h->n;
     if (rows_take(cat, h, q, 0, 0) != 0) return -1;
-    size_t k = had;
+    size_t k = had, ns = 0;
+    name_shape *shapes = NULL;
     int64_t (*seen)[2] = malloc((had + 1) * sizeof(*seen)); /* the versions there were, and where */
-    if (!seen) return -1;
+    if (!seen || shapes_find(h, &shapes, &ns) != 0) {
+        free(seen);
+        return -1;
+    }
     for (size_t i = 0; i < had; i++) {
         seen[i][0] = h->v[i].ver;
         seen[i][1] = (int64_t)i;
@@ -991,13 +1033,17 @@ static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
             continue;
         }
         if (may && !of->pair && !of->maybe) {
-            of->maybe = 1;
+            const name_shape key = shape_in(r->job, r->src, r->name);
+            of->sure = ns && bsearch(&key, shapes, ns, sizeof(key), by_shape);
+            if (of->sure) of->pair = PAIR_SCAN;
+            else of->maybe = 1;
             at->any++;
         }
         if (was) free(r->name);
         else h->v[k++] = *r;
     }
     h->n = k;
+    free(shapes);
     free(seen);
     qsort(h->v, h->n, sizeof(*h->v), by_node);
     return 0;

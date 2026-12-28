@@ -510,7 +510,8 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   `bd_ending_own`, a vault by its folder: `in_vaults`). A scan *stands* when for at least half of its evidence as many files went from the
   same folders, a quarter of them text or of a known type, and, in one folder alone, half of them fit in name or size (`fits`).
   A mark found once in a scan that stands counts everywhere. In a scan that raised an alarm, looking encrypted is enough.
-  What else came there and cannot be told is named (`hit_row.maybe`, `maybes_find`).
+  What else came there and cannot be told is of the attack too where its name is made like that of one that is evident by its type (as long
+  before the ending, hex digits or not) and none that went has such a name (`shapes_find`); else it is named (`hit_row.maybe`, `maybes_find`).
 - In place, a file with a `bd_ending_typed` ending that became something that is no type at all (`TURN_OTHER`) turned.
 - **What was found with a change belongs to it, whatever it looks like.** The scan or backup that raised the alarm, and each
   other of that alarm in which files turned (`job_hit`), is of the change as a whole (`whole_event`): a file in it that did not turn

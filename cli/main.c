@@ -4384,6 +4384,8 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
         return BD_ERR_NOT_FOUND;
     }
 by_folder:;
+    /* Two folders of one drive named: which is the drive's is told as ever. */
+    bd_media_stay(cat, 0);
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
     /* The folder of a drive from before it was set up again, named to get
      * something back from it. */

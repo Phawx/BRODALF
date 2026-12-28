@@ -1208,8 +1208,9 @@ if(BRODALF_BUILD_TESTS)
             target_include_directories(r5_q3_journal PRIVATE src)
             add_test(NAME r5_q3_journal COMMAND r5_q3_journal)
             # A change of many files that was backed up can still be undone.
-            add_executable(r5_q3_past tests/r5_q3_past.c)
+            add_executable(r5_q3_past tests/r5_q3_past.c tests/hw_hook.c)
             target_link_libraries(r5_q3_past PRIVATE brodalf_core)
+            target_include_directories(r5_q3_past PRIVATE src)
             add_test(NAME r5_q3_undo
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r5_q3_undo.py
                              $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r5_q3_past> ${CMAKE_CURRENT_BINARY_DIR}/r5-q3-undo)
@@ -1231,8 +1232,9 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r9-x1-story 0 25 50 51 76 77 82 83 138 139)
             # A restore after such a change says first what comes back as it
             # left it, and undoing one leaves later work alone.
-            add_executable(r6_s2_past tests/r6_s2_past.c)
+            add_executable(r6_s2_past tests/r6_s2_past.c tests/hw_hook.c)
             target_link_libraries(r6_s2_past PRIVATE brodalf_core)
+            target_include_directories(r6_s2_past PRIVATE src)
             add_test(NAME r6_s2_restore
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r6_s2_restore.py
                              $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:r6_s2_past> ${CMAKE_CURRENT_BINARY_DIR}/r6-s2-restore)

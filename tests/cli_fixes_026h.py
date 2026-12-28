@@ -219,7 +219,8 @@ if want("h2"):
     shutil.rmtree(a)
     os.rename(a + "-old", a)
     run("scan", db)
-    expect(0, "h2: an older image, seen by a backup", "backup", db, "A")
+    # Its copies do not count, so the backup does not end as if all were well.
+    expect(2, "h2: an older image, seen by a backup", "backup", db, "A", any_="the copies on this drive do not count")
     wipe(a)
     expect(2, "h2: maybe wiped", "need", db, any_="Its copies do not count now", no_any="Its copies still count")
 

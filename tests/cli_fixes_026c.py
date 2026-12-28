@@ -487,7 +487,8 @@ if want("47"):
 if want("53"):
     b, r, db, ds = setup("c53", ("P1", "P2"))
     HW[ds["P2"]] = HW[ds["P1"]]
-    expect(0, "53: backup", "backup", db, "P1", "P2", "--scan")
+    # P2 is on another disk than it was, so what it has does not count yet.
+    expect(2, "53: backup", "backup", db, "P1", "P2", "--scan")
     unplug(ds["P1"])
     unplug(ds["P2"])
     o, e = expect(0, "53: status", "status", db, out='on the same disk as the drive "P1"')

@@ -760,8 +760,8 @@ static int marks_home(bd_catalog *cat, const hits *h, folder_pair *f, size_t nf,
     return rc == SQLITE_DONE || rc == SQLITE_ROW ? 0 : -1;
 }
 
-/* <name>.<more> with another ending than the one that went from there in the same scan. */
-static int stem_went(const hits *h, const hit_row *r)
+/* <name>.<more> with another ending than the one that went from there in the same scan: which, from 1 on; 0 none. */
+static size_t stem_went(const hits *h, const hit_row *r)
 {
     const size_t len = (size_t)(ending_of(r->name) - r->name);
     size_t lo = 0, hi = h->nw;
@@ -774,7 +774,7 @@ static int stem_went(const hits *h, const hit_row *r)
         else hi = mid;
     }
     for (; lo < h->nw && h->w[lo].src == r->src && h->w[lo].dir == r->dir && strncmp(h->w[lo].name, r->name, len) == 0; lo++)
-        if (h->w[lo].job == r->job && bd_looks_something(h->w[lo].looks) && !strchr(h->w[lo].name + len, '.')) return 1;
+        if (h->w[lo].job == r->job && bd_looks_something(h->w[lo].looks) && !strchr(h->w[lo].name + len, '.')) return lo + 1;
     return 0;
 }
 
@@ -782,7 +782,7 @@ static int evident(const hits *h, const stray *s)
 {
     if (!s->like || s->own || s->vault || s->dir == NOWHERE) return 0;
     if (!s->mark) return s->r->typed == 1;
-    return !s->mark->home && (s->mark->shared || stem_went(h, s->r));
+    return !s->mark->home && (s->mark->shared || stem_went(h, s->r) != 0);
 }
 
 /* The folders from which files went, by job; and POOL, of each job and root the files of those that went whole. */
@@ -936,7 +936,7 @@ static int64_t fits(const hits *h, const stray *v, size_t n, int64_t job)
     for (size_t i = 0; i < n; i++) {
         const hit_row *r = v[i].r;
         if (r->job != job || !evident(h, &v[i])) continue;
-        int is = stem_went(h, r);
+        int is = stem_went(h, r) != 0;
         for (size_t k = 0; k < h->nw && !is; k++) {
             const went_row *g = &h->w[k];
             is = g->job == job && g->src == r->src && g->dir == r->dir && g->size > 0 && g->size <= r->size && r->size - g->size <= 1024;
@@ -1050,6 +1050,32 @@ static int maybes_find(bd_catalog *cat, hits *h, folder_pair *f, size_t nf)
     return 0;
 }
 
+/* What the person encrypted in the scans of an alarm that another hand raised (event.mine): <name>.gpg in the place
+ * of <name>.txt, by the same rule as <name>.txt.gpg. Where nothing else in them turned, it is what raised it. */
+static int own_in_alarms(hits *h, stray *v, size_t n)
+{
+    char *other = calloc((size_t)h->na + 1, 1);
+    if (!other) return -1;
+    for (size_t i = 0; i < h->n + n; i++) {
+        const stray *s = i < n ? &v[i] : NULL;
+        const hit_row *r = s ? s->r : &h->v[i - n];
+        const own_scan *a = (s ? s->like && !s->own && s->dir != NOWHERE : !r->mine && turned_as(r) == TURN_NOISE) ? own_scan_of(h, r->job, r->src) : NULL;
+        if (a) other[a - h->a] = 1;
+    }
+    for (size_t i = 0; i < n; i++) {
+        hit_row *r = v[i].r;
+        const own_scan *a = v[i].like && v[i].own && !r->pair ? own_scan_of(h, r->job, r->src) : NULL;
+        const size_t of = a && other[a - h->a] ? stem_went(h, r) : 0;
+        if (!of || h->w[of - 1].pair) continue;
+        h->w[of - 1].pair = r->pair = PAIR_SCAN;
+        h->w[of - 1].mine = r->mine = 1;
+        r->mate = of;
+        r->sure = 1;
+    }
+    free(other);
+    return 0;
+}
+
 static int names_find(bd_catalog *cat, hits *h)
 {
     folder_pair *f = NULL;
@@ -1094,6 +1120,7 @@ static int names_find(bd_catalog *cat, hits *h)
         folder_pair *of = v[i].dir == POOL ? folder_of(f, nf, r->job, r->src, POOL) : folder_of(f, nf, r->job, r->src, r->dir);
         if (of) of->any++;
     }
+    if (!rc && any) rc = own_in_alarms(h, v, n);
     /* A scan that raised an alarm needs no other evidence. */
     for (int way = 0; way < 2; way++)
         for (size_t i = 0; i < n && !rc && any; i++) {

@@ -490,7 +490,7 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   Where new names share an ending of their own (`event.mark`), all that has it is of one hand, however long between (`marks_claim`).
 - Whose hand: files that got an ending which a person's program gives (`bd_ending_usual`: gpg, 7z, age) are never in one
   event with files encrypted in place or under an ending of its own, not even where one scan found both
-  (`event.mine`, `its_event`). So what the person encrypted stays when an attack after it, or before it, is undone.
+  (`event.mine`, `its_event`); nor where that ending took the place of the old one (`own_in_alarms`). So what the person encrypted stays when an attack after it, or before it, is undone.
 - **Undoing a change skips what came with it, and nothing else.** `temp.change_pick` has what is undone, and every question goes
   by it (`BD_SQL_HIT`, `BD_SQL_BEFORE_CHANGE`): what an older event left is what the file held just before, and comes
   back, whatever it looks like. With a date (`before_ms`) all since then is undone, an older own encryption too if

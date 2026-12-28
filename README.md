@@ -696,12 +696,19 @@ folder: this restore is not kept to continue. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
+The same counts for files that change while a backup runs, which it reads
+again as it comes to them. Once they are many, it copies no more changed files, and asks as
+above: also in the next backup, to whichever drive. No drive is named to be plugged in until you
+say whether it was you. The few that it had copied by then are part of the
+change; the versions from before stay on the drives, and the restore
+brings those. In a first backup no drive has the files as they were before, and BRODALF says so.
+
 "Many" means a quarter or more of the files whose copies on that drive
 were up to date, counted over all your backup roots together and over
 each root on its own, and only once there are at least 50 such files. Of 10 to
 49 files it takes nine in ten that changed, nine in ten of which look
-encrypted now: their beginnings were text or of a known type of file and are
-neither any more, or are noise. So editing, tagging or tidying a small
+encrypted now: they were text or of a known type of file and are neither any
+more, or are noise, as a whole or behind their first bytes. So editing, tagging or tidying a small
 collection trips nothing, and fewer than 10 files never do. A drive that holds fewer than 50 of your files, such as a
 new one, is counted over every drive instead. A file counts as changed
 when its contents changed (by its checksum, not its date) or it is gone
@@ -1360,11 +1367,23 @@ as they were...** brings back only those that the change hit.
 
 What the change hit is told file by file, by what the files hold. A file that was text
 or of a known type and is noise since was encrypted, in whichever scan that was found: also
-the first one or two, and the last. A file that still looks like what it was is your own work,
-also when the same scan found it: it comes in its newest version, and is named. Of some files
-it cannot be told, as nothing in them says what they are: an encrypted vault, or a file of a kind that
-BRODALF does not know. Each of those is named, with which version came; the drives keep the
-others. Where a change encrypted nothing (files deleted, or rewritten as what they were), it is
+the first one or two, and the last. So was one that begins as it did and is noise where its type
+has none, as many attacks leave the first bytes of a file, or every other block; and one that got
+an ending of its own behind its name while the original went, whatever is in it. A file that is
+whole as far as its type can be followed is your own work, also when the same scan found it: it
+comes in its newest version, and is named.
+
+Of some files it cannot be told. Each of those is named, with which version came, the drives keep the
+others, and the command line ends with 2:
+
+- files in which nothing says what they are: an encrypted vault, a file of a kind that BRODALF does not know;
+- files that hold what is as random as noise where their first part was left: gzip, bzip2 and 7z archives,
+  HEIC, AVIF, WebP and JPEG 2000 pictures, FLAC, and films whose index is at the start; ZIP archives, office
+  files, PDFs and films of which only some blocks in the middle were encrypted, or stretches of a
+  megabyte with as much left between them.
+
+If an attack hits nothing but such files and leaves their names, no scan calls it one by what they hold: then only
+their number counts, a quarter of all. And one or two such files that a scan finds with no other are not spoken of. Where a change encrypted nothing (files deleted, or rewritten as what they were), it is
 all that its scans found, and what scans in the week before found that hit fewer files at
 once: ransomware can begin that way. On the command line `changed`, `restore` and
 `restore-plan` give the command to use, and `--before` with a date for every file as it was then.
@@ -1764,10 +1783,10 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files of which it cannot be told whether such a change hit them, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
-| 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |
+| 5 | many files changed at once, before the backup or while it ran, and nothing more was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |
 | 130 | Ctrl+C (or the terminal closed) while a question waited for an answer, such as a yes or a passphrase: nothing more was done |
 
 A scan also ends with 2 when cloud files changed on another device or

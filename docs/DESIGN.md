@@ -481,10 +481,14 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 - What a file was before is the version that it held last before that, by `past`: a restore may have put an older one
   there since. Names, too, are those it had then.
 - `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
-  same scan; as many new ones that are noise as went from one folder are those (`PAIR_FOLDER`).
-- `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: noise before too, or not looked at, in a scan in which others
-  turned: taken with the change, and named. `CHANGE_KEPT`: the same where none turned in that scan, or a
-  new file that is noise in the place of none: stays as it is, and is named. All else is the person's own work (`BD_CHANGE_OWN`).
+  same scan, and turned whatever it holds, unless a program or a person gives that ending
+  (`bd_ending_usual`) and it holds something; as many new ones that are noise as went from one folder are those (`PAIR_FOLDER`).
+- `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: noise before too, or not looked at, or of a type of which some
+  could be encrypted unseen (`TURN_UNTOLD`), in a scan in which others turned: taken with the change, and
+  named. `CHANGE_KEPT`: a new file that is noise in the place of none, or one untold by a change that leaves
+  nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named. All else is the person's own
+  work (`BD_CHANGE_OWN`): what is whole, and what a scan found in which nothing turned. A restore with
+  untold ones ends with 2. `--changed` picks from the same table.
 - A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
   found files gone and as many new ones in the same folder. Files that turned among those are taken by the
@@ -505,15 +509,27 @@ is of (`restore_pending`).
 
 ### What contents look like
 
-`src/looks.c` tells from the first 4096 bytes of a file, as they are read for its
-checksum, what they look like, and `versions.looks` keeps it: text, a known type
-(by its first bytes), something else with a structure, or noise, as
-encrypted contents are; compressed ones of an unknown type look so too. A mark of only two
-bytes before noise proves no type: that cannot be told (`BD_LOOKS_WEAK`). No file
-is read for it alone. A version *turned* when it was text or
-of a known type and is neither, or had a structure and is noise. An editor, a tagger,
+`src/looks.c` tells what a file looks like as its bytes go by for its
+checksum (`bd_follow_feed`), and `versions.looks` keeps it. No file is read for it alone. The
+first 4096 bytes say text, a known type (by its mark), something else with a structure, or
+noise, as encrypted contents are; compressed ones of an unknown type look so too. A mark of only two
+bytes before noise proves no type (`BD_LOOKS_WEAK`). Then, bounded in memory and work:
+
+- The type is followed by its own structure: the segments and the entropy-coded data of a JPEG, the chunks of a PNG with
+  their CRC, ZIP entries, boxes (MP4, MOV, HEIC), RIFF, frames (MP3, AAC, OGG, FLAC), EBML, the pages of an SQLite file, the
+  sectors of an OLE file, TIFF directories, the objects and the end of a PDF. Where the next part has to be and noise is, the file is
+  `BD_LOOKS_PART`, or `BD_LOOKS_MARK` where nothing but the mark was right.
+- Blocks of 4 KB are tested for noise: all of the first 64 KB, one in 64 KB of the first MB, one in each MB after it.
+  Noise in text is `BD_LOOKS_PART`; in what is not packed (WAV, BMP) too; in a file of no known type it is
+  `BD_LOOKS_MIXED`. In a packed type it says nothing.
+- `BD_LOOKS_WHOLE`: followed to the end, with no stretch over 512 bytes of which nothing is known, or no 512
+  bytes of noise in any block tested. Else a known type stays `BD_LOOKS_KNOWN`: something in it could be encrypted.
+
+`bd_looks_turned` compares two versions. One *turned* when it was text or of a known type and is neither, or
+had a structure and is noise, or began right and is now `PART` or `MARK` and no shorter: cut short, a file
+ends in the middle of its data, and that is no encryption. An editor, a tagger,
 a converter or a checkout turns none. Where both were noise it cannot be told; then
-it takes a tenth of all files as well.
+it takes a tenth of all files as well. Versions recorded before with only the first look are judged by that.
 
 ### Changes at once that nobody was asked about
 
@@ -530,6 +546,11 @@ it takes a tenth of all files as well.
   or when several jobs add up to 10 within a week. It writes a row for each, but not for one that an alarm
   covers, unless the bursts went on after that alarm was answered: an attack can begin in what
   the person took for their own work. An alarm from more than a week before then ends where they begin (`past_spans`).
+- A backup reads files again that changed since the scan. Those count with what the scan had found against the
+  same limits, per root and over all, with what they look like (`mass_watch` in `src/backup.c`). When they
+  trip, the alarm is raised with the backup's own job, `BD_SQL_HELD` holds the versions it took, the rest of the changed files are not copied
+  (`files_held_back`), the job ends as `partial`, and drives still to come are not begun. Fewer count on: the
+  next scan adds them to its own (`bd_mass_change_hold_scan`). Nothing is taken off a drive.
 - A backup refused for a mass change writes nothing to the drive, not even that it
   was refused. The program that encrypts may still run, the advice is to unplug at
   once, and the drive's newest database copy is to be from before. What it would

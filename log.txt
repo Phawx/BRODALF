@@ -1,0 +1,358 @@
+
+################# shapes (1, 'names')
+wave 1 ending
+$ brodalf-cli scan C:\t\s1.brodalf
+  scanning C:\s1\Documents
+  scanning C:\s1\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+wave 2 ending
+$ brodalf-cli scan C:\t\s1.brodalf
+  scanning C:\s1\Documents
+  scanning C:\s1\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+wave 3 names
+$ brodalf-cli scan C:\t\s1.brodalf
+  scanning C:\s1\Documents
+  scanning C:\s1\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+wave 4 names
+$ brodalf-cli scan C:\t\s1.brodalf
+  scanning C:\s1\Documents
+  scanning C:\s1\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+windows: [('s1.brodalf - BRODALF', 'BrodalfMain')]
+shot s1-open
+-- s1 step 0
+DIALOG 'BRODALF' #32770
+   Text: Many files had changed: 12/28/2026 9:28 PM
+   Text: 16 files were rewritten or replaced from 12/28/2026 9:28 PM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.
+16 files were changed since then too, but found by other scans: they are your own work, and come in their newest version: Documents\Holiday 2015\photographs_2001.docx (deleted), Documents\Letters 2013\Scans\DSC06297.xlsx (deleted), Documents\Letters 2013\Scans\IMG_7196.csv (deleted), Documents\Recipes 2010\and recipe.zip (deleted), Documents\Taxes 2012\Old\DSC04056.txt (deleted) and 11 more.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+   Button FOCUS: Restore everything, with the files that this hit as they were before 12/28/2026 9:28 PM
+   Button: Restore everything as it was before 12/28/2026 9:28 PM
+   Button: Restore everything as it was backed up last
+   Button: Close
+   Button: Close
+shot s1-q0
+-- s1 step 1
+DIALOG 'BRODALF' #32770
+   Text: Also restore 16 files that were deleted from your backup roots?
+   Text: They were deleted from their folders after they were backed up. They come back as they were last seen.
+   Button: Restore them too
+   Button FOCUS: Only the files there now
+   Button: Close
+shot s1-q1
+shot s1-pick2
+shot s1-end
+## names: GUI default: want 80 got 64; missing 16 ['Documents/Holiday 2015/photographs_2001.docx', 'Documents/Recipes 2010/and recipe.zip', 'Documents/Letters 2013/Scans/DSC06297.xlsx', 'Documents/Letters 2013/Scans/IMG_7196.csv', 'Documents/Taxes 2012/Old/DSC04056.txt', 'Documents/Taxes 2012/Old/IMG_2313.xlsx', 'Documents/Work 2011/Scans/DSC02437.mp3', 'Documents/Work 2011/Scans/DSC08709.png']; other 0 []; extra 0 []
+LOG
+:24 PM   Pictures\Family 2014\eaa20a4fc25e881c.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:28:24 PM   Pictures\Letters 2013\97297a316bae6800.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:28:24 PM   Pictures\Letters 2015\2486b341269c4d96.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:28:24 PM   Pictures\Taxes 2012\Scans\048f0c5aed9d8b81.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:28:24 PM   Your own work, in its newest version: Documents\Holiday 2015\photographs_2001.docx (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Letters 2013\Scans\DSC06297.xlsx (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Letters 2013\Scans\IMG_7196.csv (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Recipes 2010\and recipe.zip (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Taxes 2012\Old\DSC04056.txt (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Taxes 2012\Old\IMG_2313.xlsx (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Work 2011\Scans\DSC02437.mp3 (deleted)
+9:28:24 PM   Your own work, in its newest version: Documents\Work 2011\Scans\DSC08709.png (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Family 2011\IMG_5856.mp3 (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Family 2014\DSC05374.eml (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Family 2014\Report 63.zip (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Letters 2013\total we.xlsx (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Letters 2015\scan745.csv (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Letters 2015\stories_2026.docx (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Taxes 2012\Scans\DSC08292.xlsx (deleted)
+9:28:24 PM   Your own work, in its newest version: Pictures\Taxes 2012\Scans\built_2004.jpg (deleted)
+9:28:24 PM   Restored 64 files (750 KB) into C:\t\s1-gui. 16 files are as they were before the change of many files hit them; the log names them. 32 files were new with that change, so they are left out (the log names them). 16 files were changed since then too, but found by other scans: they are your own work, in their newest version (the log names them).
+
+$ brodalf-cli restore C:\t\s1.brodalf C:\t\s1-bc --before-change
+"Red" is plugged in at Z:\
+restoring into C:\t\s1-bc: each backup root's files go into a folder of its name there (C:\t\s1-bc\Documents, C:\t\s1-bc\Pictures); --root NAME restores one root straight into it
+  Documents/Holiday 2015/IMG_3094.mp3: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Holiday 2015/IMG_9079.txt: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters 2013/Scans/DSC01254.html: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters 2013/Scans/Report 62.jpg: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Recipes 2010/scan510.pdf: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/DSC04418.mp3: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/IMG_5074.csv: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/school_2013.pdf: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Work 2011/Scans/DSC02898.docx: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Work 2011/Scans/regards spring.html: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Family 2011/scan30.jpg: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Letters 2015/and kind.pdf: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Letters 2015/we when.png: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Taxes 2012/Scans/IMG_9278.docx: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Taxes 2012/Scans/garden family.png: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Taxes 2012/Scans/house_2019.csv: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Holiday 2015/IMG_3094.mp3.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Holiday 2015/IMG_9079.txt.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/Report 62.jpg.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/IMG_5074.csv.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/school_2013.pdf.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/regards spring.html.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/and kind.pdf.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/we when.png.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/DSC01254.html.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Recipes 2010/scan510.pdf.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/DSC04418.mp3.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/DSC02898.docx.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2011/scan30.jpg.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/IMG_9278.docx.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/garden family.png.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/house_2019.csv.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/67e83ea68ce550ce.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Recipes 2010/43c916492d4a22ee.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2012/Old/0931a5e3be904427.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/9987383b7d774753.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2011/b2073cc9124124e0.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2014/a5139e54212157ee.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/022ca7afdaed3b42.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/5f6cb50ef444cee2.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Holiday 2015/3a306d59a4d64d68.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/0853f7eebf44c421.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2012/Old/a68484fdd1800dcb.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/611744e1ff05a9c0.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2014/eaa20a4fc25e881c.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2013/97297a316bae6800.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/2486b341269c4d96.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/048f0c5aed9d8b81.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+restore: 64 restored (750 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+16 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+32 files were new with that change, and so left out (each is named above)
+16 files were changed since then too, but found by other scans, and are as a program leaves them: your own work, in the newest version: Documents/Holiday 2015/photographs_2001.docx (deleted), Documents/Letters 2013/Scans/DSC06297.xlsx (deleted), Documents/Letters 2013/Scans/IMG_7196.csv (deleted), Documents/Recipes 2010/and recipe.zip (deleted), Documents/Taxes 2012/Old/DSC04056.txt (deleted), Documents/Taxes 2012/Old/IMG_2313.xlsx (deleted), Documents/Work 2011/Scans/DSC02437.mp3 (deleted), Documents/Work 2011/Scans/DSC08709.png (deleted), Pictures/Family 2011/IMG_5856.mp3 (deleted), Pictures/Family 2014/DSC05374.eml (deleted), Pictures/Family 2014/Report 63.zip (deleted), Pictures/Letters 2013/total we.xlsx (deleted), Pictures/Letters 2015/scan745.csv (deleted), Pictures/Letters 2015/stories_2026.docx (deleted), Pictures/Taxes 2012/Scans/DSC08292.xlsx (deleted), Pictures/Taxes 2012/Scans/built_2004.jpg (deleted)
+not in it: 16 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+[exit 0]
+
+## cli --before-change: want 80 got 64; missing 16 ['Documents/Holiday 2015/photographs_2001.docx', 'Documents/Recipes 2010/and recipe.zip', 'Documents/Letters 2013/Scans/DSC06297.xlsx', 'Documents/Letters 2013/Scans/IMG_7196.csv', 'Documents/Taxes 2012/Old/DSC04056.txt', 'Documents/Taxes 2012/Old/IMG_2313.xlsx', 'Documents/Work 2011/Scans/DSC02437.mp3', 'Documents/Work 2011/Scans/DSC08709.png']; other 0 []; extra 0 []
+
+################# shapes (2, 'replace')
+wave 1 ending
+$ brodalf-cli scan C:\t\s2.brodalf
+  scanning C:\s2\Documents
+  scanning C:\s2\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+wave 2 ending
+$ brodalf-cli scan C:\t\s2.brodalf
+  scanning C:\s2\Documents
+  scanning C:\s2\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+wave 3 replace
+$ brodalf-cli scan C:\t\s2.brodalf
+  scanning C:\s2\Documents
+  scanning C:\s2\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+wave 4 replace
+$ brodalf-cli scan C:\t\s2.brodalf
+  scanning C:\s2\Documents
+  scanning C:\s2\Pictures
+scanned 80 files in 18 folders: 8 new, 0 changed, 0 moved or renamed, 8 deleted, 0 skipped, 0 errors
+8 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+windows: [('s2.brodalf - BRODALF', 'BrodalfMain')]
+shot s2-open
+-- s2 step 0
+DIALOG 'BRODALF' #32770
+   Text: Many files had changed: 12/28/2026 9:28 PM
+   Text: 16 files were rewritten or replaced from 12/28/2026 9:28 PM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.
+16 files were changed since then too, but found by other scans: they are your own work, and come in their newest version: Documents\Holiday 2015\photographs_2001.docx (deleted), Documents\Letters 2013\Scans\scan707.pdf (deleted), Documents\Recipes 2010\and recipe.zip (deleted), Documents\Recipes 2010\scan510.pdf (deleted), Documents\Taxes 2014\project_2008.pdf (deleted) and 11 more.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+   Button FOCUS: Restore everything, with the files that this hit as they were before 12/28/2026 9:28 PM
+   Button: Restore everything as it was before 12/28/2026 9:28 PM
+   Button: Restore everything as it was backed up last
+   Button: Close
+   Button: Close
+shot s2-q0
+-- s2 step 1
+DIALOG 'BRODALF' #32770
+   Text: Also restore 16 files that were deleted from your backup roots?
+   Text: They were deleted from their folders after they were backed up. They come back as they were last seen.
+   Button: Restore them too
+   Button FOCUS: Only the files there now
+   Button: Close
+shot s2-q1
+shot s2-pick2
+shot s2-end
+## replace: GUI default: want 80 got 64; missing 16 ['Documents/Holiday 2015/photographs_2001.docx', 'Documents/Recipes 2010/and recipe.zip', 'Documents/Recipes 2010/scan510.pdf', 'Documents/Taxes 2014/project_2008.pdf', 'Documents/Letters 2013/Scans/scan707.pdf', 'Documents/Work 2011/Scans/amount_2017.mp3', 'Documents/Work 2011/Scans/scan117.xlsx', 'Pictures/Family 2011/insurance_2002.csv']; other 0 []; extra 0 []
+LOG
+left out. The drives keep it.
+9:29:05 PM   Pictures\Family 2014\DSC09078.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:29:05 PM   Pictures\Letters 2013\scan362.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:29:05 PM   Pictures\Letters 2015\Report 81.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:29:05 PM   Pictures\Taxes 2012\Scans\DSC08292.zz9: came with the change of many files, so it is left out. The drives keep it.
+9:29:05 PM   Your own work, in its newest version: Documents\Holiday 2015\photographs_2001.docx (deleted)
+9:29:05 PM   Your own work, in its newest version: Documents\Letters 2013\Scans\scan707.pdf (deleted)
+9:29:05 PM   Your own work, in its newest version: Documents\Recipes 2010\and recipe.zip (deleted)
+9:29:05 PM   Your own work, in its newest version: Documents\Recipes 2010\scan510.pdf (deleted)
+9:29:05 PM   Your own work, in its newest version: Documents\Taxes 2014\project_2008.pdf (deleted)
+9:29:05 PM   Your own work, in its newest version: Documents\Work 2011\Scans\amount_2017.mp3 (deleted)
+9:29:05 PM   Your own work, in its newest version: Documents\Work 2011\Scans\scan117.xlsx (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Family 2011\Report 98.txt (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Family 2011\insurance_2002.csv (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Family 2014\DSC09078.odt (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Letters 2013\scan362.txt (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Letters 2015\IMG_4450.txt (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Letters 2015\Report 81.csv (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Taxes 2012\Scans\DSC08292.xlsx (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Taxes 2012\Scans\IMG_9278.docx (deleted)
+9:29:05 PM   Your own work, in its newest version: Pictures\Taxes 2012\Scans\near amount.jpg (deleted)
+9:29:05 PM   Restored 64 files (825 KB) into C:\t\s2-gui. 16 files are as they were before the change of many files hit them; the log names them. 32 files were new with that change, so they are left out (the log names them). 16 files were changed since then too, but found by other scans: they are your own work, in their newest version (the log names them).
+
+$ brodalf-cli restore C:\t\s2.brodalf C:\t\s2-bc --before-change
+"Red" is plugged in at Y:\
+restoring into C:\t\s2-bc: each backup root's files go into a folder of its name there (C:\t\s2-bc\Documents, C:\t\s2-bc\Pictures); --root NAME restores one root straight into it
+  Documents/Holiday 2015/DSC09665.html: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Holiday 2015/IMG_4439.zip: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Holiday 2015/scan658.pdf: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters 2013/Scans/DSC06297.xlsx: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters 2013/Scans/spring meeting.csv: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Recipes 2010/meeting_2007.html: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Recipes 2010/plan_2021.xlsx: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/DSC04418.mp3: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/IMG_5074.csv: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/school_2013.pdf: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Taxes 2014/the_2021.html: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Work 2011/Scans/DSC02437.mp3: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Family 2014/DSC05374.eml: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Letters 2013/total we.xlsx: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Letters 2015/and kind.pdf: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/Recipes 2010/Report 66.txt: brought back as it was before 2026-12-28 21:28, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Holiday 2015/DSC09665.html.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Holiday 2015/IMG_4439.zip.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Holiday 2015/scan658.pdf.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Recipes 2010/meeting_2007.html.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/IMG_5074.csv.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2013/total we.xlsx.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/and kind.pdf.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Recipes 2010/Report 66.txt.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/DSC06297.xlsx.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/spring meeting.csv.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Recipes 2010/plan_2021.xlsx.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/DSC04418.mp3.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/school_2013.pdf.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/the_2021.html.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/DSC02437.mp3.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2014/DSC05374.eml.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Recipes 2010/and recipe.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Recipes 2010/scan510.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/amount_2017.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Work 2011/Scans/scan117.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2011/insurance_2002.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/IMG_4450.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/IMG_9278.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/near amount.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Holiday 2015/photographs_2001.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Letters 2013/Scans/scan707.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/Taxes 2014/project_2008.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2011/Report 98.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Family 2014/DSC09078.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2013/scan362.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Letters 2015/Report 81.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Pictures/Taxes 2012/Scans/DSC08292.zz9: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+restore: 64 restored (825 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+16 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+32 files were new with that change, and so left out (each is named above)
+16 files were changed since then too, but found by other scans, and are as a program leaves them: your own work, in the newest version: Documents/Holiday 2015/photographs_2001.docx (deleted), Documents/Letters 2013/Scans/scan707.pdf (deleted), Documents/Recipes 2010/and recipe.zip (deleted), Documents/Recipes 2010/scan510.pdf (deleted), Documents/Taxes 2014/project_2008.pdf (deleted), Documents/Work 2011/Scans/amount_2017.mp3 (deleted), Documents/Work 2011/Scans/scan117.xlsx (deleted), Pictures/Family 2011/Report 98.txt (deleted), Pictures/Family 2011/insurance_2002.csv (deleted), Pictures/Family 2014/DSC09078.odt (deleted), Pictures/Letters 2013/scan362.txt (deleted), Pictures/Letters 2015/IMG_4450.txt (deleted), Pictures/Letters 2015/Report 81.csv (deleted), Pictures/Taxes 2012/Scans/DSC08292.xlsx (deleted), Pictures/Taxes 2012/Scans/IMG_9278.docx (deleted), Pictures/Taxes 2012/Scans/near amount.jpg (deleted)
+not in it: 16 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+[exit 0]
+
+## cli --before-change: want 80 got 64; missing 16 ['Documents/Holiday 2015/photographs_2001.docx', 'Documents/Recipes 2010/and recipe.zip', 'Documents/Recipes 2010/scan510.pdf', 'Documents/Taxes 2014/project_2008.pdf', 'Documents/Letters 2013/Scans/scan707.pdf', 'Documents/Work 2011/Scans/amount_2017.mp3', 'Documents/Work 2011/Scans/scan117.xlsx', 'Pictures/Family 2011/insurance_2002.csv']; other 0 []; extra 0 []
+
+################# comesback ()
+$ brodalf-cli scan C:\t\cb.brodalf
+  scanning C:\cb\Documents
+  scanning C:\cb\Pictures
+scanned 80 files in 18 folders: 12 new, 0 changed, 0 moved or renamed, 12 deleted, 0 skipped, 0 errors
+12 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+## first restore: want 80 got 80; missing 0 []; other 0 []; extra 0 []
+$ brodalf-cli scan C:\t\cb.brodalf
+  scanning C:\cb\Documents
+  scanning C:\cb\Pictures
+scanned 80 files in 18 folders: 0 new, 0 changed, 0 moved or renamed, 12 deleted, 0 skipped, 0 errors
+12 deleted files are back as they were
+12 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+$ brodalf-cli scan C:\t\cb.brodalf
+  scanning C:\cb\Documents
+  scanning C:\cb\Pictures
+scanned 80 files in 18 folders: 6 new, 0 changed, 0 moved or renamed, 6 deleted, 0 skipped, 0 errors
+6 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+0
+windows: [('cb.brodalf - BRODALF', 'BrodalfMain')]
+-- cb step 0
+DIALOG 'BRODALF' #32770
+   Text: Many files had changed: 12/28/2026 9:29 PM
+   Text: 18 files were rewritten or replaced from 12/28/2026 9:29 PM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.
+6 files were changed since then too, but found by other scans: they are your own work, and come in their newest version: Documents\Letters 2013\Scans\DSC06297.xlsx (deleted), Documents\Recipes 2010\and recipe.zip (deleted), Documents\Taxes 2014\scan242.docx (deleted), Documents\Taxes 2014\school_2013.pdf (deleted), Pictures\Family 2011\yours notes.docx (deleted) and 1 more.
+
+Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+   Button FOCUS: Restore everything, with the files that this hit as they were before 12/28/2026 9:29 PM
+   Button: Restore everything as it was before 12/28/2026 9:29 PM
+   Button: Restore everything as it was backed up last
+   Button: Close
+   Button: Close
+shot cb-q0
+-- cb step 1
+DIALOG 'BRODALF' #32770
+   Text: Also restore 12 files that were deleted from your backup roots?
+   Text: They were deleted from their folders after they were backed up. They come back as they were last seen.
+   Button: Restore them too
+   Button FOCUS: Only the files there now
+   Button: Close
+shot cb-q1
+shot cb-pick2
+shot cb-end
+## comes back: GUI default: want 80 got 74; missing 6 ['Documents/Recipes 2010/and recipe.zip', 'Documents/Taxes 2014/scan242.docx', 'Documents/Taxes 2014/school_2013.pdf', 'Documents/Letters 2013/Scans/DSC06297.xlsx', 'Pictures/Family 2011/yours notes.docx', 'Pictures/Letters 2015/Report 81.csv']; other 0 []; extra 0 []

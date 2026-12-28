@@ -1150,12 +1150,13 @@ int bd_ending_usual(const char *name)
 }
 
 /* An ending of files that are text, or begin with the mark of their type, in whatever program:
- * one that is neither can be opened by none. */
+ * one that is neither can be opened by none. 2: of what holds others packed, which a person may have made of them. */
 int bd_ending_typed(const char *name)
 {
-    static const char *const ENDS[] = {"7z", "avi", "avif", "bmp", "bz2", "csv", "doc", "docx", "epub", "flac", "gif", "gz", "heic", "htm", "html", "jpeg", "jpg", "json", "jxl", "m4a", "m4v", "md", "mkv", "mov", "mp3", "mp4",
-                                       "odp", "ods", "odt", "ogg", "opus", "pdf", "png", "ppt", "pptx", "psd", "rar", "rtf", "svg", "tif", "tiff", "txt", "wav", "webm", "webp", "wma", "wmv", "xls", "xlsx", "xml", "xz", "zip"};
-    return ENDING_IN(name, ENDS, 0);
+    static const char *const PACKED[] = {"7z", "bz2", "gz", "rar", "xz", "zip"};
+    static const char *const ENDS[] = {"avi", "avif", "bmp", "csv", "doc", "docx", "epub", "flac", "gif", "heic", "htm", "html", "jpeg", "jpg", "json", "jxl", "m4a", "m4v", "md", "mkv", "mov", "mp3", "mp4",
+                                       "odp", "ods", "odt", "ogg", "opus", "pdf", "png", "ppt", "pptx", "psd", "rtf", "svg", "tif", "tiff", "txt", "wav", "webm", "webp", "wma", "wmv", "xls", "xlsx", "xml"};
+    return ENDING_IN(name, PACKED, 0) ? 2 : ENDING_IN(name, ENDS, 0);
 }
 
 /* Beside those that are usual: an ending that a program with which people encrypt gives a new file (AES Crypt),

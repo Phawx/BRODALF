@@ -240,7 +240,7 @@ enum { BD_TURN_NOISE = TURN_NOISE, BD_TURN_OTHER = TURN_OTHER, BD_TURN_NOISY = T
 int bd_looks_something(int looks); /* text or a known type, as a whole or as far as it can be told */
 int bd_looks_turned(int was, int64_t was_size, int now, int64_t size); /* in SQL: bd_turned(looks, size, looks, size) */
 int bd_looks_register(bd_catalog *cat); /* for SQL: this, bd_usual, bd_typed */
-int bd_ending_typed(const char *name); /* of text or of a type with a mark; in SQL: bd_typed(name) */
+int bd_ending_typed(const char *name); /* 1 of text or of a type with a mark, 2 of files packed; in SQL: bd_typed(name) */
 int bd_ending_own(const char *name);   /* of a program with which people encrypt, in the place of the name's */
 int bd_ending_usual(const char *name); /* of an archiver, a converter, a person's own copy; in SQL: bd_usual(name) */
 void bd_looks_set(int looks);

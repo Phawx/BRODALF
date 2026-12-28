@@ -83,6 +83,24 @@ def letter_likely(w):
 
 
 @case
+def letter_taken(w):
+    """May be wiped, and unplugged again: so it stays when another disk gets the
+    letter that disk had, until the person says that it was another one."""
+    setup(w, serial=False)
+    w.unplug("blue")
+    w.format("blue")
+    w.plug("blue", "D")
+    not_counted(w, "formatted, at another letter")
+    w.unplug("blue")
+    w.disk("stick", "D", serial="STICK-1-1", size=64)
+    not_counted(w, "a stick at that letter")
+    w.unplug("stick")
+    w.plug("blue", "D")
+    w.cli("drive", w.db, w.p("mnt/D"), "Third", "--new", code=0)
+    want(not w.drives()["Blue"]["maybe_wiped"], "a new drive on that disk, and Blue may be wiped still", w)
+
+
+@case
 def folder(w):
     """Set up in a folder, and that is gone."""
     setup(w, folder="Backups")

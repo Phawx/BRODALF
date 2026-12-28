@@ -711,6 +711,9 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* 1 when so many files changed that bd_mass_change_hold has something to
  * mark (or that could not be told). */
 int bd_mass_change_large(bd_catalog *cat);
+/* At the end of the scan scan_job: an alarm where many files changed (bd_mass_change_hold),
+ * or did with those that backups since the scan before it read again and copied. */
+bd_status bd_mass_change_hold_scan(bd_catalog *cat, int64_t scan_job);
 int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no longer does, from job first on: files are weighed again */
 /* For a database just recovered, or that took in another copy: the jobs of its
  * last weeks in which many files turned into what encryption leaves, and no

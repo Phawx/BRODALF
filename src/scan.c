@@ -8871,8 +8871,8 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 /* Many files changed at once: remembered until the user
                  * accepts it (U162), so a backup to a drive that holds none
                  * of them does not take them in without a word. */
-                if (s == BD_OK && bd_mass_change_large(cat) && bd_exec(cat, "BEGIN") == 0) {
-                    if (bd_mass_change_hold(cat) == BD_OK) bd_commit(cat);
+                if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
+                    if (bd_mass_change_hold_scan(cat, job) == BD_OK) bd_commit(cat);
                     else bd_exec(cat, "ROLLBACK");
                 }
                 /* Files gone from their folder that no drive holds: the user

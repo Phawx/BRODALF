@@ -3230,6 +3230,7 @@ typedef struct job {
     int64_t before_ms;  /* restore: the files as they were then (bd_restore_opts.before_ms) */
     int before_change;  /* restore: only what a change of many files hit is as before it (bd_restore_opts.before_change) */
     wchar_t way_back[500]; /* backup: how to undo that change; the end of summary */
+    int changed_meanwhile; /* backup: many files changed while it ran, and it copied no more of them (bd_backup_stats.mass_change) */
     int took_change;    /* backup: the first since the person took in many files changed at once */
     int64_t held_root, held_files; /* restore, undo_changes: a held backup root whose files are not among those (bd_root_replaced) */
     wchar_t held_name[200];
@@ -4611,7 +4612,7 @@ static int g_nwarn_hidden;
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
 enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT, JA_ACCEPT_OLD,
-       JA_CONTINUE, JA_SET_UP_AGAIN, JA_RESTORE_ROOT, JA_UNDO_PAST, JA_PAST_MINE };
+       JA_CONTINUE, JA_SET_UP_AGAIN, JA_RESTORE_ROOT, JA_UNDO_PAST, JA_PAST_MINE, JA_CHANGED, JA_UNPLUG };
 static int g_jp_file_line; /* the running job has named a file */
 static int g_jp_unsaved; /* the job panel says the database could not be written after the job */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
@@ -5315,6 +5316,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"and %n more paths like those", NULL, CL_MORE_PATHS},
     {"encrypted copies are skipped: enter the passphrase to check them too", N_(L"Encrypted copies are skipped: enter the passphrase to check them too.")},
     {"files changed since the scan are read again and backed up as they are now", N_(L"Files changed since the scan are read again and backed up as they are now.")},
+    {"many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them",
+     N_(L"Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them.")},
     {"files that are online-only (in the cloud, not on this PC) are skipped, not downloaded",
      N_(L"Files that are online only (in the cloud, not on this PC) are skipped, not downloaded.")},
     {"the drive has no room for some of the files", N_(L"The drive has no room for some of the files."), 0},
@@ -7449,6 +7452,15 @@ static void went_words(const job *j, wchar_t *out, size_t cap)
     }
 }
 
+/* Many files changed while it ran: how many of them it left out. */
+static void say_changed_meanwhile(job *j, const bd_backup_stats *bs)
+{
+    if (!bs->mass_change) return;
+    j->changed_meanwhile = 1;
+    if (bs->files_held_back)
+        say(j, TN(bs->files_held_back, L" %lld file that changed while it ran was not copied.", L" %lld files that changed while it ran were not copied."), (long long)bs->files_held_back);
+}
+
 static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
@@ -7488,6 +7500,10 @@ static bd_status run_backup_many(job *j)
             bd_status one = bd_backup(g_cat, j->many[i], 0, &bs[i], job_log, j);
             j->log_drive = 0;
             done = i + 1;
+            if (bs[i].mass_change) { /* no other drive while that is open */
+                if (one != BD_OK) s = one;
+                break;
+            }
             if (one == BD_ERR_CANCELLED || one == BD_ERR_PASSPHRASE) { s = one; break; }
             /* The last one is done too, until the window says how it all ended. */
             if (one == BD_OK && done == j->n_many) InterlockedExchange(&g_job_many_now, done + 1);
@@ -7686,6 +7702,7 @@ static bd_status run_backup_many(job *j)
         say_not_read(j, bs[0].files_unread + bs[0].folders_unread);
         j->n_problems += bs[0].files_unread + bs[0].folders_unread;
     }
+    for (int i = 0; i < done && !j->changed_meanwhile; i++) say_changed_meanwhile(j, &bs[i]);
     if (over_n)
         say(j, TN(over_n, L" Note: %lld starred file is over the size limit you set for an extra place, so it was not copied there; the log says which.",
                   L" Note: %lld starred files are over the size limits you set for extra places, so they were not copied there; the log says which."),
@@ -8359,6 +8376,7 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.files_rehashed)
                 say(j, TN(bs.files_rehashed, L" %lld file changed since the scan and was read again first.",
                           L" %lld files changed since the scan and were read again first."), (long long)bs.files_rehashed);
+            say_changed_meanwhile(j, &bs);
             if (bs.files_in_use) say(j, TN(bs.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)bs.files_in_use);
             say_damaged_pc(j, bs.files_damaged);
             if (bs.files_changed_copying)
@@ -16604,6 +16622,10 @@ static void review_changed(int64_t media_id)
 static void job_headline(const job *j, wchar_t *out, size_t cap)
 {
     out[0] = 0;
+    if (j->status == BD_OK && j->kind == JOB_BACKUP && j->changed_meanwhile) {
+        swprintf(out, cap, L"%ls.", T(L"Many files changed while the backup ran"));
+        return;
+    }
     if (j->status == BD_OK && j->kind == JOB_BACKUP && j->nothing_fit) {
         swprintf(out, cap, L"%ls.", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
                                     : j->nothing_fit_place ? T(L"Nothing was copied: no starred file fits on the extra place")
@@ -23813,8 +23835,8 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
                                                 L"%lld files were changed since then too, but not by that: they are your own work, and come in their newest version: "),
                              source_id, rel, p[i].before_ms, BD_CHANGE_OWN, p[i].files_later);
         if (p[i].files_unsure)
-            add_change_names(&t, TN(p[i].files_unsure, L"Whether that hit %lld file cannot be told, as nothing in it says what it is (an encrypted vault is like that). Your drives keep every version of it, and the log says which comes: ",
-                                    L"Whether that hit %lld files cannot be told, as nothing in them says what they are (an encrypted vault is like that). Your drives keep every version of them, and the log says which comes: "),
+            add_change_names(&t, TN(p[i].files_unsure, L"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: ",
+                                    L"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "),
                              source_id, rel, p[i].before_ms, BD_CHANGE_UNSURE, p[i].files_unsure);
         wadd(&t, L"\n\n");
     }
@@ -27957,8 +27979,8 @@ static void ask_behind(void)
             wcscat(text, part);
         }
         if (b.change_unsure) {
-            swprintf(part, 600, TN(b.change_unsure, L"\n\nWhether that change hit %lld of them cannot be told, as nothing in it says what it is (an encrypted vault is like that). The log names it, and your drives keep every version.",
-                                   L"\n\nWhether that change hit %lld of them cannot be told, as nothing in them says what they are (an encrypted vault is like that). The log names them, and your drives keep every version."),
+            swprintf(part, 600, TN(b.change_unsure, L"\n\nWhether that change hit %lld of them cannot be told from its contents (an encrypted vault and a film are like that). The log names it, and your drives keep every version.",
+                                   L"\n\nWhether that change hit %lld of them cannot be told from their contents (an encrypted vault and a film are like that). The log names them, and your drives keep every version."),
                      (long long)b.change_unsure);
             wcscat(text, part);
         }
@@ -29945,7 +29967,7 @@ static void fill_next(void)
                 wadd(&t, T(L"This drive's test data waits to be read back: read it back or remove it before backing up to the drive."));
             else if (o->held && !wiped)
                 wadd(&t, T(L"This drive failed the drive test: it holds less than it says, so nothing is backed up to it."));
-            else if (!wiped && !o->connected && !g_next_opts[sel].nothing_fits) /* nothing would be copied (critique 0.26.0, 90) */
+            else if (!wiped && !o->connected && !g_next_opts[sel].nothing_fits && !(g_figs && g_figs->mass)) /* nothing would be copied (critique 0.26.0, 90) */
                 wadd(&t, T(L"Plug in %ls to back up to it.\r\n"), g_next_label);
             if (disk_note[0]) wadd(&t, L"%ls ", disk_note);
             format_bytes(pv.bytes_to_copy, a, 64);
@@ -36888,6 +36910,21 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
     } else if (j->kind == JOB_TEST && j->test_step == 3) {
         g_jp_state = JP_OK;
         swprintf(g_jp_title, 600, L"%ls", T(L"Test files removed"));
+    } else if (j->kind == JOB_BACKUP && j->changed_meanwhile) {
+        /* As when a scan finds them: look at them, or the drives out. */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Many files changed while the backup ran"));
+        swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls %ls",
+                 T(L"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean."), j->summary);
+        g_jp_line[SUMMARY_LEN + 399] = 0;
+        g_jp_act[0] = JA_CHANGED;
+        g_jp_arg[0] = j->n_many ? 0 : j->media_id;
+        SetWindowTextW(g_jp_btn[0], T(L"Review the changed files..."));
+        wchar_t unplug[120];
+        if (unplug_button(unplug, 120)) {
+            g_jp_act[1] = JA_UNPLUG;
+            SetWindowTextW(g_jp_btn[1], unplug);
+        }
     } else if (j->kind == JOB_BACKUP && j->nothing_fit) {
         /* A backup that copied nothing as nothing fits: a warning, not
          * "Backup finished" with a green tick (critique 0.21.0, 2). */
@@ -37123,6 +37160,8 @@ static void jp_action(int k)
         else show_app_log(g_main);
         break;
     case JA_APP_LOG: show_app_log(g_main); break;
+    case JA_CHANGED: review_changed(g_jp_arg[k]); break;
+    case JA_UNPLUG: unplug_drives_ui(); break;
     case JA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
     case JA_BACKUP:
@@ -39416,8 +39455,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             else if (j->kind == JOB_DRIVES) after_drives(j);
             else if (j->kind == JOB_SCAN && j->status == BD_OK) after_scan(j);
             else if (j->kind == JOB_BACKUP && j->status == BD_OK) {
-                after_backup(j);
-                offer_read_back(j);
+                if (!j->changed_meanwhile) { /* else no drive is to be plugged in, nor kept there */
+                    after_backup(j);
+                    offer_read_back(j);
+                }
             }
             else if (j->kind == JOB_RESTORE && j->status == BD_OK) after_restore(j);
             else if (j->kind == JOB_CHECK && j->status == BD_OK && j->leftovers) offer_leftovers(j);

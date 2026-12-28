@@ -1577,6 +1577,12 @@ typedef struct {
      * damaged file was moved aside, under .versions as <name>.damaged<ext>. */
     int64_t copies_repaired;
     int64_t files_rehashed;   /* changed since the scan: read again, recorded as a new version and copied */
+    /* Of those, so many that it is what ransomware looks like (bd_mass_change), or as
+     * many that look encrypted: 1, and then no more of them were copied. That change
+     * waits for the user's word, as one found by a scan (bd_mass_change_accept), and
+     * those copied before it was seen are part of it. files_held_back: not copied. */
+    int mass_change;
+    int64_t files_held_back;
     int64_t files_in_use;     /* another program had them open (counted in files_failed too) */
     int64_t files_online_only; /* cloud files not on this PC: not copied, so as not to download them */
     /* Of files_no_room, those too big for the drive's file system: never
@@ -1696,7 +1702,8 @@ int64_t bd_biggest_drive(bd_catalog *cat);
  * alongside it under .versions instead. A file BRODALF did not write that
  * is exactly this version is recorded as its copy. A file that changed
  * since the last scan is read again and backed up as it is now, as a new
- * version. Files that would eat into the reserve (the reserve_mb option,
+ * version; when many did (mass_change), no more of those are copied, only what is as
+ * the scan found it. Files that would eat into the reserve (the reserve_mb option,
  * kept for the catalog's copies) wait for another drive and are counted in
  * files_no_room; smaller files after them are still copied. So are files
  * too big for the drive's file system (FAT32: 4 GiB or more), which are

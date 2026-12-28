@@ -84,4 +84,4 @@ def C():
     for c in a.win.descendants():
         if c.is_visible() and "Bring them up to date" in c.window_text(): print("CLICK",c.window_text()); c.click(); break
     walk(a,"C-2",W/"x",["Bring them up to date"],5); time.sleep(3); show(a,"C-3-end"); log(a); compare("C after pressing the button",good,D); end(a); red.unplug()
-for f in(D,F,G): step(f.__name__,f)
+for f in(G,): step(f.__name__,f)

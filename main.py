@@ -132,6 +132,6 @@ def first_drive():
         for k in range(50):
             try: put(R / f, r.randbytes(6000)); break
             except OSError: time.sleep(.01)
-    time.sleep(3); idle(app, 120); dlg(app, "o1-backup-done"); head(app); log(app); app.close(); app.p.kill(); time.sleep(1); cli("need", db); c.unplug()
+    time.sleep(3); idle(app, 120); dlg(app, "o1-backup-done"); head(app); log(app); app.button("Review the changed files"); dlg(app, "o2-review"); app.keys("{ESC}"); app.close(); app.p.kill(); time.sleep(1); cli("need", db); c.unplug()
 r.seed(99)
-for f in (during, h1_kept_and_new_pc, undone, first_drive): step(f)
+for f in (first_drive, during): step(f)

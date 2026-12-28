@@ -220,7 +220,7 @@ def one(seed):
                         bad.append("%s: %s was newer in the other version's, and is not named" % (" ".join(way) or "plain", p))
             if way == ("--changed",) and new.asked and not new.new_pc:
                 for p, b in got.items():
-                    if p in should and b not in should[p] and p not in known:
+                    if p in should and b not in should[p] | new.ever.get(p, set()) and p not in known:
                         bad.append("--changed: %s comes, not as it should be, and is not named" % p)
             if way == ("--before-change",) and new.asked and (new.said_yes or not new.new_pc) and (new.what in ("inplace", "rename") or new.what in MISTAKES):
                 held = set(tree(new.pc.at["Red"]).values()) | set(tree(new.pc.at["Blue"]).values())

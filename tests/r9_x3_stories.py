@@ -269,8 +269,12 @@ def not_sure(pc, said):
         pc.newer.update(pc.restored("--before-change", "--before", date, "--not-sure")[0])
 
 
-def newer_came(pc, good):
-    missing = [p for p in sorted(pc.back_for) if good[p] in pc.held and pc.newer.get(p) != good[p]]
+def newer_came(pc, good, said="", undone=""):
+    if undone and re.search(r"You said on [0-9: -]+ that\s+this\s+change\s+was\s+yours\. If you did not make that change(?:.*\n){1,4}?.*--before \"%s\"" % re.escape(undone), said):
+        return  # the person's own change, taken back by its own date: its files are not in doubt
+    # Named with the drive that has it, where it was backed up after what this PC knew.
+    there = set(re.findall(r"^  Docs/(\S+): v\d+ is from there, on ", said, re.M))
+    missing = [p for p in sorted(pc.back_for - there) if good[p] in pc.held and pc.newer.get(p) != good[p]]
     expect("the newer versions come: %s" % missing[:5], not missing)
 
 
@@ -390,6 +394,8 @@ def files_story(seed):
             if not asked and r2.random() < .5:
                 pc.days(.1)
                 pc.near |= worked
+                if len(now) + len(worked) >= 10 and 4 * (len(now) + len(worked)) >= len(after):
+                    pc.asked_with |= worked
                 continue  # nothing of it is on a drive but what the backup met
             pc.run("backup", pc.db, *(pc.at[d] for d in to), ok=(0, 2, 5))
             expect("once a backup met many files that changed, the next asks", pc.code == 5 or not asked)
@@ -472,7 +478,7 @@ def files_story(seed):
         good = {p: b for p, b in good.items() if tree(pc.docs).get(p) == b}
     newest("in the end (%s)" % how, pc, good, tree(pc.docs), said, bad)
     not_sure(pc, "".join(pc.log))
-    newer_came(pc, good)
+    newer_came(pc, good, said, more[-1] if more[:2] == ["--before-change", "--before"] else "")
 
 
 def main():

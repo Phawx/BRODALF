@@ -6505,16 +6505,18 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
 #define BEFORE_ALL                                                                                          \
     "COALESCE((SELECT bv.id FROM versions bv WHERE bv.node_id=n.id AND NOT " BD_SQL_HIT("bv") " AND bv.first_job<" KEPT_ONCE " AND " BD_SQL_RESTORABLE_OWN("bv.id") \
     " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("bv") " LIMIT 1)," BD_SQL_BEFORE_CHANGE("n") ")"
+    /* One that waits and did not encrypt is not told file by file here: its bursts are (restore_bursts_fill). */
+#define BY_FILE(ch) "(" ch ".ev<>0 OR (SELECT encrypts FROM temp.change_ev WHERE ev=0))"
     static const char WAITS[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "(deleted=0 AND ev IS 0 OR went) AND v IS NOT NULL FROM ("
         "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, w.node_id IS NOT NULL AS went, CASE WHEN " IS_KEPT " OR " KEPT_ONCE " OR " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN " IS_KEPT " THEN " BEFORE_KEPT " WHEN ch.id IS NULL AND w.node_id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BEFORE_ALL " END AS v,"
         "  CASE WHEN " IS_KEPT " THEN " JUST_BEFORE " WHEN " KEPT_ONCE " THEN (SELECT lv.id FROM versions lv WHERE lv.node_id=n.id AND NOT " BD_SQL_HIT("lv") " AND lv.first_job<" KEPT_ONCE " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("lv") " LIMIT 1) ELSE " BACK_LAST " END AS last, CASE WHEN " KEPT_ONCE " AND (ch.ev=0 OR w.node_id IS NOT NULL) THEN " BD_SQL_JOB_MS(KEPT_ONCE) " WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " IS_KEPT " OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " WHEN n.deleted AND ch.how<>" BD_STR(CHANGE_KEPT) " THEN " BD_SQL_JOB_MS("ch.job") " WHEN w.job<e.core THEN " BD_SQL_JOB_MS("w.job") " END AS at_ms"
-        " FROM (SELECT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")"
+        " FROM (SELECT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ") AND " BY_FILE("temp.change_ver")
         "   UNION SELECT kv.node_id FROM temp.change_ver kv JOIN versions v ON v.id=kv.id WHERE kv.how=" BD_STR(CHANGE_KEPT) " AND kv.ev=0 AND " BD_SQL_NOT_FIRST("v")
         "   UNION SELECT node_id FROM temp.change_went WHERE ev=0 AND paired AND (SELECT encrypts FROM temp.change_ev WHERE ev=0)) c CROSS JOIN nodes n ON n.id=c.node_id"
         /* Gone, and <name>.<more> or the like in its place, whatever the person said of files deleted then. */
         "  LEFT JOIN temp.change_went w ON w.node_id=n.id AND w.ev=0 AND w.paired AND (SELECT encrypts FROM temp.change_ev WHERE ev=0) AND n.deleted AND n.left_out=0 AND w.job=" BD_SQL_WENT_AT("n")
-        "  LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) "," BD_STR(CHANGE_KEPT) ") LEFT JOIN temp.change_ev e ON e.ev=0"
+        "  LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) "," BD_STR(CHANGE_KEPT) ") AND " BY_FILE("ch") " LEFT JOIN temp.change_ev e ON e.ev=0"
         "  WHERE n.is_dir=0)";
     static const char HELD[] =
         "INSERT INTO temp.restore_held SELECT n.id, CASE WHEN e.encrypts OR cv.first_job<e.scan THEN cv.id ELSE"
@@ -6565,6 +6567,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
 #undef JUST_BEFORE
 #undef IS_KEPT
 #undef KEPT_ONCE
+#undef BY_FILE
 #undef BEFORE_ALL
     return rc ? -1 : 0;
 }

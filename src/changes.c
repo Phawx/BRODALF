@@ -1483,7 +1483,7 @@ static int earlier_write(bd_catalog *cat, const event *e)
         sqlite3_finalize(note);
         if (rc || !p.files_earlier) return rc;
     }
-    snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) SELECT v.id, v.node_id, v.first_job, %d, " BD_STR(CHANGE_ALL) " FROM versions v JOIN nodes n ON n.id=v.node_id"
+    snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) SELECT v.id, v.node_id, v.first_job, %d, CASE WHEN " BD_SQL_NOT_FIRST("v") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_ALL) " END FROM versions v JOIN nodes n ON n.id=v.node_id"
                                " WHERE n.is_dir=0 AND v.first_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND (" BD_SQL_NOT_FIRST("v") " OR v.looks IN " LOOKS_NOT_TOLD ");"
                                " INSERT OR IGNORE INTO temp.change_went(node_id, job, ev) SELECT p.node_id, p.to_job, %d FROM past p JOIN nodes g ON g.id=p.node_id"
                                " WHERE p.to_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND p.state&" BD_STR(BD_PAST_DELETED) "=0 AND g.is_dir=0 AND g.left_out=0"

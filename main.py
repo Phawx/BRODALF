@@ -32,7 +32,7 @@ def check():
     a.shot("b4-main")
     a.menu("View->Deleted files..."); time.sleep(3); see(a,"b5-deleted"); press(a,"Close")
     a.menu("View->Status of every drive..."); time.sleep(3); see(a,"b6-status"); press(a,"Close")
-    a.button("2 warnings"); time.sleep(2); a.shot("b7-warnings"); a.button("Local backups") if False else None
+    bar(a); time.sleep(2); a.shot("b7-warnings")
     a.button("Drives..."); time.sleep(2); a.keys("{DOWN}{RIGHT}"); time.sleep(1); see(a,"b8-menu"); a.keys("{ENTER}"); time.sleep(3); see(a,"b9-details"); a.keys("{ESC}{ESC}")
     for t in ("Close","Cancel"):
         if a.dialogs(): press(a,t)
@@ -54,9 +54,7 @@ def both():
     print("letter back:",(C/"docs/letter.txt").exists() and (C/"docs/letter.txt").read_text()); a.p.kill(); time.sleep(1)
 def gone():
     print("== the person no longer has the old disk"); S["red"].unplug(); x=C/"gone.brodalf"; shutil.copy(C/"kept.brodalf",x); a=App(x,wait=9); see(a,"f0")
-    try: a.button("2 warnings") 
-    except Exception: a.button("1 warning")
-    time.sleep(2); a.shot("f1"); press(a,"I no longer have that disk"); time.sleep(2); see(a,"f2"); press(a,"I no longer have it"); time.sleep(5); a.shot("f3"); main_texts(a)
+    bar(a); time.sleep(2); a.shot("f1"); press(a,"I no longer have that disk"); time.sleep(2); see(a,"f2"); press(a,"I no longer have it"); time.sleep(5); a.shot("f3"); main_texts(a)
     a.menu("View->Deleted files..."); time.sleep(3); see(a,"f4"); a.p.kill(); time.sleep(1); cli("drives",x); back(S["red"])
 def commands():
     e=S["red"].root; cli("drives",DB); cli("restore",DB,"C:/back1","--deleted"); cli("deleted",DB); cli("versions",DB,"docs","letter.txt"); cli("restore-version",DB,"docs","work/d1.txt","2","C:/back2"); cli("restore",DB,"C:/back3","--deleted","--drive",e)
@@ -69,7 +67,9 @@ def own():
         if a.dialogs(): press(a,t)
     main_texts(a); a.close(); time.sleep(1); cli("drives",DB); cli("deleted",DB); cli("need",DB)
 def spanish():
-    for k in ('red','spare'): S[k].unplug()
+    for k in ('red','spare'):
+        try: S[k].unplug()
+        except Exception as e: print("unplug",k,str(e)[-80:])
     at(S['spare'],S['L'])
     for code in ("de","es"):
         print("== in",code)
@@ -77,7 +77,7 @@ def spanish():
         x=C/f"{code}.brodalf"; shutil.copy(C/"kept.brodalf",x); a=App(x,wait=9); see(a,f"g1-{code}")
         for t in ("Jetzt nicht","Ahora no"):
             if a.dialogs() and press(a,t): break
-        for t in ("2 Warn","2 Hinw","2 avisos","2 "):
+        for t in ("2 ","1 "):
             try: a.button(t); break
             except Exception: pass
         time.sleep(2); a.shot(f"g2-{code}"); main_texts(a)

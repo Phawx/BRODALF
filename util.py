@@ -6,10 +6,22 @@ def w(p,t):
     p=Path(p);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(t)
 def mk(n=12):
     for i in range(n): w(C/f"docs/work/d{i}.txt",f"doc {i} "+"x"*(i*37+50)); w(C/f"photos/p{i}.jpg",f"photo {i} "+"y"*(i*91+500))
+APPS=[]
+_I=App.__init__
+def _i(self,*a,**k): APPS.append(self); _I(self,*a,**k)
+App.__init__=_i
+def bar(a):
+    for t in ("2 warn","1 warn","3 warn"):
+        try: a.button(t); return True
+        except Exception: pass
+    print("NO WARNINGS BUTTON"); return False
 def step(f):
     print("\n==========",f.__name__,flush=True)
     try:f()
     except Exception:traceback.print_exc(file=sys.stdout)
+    while APPS:
+        a=APPS.pop()
+        if getattr(a,"p",None) and a.p.poll() is None: print("(still open: ended)"); a.p.kill(); time.sleep(1)
     sys.stdout.flush()
 def see(app,name):
     app.shot(name)

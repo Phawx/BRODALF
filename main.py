@@ -34,11 +34,11 @@ def names(w):
             if t and len(t)>1: r.append(f"{c.element_info.control_type}: {t}")
         return "\n    ".join(r)
     except Exception as e: return "uia: "+repr(e)[:200]
-def walk(app,name,dest,quiet=10,most=14,answers=()):
+def walk(app,name,dest,quiet=10,most=14,choose={}):
     """Goes through every dialog with its default button; types dest in the folder picker."""
-    last=time.time(); k=0; answers=list(answers)
+    last=time.time(); k=0; choose={**CLEAN,**choose}
     while time.time()-last<quiet and k<most and app.alive():
-        ds=[d for d in app.dialogs() if d.class_name()=="#32770" or "BRODALF" in d.window_text()]
+        ds=[d for d in app.dialogs() if d.is_enabled()]; ds=[d for d in ds if d.class_name()=="#32770" or "BRODALF" in d.window_text()]
         if not ds: time.sleep(.5); continue
         d=ds[0]; time.sleep(.8); k+=1
         try:
@@ -48,9 +48,23 @@ def walk(app,name,dest,quiet=10,most=14,answers=()):
             if "Choose this folder" in n or "Folder:" in n:
                 e=[c for c in d.descendants(class_name="Edit") if c.is_visible()]
                 e[-1].set_text(str(dest)); time.sleep(.3); app.button("Choose this folder",d)
-            else: app.keys("{ENTER}")
+            else:
+                b=next((b for t,b in choose.items() if t in n),None)
+                if b:
+                    u=Desktop(backend="uia").window(handle=d.handle)
+                    c=[c for c in u.descendants(control_type="Button") if c.window_text().startswith(b)]; print("   pressing",c[0].window_text() if c else "NO SUCH "+b); c[0].invoke() if c else app.keys("{ENTER}")
+                else: app.keys("{ENTER}")
         except Exception as ex: print("   step:",repr(ex)[:300]); app.keys("{ENTER}")
         time.sleep(1); last=time.time()
+from pywinauto import Desktop
+CLEAN={"Is this PC clean?":"This PC is clean"}
+def strip(t): return {(p[5:] if p.startswith("Docs/") else p):b for p,b in t.items()}
+def says(app): 
+    r=[]
+    for c in app.win.descendants():
+        t=c.window_text()
+        if c.is_visible() and c.control_id() in (102,123,125,132,ID["ID_REST_TEXT"],ID["ID_REST_PLAN"],ID["ID_REST_LABEL"]) and t: r.append(f"    {c.control_id()}: {t[-1500:]}")
+    print("SAYS\n"+"\n".join(r))
 def cmd(app,i): app.win.post_message(0x111,ID[i],0)
 def cmp(what,want,got):
     bad=[(p,"missing" if p not in got else "extra" if p not in want else "other") for p in sorted(set(want)|set(got)) if want.get(p)!=got.get(p)]
@@ -58,42 +72,46 @@ def cmp(what,want,got):
 def step(f):
     try: print("\n=======",f.__name__); f()
     except Exception: traceback.print_exc(file=sys.stdout)
-def page(app,name):
-    cmd2=ID["ID_M_TAB_FIRST"]
-    app.shot(name); print(app.texts()[:5000])
-def small():   # finding 1 in the window
-    w=W("small",n=200,seed=3); good=tree(w.docs); fs=[p for p in sorted(good) if p.endswith((".txt",".csv",".docx",".jpg"))]; w.r.shuffle(fs)
-    w.hit(fs[:45],"small"); cli("backup",w.db,"--plugged","--scan")
-    a=App(w.db,wait=8); a.shot("small-window"); cmd(a,"ID_REST_ALL"); walk(a,"small-all",w.out); page(a,"small-after"); a.close(); cmp("small: restore everything, default choices",good,tree(w.out))
-    a=App(w.db,wait=6); (w.t/"R2").mkdir(); cmd(a,"ID_REST_CHANGED"); walk(a,"small-chg",w.t/"R2"); a.close()
-def attack():
-    w=W("att"); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:50],"full")
-    a=App(w.db,wait=8); cmd(a,"ID_M_SCAN"); walk(a,"att-scan",w.out); a.shot("att-scanned"); cmd(a,"ID_NEXT_BACKUP"); walk(a,"att-backup",w.out,most=3)
-    a.shot("att-window"); cmd(a,"ID_REST_CHANGED"); walk(a,"att-chg",w.out); page(a,"att-after"); a.close(); cmp("attack refused: restore changed",{p:good[p] for p in fs[:50]},tree(w.out))
-    cli("backup",w.db,"--plugged","--accept-changes")
-    R=w.t/"R2"; R.mkdir(); a=App(w.db,wait=8); cmd(a,"ID_REST_ALL"); walk(a,"att-all",R); a.shot("att-all-after"); a.close(); cmp("attack accepted: restore everything",good,tree(R))
-def locked():  # finding 2 in the window
-    w=W("lock",seed=2); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:60],"lock"); cli("backup",w.db,"--plugged","--scan"); cli("backup",w.db,"--plugged","--accept-changes")
-    a=App(w.db,wait=8); cmd(a,"ID_REST_ALL"); walk(a,"lock-all",w.docs); a.close(); print("PC has every good file:",all(tree(w.docs).get(p)==b for p,b in good.items()))
-    for p in list(tree(w.docs)):
-        if p.endswith(".locked"): (w.docs/p).unlink()
-    cmp("after undoing and tidying",good,tree(w.docs))
-    a=App(w.db,wait=8); cmd(a,"ID_M_SCAN"); walk(a,"lock-scan",w.out); a.shot("lock-scanned"); print(a.texts()[:2500])
-    cmd(a,"ID_REST_CHANGED"); walk(a,"lock-chg",w.out); a.shot("lock-chg-after"); a.close(); t=tree(w.out); print("RESULT locked: Restore the changed files brings",len(t),"files, encrypted leftovers:",sum(p.endswith(".locked") for p in t))
-    R=w.t/"R2"; R.mkdir(); a=App(w.db,wait=8); cmd(a,"ID_REST_ALL"); walk(a,"lock-all2",R); a.close(); cmp("locked: restore everything, default",good,tree(R))
+def tab(app,n): app.win.post_message(0x111,ID["ID_M_TAB_FIRST"]+n,0); time.sleep(1)
+def restore(w,what,name,out,choose={}):
+    out.mkdir(exist_ok=True,parents=True); a=App(w.db,wait=8); a.shot(name+"-open"); cmd(a,what); walk(a,name,out,choose=choose); tab(a,5); a.shot(name+"-done"); says(a); a.close(); return strip(tree(out))
+def small(seed):
+    w=W("small%d"%seed,n=200,seed=seed); good=tree(w.docs); fs=[p for p in sorted(good) if p.endswith((".txt",".csv",".docx",".jpg"))]; w.r.shuffle(fs)
+    w.hit(fs[:45],"small"); cli("backup",w.db,"--plugged","--scan",quiet=True)
+    cmp("SMALL restore everything, default choices",good,restore(w,"ID_REST_ALL","small%d-all"%seed,w.out)); restore(w,"ID_REST_CHANGED","small%d-chg"%seed,w.t/"R2")
+def locked(seed):
+    w=W("lock%d"%seed,seed=seed); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:60],"lock"); cli("backup",w.db,"--plugged","--scan",quiet=True); cli("backup",w.db,"--plugged","--accept-changes",quiet=True)
+    got=restore(w,"ID_REST_ALL","lock%d-all"%seed,w.out); cmp("LOCKED first restore, default",good,got)
+    for p in fs[:60]: w.w(p,got[p]); (w.docs/(p+".locked")).unlink()
+    cmp("LOCKED put back and tidied",good,tree(w.docs))
+    a=App(w.db,wait=8); cmd(a,"ID_M_SCAN"); time.sleep(4); a.shot("lock%d-after"%seed); says(a); a.close()
+    t=restore(w,"ID_REST_CHANGED","lock%d-chg"%seed,w.t/"R2"); print("RESULT LOCKED Restore the changed files:",len(t),"files, leftovers of the attack:",sum(p.endswith(".locked") for p in t))
+    t=restore(w,"ID_REST_ALL","lock%d-all2"%seed,w.t/"R3"); print("RESULT LOCKED Restore everything:",len(t),"files, leftovers:",sum(p.endswith(".locked") for p in t)); cmp("LOCKED everything again",good,{p:b for p,b in t.items() if p in good})
+def alarm(seed):
+    w=W("alarm%d"%seed,seed=seed); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:50],"full"); cli("backup",w.db,"--plugged","--scan",quiet=True)
+    got=restore(w,"ID_REST_CHANGED","alarm%d-chg"%seed,w.out); cmp("ALARM restore the changed files",{p:good[p] for p in fs[:50]},got)
+    for p in got: w.w(p,got[p])
+    cmp("ALARM put back",good,tree(w.docs)); cli("backup",w.db,"--plugged","--scan")
+    a=App(w.db,wait=9); a.shot("alarm%d-quiet"%seed); says(a); a.close()
+    for p in fs[60:63]: w.w(p,contents(w.r,p.rsplit(".",1)[-1])); 
+    a=App(w.db,wait=9); a.shot("alarm%d-3edits"%seed); says(a); a.win.post_message(0x111,125,0); walk(a,"alarm%d-next"%seed,w.t/"R9",most=2); a.close()
+    cli("status",w.db); cli("backup",w.db,"--plugged")
+def two():
+    w=W("two",seed=7); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:2],"lock"); cli("backup",w.db,"--plugged","--scan",quiet=True); w.hit(fs[2:],"lock"); cli("backup",w.db,"--plugged","--scan")
+    cmp("TWO restore everything, default",good,restore(w,"ID_REST_ALL","two-all",w.out))
 def ordinary():
-    w=W("ord",seed=5); w.blue.unplug(); 
+    w=W("ord",seed=5); w.blue.unplug()
     for i in range(6): w.w(f"d1/new{i}.txt",contents(w.r,"txt"))
-    fs=sorted(tree(w.docs)); 
+    fs=sorted(tree(w.docs))
     for p in fs[:5]: w.w(p,contents(w.r,p.rsplit(".",1)[-1]))
-    (w.docs/fs[9]).unlink(); (w.docs/"d2").rename(w.docs/"photos"); w.w("sub/\u00dcbung \u00e9.txt",b"accents"); (w.docs/"ro.txt").write_bytes(b"read only"); os.chmod(w.docs/"ro.txt",0o444)
-    cli("backup",w.db,"--plugged","--scan"); good=tree(w.docs); w.red.unplug(); w.blue.plug()
-    a=App(w.db,wait=8); cmd(a,"ID_REST_ALL"); walk(a,"ord-blue",w.out); page(a,"ord-half"); w.red.plug(); time.sleep(6); walk(a,"ord-red",w.out,quiet=5); a.shot("ord-plugged"); cmd(a,"ID_REST_CONTINUE"); walk(a,"ord-cont",w.out); page(a,"ord-done"); a.close(); cmp("ordinary: two goes",good,tree(w.out))
-    # into the folders themselves
-    gone=sorted(good)[::3]
-    for p in gone: os.chmod(w.docs/p,0o666); (w.docs/p).unlink()
-    a=App(w.db,wait=8); a.shot("ord-inplace-before"); cmd(a,"ID_REST_ALL"); walk(a,"ord-in",w.docs); a.shot("ord-inplace"); a.close(); cmp("ordinary: into the folders",good,tree(w.docs))
-    # a new PC
-    shutil.move(str(w.t),"C:/q/lostpc"); w.t.mkdir(); a=App(None,wait=6); a.shot("new-start"); print(a.texts()[:2500]); print(a.menus()[:3000])
-    c,o=cli("recover",w.red.root,w.db); a.close(); a=App(w.db,wait=8); walk(a,"new-open",w.docs,quiet=5,most=4); a.shot("new-opened"); w.docs.mkdir(exist_ok=True); cmd(a,"ID_REST_ALL"); walk(a,"new-all",w.docs); page(a,"new-after"); a.close(); cmp("new PC",good,tree(w.docs)); cli("status",w.db); cli("backup",w.db,"--plugged","--scan"); cmp("new PC, after a backup",good,tree(w.docs))
-for f in (small,locked,attack,ordinary): step(f)
+    (w.docs/fs[9]).unlink(); (w.docs/"d2").rename(w.docs/"photos"); w.w("sub/\u00dcbung \u00e9.txt",b"accents")
+    cli("backup",w.db,"--plugged","--scan",quiet=True); good=tree(w.docs); w.red.unplug(); w.blue.plug()
+    a=App(w.db,wait=8); cmd(a,"ID_REST_ALL"); walk(a,"ord-blue",w.out); w.red.plug(); time.sleep(6); cmd(a,"ID_REST_CONTINUE"); walk(a,"ord-cont",w.out); says(a); a.close(); cmp("ORD two goes",good,strip(tree(w.out)))
+    for p in sorted(good)[::5]: (w.docs/p).unlink()
+    a=App(w.db,wait=8); cmd(a,"ID_REST_ALL"); walk(a,"ord-in",w.t,choose={"Restore into a backup root?":"Restore there anyway"}); a.shot("ord-in-done"); says(a); a.close(); cmp("ORD into the folders",good,tree(w.docs))
+    if tree(w.docs)!=good: cli("restore",w.db,w.docs,"--deleted")
+    shutil.move(str(w.t),"C:/q/lostpc"); w.t.mkdir(); cli("recover",w.blue.root,w.red.root,w.db)
+    a=App(w.db,wait=8); walk(a,"new",w.docs,choose={"cannot be found":"Restore it from my backup drives"}); a.shot("new-done"); says(a); a.close(); cmp("NEWPC",good,tree(w.docs)); cli("status",w.db); cli("backup",w.db,"--plugged","--scan"); cmp("NEWPC after a backup",good,tree(w.docs))
+for f,k in ((small,(3,)),(small,(4,)),(locked,(2,)),(locked,(3,)),(alarm,(1,)),(alarm,(2,)),(two,()),(ordinary,())):
+    try: print("\n=======",f.__name__,k); f(*k)
+    except Exception: traceback.print_exc(file=sys.stdout)

@@ -9,6 +9,9 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 option(BRODALF_BUILD_TESTS "Build the core tests" ON)
+# For a computer whose disk says little of itself: what every folder's disk
+# says in the tests (tests/one_disk.c). Never in a build for people.
+set(BRODALF_TEST_DISK "" CACHE STRING "Tests alone: what every disk says of itself, model|serial|volume|disk id|partitions")
 
 # Third-party code, vendored so a Windows build needs nothing but a compiler.
 add_library(brodalf_sqlite STATIC third_party/sqlite/sqlite3.c)
@@ -179,6 +182,15 @@ else()
 endif()
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(brodalf_core PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+
+if(BRODALF_TEST_DISK)
+    if(NOT BRODALF_BUILD_TESTS OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "BRODALF_TEST_DISK is for the tests, on Linux")
+    endif()
+    target_sources(brodalf_core PRIVATE tests/one_disk.c)
+    set_source_files_properties(tests/one_disk.c PROPERTIES COMPILE_DEFINITIONS "BRODALF_TEST_DISK=\"${BRODALF_TEST_DISK}\"")
+    target_link_options(brodalf_core INTERFACE -Wl,--wrap=bd_drive_hw_read,--wrap=bd_drive_hw_identity)
 endif()
 
 add_executable(brodalf-cli cli/main.c)
@@ -1104,6 +1116,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r11_z1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r11_z1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z1-stories 0 14)
+            # Commands that only read or that refuse change nothing, however
+            # the drives stand and after a job cut short.
+            add_test(NAME r12_a2_reads
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_reads.py
+                             $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:cli_fixture> $<TARGET_FILE:kill_at_rename>
+                             ${CMAKE_CURRENT_BINARY_DIR}/r12-a2-reads)
             # Another disk at the drive letter of a backup root; and disks that
             # keep no change times (FAT32, exFAT), whose files are read again in
             # turns.

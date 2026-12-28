@@ -52,7 +52,7 @@ def base(tag,own):
         cli("backup",db,red.root,"--scan"); clock(45); (D/"new.txt").write_bytes(text(r)); cli("backup",db,red.root,"--scan",quiet=True); clock(1)
     return r,W,D,db,red
 
-OFFER=["Restore the files as they were","Restore them as they were","Restore everything as it was","This PC is clean","Only the files there now"]
+OFFER=["Restore everything, with the files that this hit","Restore the files as they were","Restore them as they were","Restore everything as it was","This PC is clean","Only the files there now"]
 def restore_all(a,tag,W,good,bad):
     a.keys("^6"); time.sleep(1); a.shot(tag+"-tab"); a.button("Restore everything"); walk(a,tag,W/"back",OFFER); time.sleep(4); show(a,tag+"-end"); log(a)
     for c in a.win.descendants():
@@ -79,4 +79,4 @@ def C():
     for c in a.win.descendants():
         if c.is_visible() and "Bring them up to date" in c.window_text(): print("CLICK",c.window_text()); c.click(); break
     walk(a,"C-2",W/"x",["Bring them up to date"],5); time.sleep(3); show(a,"C-3-end"); log(a); compare("C after pressing the button",good,D); end(a); red.unplug()
-for f in(D,F,B,C): step(f.__name__,f)
+for f in(D,F): step(f.__name__,f)

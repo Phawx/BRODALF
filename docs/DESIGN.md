@@ -1081,9 +1081,9 @@ this catalog and that drive, as last set up. The drive then stands as one of:
 - `BD_STAND_LIKELY_WIPED`: likely its disk (`seen_at`), and no folder. It stays
   so when that disk is unplugged. It ends when that volume (its serial number is
   kept: `likely_its_disk:<id>`) is plugged in and is another drive's by now, at
-  any letter, and whether or not `seen_at`, for a drive set up in a folder a
-  folder of that volume, is there. Before another drive is made on any part of
-  that volume, it is asked whether it is this one (`bd_media_maybe_erased`).
+  any letter; `seen_at` itself need not be there (the folder of that volume, for a
+  drive set up in one). Before another drive is made anywhere on that volume, it
+  is asked whether it is this one (`bd_media_maybe_erased`).
 - `BD_STAND_MAYBE_WIPED`: at its own place, on a disk that says nothing of
   itself at all.
 

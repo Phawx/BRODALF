@@ -74,7 +74,6 @@ def tidied():
     os.makedirs(D.root+"Backups"); os.rename(D.root+"BRODALF",D.root+"Backups\\BRODALF")
     a=App(db,6); dump(a,"10-moved"); tail(a)
     bg(a,"Put it back"); dump(a,"11-ask"); press(a,("Show the folder",),"12-explorer"); time.sleep(3); a.shot("12b-explorer")
-    a.button("Drives"); a.shot("13-drives")
     print("### moved back by hand, then BRODALF to the front"); os.rename(D.root+"Backups\\BRODALF",D.root+"BRODALF")
     a.win.minimize(); time.sleep(2); a.win.restore(); front(a); time.sleep(6); dump(a,"14-back"); tail(a); a.close()
     cli("need",db); cli("restore",db,"C:/o1","--deleted")
@@ -83,7 +82,7 @@ def tidied():
     shutil.rmtree(D.root+"BRODALF"); os.rename(D.root+"BRODALF photos",D.root+"BRODALF")
     print("### renamed inside"); u=[p for p in Path(D.root+"BRODALF").iterdir() if p.is_dir()][0]; os.rename(u/"Home/Photos/2019",u/"Home/Photos/2019 Italy")
     a=App(db,6); dump(a,"16-inside"); tail(a); a.menu("View->Deleted files..."); time.sleep(1); a.shot("17-deleted"); a.keys("{ESC}"); a.close()
-    os.rename(u/"Home/Photos/2019 Italy",u/"Home/Photos/2019"); a=App(db,6); dump(a,"18-inside-back"); tail(a); a.close(); cli("deleted",db)
+    os.rename(u/"Home/Photos/2019 Italy",u/"Home/Photos/2019"); a=App(db,6); dump(a,"18-inside-back"); tail(a); a.close(); cli("deleted",db); D.unplug()
 def wrongly():
     H,db,D=mk("two","Red"); os.remove(H/"Photos/2019/p1.jpg"); cli("scan",db)
     os.makedirs(D.root+"a\\b\\c\\d\\e"); os.rename(D.root+"BRODALF",D.root+"a\\b\\c\\d\\e\\BRODALF")
@@ -92,14 +91,20 @@ def wrongly():
         if not a.dialogs(): break
         if not press(a,("Red","Yes","Set it up","Set up","OK","Continue","Back up"),f"22-{k}"): break
     time.sleep(6); dump(a,"23-end"); tail(a); a.close(); cli("deleted",db)
-    cli("restore",db,"C:/o3","--deleted","--drive",D.root+"a\\b\\c\\d\\e"); cli("drives",db); cli("deleted",db)
+    cli("restore",db,"C:/o3","--deleted","--drive",D.root+"a\\b\\c\\d\\e"); cli("drives",db); cli("deleted",db); D.unplug()
 def lost():
     H,db,D=mk("three","Red"); shutil.rmtree("C:/PC/three")
     os.makedirs(D.root+"Backups"); os.rename(D.root+"BRODALF",D.root+"Backups\\BRODALF")
-    a=App(None,5); dump(a,"30-start")
+    a=App(None,5)
+    press(a,("Recover",),"31-found")
+    press(a,("Recover","Yes","Use","Open","Save"),"33"); time.sleep(3)
     for k in range(4):
-        if not a.dialogs(): break
-        if press(a,("Recover","It is lost","Get my"),f"31-{k}"): break
-    time.sleep(3); dump(a,"32-found")
-    press(a,("Recover","Yes","Use","Open"),"33"); time.sleep(3); dump(a,"34"); press(a,("Save","Recover","Yes","OK"),"35"); time.sleep(6); dump(a,"36-recovered"); tail(a); a.close()
-for f in (tidied,wrongly,lost,folderdrive,wiped_elsewhere,overcopy): step(f)
+        if not a.dialogs() or not press(a,("Save","Recover","Yes","OK","Restore"),f"35-{k}"): break
+    time.sleep(5); dump(a,"36-recovered"); tail(a); a.close()
+    print("DBS",[str(p) for p in Path.home().rglob("*.brodalf")][:5]); D.unplug()
+def letterfolder():
+    H,db,R=mk("seven","Red"); Bl=Drive("Blue",mb=3000); f=Bl.root+"Backups"; os.mkdir(f)
+    cli("drive",db,f,"Blue",quiet=True); cli("backup",db,f,quiet=True); cli("need",db)
+    Bl.unplug(); Bl.plug(); reletter(Bl,"N"); cli("need",db); cli("drives",db); a=App(db,6); dump(a,"70-folder-other-letter"); tail(a)
+    print("### unplugged Red; Blue there"); R.unplug(); time.sleep(5); dump(a,"71"); a.close(); cli("need",db); Bl.unplug()
+for f in (tidied,wrongly,lost,letterfolder,wiped_elsewhere): step(f)

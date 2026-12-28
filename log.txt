@@ -1,0 +1,2739 @@
+
+###### first_drive
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+shot o1-backup-done
+   HEAD Text '21 of 40 on a plugged-in drive, 19 not backed up'
+   HEAD Text '16 of 40 on a plugged-in drive, 24 not backed up'
+   HEAD Text '19 of 40 on a plugged-in drive, 21 not backed up'
+   HEAD Text '22 of 40 on a plugged-in drive, 18 not backed up'
+   HEAD Text '15 of 40 on a plugged-in drive, 25 not backed up'
+   HEAD Text 'Some files inside have a good copy'
+   HEAD Text 'on a drive that is plugged in.'
+   HEAD Text '93 of 200 have a copy on a plugged-in'
+   HEAD Text '93 of 200 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 3:58 AM'
+LOG 3:57:54 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:57:54 AM   1 backup drive is plugged in.
+3:57:54 AM   One1 is plugged in.
+3:57:54 AM   Scanning C:\Users\Public\me\One
+3:57:54 AM   Scan done: 200 files. Since the last scan: 200 new, 0 changed, 0 moved or renamed, 0 deleted; 317 MB read.
+3:58:04 AM   Scanning C:\Users\Public\me\One
+3:58:04 AM   Scan done: 200 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:06 AM   Files changed since the scan are read again and backed up as they are now.
+3:58:06 AM   Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them.
+3:58:06 AM   Many files changed while the backup ran. Backup to One1 done: 93 files copied (66 MB), 0 already there, 0 failed. 49 files changed since the scan and were read again first. 107 files that changed while it ran were not copied.
+
+DIALOG Changed since the copy on the drive #32770
+    Header 'Header Control'
+    HeaderItem 'File'
+    HeaderItem 'What happened'
+    HeaderItem 'When'
+    HeaderItem 'Size'
+    Button 'Back up these changes to One1'
+    Button "Restore the drive's copy..."
+    Button 'Close'
+    Button 'Close'
+shot o2-review
+$ brodalf-cli need C:\Users\Public\me\one.brodalf
+200 of 200 files (66 MB) have fewer than 2 copies in 2 places
+156 files changed at once while a backup ran, and no drive has them as they were before. That is what
+ransomware encrypting your files looks like: open some of them. If they are not as you know them,
+unplug your backup drives now, and plug one in only once this PC is clean. Do not back up
+If you did, the next backup needs your word for it:
+  brodalf-cli backup C:\Users\Public\me\one.brodalf One1 --accept-changes
+which files: brodalf-cli at-risk C:\Users\Public\me\one.brodalf
+your goal is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: set up 1 drive more, on other disks
+  brodalf-cli drive C:\Users\Public\me\one.brodalf <drive folder> <name>
+[exit 2]
+
+
+###### during
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+shot e0
+overwritten 400 in 0.23987913131713867 s
+shot e1-backup-done
+   HEAD Text '39 of 80 on a plugged-in drive, 41 not backed up'
+   HEAD Text '38 of 80 on a plugged-in drive, 42 not backed up'
+   HEAD Text '24 of 80 on a plugged-in drive, 56 not backed up'
+   HEAD Text '19 of 80 on a plugged-in drive, 61 not backed up'
+   HEAD Text '23 of 80 on a plugged-in drive, 57 not backed up'
+   HEAD Text 'Some files inside have a good copy'
+   HEAD Text 'on a drive that is plugged in.'
+   HEAD Text '143 of 400 have a copy on a'
+   HEAD Text '143 of 400 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 3:58 AM'
+LOG 3:58:35 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:58:35 AM   1 backup drive is plugged in.
+3:58:35 AM   Fam2 is plugged in.
+3:58:35 AM   Scanning C:\Users\Public\me\Family
+3:58:35 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:46 AM   Scanning C:\Users\Public\me\Family
+3:58:46 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:47 AM   Files changed since the scan are read again and backed up as they are now.
+3:58:48 AM   Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them.
+3:58:48 AM   Many files changed while the backup ran. Backup to Fam2 done: 143 files copied (65 MB), 0 already there, 0 failed. 99 files changed since the scan and were read again first. 257 files that changed while it ran were not copied.
+
+DIALOG Changed since the copy on the drive #32770
+    Text '356 files changed since their copies on your drives were made (2 MB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.'
+    List '356 files changed since their copies on your drives were made (2 MB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.'
+    Header 'Header Control'
+    HeaderItem 'File'
+    HeaderItem 'What happened'
+    HeaderItem 'When'
+    HeaderItem 'Size'
+    ScrollBar 'Vertical'
+    Button 'Line up'
+    Thumb 'Position'
+    Button 'Page down'
+    Button 'Line down'
+    ListItem 'Family\\f0\\d0.jpg'
+    Text 'Family\\f0\\d0.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d10.jpg'
+    Text 'Family\\f0\\d10.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d100.jpg'
+    Text 'Family\\f0\\d100.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d105.jpg'
+    Text 'Family\\f0\\d105.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d110.jpg'
+    Text 'Family\\f0\\d110.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d115.jpg'
+    Text 'Family\\f0\\d115.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d120.jpg'
+    Text 'Family\\f0\\d120.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d125.jpg'
+    Text 'Family\\f0\\d125.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d135.jpg'
+    Text 'Family\\f0\\d135.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d145.jpg'
+    Text 'Family\\f0\\d145.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d150.jpg'
+    Text 'Family\\f0\\d150.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d160.jpg'
+    Text 'Family\\f0\\d160.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d165.jpg'
+    Text 'Family\\f0\\d165.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d175.jpg'
+    Text 'Family\\f0\\d175.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d180.jpg'
+    Text 'Family\\f0\\d180.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d185.jpg'
+    Text 'Family\\f0\\d185.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d190.jpg'
+    Text 'Family\\f0\\d190.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d195.jpg'
+    Text 'Family\\f0\\d195.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d20.jpg'
+    Text 'Family\\f0\\d20.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d200.jpg'
+    Text 'Family\\f0\\d200.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d205.jpg'
+    Text 'Family\\f0\\d205.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d210.jpg'
+    Text 'Family\\f0\\d210.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d215.jpg'
+    Text 'Family\\f0\\d215.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d225.jpg'
+    Text 'Family\\f0\\d225.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d230.jpg'
+    Text 'Family\\f0\\d230.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d235.jpg'
+    Text 'Family\\f0\\d235.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d240.jpg'
+    Text 'Family\\f0\\d240.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d245.jpg'
+    Text 'Family\\f0\\d245.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d25.jpg'
+    Text 'Family\\f0\\d25.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d250.jpg'
+    Text 'Family\\f0\\d250.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d260.jpg'
+    Text 'Family\\f0\\d260.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d265.jpg'
+    Text 'Family\\f0\\d265.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d270.jpg'
+    Text 'Family\\f0\\d270.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d275.jpg'
+    Text 'Family\\f0\\d275.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d280.jpg'
+    Text 'Family\\f0\\d280.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d285.jpg'
+    Text 'Family\\f0\\d285.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d290.jpg'
+    Text 'Family\\f0\\d290.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d295.jpg'
+    Text 'Family\\f0\\d295.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d30.jpg'
+    Text 'Family\\f0\\d30.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d300.jpg'
+    Text 'Family\\f0\\d300.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d310.jpg'
+    Text 'Family\\f0\\d310.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d315.jpg'
+    Text 'Family\\f0\\d315.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d320.jpg'
+    Text 'Family\\f0\\d320.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d325.jpg'
+    Text 'Family\\f0\\d325.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d330.jpg'
+    Text 'Family\\f0\\d330.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d335.jpg'
+    Text 'Family\\f0\\d335.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d35.jpg'
+    Text 'Family\\f0\\d35.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d350.jpg'
+    Text 'Family\\f0\\d350.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d355.jpg'
+    Text 'Family\\f0\\d355.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d360.jpg'
+    Text 'Family\\f0\\d360.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d365.jpg'
+    Text 'Family\\f0\\d365.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d370.jpg'
+    Text 'Family\\f0\\d370.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d375.jpg'
+    Text 'Family\\f0\\d375.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d380.jpg'
+    Text 'Family\\f0\\d380.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d390.jpg'
+    Text 'Family\\f0\\d390.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d395.jpg'
+    Text 'Family\\f0\\d395.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d40.jpg'
+    Text 'Family\\f0\\d40.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d45.jpg'
+    Text 'Family\\f0\\d45.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d5.jpg'
+    Text 'Family\\f0\\d5.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d50.jpg'
+    Text 'Family\\f0\\d50.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d55.jpg'
+    Text 'Family\\f0\\d55.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d60.jpg'
+    Text 'Family\\f0\\d60.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d65.jpg'
+    Text 'Family\\f0\\d65.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d75.jpg'
+    Text 'Family\\f0\\d75.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d80.jpg'
+    Text 'Family\\f0\\d80.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d85.jpg'
+    Text 'Family\\f0\\d85.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d90.jpg'
+    Text 'Family\\f0\\d90.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f0\\d95.jpg'
+    Text 'Family\\f0\\d95.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d1.jpg'
+    Text 'Family\\f1\\d1.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d101.jpg'
+    Text 'Family\\f1\\d101.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d106.jpg'
+    Text 'Family\\f1\\d106.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d11.jpg'
+    Text 'Family\\f1\\d11.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d111.jpg'
+    Text 'Family\\f1\\d111.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d116.jpg'
+    Text 'Family\\f1\\d116.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d121.jpg'
+    Text 'Family\\f1\\d121.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d126.jpg'
+    Text 'Family\\f1\\d126.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d131.jpg'
+    Text 'Family\\f1\\d131.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d141.jpg'
+    Text 'Family\\f1\\d141.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d146.jpg'
+    Text 'Family\\f1\\d146.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d151.jpg'
+    Text 'Family\\f1\\d151.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d156.jpg'
+    Text 'Family\\f1\\d156.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d16.jpg'
+    Text 'Family\\f1\\d16.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d166.jpg'
+    Text 'Family\\f1\\d166.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d171.jpg'
+    Text 'Family\\f1\\d171.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d176.jpg'
+    Text 'Family\\f1\\d176.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d181.jpg'
+    Text 'Family\\f1\\d181.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d186.jpg'
+    Text 'Family\\f1\\d186.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d191.jpg'
+    Text 'Family\\f1\\d191.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d196.jpg'
+    Text 'Family\\f1\\d196.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d206.jpg'
+    Text 'Family\\f1\\d206.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d211.jpg'
+    Text 'Family\\f1\\d211.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d216.jpg'
+    Text 'Family\\f1\\d216.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d221.jpg'
+    Text 'Family\\f1\\d221.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d226.jpg'
+    Text 'Family\\f1\\d226.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d231.jpg'
+    Text 'Family\\f1\\d231.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d236.jpg'
+    Text 'Family\\f1\\d236.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d241.jpg'
+    Text 'Family\\f1\\d241.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d246.jpg'
+    Text 'Family\\f1\\d246.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d251.jpg'
+    Text 'Family\\f1\\d251.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d256.jpg'
+    Text 'Family\\f1\\d256.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d26.jpg'
+    Text 'Family\\f1\\d26.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d261.jpg'
+    Text 'Family\\f1\\d261.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d271.jpg'
+    Text 'Family\\f1\\d271.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d276.jpg'
+    Text 'Family\\f1\\d276.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d281.jpg'
+    Text 'Family\\f1\\d281.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d286.jpg'
+    Text 'Family\\f1\\d286.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d291.jpg'
+    Text 'Family\\f1\\d291.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d296.jpg'
+    Text 'Family\\f1\\d296.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d301.jpg'
+    Text 'Family\\f1\\d301.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d31.jpg'
+    Text 'Family\\f1\\d31.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d311.jpg'
+    Text 'Family\\f1\\d311.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d321.jpg'
+    Text 'Family\\f1\\d321.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d326.jpg'
+    Text 'Family\\f1\\d326.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d331.jpg'
+    Text 'Family\\f1\\d331.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d336.jpg'
+    Text 'Family\\f1\\d336.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d346.jpg'
+    Text 'Family\\f1\\d346.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d351.jpg'
+    Text 'Family\\f1\\d351.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d356.jpg'
+    Text 'Family\\f1\\d356.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d361.jpg'
+    Text 'Family\\f1\\d361.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d366.jpg'
+    Text 'Family\\f1\\d366.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d376.jpg'
+    Text 'Family\\f1\\d376.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d381.jpg'
+    Text 'Family\\f1\\d381.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d391.jpg'
+    Text 'Family\\f1\\d391.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d396.jpg'
+    Text 'Family\\f1\\d396.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d46.jpg'
+    Text 'Family\\f1\\d46.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d51.jpg'
+    Text 'Family\\f1\\d51.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d6.jpg'
+    Text 'Family\\f1\\d6.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d61.jpg'
+    Text 'Family\\f1\\d61.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d66.jpg'
+    Text 'Family\\f1\\d66.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d76.jpg'
+    Text 'Family\\f1\\d76.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d81.jpg'
+    Text 'Family\\f1\\d81.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d86.jpg'
+    Text 'Family\\f1\\d86.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d91.jpg'
+    Text 'Family\\f1\\d91.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f1\\d96.jpg'
+    Text 'Family\\f1\\d96.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d102.jpg'
+    Text 'Family\\f2\\d102.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d107.jpg'
+    Text 'Family\\f2\\d107.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d112.jpg'
+    Text 'Family\\f2\\d112.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d12.jpg'
+    Text 'Family\\f2\\d12.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d122.jpg'
+    Text 'Family\\f2\\d122.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d127.jpg'
+    Text 'Family\\f2\\d127.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d132.jpg'
+    Text 'Family\\f2\\d132.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d137.jpg'
+    Text 'Family\\f2\\d137.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d142.jpg'
+    Text 'Family\\f2\\d142.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d147.jpg'
+    Text 'Family\\f2\\d147.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d152.jpg'
+    Text 'Family\\f2\\d152.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d157.jpg'
+    Text 'Family\\f2\\d157.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d162.jpg'
+    Text 'Family\\f2\\d162.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d167.jpg'
+    Text 'Family\\f2\\d167.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d17.jpg'
+    Text 'Family\\f2\\d17.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d172.jpg'
+    Text 'Family\\f2\\d172.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d182.jpg'
+    Text 'Family\\f2\\d182.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d187.jpg'
+    Text 'Family\\f2\\d187.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d192.jpg'
+    Text 'Family\\f2\\d192.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d197.jpg'
+    Text 'Family\\f2\\d197.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d2.jpg'
+    Text 'Family\\f2\\d2.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d202.jpg'
+    Text 'Family\\f2\\d202.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d217.jpg'
+    Text 'Family\\f2\\d217.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d222.jpg'
+    Text 'Family\\f2\\d222.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d237.jpg'
+    Text 'Family\\f2\\d237.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d242.jpg'
+    Text 'Family\\f2\\d242.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d247.jpg'
+    Text 'Family\\f2\\d247.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d252.jpg'
+    Text 'Family\\f2\\d252.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d257.jpg'
+    Text 'Family\\f2\\d257.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d262.jpg'
+    Text 'Family\\f2\\d262.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d267.jpg'
+    Text 'Family\\f2\\d267.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d27.jpg'
+    Text 'Family\\f2\\d27.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d272.jpg'
+    Text 'Family\\f2\\d272.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d277.jpg'
+    Text 'Family\\f2\\d277.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d282.jpg'
+    Text 'Family\\f2\\d282.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d287.jpg'
+    Text 'Family\\f2\\d287.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d292.jpg'
+    Text 'Family\\f2\\d292.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d297.jpg'
+    Text 'Family\\f2\\d297.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d302.jpg'
+    Text 'Family\\f2\\d302.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d312.jpg'
+    Text 'Family\\f2\\d312.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d317.jpg'
+    Text 'Family\\f2\\d317.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d32.jpg'
+    Text 'Family\\f2\\d32.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d322.jpg'
+    Text 'Family\\f2\\d322.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d327.jpg'
+    Text 'Family\\f2\\d327.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d332.jpg'
+    Text 'Family\\f2\\d332.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d337.jpg'
+    Text 'Family\\f2\\d337.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d342.jpg'
+    Text 'Family\\f2\\d342.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d347.jpg'
+    Text 'Family\\f2\\d347.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d352.jpg'
+    Text 'Family\\f2\\d352.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d357.jpg'
+    Text 'Family\\f2\\d357.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d362.jpg'
+    Text 'Family\\f2\\d362.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d367.jpg'
+    Text 'Family\\f2\\d367.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d37.jpg'
+    Text 'Family\\f2\\d37.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d372.jpg'
+    Text 'Family\\f2\\d372.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d377.jpg'
+    Text 'Family\\f2\\d377.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d382.jpg'
+    Text 'Family\\f2\\d382.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d387.jpg'
+    Text 'Family\\f2\\d387.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d392.jpg'
+    Text 'Family\\f2\\d392.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d397.jpg'
+    Text 'Family\\f2\\d397.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d42.jpg'
+    Text 'Family\\f2\\d42.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d47.jpg'
+    Text 'Family\\f2\\d47.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d52.jpg'
+    Text 'Family\\f2\\d52.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d57.jpg'
+    Text 'Family\\f2\\d57.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d62.jpg'
+    Text 'Family\\f2\\d62.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d67.jpg'
+    Text 'Family\\f2\\d67.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d72.jpg'
+    Text 'Family\\f2\\d72.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d77.jpg'
+    Text 'Family\\f2\\d77.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d82.jpg'
+    Text 'Family\\f2\\d82.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d87.jpg'
+    Text 'Family\\f2\\d87.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d92.jpg'
+    Text 'Family\\f2\\d92.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f2\\d97.jpg'
+    Text 'Family\\f2\\d97.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d108.jpg'
+    Text 'Family\\f3\\d108.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d113.jpg'
+    Text 'Family\\f3\\d113.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d118.jpg'
+    Text 'Family\\f3\\d118.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d123.jpg'
+    Text 'Family\\f3\\d123.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d128.jpg'
+    Text 'Family\\f3\\d128.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d13.jpg'
+    Text 'Family\\f3\\d13.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d138.jpg'
+    Text 'Family\\f3\\d138.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d143.jpg'
+    Text 'Family\\f3\\d143.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d148.jpg'
+    Text 'Family\\f3\\d148.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d153.jpg'
+    Text 'Family\\f3\\d153.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d163.jpg'
+    Text 'Family\\f3\\d163.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d168.jpg'
+    Text 'Family\\f3\\d168.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d173.jpg'
+    Text 'Family\\f3\\d173.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d178.jpg'
+    Text 'Family\\f3\\d178.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d18.jpg'
+    Text 'Family\\f3\\d18.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d183.jpg'
+    Text 'Family\\f3\\d183.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d188.jpg'
+    Text 'Family\\f3\\d188.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d193.jpg'
+    Text 'Family\\f3\\d193.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d198.jpg'
+    Text 'Family\\f3\\d198.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d203.jpg'
+    Text 'Family\\f3\\d203.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d208.jpg'
+    Text 'Family\\f3\\d208.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d213.jpg'
+    Text 'Family\\f3\\d213.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d218.jpg'
+    Text 'Family\\f3\\d218.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d223.jpg'
+    Text 'Family\\f3\\d223.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d228.jpg'
+    Text 'Family\\f3\\d228.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d23.jpg'
+    Text 'Family\\f3\\d23.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d233.jpg'
+    Text 'Family\\f3\\d233.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d238.jpg'
+    Text 'Family\\f3\\d238.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d243.jpg'
+    Text 'Family\\f3\\d243.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d248.jpg'
+    Text 'Family\\f3\\d248.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d253.jpg'
+    Text 'Family\\f3\\d253.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d258.jpg'
+    Text 'Family\\f3\\d258.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d263.jpg'
+    Text 'Family\\f3\\d263.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d28.jpg'
+    Text 'Family\\f3\\d28.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d283.jpg'
+    Text 'Family\\f3\\d283.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d288.jpg'
+    Text 'Family\\f3\\d288.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d293.jpg'
+    Text 'Family\\f3\\d293.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d298.jpg'
+    Text 'Family\\f3\\d298.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d3.jpg'
+    Text 'Family\\f3\\d3.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d303.jpg'
+    Text 'Family\\f3\\d303.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d308.jpg'
+    Text 'Family\\f3\\d308.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d313.jpg'
+    Text 'Family\\f3\\d313.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d318.jpg'
+    Text 'Family\\f3\\d318.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d323.jpg'
+    Text 'Family\\f3\\d323.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d328.jpg'
+    Text 'Family\\f3\\d328.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d33.jpg'
+    Text 'Family\\f3\\d33.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d333.jpg'
+    Text 'Family\\f3\\d333.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d343.jpg'
+    Text 'Family\\f3\\d343.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d348.jpg'
+    Text 'Family\\f3\\d348.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d353.jpg'
+    Text 'Family\\f3\\d353.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d363.jpg'
+    Text 'Family\\f3\\d363.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d368.jpg'
+    Text 'Family\\f3\\d368.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d373.jpg'
+    Text 'Family\\f3\\d373.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d378.jpg'
+    Text 'Family\\f3\\d378.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d38.jpg'
+    Text 'Family\\f3\\d38.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d383.jpg'
+    Text 'Family\\f3\\d383.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d388.jpg'
+    Text 'Family\\f3\\d388.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d393.jpg'
+    Text 'Family\\f3\\d393.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d398.jpg'
+    Text 'Family\\f3\\d398.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d43.jpg'
+    Text 'Family\\f3\\d43.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d48.jpg'
+    Text 'Family\\f3\\d48.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d58.jpg'
+    Text 'Family\\f3\\d58.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d63.jpg'
+    Text 'Family\\f3\\d63.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d68.jpg'
+    Text 'Family\\f3\\d68.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d73.jpg'
+    Text 'Family\\f3\\d73.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d78.jpg'
+    Text 'Family\\f3\\d78.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d8.jpg'
+    Text 'Family\\f3\\d8.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d83.jpg'
+    Text 'Family\\f3\\d83.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d88.jpg'
+    Text 'Family\\f3\\d88.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d93.jpg'
+    Text 'Family\\f3\\d93.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f3\\d98.jpg'
+    Text 'Family\\f3\\d98.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d104.jpg'
+    Text 'Family\\f4\\d104.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d109.jpg'
+    Text 'Family\\f4\\d109.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d114.jpg'
+    Text 'Family\\f4\\d114.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d119.jpg'
+    Text 'Family\\f4\\d119.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d124.jpg'
+    Text 'Family\\f4\\d124.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d129.jpg'
+    Text 'Family\\f4\\d129.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d134.jpg'
+    Text 'Family\\f4\\d134.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d139.jpg'
+    Text 'Family\\f4\\d139.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d14.jpg'
+    Text 'Family\\f4\\d14.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d144.jpg'
+    Text 'Family\\f4\\d144.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d149.jpg'
+    Text 'Family\\f4\\d149.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d154.jpg'
+    Text 'Family\\f4\\d154.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d159.jpg'
+    Text 'Family\\f4\\d159.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d164.jpg'
+    Text 'Family\\f4\\d164.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d169.jpg'
+    Text 'Family\\f4\\d169.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d174.jpg'
+    Text 'Family\\f4\\d174.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d179.jpg'
+    Text 'Family\\f4\\d179.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d184.jpg'
+    Text 'Family\\f4\\d184.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d189.jpg'
+    Text 'Family\\f4\\d189.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d19.jpg'
+    Text 'Family\\f4\\d19.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d194.jpg'
+    Text 'Family\\f4\\d194.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d199.jpg'
+    Text 'Family\\f4\\d199.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d204.jpg'
+    Text 'Family\\f4\\d204.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d209.jpg'
+    Text 'Family\\f4\\d209.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d214.jpg'
+    Text 'Family\\f4\\d214.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d219.jpg'
+    Text 'Family\\f4\\d219.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d224.jpg'
+    Text 'Family\\f4\\d224.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d229.jpg'
+    Text 'Family\\f4\\d229.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d234.jpg'
+    Text 'Family\\f4\\d234.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d239.jpg'
+    Text 'Family\\f4\\d239.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d24.jpg'
+    Text 'Family\\f4\\d24.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d244.jpg'
+    Text 'Family\\f4\\d244.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d249.jpg'
+    Text 'Family\\f4\\d249.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d254.jpg'
+    Text 'Family\\f4\\d254.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d259.jpg'
+    Text 'Family\\f4\\d259.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d264.jpg'
+    Text 'Family\\f4\\d264.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d269.jpg'
+    Text 'Family\\f4\\d269.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d274.jpg'
+    Text 'Family\\f4\\d274.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d279.jpg'
+    Text 'Family\\f4\\d279.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d284.jpg'
+    Text 'Family\\f4\\d284.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d289.jpg'
+    Text 'Family\\f4\\d289.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d29.jpg'
+    Text 'Family\\f4\\d29.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d294.jpg'
+    Text 'Family\\f4\\d294.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d299.jpg'
+    Text 'Family\\f4\\d299.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d304.jpg'
+    Text 'Family\\f4\\d304.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d309.jpg'
+    Text 'Family\\f4\\d309.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d314.jpg'
+    Text 'Family\\f4\\d314.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d319.jpg'
+    Text 'Family\\f4\\d319.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d324.jpg'
+    Text 'Family\\f4\\d324.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d329.jpg'
+    Text 'Family\\f4\\d329.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d334.jpg'
+    Text 'Family\\f4\\d334.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d339.jpg'
+    Text 'Family\\f4\\d339.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d34.jpg'
+    Text 'Family\\f4\\d34.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d344.jpg'
+    Text 'Family\\f4\\d344.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d349.jpg'
+    Text 'Family\\f4\\d349.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d354.jpg'
+    Text 'Family\\f4\\d354.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d359.jpg'
+    Text 'Family\\f4\\d359.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d364.jpg'
+    Text 'Family\\f4\\d364.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d369.jpg'
+    Text 'Family\\f4\\d369.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d374.jpg'
+    Text 'Family\\f4\\d374.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d379.jpg'
+    Text 'Family\\f4\\d379.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d384.jpg'
+    Text 'Family\\f4\\d384.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d389.jpg'
+    Text 'Family\\f4\\d389.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d39.jpg'
+    Text 'Family\\f4\\d39.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d394.jpg'
+    Text 'Family\\f4\\d394.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d399.jpg'
+    Text 'Family\\f4\\d399.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d4.jpg'
+    Text 'Family\\f4\\d4.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d44.jpg'
+    Text 'Family\\f4\\d44.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d49.jpg'
+    Text 'Family\\f4\\d49.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d54.jpg'
+    Text 'Family\\f4\\d54.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d59.jpg'
+    Text 'Family\\f4\\d59.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d64.jpg'
+    Text 'Family\\f4\\d64.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d69.jpg'
+    Text 'Family\\f4\\d69.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d74.jpg'
+    Text 'Family\\f4\\d74.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d79.jpg'
+    Text 'Family\\f4\\d79.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d84.jpg'
+    Text 'Family\\f4\\d84.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d89.jpg'
+    Text 'Family\\f4\\d89.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d9.jpg'
+    Text 'Family\\f4\\d9.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d94.jpg'
+    Text 'Family\\f4\\d94.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    ListItem 'Family\\f4\\d99.jpg'
+    Text 'Family\\f4\\d99.jpg'
+    Text 'Changed (version 2, the drive has 1)'
+    Text '12/28/2026 3:58 AM'
+    Text '5.9 KB'
+    Button 'Back up these changes to Fam2'
+    Button "Restore the drive's copy..."
+    Button 'Restore all of these as they were...'
+    Button 'Close'
+    Button 'Close'
+shot e1b-review
+shot e2-next-scan
+   HEAD Text '39 of 80 on a plugged-in drive, 53 not backed up'
+   HEAD Text '38 of 80 on a plugged-in drive, 56 not backed up'
+   HEAD Text '24 of 80 on a plugged-in drive, 65 not backed up'
+   HEAD Text '19 of 80 on a plugged-in drive, 70 not backed up'
+   HEAD Text '23 of 80 on a plugged-in drive, 57 not backed up'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '143 of 400 have a copy on a'
+   HEAD Text '44 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '99 of 400 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 3:59 AM'
+LOG 3:58:35 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:58:35 AM   1 backup drive is plugged in.
+3:58:35 AM   Fam2 is plugged in.
+3:58:35 AM   Scanning C:\Users\Public\me\Family
+3:58:35 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:46 AM   Scanning C:\Users\Public\me\Family
+3:58:46 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:47 AM   Files changed since the scan are read again and backed up as they are now.
+3:58:48 AM   Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them.
+3:58:48 AM   Many files changed while the backup ran. Backup to Fam2 done: 143 files copied (65 MB), 0 already there, 0 failed. 99 files changed since the scan and were read again first. 257 files that changed while it ran were not copied.
+3:59:03 AM   Scanning C:\Users\Public\me\Family
+3:59:03 AM   Scan done: 400 files. Since the last scan: 0 new, 44 changed, 0 moved or renamed, 0 deleted; 2.3 MB read.
+
+shot e3-other-drive-in
+   HEAD Text '80 of 80 on a plugged-in drive (53 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (56 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (65 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (70 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (57 of them only as older versions)'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '400 of 400 have a copy on a'
+   HEAD Text '301 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '99 of 400 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 3:59 AM'
+shot e3b
+no such button now: no button 'Back up to Fam1' in 'family.brodalf - BRODALF'
+DIALOG  #32768
+    MenuItem 'Fam1: 400 files to copy, 2.3 MB (5.2 GB free)\tY:\\'
+    MenuItem 'Fam2: 301 files to copy, 1.7 MB (5.8 GB free)\tX:\\'
+    MenuItem 'Every plugged-in drive, one after another (Fam1, then Fam2): 701 files to copy'
+    MenuItem 'Another drive or folder...'
+shot e4-second-backup
+   HEAD Text '80 of 80 on a plugged-in drive (53 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (56 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (65 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (70 of them only as older versions)'
+   HEAD Text '80 of 80 on a plugged-in drive (57 of them only as older versions)'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '400 of 400 have a copy on a'
+   HEAD Text '301 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '99 of 400 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 3:59 AM'
+LOG 3:58:35 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+3:58:35 AM   1 backup drive is plugged in.
+3:58:35 AM   Fam2 is plugged in.
+3:58:35 AM   Scanning C:\Users\Public\me\Family
+3:58:35 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:46 AM   Scanning C:\Users\Public\me\Family
+3:58:46 AM   Scan done: 400 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+3:58:47 AM   Files changed since the scan are read again and backed up as they are now.
+3:58:48 AM   Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them.
+3:58:48 AM   Many files changed while the backup ran. Backup to Fam2 done: 143 files copied (65 MB), 0 already there, 0 failed. 99 files changed since the scan and were read again first. 257 files that changed while it ran were not copied.
+3:59:03 AM   Scanning C:\Users\Public\me\Family
+3:59:03 AM   Scan done: 400 files. Since the last scan: 0 new, 44 changed, 0 moved or renamed, 0 deleted; 2.3 MB read.
+3:59:11 AM   2 backup drives are plugged in.
+3:59:11 AM   Fam1 is plugged in.
+
+did not close by itself
+$ brodalf-cli status C:\Users\Public\me\family.brodalf
+Fam1  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 400 files (2.3 MB) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 400 older versions (636 MB)
+  last backup:   2026-12-28 03:58: 400 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 03:59
+  database copy: revision 6, written 2026-12-28 03:58
+  database:      2 copies of the database (85 KB; the newest 75 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 400 copies written, not read back from the drive yet
+
+Fam2  [plugged in at X:\]
+  up to date:    99 files (580 KB)
+  changed since: 44 files (258 KB) have only an older version here
+  not on it:     257 files (1.5 MB)
+  also holds:    0 deleted files, 44 older versions (65 MB)
+  last backup:   2026-12-28 03:58, some files failed: 143 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-28 03:59
+  database copy: revision 9, written 2026-12-28 03:58
+  database:      2 copies of the database (118 KB; the newest 108 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 143 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++................]  24%  99 of 400 files, 580 KB of 2.3 MB, on "Fam2"; 99 written, not read back yet
+backup 2: [....................]   0%  0 of 400 files, 0 bytes of 2.3 MB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\me\family.brodalf "Fam1" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+400 of the 400 files your drives hold changed or were deleted since their last backup, so a
+backup stops for them until you look: see them with
+  brodalf-cli changed C:\Users\Public\me\family.brodalf
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
+  brodalf-cli restore C:\Users\Public\me\family.brodalf <folder to restore to> --changed
+If you did, the next backup needs your word for it:
+  brodalf-cli backup C:\Users\Public\me\family.brodalf <drive name> --accept-changes
+[exit 0]
+
+$ brodalf-cli need C:\Users\Public\me\family.brodalf
+400 of 400 files (2.3 MB) have fewer than 2 copies in 2 places
+400 of the 400 files your drives hold changed or were deleted since their last backup, so a
+backup stops for them until you look: see them with
+  brodalf-cli changed C:\Users\Public\me\family.brodalf
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
+  brodalf-cli restore C:\Users\Public\me\family.brodalf <folder to restore to> --changed
+If you did, the next backup needs your word for it:
+  brodalf-cli backup C:\Users\Public\me\family.brodalf Fam1 --accept-changes
+which files: brodalf-cli at-risk C:\Users\Public\me\family.brodalf
+[exit 2]
+
+overwritten files whose new contents are on Fam2: 99 of 400
+$ brodalf-cli restore C:\Users\Public\me\family.brodalf C:\Users\Public\me\e
+"Fam1" is plugged in at Y:\, "Fam2" at X:\
+restoring into C:\Users\Public\me\e (the files go straight in, in their folders)
+400 files were changed in a change of many files at once: that is what ransomware encrypting files looks
+like. If it was that, unplug your backup drives now, and restore only once this PC is clean. Your drives
+hold them as before.
+NOTE: 99 files were rewritten in that change, or in a smaller one in the week before, and backed up like that. A
+restore of the folders as they are now brings them back like that too, not as before the change; those below do.
+To get back the files of that change alone, each as it was before:
+  brodalf-cli restore C:\Users\Public\me\family.brodalf <folder to restore to> --changed
+or every file, with those as they were before:
+  brodalf-cli restore C:\Users\Public\me\family.brodalf <folder to restore to> --before-change
+  C:\Users\Public\me\e\f0\d0.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d10.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d100.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d105.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d115.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d120.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d125.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d130.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d140.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d15.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d155.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d160.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d170.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d175.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d180.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d20.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d200.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d210.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d215.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d220.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d230.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d235.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d240.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d245.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d25.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d250.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d255.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d265.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d275.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d280.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d290.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d305.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d315.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d325.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d340.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d345.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d35.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d360.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d365.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d370.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d375.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d380.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d385.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d395.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d40.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d45.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d55.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d60.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d65.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d70.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d80.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d90.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f0\d95.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d106.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d11.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d111.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d116.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d121.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d136.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d146.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d151.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d156.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d16.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d161.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d166.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d171.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d176.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d181.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d186.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d191.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d196.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d201.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d206.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d21.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d221.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d226.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d231.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d26.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d266.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d296.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d301.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d306.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d31.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d316.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d326.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d336.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d341.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d356.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d36.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d361.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d371.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d376.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d381.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d386.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d391.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d396.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d41.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d46.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d51.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d56.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d6.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d61.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d66.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d71.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d76.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d81.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d86.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d91.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f1\d96.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d107.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d112.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d117.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d12.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d127.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d137.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d147.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d152.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d157.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d162.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d167.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d17.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d172.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d177.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d182.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d192.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d197.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d2.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d202.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d207.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d212.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d22.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d227.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d232.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d237.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d242.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d247.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d252.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d257.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d262.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d267.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d27.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d272.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d277.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d282.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d287.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d292.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d302.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d307.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d312.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d317.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d32.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d322.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d327.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d332.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d352.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d357.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d362.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d367.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d377.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d382.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d387.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d392.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d397.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d42.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d47.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d52.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d57.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d62.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d67.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d7.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d77.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d87.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d92.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f2\d97.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d103.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d108.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d113.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d118.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d123.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d128.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d13.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d133.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d143.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d148.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d153.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d158.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d163.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d173.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d178.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d18.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d183.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d188.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d193.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d198.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d203.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d208.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d213.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d218.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d223.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d228.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d23.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d238.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d248.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d253.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d263.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d268.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d273.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d278.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d28.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d283.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d288.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d293.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d298.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d3.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d303.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d308.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d313.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d318.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d323.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d328.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d333.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d338.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d343.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d348.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d353.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d358.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d368.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d373.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d378.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d38.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d383.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d388.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d393.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d43.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d48.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d53.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d58.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d73.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d78.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d8.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d83.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d88.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d93.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f3\d98.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d104.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d114.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d119.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d124.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d129.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d134.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d139.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d144.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d149.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d154.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d174.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d179.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d189.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d19.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d204.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d224.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d229.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d234.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d239.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d24.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d244.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d254.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d264.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d289.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d29.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d294.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d304.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d309.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d314.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d319.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d324.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d329.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d334.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d339.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d34.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d344.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d349.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d354.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d359.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d364.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d369.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d374.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d389.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d39.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d394.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d399.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d4.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d54.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d59.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d64.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d69.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d74.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d79.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d89.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d9.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d94.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+  C:\Users\Public\me\e\f4\d99.jpg: restored the version from 2026-12-28 03:58; the newer one was never backed up
+restore: 400 restored (485 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+301 files came back as an older version: their newest contents were never backed up (each is named above)
+[exit 2]
+
+== plain restore good: 301 of 400
+$ brodalf-cli restore C:\Users\Public\me\family.brodalf C:\Users\Public\me\e2 --before-change
+"Fam1" is plugged in at Y:\, "Fam2" at X:\
+restoring into C:\Users\Public\me\e2 (the files go straight in, in their folders)
+  Family/f0/d0.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d10.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d100.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d105.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d110.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d115.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d120.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d125.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d130.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d135.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d140.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d145.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d15.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d150.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d155.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d160.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d165.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d170.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d175.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d180.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d185.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d190.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d195.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d20.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d200.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d205.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d210.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d215.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d220.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d225.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d230.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d235.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d240.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d245.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d25.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d250.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d255.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d260.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d265.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d270.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d275.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d280.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d285.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d290.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d295.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d30.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d300.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d305.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d310.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d315.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d320.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d325.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d330.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d335.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d340.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d345.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d35.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d350.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d355.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d360.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d365.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d370.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d375.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d380.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d385.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d390.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d395.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d40.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d45.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d5.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d50.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d55.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d60.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d65.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d70.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d75.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d80.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d85.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d90.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f0/d95.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d1.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d101.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d106.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d11.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d111.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d116.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d121.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d126.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d131.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d136.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d141.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d146.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d151.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d156.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d16.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d161.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d166.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d171.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d176.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d181.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d186.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d191.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d196.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d201.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d206.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d21.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d211.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d216.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d221.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d226.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d231.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d236.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d241.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d246.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d251.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d256.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d26.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d261.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d266.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d271.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d276.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d281.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d286.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d291.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d296.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d301.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d306.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d31.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d311.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d316.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d321.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d326.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d331.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d336.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d341.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d346.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d351.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d356.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d36.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d361.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d366.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d371.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d376.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d381.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d386.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d391.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d396.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d41.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d46.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d51.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d56.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d6.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d61.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d66.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d71.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d76.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d81.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d86.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d91.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f1/d96.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d102.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d107.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d112.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d117.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d12.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d122.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d127.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d132.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d137.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d142.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d147.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d152.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d157.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d162.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d167.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d17.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d172.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d177.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d182.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d187.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d192.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d197.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d2.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d202.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d207.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d212.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d217.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d22.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d222.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d227.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d232.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d237.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d242.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d247.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d252.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d257.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d262.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d267.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d27.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d272.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d277.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d282.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d287.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d292.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d297.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d302.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d307.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d312.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d317.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d32.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d322.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d327.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d332.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d337.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d342.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d347.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d352.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d357.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d362.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d367.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d37.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d372.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d377.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d382.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d387.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d392.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d397.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d42.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d47.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d52.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d57.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d62.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d67.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d7.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d72.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d77.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d82.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d87.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d92.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f2/d97.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d103.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d108.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d113.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d118.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d123.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d128.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d13.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d133.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d138.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d143.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d148.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d153.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d158.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d163.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d168.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d173.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d178.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d18.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d183.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d188.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d193.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d198.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d203.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d208.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d213.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d218.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d223.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d228.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d23.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d233.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d238.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d243.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d248.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d253.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d258.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d263.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d268.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d273.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d278.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d28.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d283.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d288.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d293.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d298.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d3.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d303.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d308.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d313.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d318.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d323.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d328.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d33.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d333.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d338.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d343.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d348.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d353.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d358.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d363.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d368.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d373.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d378.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d38.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d383.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d388.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d393.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d398.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d43.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d48.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d53.jpg: brought back as it was before 2026-12-28 03:59, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d58.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d63.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d68.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d73.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d78.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d8.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d83.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d88.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d93.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f3/d98.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d104.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d109.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d114.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d119.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d124.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d129.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d134.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d139.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d14.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d144.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d149.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d154.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d159.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d164.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d169.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d174.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d179.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d184.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d189.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d19.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d194.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d199.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d204.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d209.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d214.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d219.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d224.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d229.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d234.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d239.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d24.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d244.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d249.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d254.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d259.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d264.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d269.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d274.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d279.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d284.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d289.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d29.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d294.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d299.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d304.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d309.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d314.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d319.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d324.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d329.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d334.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d339.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d34.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d344.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d349.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d354.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d359.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d364.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d369.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d374.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d379.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d384.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d389.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d39.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d394.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d399.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d4.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d44.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d49.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d54.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d59.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d64.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d69.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d74.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d79.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d84.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d89.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d9.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d94.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Family/f4/d99.jpg: brought back as it was before 2026-12-28 03:58, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+restore: 400 restored (636 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+400 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+[exit 0]
+
+== before-change good: 400 of 400

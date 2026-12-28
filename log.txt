@@ -1,0 +1,873 @@
+
+  main.c
+  brodalf.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf.exe
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  brodalf_sqlite.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_sqlite.lib
+  brodalf_zstd.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_zstd.lib
+  brodalf_monocypher.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_monocypher.lib
+  brodalf_blake3.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_blake3.lib
+  brodalf_core.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf_core.lib
+  brodalf-cli.vcxproj -> D:\a\BRODALF\BRODALF\b\Release\brodalf-cli.exe
+
+$ brodalf-cli new C:\Demo\w.brodalf C:\Demo\Files
+will back up C:\Demo\Files
+created C:\Demo\w.brodalf (database d148e12d-d2df-4839-9c45-5df0ead2b398)
+scan it next:  brodalf-cli scan C:\Demo\w.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\Demo\w.brodalf
+  scanning C:\Demo\Files
+scanned 1 file in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Demo\w.brodalf T:\ Tiny
+set up T:\ as "Tiny"
+brodalf: warning: this drive has 29 MB free, but BRODALF keeps 512 MB free on each drive for its database,
+so nothing will fit on it. Use a bigger drive, or, if your database is small, keep less free on every
+drive:  brodalf-cli option C:\Demo\w.brodalf reserve_mb 7MB
+[exit 0]
+
+windows: [('w.brodalf - BRODALF', 'BrodalfMain')]
+---- 1 ok
+08:24:54.006 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:24:54.026 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:24:54.028 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:24:54.029 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:24:54.073 [7924]   letter taken: 1
+08:24:54.073 [7924] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:24:54.073 [7924]   look_all: gone 0, T there 0
+08:24:54.097 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:24:54.123 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:24:54.140 [7924]   waited 1 for T
+08:24:54.140 [7924]   run_drives: T type 3
+08:24:54.158 [7924]   connect T:\: 0 id 1 
+08:24:54.160 [7924]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:24:54.485 [7712]   letter back: 0
+
+first
+08:24:54.006 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:24:54.026 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:24:54.028 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:24:54.029 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:24:54.073 [7924]   letter taken: 1
+08:24:54.073 [7924] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:24:54.073 [7924]   look_all: gone 0, T there 0
+08:24:54.097 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:24:54.123 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:24:54.140 [7924]   waited 1 for T
+08:24:54.140 [7924]   run_drives: T type 3
+08:24:54.158 [7924]   connect T:\: 0 id 1 
+08:24:54.160 [7924]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:24:54.485 [7712]   letter back: 0
+
+---- 2 ok
+08:25:01.048 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:01.060 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:01.062 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:01.064 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:01.066 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:01.102 [8920]   letter taken: 1
+08:25:01.102 [8920] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:01.103 [8920]   look_all: gone 0, T there 0
+08:25:01.121 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:01.146 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:01.157 [8920]   waited 1 for T
+08:25:01.157 [8920]   run_drives: T type 3
+08:25:01.171 [8920]   connect T:\: 0 id 1 
+08:25:01.172 [8920]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:25:01.504 [6948]   letter back: 0
+
+---- 3 ok
+08:25:08.107 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:08.114 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:08.118 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:08.122 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:08.124 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:08.167 [5560]   letter taken: 1
+08:25:08.167 [5560] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:08.169 [5560]   look_all: gone 0, T there 0
+08:25:08.190 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:08.201 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:08.224 [5560]   waited 1 for T
+08:25:08.224 [5560]   run_drives: T type 3
+08:25:08.240 [5560]   connect T:\: 0 id 1 
+08:25:08.244 [5560]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:25:08.584 [9836]   letter back: 0
+
+---- 5 ok
+08:25:22.175 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:22.183 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:22.186 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:22.190 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:22.190 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:22.240 [2848]   letter taken: 1
+08:25:22.240 [2848] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:22.240 [2848]   look_all: gone 0, T there 0
+08:25:22.256 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:22.314 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:22.358 [2848]   waited 2 for T
+08:25:22.358 [2848]   run_drives: T type 3
+08:25:22.385 [2848]   connect T:\: 0 id 1 
+08:25:22.388 [2848]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:25:22.642 [9528]   letter back: 0
+
+---- 6 ok
+08:25:29.294 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:29.302 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:29.306 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:29.308 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:29.310 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:29.355 [8360]   letter taken: 1
+08:25:29.356 [8360] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:29.356 [8360]   look_all: gone 0, T there 0
+08:25:29.377 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:29.399 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:29.411 [8360]   waited 1 for T
+08:25:29.411 [8360]   run_drives: T type 3
+08:25:29.426 [8360]   connect T:\: 0 id 1 
+08:25:29.428 [8360]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:25:29.757 [3968]   letter back: 0
+
+---- 7 ok
+08:25:36.356 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:36.362 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:36.367 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:36.370 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:36.370 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:36.423 [8140]   letter taken: 1
+08:25:36.425 [8140] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:36.425 [8140]   look_all: gone 0, T there 0
+08:25:36.447 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:36.457 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:36.480 [8140]   waited 1 for T
+08:25:36.480 [8140]   run_drives: T type 3
+08:25:36.496 [8140]   connect T:\: 0 id 1 
+08:25:36.498 [8140]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:25:36.838 [7332]   letter back: 0
+
+---- 8 ok
+08:25:43.384 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:43.392 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:43.396 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:43.398 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:43.400 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:43.449 [2836]   letter taken: 1
+08:25:43.449 [2836] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:43.451 [2836]   look_all: gone 0, T there 0
+08:25:43.473 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:43.495 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:43.518 [2836]   waited 1 for T
+08:25:43.518 [2836]   run_drives: T type 3
+08:25:43.532 [2836]   connect T:\: 0 id 1 
+08:25:43.535 [2836]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:25:43.865 [1336]   letter back: 0
+
+---- 9 ok
+08:25:50.445 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:50.453 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:50.457 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:50.461 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:50.463 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:50.522 [6268]   letter taken: 1
+08:25:50.523 [6268] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:50.523 [6268]   look_all: gone 0, T there 0
+08:25:50.542 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:50.925 [5604]   letter back: 1
+08:25:50.925 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:50.947 [6268]   waited 7 for T
+08:25:50.947 [6268]   run_drives: T type 3
+08:25:50.980 [6268]   connect T:\: 0 id 1 
+08:25:50.982 [6268]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 10 ok
+08:25:57.619 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:57.627 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:57.630 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:57.633 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:25:57.635 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:25:57.693 [2924]   letter taken: 1
+08:25:57.693 [2924] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:25:57.693 [2924]   look_all: gone 0, T there 0
+08:25:57.713 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:25:58.095 [1200]   letter back: 1
+08:25:58.097 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:25:58.126 [2924]   waited 8 for T
+08:25:58.126 [2924]   run_drives: T type 3
+08:25:58.149 [2924]   connect T:\: 0 id 1 
+08:25:58.151 [2924]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 11 ok
+08:26:04.735 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:04.741 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:04.748 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:04.750 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:04.751 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:04.797 [2164]   letter taken: 1
+08:26:04.797 [2164] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:04.799 [2164]   look_all: gone 0, T there 0
+08:26:04.815 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:26:04.845 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:26:04.854 [2164]   waited 1 for T
+08:26:04.854 [2164]   run_drives: T type 3
+08:26:04.868 [2164]   connect T:\: 0 id 1 
+08:26:04.872 [2164]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:05.199 [8356]   letter back: 0
+
+---- 12 ok
+08:26:11.824 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:11.830 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:11.836 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:11.838 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:11.840 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:11.881 [3876]   letter taken: 1
+08:26:11.881 [3876] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:11.883 [3876]   look_all: gone 0, T there 0
+08:26:11.905 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:26:11.925 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:26:11.952 [3876]   waited 1 for T
+08:26:11.952 [3876]   run_drives: T type 3
+08:26:11.967 [3876]   connect T:\: 0 id 1 
+08:26:11.968 [3876]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:12.284 [2868]   letter back: 0
+
+---- 13 ok
+08:26:18.882 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:18.890 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:18.893 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:18.897 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:18.899 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:18.956 [6104]   letter taken: 1
+08:26:18.956 [6104] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:18.956 [6104]   look_all: gone 0, T there 0
+08:26:19.011 [6104]   waited 1 for T
+08:26:19.011 [6104]   run_drives: T type 3
+08:26:19.026 [6104]   connect T:\: 0 id 1 
+08:26:19.029 [6104]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:19.358 [8928]   letter back: 0
+
+---- 14 ok
+08:26:25.947 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:25.955 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:25.959 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:25.961 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:25.962 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:26.020 [2400]   letter taken: 1
+08:26:26.020 [2400] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:26.020 [2400]   look_all: gone 0, T there 0
+08:26:26.077 [2400]   waited 1 for T
+08:26:26.077 [2400]   run_drives: T type 3
+08:26:26.091 [2400]   connect T:\: 0 id 1 
+08:26:26.093 [2400]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:26.422 [7600]   letter back: 0
+
+---- 15 ok
+08:26:32.988 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:32.996 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:33.000 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:33.004 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:33.004 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:33.065 [6972]   letter taken: 1
+08:26:33.065 [6972] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:33.065 [6972]   look_all: gone 0, T there 0
+08:26:33.087 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:26:33.467 [9380]   letter back: 1
+08:26:33.468 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:26:33.474 [6972]   waited 7 for T
+08:26:33.474 [6972]   run_drives: T type 3
+08:26:33.526 [6972]   connect T:\: 0 id 1 
+08:26:33.528 [6972]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 16 ok
+08:26:40.121 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:40.130 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:40.132 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:40.134 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:40.136 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:40.180 [8832]   letter taken: 1
+08:26:40.180 [8832] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:40.182 [8832]   look_all: gone 0, T there 0
+08:26:40.205 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:26:40.225 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:26:40.250 [8832]   waited 1 for T
+08:26:40.251 [8832]   run_drives: T type 3
+08:26:40.264 [8832]   connect T:\: 0 id 1 
+08:26:40.266 [8832]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:40.582 [9192]   letter back: 0
+
+---- 17 ok
+08:26:47.187 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:47.195 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:47.199 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:47.202 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:47.204 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:47.261 [3764]   letter taken: 1
+08:26:47.262 [3764] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:47.262 [3764]   look_all: gone 0, T there 0
+08:26:47.282 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:26:47.304 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:26:47.332 [3764]   waited 1 for T
+08:26:47.332 [3764]   run_drives: T type 3
+08:26:47.348 [3764]   connect T:\: 0 id 1 
+08:26:47.350 [3764]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:47.663 [1528]   letter back: 0
+
+---- 18 ok
+08:26:54.230 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:54.238 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:54.242 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:54.243 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:26:54.246 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:26:54.299 [1380]   letter taken: 1
+08:26:54.301 [1380] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:26:54.301 [1380]   look_all: gone 0, T there 0
+08:26:54.319 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:26:54.342 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:26:54.356 [1380]   waited 1 for T
+08:26:54.356 [1380]   run_drives: T type 3
+08:26:54.372 [1380]   connect T:\: 0 id 1 
+08:26:54.375 [1380]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:26:54.702 [5524]   letter back: 0
+
+---- 19 ok
+08:27:01.277 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:01.287 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:01.291 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:01.293 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:01.295 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:01.345 [2852]   letter taken: 1
+08:27:01.345 [2852] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:01.345 [2852]   look_all: gone 0, T there 0
+08:27:01.367 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:01.389 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:01.412 [2852]   waited 1 for T
+08:27:01.412 [2852]   run_drives: T type 3
+08:27:01.426 [2852]   connect T:\: 0 id 1 
+08:27:01.428 [2852]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:27:01.757 [7980]   letter back: 0
+
+---- 20 ok
+08:27:08.325 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:08.331 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:08.335 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:08.339 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:08.341 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:08.395 [9616]   letter taken: 1
+08:27:08.397 [9616] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:08.397 [9616]   look_all: gone 0, T there 0
+08:27:08.420 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:08.440 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:08.464 [9616]   waited 1 for T
+08:27:08.464 [9616]   run_drives: T type 3
+08:27:08.480 [9616]   connect T:\: 0 id 1 
+08:27:08.482 [9616]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:27:08.810 [2296]   letter back: 0
+
+---- 21 ok
+08:27:15.362 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:15.368 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:15.372 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:15.375 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:15.377 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:15.416 [3296]   letter taken: 1
+08:27:15.416 [3296] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:15.416 [3296]   look_all: gone 0, T there 0
+08:27:15.435 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:15.456 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:15.470 [3296]   waited 1 for T
+08:27:15.470 [3296]   run_drives: T type 3
+08:27:15.484 [3296]   connect T:\: 0 id 1 
+08:27:15.487 [3296]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:27:15.817 [9324]   letter back: 0
+
+---- 22 ok
+08:27:22.434 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:22.442 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:22.446 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:22.448 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:22.450 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:22.498 [9352]   letter taken: 1
+08:27:22.498 [9352] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:22.498 [9352]   look_all: gone 0, T there 0
+08:27:22.517 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:22.545 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:22.553 [9352]   waited 1 for T
+08:27:22.553 [9352]   run_drives: T type 3
+08:27:22.569 [9352]   connect T:\: 0 id 1 
+08:27:22.573 [9352]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:27:22.901 [9588]   letter back: 0
+
+---- 23 ok
+08:27:29.501 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:29.511 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:29.515 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:29.517 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:29.521 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:29.580 [1920]   letter taken: 1
+08:27:29.580 [1920] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:29.580 [1920]   look_all: gone 0, T there 0
+08:27:29.602 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:29.624 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:29.648 [1920]   waited 1 for T
+08:27:29.648 [1920]   run_drives: T type 3
+08:27:29.664 [1920]   connect T:\: 0 id 1 
+08:27:29.667 [1920]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:27:29.992 [3400]   letter back: 0
+
+---- 24 ok
+08:27:36.619 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:36.627 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:36.631 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:36.635 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:36.637 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:36.686 [9060]   letter taken: 1
+08:27:36.686 [9060] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:36.686 [9060]   look_all: gone 0, T there 0
+08:27:36.712 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:36.738 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:36.742 [9060]   waited 1 for T
+08:27:36.742 [9060]   run_drives: T type 3
+08:27:36.759 [9060]   connect T:\: 0 id 1 
+08:27:36.761 [9060]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:27:37.100 [6868]   letter back: 0
+
+---- 25 ok
+08:27:43.664 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:43.672 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:43.676 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:43.678 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:43.680 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:43.742 [8520]   letter taken: 1
+08:27:43.742 [8520] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:43.742 [8520]   look_all: gone 0, T there 0
+08:27:43.763 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:44.144 [5868]   letter back: 1
+08:27:44.145 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:44.205 [8520]   waited 8 for T
+08:27:44.205 [8520]   run_drives: T type 3
+08:27:44.267 [8520]   connect T:\: 0 id 1 
+08:27:44.271 [8520]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 26 ok
+08:27:50.822 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:50.830 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:50.834 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:50.838 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:50.839 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:50.911 [9848]   letter taken: 1
+08:27:50.911 [9848] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:50.911 [9848]   look_all: gone 0, T there 0
+08:27:50.933 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:51.312 [8736]   letter back: 1
+08:27:51.314 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:51.342 [9848]   waited 8 for T
+08:27:51.342 [9848]   run_drives: T type 3
+08:27:51.866 [9848]   connect T:\: 0 id 1 
+08:27:51.868 [9848]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 27 ok
+08:27:57.998 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:58.006 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:58.013 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:58.017 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:27:58.017 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:27:58.096 [3180]   letter taken: 1
+08:27:58.096 [3180] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:27:58.096 [3180]   look_all: gone 0, T there 0
+08:27:58.120 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:27:58.501 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:27:58.501 [9084]   letter back: 1
+08:27:58.519 [3180]   waited 7 for T
+08:27:58.519 [3180]   run_drives: T type 3
+08:27:59.119 [3180]   connect T:\: 0 id 1 
+08:27:59.123 [3180]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 28 ok
+08:28:05.173 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:05.229 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:05.233 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:05.233 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:05.310 [5768]   letter taken: 1
+08:28:05.310 [5768] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:05.312 [5768]   look_all: gone 0, T there 0
+08:28:05.340 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:05.363 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:05.367 [5768]   waited 1 for T
+08:28:05.367 [5768]   run_drives: T type 3
+08:28:05.403 [5768]   connect T:\: 0 id 1 
+08:28:05.407 [5768]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:28:05.726 [4524]   letter back: 0
+
+---- 29 ok
+08:28:12.368 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:12.384 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:12.388 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:12.390 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:12.390 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:12.450 [1356]   letter taken: 1
+08:28:12.450 [1356] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:12.452 [1356]   look_all: gone 0, T there 0
+08:28:12.476 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:12.499 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:12.517 [1356]   waited 1 for T
+08:28:12.517 [1356]   run_drives: T type 3
+08:28:12.533 [1356]   connect T:\: 0 id 1 
+08:28:12.535 [1356]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:28:12.864 [1832]   letter back: 0
+
+---- 30 ok
+08:28:19.500 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:19.504 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:19.508 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:19.512 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:19.513 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:19.571 [9812]   letter taken: 1
+08:28:19.571 [9812] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:19.571 [9812]   look_all: gone 0, T there 0
+08:28:19.593 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:19.615 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:19.628 [9812]   waited 1 for T
+08:28:19.628 [9812]   run_drives: T type 3
+08:28:19.642 [9812]   connect T:\: 0 id 1 
+08:28:19.646 [9812]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:28:19.987 [3784]   letter back: 0
+
+---- 31 ok
+08:28:26.551 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:26.561 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:26.565 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:26.569 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:26.571 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:26.636 [5056]   letter taken: 1
+08:28:26.636 [5056] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:26.636 [5056]   look_all: gone 0, T there 0
+08:28:26.658 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:27.051 [4620]   letter back: 1
+08:28:27.054 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:27.067 [5056]   waited 8 for T
+08:28:27.067 [5056]   run_drives: T type 3
+08:28:27.113 [5056]   connect T:\: 0 id 1 
+08:28:27.114 [5056]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 33 ok
+08:28:40.758 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:40.766 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:40.770 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:40.772 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:40.774 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:40.836 [384]   letter taken: 1
+08:28:40.836 [384] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:40.836 [384]   look_all: gone 0, T there 0
+08:28:40.854 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:41.250 [408]   letter back: 1
+08:28:41.251 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:41.299 [384]   waited 8 for T
+08:28:41.300 [384]   run_drives: T type 3
+08:28:41.913 [384]   connect T:\: 0 id 1 
+08:28:41.915 [384]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 34 ok
+08:28:47.865 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:47.878 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:47.881 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:47.883 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:47.938 [5948]   letter taken: 1
+08:28:47.938 [5948] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:47.938 [5948]   look_all: gone 0, T there 0
+08:28:47.958 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:48.350 [7204]   letter back: 1
+08:28:48.351 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:48.365 [5948]   waited 7 for T
+08:28:48.365 [5948]   run_drives: T type 3
+08:28:48.434 [5948]   connect T:\: 0 id 1 
+08:28:48.436 [5948]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 35 ok
+08:28:55.002 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:55.010 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:55.016 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:55.020 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:28:55.020 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:28:55.083 [10184]   letter taken: 1
+08:28:55.084 [10184] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:28:55.084 [10184]   look_all: gone 0, T there 0
+08:28:55.109 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:28:55.131 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:28:55.139 [10184]   waited 1 for T
+08:28:55.139 [10184]   run_drives: T type 3
+08:28:55.251 [10184]   connect T:\: 0 id 1 
+08:28:55.254 [10184]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:28:55.496 [5048]   letter back: 0
+
+---- 36 ok
+08:29:02.082 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:02.092 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:02.096 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:02.098 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:02.100 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:02.161 [5292]   letter taken: 1
+08:29:02.161 [5292] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:02.161 [5292]   look_all: gone 0, T there 0
+08:29:02.187 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:02.209 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:02.231 [5292]   waited 1 for T
+08:29:02.231 [5292]   run_drives: T type 3
+08:29:02.334 [5292]   connect T:\: 0 id 1 
+08:29:02.336 [5292]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:02.575 [9452]   letter back: 0
+
+---- 37 ok
+08:29:09.158 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:09.172 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:09.176 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:09.176 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:09.240 [3296]   letter taken: 1
+08:29:09.240 [3296] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:09.240 [3296]   look_all: gone 0, T there 0
+08:29:09.266 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:09.289 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:09.295 [3296]   waited 1 for T
+08:29:09.295 [3296]   run_drives: T type 3
+08:29:09.330 [3296]   connect T:\: 0 id 1 
+08:29:09.333 [3296]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:09.655 [844]   letter back: 0
+
+---- 38 ok
+08:29:16.236 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:16.244 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:16.247 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:16.249 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:16.251 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:16.303 [7184]   letter taken: 1
+08:29:16.303 [7184] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:16.303 [7184]   look_all: gone 0, T there 0
+08:29:16.325 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:16.347 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:16.359 [7184]   waited 1 for T
+08:29:16.359 [7184]   run_drives: T type 3
+08:29:16.372 [7184]   connect T:\: 0 id 1 
+08:29:16.376 [7184]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:16.706 [9560]   letter back: 0
+
+---- 39 ok
+08:29:23.269 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:23.277 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:23.280 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:23.283 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:23.285 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:23.322 [8904]   letter taken: 1
+08:29:23.322 [8904] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:23.324 [8904]   look_all: gone 0, T there 0
+08:29:23.340 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:23.366 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:23.378 [8904]   waited 1 for T
+08:29:23.378 [8904]   run_drives: T type 3
+08:29:23.394 [8904]   connect T:\: 0 id 1 
+08:29:23.396 [8904]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:23.725 [1824]   letter back: 0
+
+---- 40 ok
+08:29:30.324 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:30.334 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:30.336 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:30.340 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:30.342 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:30.388 [6468]   letter taken: 1
+08:29:30.390 [6468] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:30.390 [6468]   look_all: gone 0, T there 0
+08:29:30.410 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:30.431 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:30.459 [6468]   waited 1 for T
+08:29:30.459 [6468]   run_drives: T type 3
+08:29:30.475 [6468]   connect T:\: 0 id 1 
+08:29:30.477 [6468]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:30.805 [9300]   letter back: 0
+
+---- 41 ok
+08:29:37.346 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:37.354 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:37.358 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:37.362 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:37.362 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:37.417 [8200]   letter taken: 1
+08:29:37.417 [8200] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:37.417 [8200]   look_all: gone 0, T there 0
+08:29:37.441 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:37.449 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:37.484 [8200]   waited 1 for T
+08:29:37.485 [8200]   run_drives: T type 3
+08:29:37.497 [8200]   connect T:\: 0 id 1 
+08:29:37.500 [8200]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:37.819 [7740]   letter back: 0
+
+---- 42 ok
+08:29:44.411 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:44.419 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:44.424 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:44.427 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:44.428 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:44.473 [1592]   letter taken: 1
+08:29:44.473 [1592] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:44.473 [1592]   look_all: gone 0, T there 0
+08:29:44.490 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:44.517 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:44.528 [1592]   waited 1 for T
+08:29:44.528 [1592]   run_drives: T type 3
+08:29:44.544 [1592]   connect T:\: 0 id 1 
+08:29:44.546 [1592]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:44.874 [3680]   letter back: 0
+
+---- 43 ok
+08:29:51.476 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:51.484 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:51.486 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:51.489 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:51.491 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:51.529 [7204]   letter taken: 1
+08:29:51.529 [7204] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:51.531 [7204]   look_all: gone 0, T there 0
+08:29:51.547 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:51.574 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:51.584 [7204]   waited 1 for T
+08:29:51.584 [7204]   run_drives: T type 3
+08:29:51.602 [7204]   connect T:\: 0 id 1 
+08:29:51.606 [7204]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:51.931 [4692]   letter back: 0
+
+---- 44 ok
+08:29:58.526 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:58.533 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:58.537 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:58.539 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:29:58.541 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:29:58.591 [5404]   letter taken: 1
+08:29:58.591 [5404] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:29:58.591 [5404]   look_all: gone 0, T there 0
+08:29:58.613 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:29:58.634 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:29:58.648 [5404]   waited 1 for T
+08:29:58.648 [5404]   run_drives: T type 3
+08:29:58.662 [5404]   connect T:\: 0 id 1 
+08:29:58.665 [5404]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:29:59.005 [2520]   letter back: 0
+
+---- 45 ok
+08:30:05.578 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:05.586 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:05.590 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:05.592 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:05.593 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:05.649 [9452]   letter taken: 1
+08:30:05.649 [9452] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:05.649 [9452]   look_all: gone 0, T there 0
+08:30:05.669 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:05.688 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:05.706 [9452]   waited 1 for T
+08:30:05.706 [9452]   run_drives: T type 3
+08:30:05.722 [9452]   connect T:\: 0 id 1 
+08:30:05.724 [9452]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:30:06.052 [10016]   letter back: 0
+
+---- 46 ok
+08:30:12.614 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:12.622 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:12.626 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:12.630 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:12.630 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:12.671 [6684]   letter taken: 1
+08:30:12.671 [6684] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:12.671 [6684]   look_all: gone 0, T there 0
+08:30:12.689 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:12.714 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:12.726 [6684]   waited 1 for T
+08:30:12.726 [6684]   run_drives: T type 3
+08:30:12.740 [6684]   connect T:\: 0 id 1 
+08:30:12.744 [6684]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:30:13.073 [8268]   letter back: 0
+
+---- 47 ok
+08:30:19.669 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:19.676 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:19.680 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:19.682 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:19.684 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:19.745 [7704]   letter taken: 1
+08:30:19.745 [7704] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:19.747 [7704]   look_all: gone 0, T there 0
+08:30:19.763 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:20.149 [9052]   letter back: 1
+08:30:20.150 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:20.178 [7704]   waited 8 for T
+08:30:20.178 [7704]   run_drives: T type 3
+08:30:20.210 [7704]   connect T:\: 0 id 1 
+08:30:20.213 [7704]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 48 ok
+08:30:26.829 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:26.839 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:26.843 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:26.845 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:26.847 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:26.887 [4156]   letter taken: 1
+08:30:26.888 [4156] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:26.889 [4156]   look_all: gone 0, T there 0
+08:30:26.910 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:26.936 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:26.942 [4156]   waited 1 for T
+08:30:26.942 [4156]   run_drives: T type 3
+08:30:26.956 [4156]   connect T:\: 0 id 1 
+08:30:26.959 [4156]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:30:27.289 [1528]   letter back: 0
+
+---- 49 ok
+08:30:33.886 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:33.894 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:33.896 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:33.900 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:33.902 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:33.960 [1064]   letter taken: 1
+08:30:33.960 [1064] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:33.960 [1064]   look_all: gone 0, T there 0
+08:30:33.980 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:34.363 [9492]   letter back: 1
+08:30:34.365 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:34.377 [1064]   waited 7 for T
+08:30:34.377 [1064]   run_drives: T type 3
+08:30:34.434 [1064]   connect T:\: 0 id 1 
+08:30:34.436 [1064]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+
+---- 50 ok
+08:30:41.002 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:41.010 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:41.014 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:41.016 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:41.018 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:41.059 [5916]   letter taken: 1
+08:30:41.061 [5916] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:41.061 [5916]   look_all: gone 0, T there 0
+08:30:41.079 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:41.104 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:41.114 [5916]   waited 1 for T
+08:30:41.114 [5916]   run_drives: T type 3
+08:30:41.128 [5916]   connect T:\: 0 id 1 
+08:30:41.130 [5916]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:30:41.472 [9032]   letter back: 0
+
+---- 51 ok
+08:30:48.065 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:48.073 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:48.078 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:48.080 [9568] devicechange 7 type -1 mask 0 busy 0 kind -1
+08:30:48.082 [9568] devicechange 8000 type 2 mask 80000 busy 0 kind -1
+08:30:48.135 [7520]   letter taken: 1
+08:30:48.135 [7520] drives job: arrived 80000 plugged_in 1 changed_only 1 mask c
+08:30:48.136 [7520]   look_all: gone 0, T there 0
+08:30:48.157 [9568] devicechange 8004 type 2 mask 80000 busy 1 kind 0
+08:30:48.179 [9568] devicechange 8000 type 2 mask 80000 busy 1 kind 0
+08:30:48.191 [7520]   waited 1 for T
+08:30:48.191 [7520]   run_drives: T type 3
+08:30:48.207 [7520]   connect T:\: 0 id 1 
+08:30:48.211 [7520]   end: new 1 other 0 unchanged 0; T there 1; 1 backup drive is plugged in.
+08:30:48.547 [4484]   letter back: 0
+
+NEW: 51 times plugged in, 0 not seen, 49 waited for

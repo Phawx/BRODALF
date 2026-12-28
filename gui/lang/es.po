@@ -6823,6 +6823,9 @@ msgstr "Por ejemplo: cajón del escritorio en casa"
 msgid "serial number"
 msgstr "número de serie"
 
+msgid "volume"
+msgstr "volumen"
+
 msgid "a disk that says nothing about itself"
 msgstr "un disco que no dice nada de sí mismo"
 

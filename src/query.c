@@ -89,12 +89,26 @@ static int drive_named(const bd_pass_drive *d)
     return !d->gone || d->connected;
 }
 
+/* Another disk of a drive (otherdisk.c) is named only where that tells something:
+ * no drive holds it, or none that is plugged in, and that disk is. */
+static int other_told(const bd_pass_drive *d, int drives, int drives_plugged)
+{
+    return !d->other || !drives || (d->connected && !drives_plugged);
+}
+
 static void drives_under(const bd_pass *w, const bd_folder_sum *f, int with_deleted, char **all, char **plugged)
 {
     name_list a = {NULL, 0, 0}, p = {NULL, 0, 0};
+    int drives = 0, there = 0;
     for (int i = 0; f && i < bd_pass_drives(w); i++) {
         const bd_pass_drive *d = bd_pass_drive_at(w, i);
-        if (!drive_named(d) || !bd_sum_holds(f, i, with_deleted)) continue;
+        if (d->other || !drive_named(d) || !bd_sum_holds(f, i, with_deleted)) continue;
+        drives = 1;
+        there |= d->connected;
+    }
+    for (int i = 0; f && i < bd_pass_drives(w); i++) {
+        const bd_pass_drive *d = bd_pass_drive_at(w, i);
+        if (!drive_named(d) || !bd_sum_holds(f, i, with_deleted) || !other_told(d, drives, there)) continue;
         names_add(&a, d->label);
         if (d->connected) names_add(&p, d->label);
     }
@@ -470,9 +484,16 @@ static char *drives_of(const bd_pass *w, const bd_pass_file *f, int which)
 {
     name_list a = {NULL, 0, 0};
     const char *was = NULL;
+    int drives = 0, there = 0;
+    for (int i = 0; i < bd_pass_drives(w) && !there; i++) {
+        const bd_pass_drive *d = bd_pass_drive_at(w, i);
+        if (d->other || !holds_copy(w, f, i, which == 1 ? 0 : which)) continue;
+        drives = 1;
+        there = d->connected;
+    }
     for (int i = 0; i < bd_pass_drives(w); i++) {
         const char *label = bd_pass_drive_at(w, i)->label;
-        if (!holds_copy(w, f, i, which) || (was && strcmp(was, label) == 0)) continue;
+        if (!holds_copy(w, f, i, which) || (was && strcmp(was, label) == 0) || !other_told(bd_pass_drive_at(w, i), drives, there)) continue;
         names_add(&a, label);
         was = label;
     }

@@ -1170,6 +1170,14 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r12_b2_folder
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_b2_folder.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-b2-folder)
+            # A drive copied whole to a new disk, and both kept: what only one of
+            # them has is said to be there, and comes back from it.
+            add_test(NAME r13_c1_clones
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r13_c1_clones.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r13-c1-clones)
+            add_test(NAME r13_c1_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r13_c1_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r13-c1-stories 0 12)
             # A drive is looked for once Windows has given it its letter.
             add_test(NAME r12_a2_letters
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_letters.py ${CMAKE_CURRENT_SOURCE_DIR}

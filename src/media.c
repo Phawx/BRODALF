@@ -2603,7 +2603,9 @@ int bd_media_twice_now(bd_catalog *cat, int64_t media_id, char **other_root)
 
 /* The records of the copies drive from has that are at dir too, by name
  * and size, given to drive to, as copies not seen there yet: a check, or
- * the next backup, counts each once it read back right. How many, or -1. */
+ * the next backup, counts each once it read back right. An older version, or a
+ * deleted file, that no other drive has is not said to be gone until then: it
+ * counts for no file as it is now. How many, or -1. */
 static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char *dir)
 {
     sqlite3_stmt *q, *i;
@@ -2614,7 +2616,9 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
     if (sqlite3_prepare_v2(cat->db,
                            "INSERT OR IGNORE INTO copies(version_id, media_id, path_on_media, encrypted, stored_size, stored_mtime_ns,"
                            " written_ms, job, state) SELECT version_id, ?2, path_on_media, encrypted, stored_size, stored_mtime_ns, written_ms,"
-                           " job, 'missing' FROM copies WHERE id=?1",
+                           " job, CASE WHEN state='ok' AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.current_version_id=copies.version_id AND n.deleted=0)"
+                           "  AND NOT EXISTS(SELECT 1 FROM copies y JOIN media m ON m.id=y.media_id WHERE y.version_id=copies.version_id AND y.state='ok'"
+                           "   AND m.secondary=0 AND NOT drive_gone(m.standing)) THEN 'ok' ELSE 'missing' END FROM copies WHERE id=?1",
                            -1, &i, NULL) != SQLITE_OK) {
         sqlite3_finalize(q);
         return -1;

@@ -6876,6 +6876,9 @@ msgstr "Zum Beispiel: Schreibtischschublade zu Hause"
 msgid "serial number"
 msgstr "Seriennummer"
 
+msgid "volume"
+msgstr "Volume"
+
 msgid "a disk that says nothing about itself"
 msgstr "ein Datenträger, der nichts über sich sagt"
 

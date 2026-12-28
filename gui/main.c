@@ -12370,8 +12370,11 @@ static void disk_said(const bd_other_disk *o, wchar_t *out, size_t cap)
     out[0] = 0;
     if (model && *model) n = (size_t)swprintf(out, cap, L"%.127ls", model);
     if (serial && *serial) n += (size_t)swprintf(out + n, cap - n, n ? L", %ls %.127ls" : L"%ls %.127ls", T(L"serial number"), serial);
-    if (size[0]) swprintf(out + n, cap - n, n ? L", %ls" : L"%ls", size);
+    if (size[0]) n += (size_t)swprintf(out + n, cap - n, n ? L", %ls" : L"%ls", size);
+    wchar_t *volume = widen(o->volume_name);
+    if (volume && *volume) swprintf(out + n, cap - n, n ? L", %ls %.60ls" : L"%ls %.60ls", T(L"volume"), volume);
     if (!out[0]) swprintf(out, cap, L"%ls", T(L"a disk that says nothing about itself"));
+    free(volume);
     free(model);
     free(serial);
 }

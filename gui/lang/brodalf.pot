@@ -5944,6 +5944,9 @@ msgstr ""
 msgid "serial number"
 msgstr ""
 
+msgid "volume"
+msgstr ""
+
 msgid "a disk that says nothing about itself"
 msgstr ""
 

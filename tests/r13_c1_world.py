@@ -48,6 +48,12 @@ class CloneWorld(World):
             e["BRODALF_PASSPHRASE"] = e["BRODALF_NEW_PASSPHRASE"] = "a long pass phrase"
         return e
 
+    def cli(self, *args, code=None):
+        out = super().cli(*args, code=code)
+        if "could not be kept" in out or "cannot save" in out:
+            raise Wrong("%s: %s" % (args[0], out[-600:]))
+        return out
+
     def numbers(self, name):
         """The volume's and the partition table's number of a disk."""
         f = self.disks[name].ident().split("|")

@@ -1,0 +1,137 @@
+$ brodalf-cli new C:\real\my.brodalf C:\real\Docs
+will back up C:\real\Docs
+created C:\real\my.brodalf (database d2a81bed-4d8e-4f8a-a861-3e1b37ee3107)
+scan it next:  brodalf-cli scan C:\real\my.brodalf
+[exit 0]
+
+$ brodalf-cli option C:\real\my.brodalf reserve_mb 0
+reserve_mb      0    space kept free on every drive so the newest database always fits there
+[exit 0]
+
+$ brodalf-cli target C:\real\my.brodalf 1
+note: no drive of yours counts, each on a separate disk: set up 1 drive more, on other disks, before every file can have 1 copy (brodalf-cli drive C:\real\my.brodalf <drive folder> <name>)
+goal: 1 copy of every file, in 1 place
+[exit 0]
+
+$ brodalf-cli drive C:\real\my.brodalf Z:\Backups Red
+set up Z:\Backups as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\real\my.brodalf Z:\Backups write
+[exit 0]
+
+ok   Red set up in a folder
+$ brodalf-cli backup C:\real\my.brodalf Red --scan
+  scanning C:\real\Docs
+scanned 5 files in 1 folder: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 5 copied (40 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 40 bytes of 40 bytes, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\real\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+ok   backed up
+$ brodalf-cli need C:\real\my.brodalf
+0 of 5 files (0 bytes) have no copy yet
+[exit 0]
+
+ok   Red counts
+the other disk is at Y:\
+$ brodalf-cli need C:\real\my.brodalf
+note: the disk at Y:\Backups may be drive "Red", wiped: it is of the same make and size and holds none of its
+copies, but says no number to be sure by. Until "Red" is plugged in, its copies do not count. If the
+disk is that drive, set it up again, and the next backup copies its files to it:
+  brodalf-cli drive C:\real\my.brodalf Y:\Backups --wiped Red
+5 of 5 files (40 bytes) have no copy yet
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 1 copy of every file, each on a separate disk, but no drive of yours counts: 1 drive more)
+  brodalf-cli drive C:\real\my.brodalf <drive folder> <name>
+(brodalf-cli drives C:\real\my.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\real\my.brodalf
+[exit 2]
+
+ok   a disk that looks like Red: Red does not count
+$ brodalf-cli drive C:\real\my.brodalf Y:\ Blue
+The disk at Y:\ holds none of the copies recorded on your drives. It may be one of these, reformatted or erased:
+  "Red", 1.2 GB, last plugged in 2026-12-28 10:12, 5 copies
+If it is, the copies recorded on it are gone: they do not count any more.
+Type the name of the drive it is, to mark its copies missing and back up to it again as that drive,
+or press Enter to set it up as a new drive: 
+brodalf: nothing was set up (no answer came)
+[exit 1]
+
+BAD  asked whether it is Red
+$ brodalf-cli drive C:\real\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\real\my.brodalf Y:\ write
+[exit 0]
+
+ok   a new drive
+$ brodalf-cli need C:\real\my.brodalf
+0 of 5 files (0 bytes) have no copy yet
+[exit 0]
+
+ok   Red counts again
+$ brodalf-cli need C:\real\my.brodalf
+0 of 5 files (0 bytes) have no copy yet
+[exit 0]
+
+ok   and with that drive unplugged
+Red is back at ['Z:\\']
+$ brodalf-cli drives C:\real\my.brodalf
+Blue
+  last seen: at Y:\
+  space:     1.1 GB free of 1.2 GB (read 2026-12-28 10:12); 0 bytes kept free for the database
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Blue EEF7-7CD8 NTFS
+  copies:    0 (0 bytes)
+  database:  1 copy of the database (12 KB; the newest 12 KB), as counted 2026-12-28
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at Z:\Backups
+  space:     1.1 GB free of 1.2 GB (read 2026-12-28 10:12); 0 bytes kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-28 10:12
+  read back: 5 copies never read back yet (the oldest written 2026-12-28)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    Red 2CF4-DC8E NTFS
+  copies:    5 (40 bytes)
+  database:  2 copies of the database (21 KB; the newest 11 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+ok   and plugged in
+$ brodalf-cli need C:\real\my.brodalf
+note: drive "Red" looks wiped: its disk was found at Z:\Backups without its copies, so they do
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
+  brodalf-cli drive C:\real\my.brodalf Z:\Backups --wiped Red
+5 of 5 files (40 bytes) have no copy yet
+plug in next, and back up to it:
+  Blue: would help 5 files (40 bytes), 1.1 GB free, room for all of it
+  brodalf-cli backup C:\real\my.brodalf "Blue"  (once it is plugged in)
+which files: brodalf-cli at-risk C:\real\my.brodalf
+[exit 2]
+
+ok   its folder deleted
+$ brodalf-cli drive C:\real\my.brodalf Z:\Backups --wiped Red --yes
+set up Z:\Backups again as "Red"; its 5 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+ok   set up again as it says, the folder made again
+$ brodalf-cli backup C:\real\my.brodalf Red
+backup: 5 copied (40 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 40 bytes of 40 bytes, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\real\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\real\my.brodalf
+0 of 5 files (0 bytes) have no copy yet
+[exit 0]
+
+ok   and backed up to
+real volumes: 1 wrong

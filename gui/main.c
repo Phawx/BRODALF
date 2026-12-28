@@ -6905,6 +6905,25 @@ static int is_brodalf_drive_soon(const char *root)
     return 0;
 }
 
+/* Windows says that a volume arrived a moment before its letter stands for
+ * anything, and a second word does not always follow: a drive looked for at
+ * once was not there, and stayed "not plugged in" until the next look. So
+ * each letter that arrived is waited for first, up to two seconds (one gone
+ * again by then is not there). */
+static void await_letters(DWORD arrived)
+{
+    for (int tries = 0; arrived && tries < 40; tries++) {
+        DWORD there = GetLogicalDrives() & arrived;
+        for (int i = 0; i < 26; i++) {
+            wchar_t root[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
+            UINT type = there & (1u << i) ? GetDriveTypeW(root) : DRIVE_FIXED;
+            if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN) there &= ~(1u << i);
+        }
+        if (there == arrived) return;
+        Sleep(50);
+    }
+}
+
 typedef struct { char *roots[256]; int n; } root_list;
 
 static int offline_root_cb(void *ctx, const bd_media_info *info)
@@ -8077,6 +8096,7 @@ static DWORD WINAPI worker(LPVOID arg)
     int64_t as_of = j->kind == JOB_BACKUP ? bd_oldest_scan_ms(g_cat) : 0;
     switch (j->kind) {
     case JOB_DRIVES: {
+        await_letters(j->arrived);
         int gone = bd_media_look_all(g_cat); /* unplugged, formatted or emptied since */
         /* Those still plugged in were seen now (critique 0.22.0, 17): a
          * reading, before what changed is counted. */

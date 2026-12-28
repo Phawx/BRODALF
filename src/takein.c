@@ -2123,7 +2123,7 @@ static int alarms_take(taking *k)
 #undef GONE_HERE
     int64_t now = one(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM main.alarms WHERE accepted_job IS NULL),0)");
     if (first < 0 || now < 0 || (first != now && bd_alarms_changed(cat, !first || (now && now < first) ? now : first) != 0)) return -1;
-    return bd_changes_look_back(cat);
+    return 0;
 }
 
 /* ---- all of it ------------------------------------------------------------------------ */

@@ -20027,3 +20027,37 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
+
+#, c-format
+msgid "%lld file is gone from your backup roots"
+msgid_plural "%lld files are gone from your backup roots"
+msgstr[0] "Falta %lld archivo en tus carpetas de origen"
+msgstr[1] "Faltan %lld archivos en tus carpetas de origen"
+
+#, c-format
+msgid ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before."
+msgid_plural ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."
+msgstr[0] ""
+" %lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" lo trae de vuelta como estaba antes."
+msgstr[1] ""
+" %lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" los trae de vuelta como estaban antes."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted it."
+msgid_plural ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."
+msgstr[0] ""
+"\n"
+"\n"
+"%lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados, así que quizá no lo eliminaste tú."
+msgstr[1] ""
+"\n"
+"\n"
+"%lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados, así que quizá no los eliminaste tú."

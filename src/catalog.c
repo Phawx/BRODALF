@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 110
+#define BD_SCHEMA_VERSION 111
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -1512,10 +1512,8 @@ bd_status bd_catalog_recovered(const char *path, const uint8_t *key, const char 
     if (s == BD_OK && (s = bd_behind_begin(cat)) == BD_OK && lost_copy) bd_recover_lacks_set(cat, bd_catalog_saved_ms(cat), lost_copy);
     if (s == BD_OK) s = recovered_files(cat, copy, files_key, found);
     if (s == BD_OK) bd_media_copy_was_at(cat, copy);
-    /* What changed many files at once came with the copy: that is said until it
-     * is old, and so is what no alarm in it says. */
-    if (s == BD_OK && (bd_exec(cat, "BEGIN") != 0 || bd_exec(cat, "UPDATE alarms SET how=" BD_STR(BD_ALARM_BROUGHT) " WHERE how=" BD_STR(BD_ALARM_HERE)) != 0 ||
-                       bd_changes_look_back(cat) != 0 || bd_commit(cat) != 0))
+    /* What changed many files at once came with the copy: that is said until it is old. */
+    if (s == BD_OK && (bd_exec(cat, "BEGIN") != 0 || bd_exec(cat, "UPDATE alarms SET how=" BD_STR(BD_ALARM_BROUGHT) " WHERE how=" BD_STR(BD_ALARM_HERE)) != 0 || bd_commit(cat) != 0))
         s = bd_fail_db(cat, "look for many files changed at once");
     /* No number of its own yet: it is the save it was copied from. */
     if (s == BD_OK && bd_line_new(cat, bd_catalog_revision(cat), "recovered") != 0) s = bd_fail_db(cat, "begin a new line of the database");

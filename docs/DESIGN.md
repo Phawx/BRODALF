@@ -489,9 +489,10 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   that turned, and takes in the files that turned before and after it as far as one hand went on (`goes_on`):
   within a week of one another; or within 35 days, unless the first was over: somebody had said that it was right, or a
   scan on a later day had found nothing more of it (`around_give`; `events_join` for two changes, `few_find` below).
+  Where new names share an ending of their own (`event.mark`), all that has it is of one hand, however long between (`marks_claim`).
 - Whose hand: files that got an ending which a person's program gives (`bd_ending_usual`: gpg, 7z, age) are never in one
   event with files encrypted in place or under an ending of its own, not even where one scan found both
-  (`event.mine`, `its_event`). So what the person encrypted stays when an attack after it, or before it, is undone.
+  (`event.mine`, `its_event`); nor where that ending took the place of the old one (`own_in_alarms`). So what the person encrypted stays when an attack after it, or before it, is undone.
 - **Undoing a change skips what came with it, and nothing else.** `temp.change_pick` has what is undone, and every question goes
   by it (`BD_SQL_HIT`, `BD_SQL_BEFORE_CHANGE`): what an older event left is what the file held just before, and comes
   back, whatever it looks like. With a date (`before_ms`) all since then is undone, an older own encryption too if
@@ -501,7 +502,20 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   there since. Names, too, are those it had then.
 - `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
   same scan, and turned whatever it holds, unless a program or a person gives that ending
-  (`bd_ending_usual`) and it holds something; as many new ones that are noise as went from one folder are those (`PAIR_FOLDER`).
+  (`bd_ending_usual`) and it holds something.
+- **Files under quite other names** (`names_find`, `PAIR_SCAN`). Which came for which cannot be told, and need not be: all that went from there
+  comes back, and none of the new ones. That the person deleted some and got others is as likely, though, so the scan as a whole has to
+  bear it out. Evidence is a new file that looks encrypted, in a folder that others went from (or that came as theirs went), and either
+  has an ending that is always text or a known type (`bd_ending_typed`), or a mark, an ending or a kind of name without one, that three or more
+  such files have, or that stands behind the name of one that went (`name_marks`); not a mark that files
+  there had before (`marks_home`: caches, a program's own), nor what programs and people make (`bd_ending_usual`,
+  `bd_ending_own`, a vault by its folder: `in_vaults`). A scan *stands* when for at least half of its evidence as many files went from the
+  same folders, a quarter of them text or of a known type, and, in one folder alone, half of them fit in name or size (`fits`).
+  A mark found once in a scan that stands counts everywhere. In a scan that raised an alarm, looking encrypted is enough.
+  What else came there and cannot be told is of the attack too where its name is made like that of one that is evident by its type (as long
+  before the ending, hex digits or not) and none that went has such a name (`shapes_find`); else it is named (`hit_row.maybe`, `maybes_find`). Where three or more have it, so is
+  what came with such a name in other scans within 35 days (`hands_find`).
+- In place, a file with a `bd_ending_typed` ending that became something that is no type at all (`TURN_OTHER`) turned.
 - **What was found with a change belongs to it, whatever it looks like.** The scan or backup that raised the alarm, and each
   other of that alarm in which files turned (`job_hit`), is of the change as a whole (`whole_event`): a file in it that did not turn
   is `CHANGE_UNSURE`. So it is in any other scan in which files turned, if that found 10 changed files or more and a quarter of
@@ -514,16 +528,19 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named;
   and an untold one that a scan found in which nothing turned, between the first and the last such scan or within a week of
   them. A restore with `UNSURE` or `KEPT` ones ends with 2.
-- Files that went in a scan that found new ones that look encrypted, but not as many in their place, are in
+- Files that went in a scan that found new ones that look encrypted, but without the evidence above, are in
   `temp.change_gone` (`BD_CHANGE_GONE`): not undone, never called the person's deletion, and named with the way to have them (`--deleted`).
+  `bd_gone_with_change` counts those and the originals of a change, for the lists of what was deleted.
 - A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
   found files gone and as many new ones in the same folder. Whether those are of the change nobody can tell:
   they are `UNSURE`, except while the change still waits, where all of it comes back without a word for each. Files
   that turned among those are taken by the change that encrypted.
-- Files that turned and are of no change: 3 or more of one hand, as far as it went on, are *a few*
-  (`change_ev.few`, `bd_few_turned`); there can be several. A file that was noise before too counts with them if it got the ending
-  that 3 or more that turned got (`hit_row.marked`). They raise no warning, and a restore that brings them says so. Three, as one or two are
+- Files that turned and are of no alarm: 3 or more of one hand, as far as it went on, are a change that nobody was asked about
+  (`few_find`); there can be several. It is found anew from the scans each time and written nowhere, so this PC and one that recovered the
+  database say the same. With `BURST_MIN_FILES` in a week it is listed with the alarms (`bd_mass_past.unasked`), else, or with a program's
+  ending, it is *a few* (`change_ev.few`, `bd_few_turned`), of which a restore alone speaks. A file that was noise before too counts with them if it got the ending
+  that 3 or more that turned got (`hit_row.marked`), or if one scan found a tenth of all files so for the first time (`job_sum.tenth`). Three, as one or two are
   most often the person's: ordinary work (photos edited, tagged or converted, office files saved, archives, builds,
   checkouts, vaults) turned none in the measurement, but encrypting by hand and packing into a format without a mark do.
 
@@ -563,11 +580,15 @@ bytes before noise proves no type (`BD_LOOKS_WEAK`). Then, bounded in memory and
 - Blocks of 4 KB are tested for noise: all of the first 64 KB, one in 64 KB of the first MB, one in each MB after it.
   Noise in text is `BD_LOOKS_PART`; in what is not packed (WAV, BMP) too; in a file of no known type it is
   `BD_LOOKS_MIXED`. In a packed type it says nothing.
+- Pieces too small for that are found in cells of 16 bytes: text in a quarter of them, and in the others the bytes that no
+  text has, each as often as any other (`is_pieced`); a program's binary data has some of them again and again. That is `BD_LOOKS_PART` too.
+- `BD_LOOKS_ODD`: of a known type whose structure is broken somewhere, with no noise to be shown there. By itself that is a
+  damaged file. It counts as turned only where the version before was right and as long, or up to 1 KB shorter.
 - `BD_LOOKS_WHOLE`: followed to the end, with no stretch over 512 bytes or a quarter of the file of which nothing is known, or no 512
   bytes of noise in any block tested. Else a known type stays `BD_LOOKS_KNOWN`: something in it could be encrypted.
 
 `bd_looks_turned` compares two versions. One *turned* when it was text or of a known type and is neither, or
-had a structure and is noise, or began right and is now `PART` or `MARK` and no shorter: cut short, a file
+had a structure and is noise, or began right and is now `PART`, `MARK` or `ODD` and no shorter: cut short, a file
 ends in the middle of its data, and that is no encryption. An editor, a tagger,
 a converter or a checkout turns none. Where both were noise it cannot be told; then
 it takes a tenth of all files as well. Versions recorded before with only the first look are judged by that.
@@ -575,18 +596,13 @@ it takes a tenth of all files as well. Versions recorded before with only the fi
 ### Changes at once that nobody was asked about
 
 `alarms.how` says where a row comes from: this database asked
-(`BD_ALARM_HERE`), it was in the copy that was recovered or taken in
-(`BD_ALARM_BROUGHT`), or it was found by looking back (`BD_ALARM_LOOKED_BACK`).
+(`BD_ALARM_HERE`), or it was in the copy that was recovered or taken in
+(`BD_ALARM_BROUGHT`). What no alarm covers has no row: `few_find` (above) finds it from the versions, until
+`bd_mass_past_mine` writes the person's answer as one.
 `alarms.deletions` is 0 where accepting it settles no deletion of this database.
 
 - A take-in brings the other side's alarms (`alarms_take`), with their jobs and roots
   as they are numbered here; one that both have is one row.
-- After a recovery and after each take-in `bd_changes_look_back` goes through the
-  jobs of the last 35 days (`waves_find`). A job is a burst when 10 files turned in
-  it, in place or as new files where others went (`<name>.<more>`, or as many in the same folder);
-  or when several jobs add up to 10 within a week. It writes a row for each, but not for one that an alarm
-  covers, unless the bursts went on after that alarm was answered: an attack can begin in what
-  the person took for their own work. An alarm from more than a week before then ends where they begin (`past_spans`).
 - A backup reads files again that changed since the scan. Those count with what the scan had found against the
   same limits, per root and over all, with what they look like (`mass_watch` in `src/backup.c`). When they
   trip, the alarm is raised with the backup's own job, `BD_SQL_HELD` holds the versions it took, the rest of the changed files are not copied
@@ -595,7 +611,7 @@ it takes a tenth of all files as well. Versions recorded before with only the fi
 - A backup refused for a mass change writes nothing to the drive, not even that it
   was refused. The program that encrypts may still run, the advice is to unplug at
   once, and the drive's newest database copy is to be from before. What it would
-  say is found by looking back.
+  say is found from the versions.
 
 `src/behind.c` holds what waits to be brought up to date against `temp.change_ver` and
 `temp.change_went`. `bd_catch_up` leaves the files whose last version or deletion is of a change as they are
@@ -616,7 +632,8 @@ an attack, and with `--files` follows every file through one that hits a few at 
 before, after and between, and the net;
 `tests/r12_b1_whole.py` has tools that rewrite a folder by mistake, and changes that were answered; `tests/r12_b1_against.py` goes through random
 lives with every way to restore, and checks that no file is missing or wrong without being named; with `--old` it compares with
-another version of the program.
+another version of the program. `tests/r13_c2_names.py` has files encrypted under other names and in small pieces, too few for a warning,
+and the ordinary work that looks like it and is to raise nothing; `tests/r13_c2_stories.py` goes through random lives with both.
 
 ## History
 

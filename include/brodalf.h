@@ -2233,8 +2233,8 @@ typedef struct {
                               told (BD_CHANGE_GONE) */
     int64_t files_came;    /* how many files without a known type came with it and are among those there now, of source_id: what a
                               restore of what is there now brings too, beside the files they took the place of */
-    int unasked;           /* nobody was ever asked about it: found by looking back through the jobs of a database that
-                              was recovered or taken in, as files that look encrypted since */
+    int unasked;           /* no scan raised an alarm for it, so nobody was ever asked: 10 files or more in a week that look
+                              encrypted since, too few each time; or fewer (few) */
     int brought;           /* it came with a copy of the database, by a recovery or a take-in */
     int64_t files_unsure;  /* how many files there now came or changed around it and always looked like noise, or like nothing
                               known (an encrypted vault), or can still be read: whether it hit them cannot be told (BD_CHANGE_UNSURE) */
@@ -2265,6 +2265,11 @@ bd_status bd_mass_past_mine(bd_catalog *cat);
  * another are one, or within five weeks while no scan found that it was over; files that
  * got an ending which a program gives (gpg, 7z) are never one with others. */
 bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
+/* Of the files gone from their folders that the drives still hold, of source_id and rel_prefix: how many went as new
+ * ones came in their place that look encrypted (<name>.<an ending of its own>, or under other names), which nobody
+ * said was theirs: not to be called deleted by the person. But not those that a restore as before the
+ * change of since_ms brings back (0: none). */
+bd_status bd_gone_with_change(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t since_ms, int64_t *files);
 /* The before_ms of the change that a restore undoes where it is not said which
  * (bd_restore_opts.before_change): the one that waits, else the newest that encrypted
  * (files too few for a change too), but not one that is likely the person's own

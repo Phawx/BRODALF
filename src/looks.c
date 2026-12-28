@@ -2,7 +2,7 @@
  * and whether what follows is as it begins. Kept with each version
  * (versions.looks), as the file is read anyway for its checksum: files that
  * were text or pictures and are neither any more, many at a time, were
- * encrypted (bd_changes_look_back), while a tagger, a photo editor, a build or
+ * encrypted (changes.c), while a tagger, a photo editor, a build or
  * a git checkout leaves each with its type.
  *
  * Much ransomware leaves the first bytes of a file as they were, or encrypts
@@ -42,6 +42,11 @@ static const mark MARKS[] = {
     {0, 2, "MZ", T_MZ}, {0, 4, "\x7F" "ELF", 0}, {0, 4, "\xCA\xFE\xBA\xBE", 0}, {0, 4, "\xCF\xFA\xED\xFE", 0}, {0, 4, "\xCE\xFA\xED\xFE", 0}, {0, 4, "\0asm", 0}, {0, 7, "!<arch>", 0},
     {0, 4, "wOFF", 0}, {0, 4, "wOF2", 0}, {0, 4, "OTTO", 0}, {0, 5, "\0\1\0\0\0", 0}, {0, 4, "PACK", 0}, {0, 4, "DIRC", 0}, {0, 4, "\xFFtOc", 0},
     {0, 6, "BRDLFE", 0}, {0, 6, "BRODAL", 0}, {0, 4, "\x03\xD9\xA2\x9A", 0}, /* KeePass */
+    /* What converters and exporters write that is as random as noise behind its first bytes. */
+    {0, 8, "AT&TFORM", 0}, {0, 4, "TTA1", 0}, {0, 4, "MPCK", 0}, {0, 3, "MP+", 0}, {0, 4, "OFR ", 0}, {0, 4, "caff", 0}, {0, 5, "#!AMR", 0}, {0, 4, "BPG\xFB", 0}, {0, 4, "FLIF", 0}, {0, 4, "qoif", 0},
+    {0, 4, "\x76\x2F\x31\x01", 0}, {0, 4, "FWS\x0A", 0}, {0, 3, "CWS", 0}, {0, 3, "ZWS", 0}, {0, 4, "FOVb", 0}, {0, 4, "\x89HDF", 0}, {0, 4, "PAR1", 0}, {0, 4, "GGUF", 0},
+    {0, 8, "MSWIM\0\0\0", 0}, {0, 8, "vhdxfile", 0}, {0, 4, "KDMV", 0}, {0, 4, "QFI\xFB", 0}, {0, 4, "LRZI", 0}, {0, 4, "7kSt", 0}, {0, 4, "ArC\1", 0}, {7, 7, "**ACE**", 0}, {2, 3, "-lh", 0}, {0, 5, "StuffIt", 0},
+    {0, 4, "hsqs", 0}, {0, 4, "xar!", 0}, {0, 4, "Cr24", 0}, {0, 4, "\xED\xAB\xEE\xDB", 0}, {0, 8, "mozLz40\0", 0}, {0, 8, "bplist00", 0},
 };
 
 /* Text in UTF-8, or in an older 8-bit code: no control characters but those of
@@ -103,6 +108,51 @@ static int is_noise(const uint8_t *p, size_t n)
         off += each * each / expect;
     }
     return off < 400;
+}
+
+/* Text, with noise written over pieces of it from 16 bytes on, which is too little of each for
+ * is_noise. In cells of 16 bytes: a quarter of them or more are text throughout, or the first 128 bytes; and of the
+ * others the bytes that no text has come each as often as any other. What a program writes among
+ * text (lengths, zeros, short codes) has a few of them again and again. */
+static int is_pieced(const uint8_t *p, size_t n)
+{
+    enum { CELL = 16, MOST = 256 - 98 }; /* bytes that no ASCII text has */
+    uint16_t count[256] = {0};
+    size_t text = 0, cells = 0, odd = 0, begins = 0;
+    int bins = 0;
+    for (size_t i = 0; i + CELL <= n; i += CELL, cells++) {
+        int in = 0, high = 0;
+        for (size_t k = 0; k < CELL; k++) {
+            const uint8_t c = p[i + k];
+            if (c >= 0x80) high++;
+            else if ((c < 0x20 && c != 9 && c != 10 && c != 13) || c == 0x7F) in++;
+        }
+        if (!in && (!high || is_text(p + i, CELL))) {
+            begins += text == cells;
+            text++;
+            continue;
+        }
+        for (size_t k = 0; k < CELL; k++) {
+            const uint8_t c = p[i + k];
+            if (c >= 0x80 || (c < 0x20 && c != 9 && c != 10 && c != 13) || c == 0x7F) {
+                count[c]++;
+                odd++;
+            }
+        }
+    }
+    if (odd < 40 || (text * 4 < cells && begins < 8)) return 0;
+    const double expect = (double)odd / MOST;
+    double off = 0;
+    for (int b = 0; b < 256; b++) {
+        if (b >= 0x20 && b < 0x7F) continue;
+        if (b == 9 || b == 10 || b == 13) continue;
+        const double each = (double)count[b] - expect;
+        off += each * each / expect;
+        bins++;
+    }
+    /* About as much as there are of those bytes; for few of them it varies more. */
+    const double vary = (double)bins * (2 + 1 / expect), over = off - bins;
+    return over < 0 || over * over < 25 * vary;
 }
 
 static uint32_t be16(const uint8_t *p) { return (uint32_t)p[0] << 8 | p[1]; }
@@ -877,6 +927,7 @@ static void block(bd_follow *l, const uint8_t *p, size_t n)
             return;
         }
     }
+    if ((l->first == BD_LOOKS_TEXT || l->first == BD_LOOKS_OTHER) && !l->pieced && !is_text(p, n)) l->pieced = is_pieced(p, n);
     for (size_t at = 0; at + 256 <= n && !l->doubts; at += 512) l->doubts = is_noise(p + at, n - at < 512 ? n - at : 512);
 }
 
@@ -943,6 +994,8 @@ static int first_look(bd_follow *l, const uint8_t *p, size_t n)
     if (frame && frame + 2 > n) weak = 1;
     if (is_text(p, n) || (wide && n < 32)) return BD_LOOKS_TEXT;
     if (n < 32) return weak ? BD_LOOKS_WEAK : BD_LOOKS_OTHER;
+    /* What a program writes says at its start what it is; what follows here has a structure, so something took its place. */
+    if (n >= 1024 && !weak && !wide && is_noise(p, 256) && is_noise(p + 256, 256) && !is_noise(p, n)) l->pieced = 1;
     if (!is_noise(p, n)) return wide ? BD_LOOKS_TEXT : weak ? BD_LOOKS_KNOWN : BD_LOOKS_OTHER;
     l->type = T_NONE;
     return wide || weak ? BD_LOOKS_WEAK : BD_LOOKS_NOISE;
@@ -1020,13 +1073,15 @@ int bd_follow_end(bd_follow *l)
     if (l->told) return l->first;
     if (l->n_block) block(l, l->block, l->n_block);
     else if (l->pos > BD_LOOKS_HEAD && l->block_at > l->pos) block(l, l->tail, l->n_tail);
+    if (l->pieced) return BD_LOOKS_PART;
     if (l->first == BD_LOOKS_TEXT) return l->noisy ? BD_LOOKS_PART : l->doubts ? BD_LOOKS_MIXED : BD_LOOKS_TEXT;
     if (l->first == BD_LOOKS_OTHER) return l->doubts ? BD_LOOKS_MIXED : BD_LOOKS_OTHER;
     if (l->walk == WALKS) walk_end(l);
     if (l->type == T_XZ && xz_cut(l)) l->walk = BROKEN;
     if (l->plain && l->noisy > 1) l->walk = BROKEN;
     if (l->walk == BROKEN) return l->steps ? BD_LOOKS_PART : BD_LOOKS_MARK;
-    if (l->walk == ODD && l->type != T_NONE) return BD_LOOKS_KNOWN;
+    /* The pages of a database in use stand like that now and then; and zeros are put behind a file to fill a block. */
+    if (l->walk == ODD && l->type != T_NONE) return l->type == T_SQLITE || (l->n_tail >= 16 && zeros(l->tail + l->n_tail - 16, 16)) ? BD_LOOKS_KNOWN : BD_LOOKS_ODD;
     /* Of a structure wherever it was looked at; or each part of it is told by what
      * stands before and after. */
     if (l->type == T_PNG || l->type == T_SOUND || l->type == T_ID3) l->untold = 0; /* looked at throughout, whatever it holds */
@@ -1036,9 +1091,12 @@ int bd_follow_end(bd_follow *l)
     return (l->blocks && !l->doubts) || (l->type != T_NONE && l->untold <= (l->type == T_SQLITE ? BD_LOOKS_HEAD : l->pos / 4 < FAR ? l->pos / 4 : FAR)) ? BD_LOOKS_WHOLE : BD_LOOKS_KNOWN;
 }
 
+/* It looks like something: as a whole, or as far as it can be told. */
+int bd_looks_something(int looks) { return looks == BD_LOOKS_TEXT || looks == BD_LOOKS_KNOWN || looks == BD_LOOKS_WHOLE || looks == BD_LOOKS_ODD; }
+
 int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)
 {
-    const int began = was == BD_LOOKS_TEXT || was == BD_LOOKS_KNOWN || was == BD_LOOKS_WHOLE; /* as something */
+    const int began = bd_looks_something(was);
     switch (now) {
     case BD_LOOKS_NOISE:
         return was == BD_LOOKS_NOISE ? BD_TURN_NOISY : was && was != BD_LOOKS_WEAK ? BD_TURN_NOISE : 0;
@@ -1054,6 +1112,10 @@ int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)
         /* fall through */
     case BD_LOOKS_OTHER:
         return began || was == BD_LOOKS_PART || was == BD_LOOKS_MARK ? BD_TURN_OTHER : was == BD_LOOKS_NOISE ? BD_TURN_NOISY : now == BD_LOOKS_MIXED ? BD_TURN_UNTOLD : 0;
+    case BD_LOOKS_ODD:
+        /* It held together, and no more, in the same length, or with a little put behind it: no
+         * program saves so. Noise in short pieces does that. */
+        return (was == BD_LOOKS_KNOWN || was == BD_LOOKS_WHOLE) && size >= was_size && size - was_size <= 1024 ? BD_TURN_NOISE : BD_TURN_UNTOLD;
     case BD_LOOKS_KNOWN:
         return BD_TURN_UNTOLD;
     default:
@@ -1061,14 +1123,8 @@ int bd_looks_turned(int was, int64_t was_size, int now, int64_t size)
     }
 }
 
-/* The ending that a program or a person gives: what an archiver, a converter or a
- * hand puts behind a name. Ransomware has one of its own, or none. */
-int bd_ending_usual(const char *name)
+static int ending_in(const char *name, const char *const *ends, size_t count, int numbers)
 {
-    static const char *const ENDS[] = {"7z", "aac", "age", "aiff", "ape", "asc", "avi", "avif", "bak", "bmp", "br", "bz2", "cbz", "copy", "csv", "db", "doc", "docx", "eml", "epub", "flac", "gif", "gpg", "gz", "heic", "htm",
-                                       "html", "ico", "jp2", "jpeg", "jpg", "json", "jxl", "log", "lz", "lz4", "lzma", "lzo", "m4a", "m4v", "md", "mkv", "mobi", "mov", "mp3", "mp4", "mpg", "npy", "npz", "odp", "ods", "odt", "ogg", "old", "opus", "orig",
-                                       "par2", "pdf", "pgp", "png", "ppt", "pptx", "ps", "psd", "rar", "rtf", "sav", "sig", "sql", "svg", "tar", "tbz", "tgz", "tif", "tiff", "tmp", "torrent", "txt", "txz", "wav", "webm",
-                                       "webp", "wma", "wmv", "xls", "xlsx", "xml", "xz", "z", "zip", "zst"};
     const char *dot = name ? strrchr(name, '.') : NULL;
     char low[9];
     size_t n = 0;
@@ -1076,9 +1132,41 @@ int bd_ending_usual(const char *name)
     for (; dot[1 + n] && n < sizeof(low) - 1; n++) low[n] = (char)(dot[1 + n] >= 'A' && dot[1 + n] <= 'Z' ? dot[1 + n] + 32 : dot[1 + n]);
     if (dot[1 + n]) return 0;
     low[n] = '\0';
-    if (strspn(low, "0123456789") == n) return 1; /* .1, .001 */
-    for (size_t i = 0; i < sizeof(ENDS) / sizeof(ENDS[0]); i++) if (strcmp(low, ENDS[i]) == 0) return 1;
+    if (numbers && strspn(low, "0123456789") == n) return 1; /* .1, .001 */
+    for (size_t i = 0; i < count; i++) if (strcmp(low, ends[i]) == 0) return 1;
     return 0;
+}
+#define ENDING_IN(name, ends, numbers) ending_in(name, ends, sizeof(ends) / sizeof((ends)[0]), numbers)
+
+/* The ending that a program or a person gives: what an archiver, a converter or a
+ * hand puts behind a name. Ransomware has one of its own, or none. */
+int bd_ending_usual(const char *name)
+{
+    static const char *const ENDS[] = {"7z", "aac", "age", "aiff", "ape", "asc", "avi", "avif", "axx", "bak", "bmp", "br", "bz2", "c9r", "c9s", "cbz", "copy", "cpt", "csv", "db", "doc", "docx", "eml", "epub", "flac", "gif", "gpg", "gz", "heic", "htm",
+                                       "html", "ico", "jp2", "jpeg", "jpg", "json", "jxl", "log", "lz", "lz4", "lzma", "lzo", "m4a", "m4v", "md", "mkv", "mobi", "mov", "mp3", "mp4", "mpg", "npy", "npz", "odp", "ods", "odt", "ogg", "old", "opus", "orig",
+                                       "par2", "pdf", "pgp", "png", "ppt", "pptx", "ps", "psd", "rar", "rtf", "sav", "sig", "sql", "svg", "tar", "tbz", "tgz", "tif", "tiff", "tmp", "torrent", "txt", "txz", "wav", "webm",
+                                       "webp", "wma", "wmv", "xls", "xlsx", "xml", "xz", "z", "zip", "zst"};
+    return ENDING_IN(name, ENDS, 1);
+}
+
+/* An ending of files that are text, or begin with the mark of their type, in whatever program:
+ * one that is neither can be opened by none. 2: of what holds others packed, which a person may have made of them. */
+int bd_ending_typed(const char *name)
+{
+    static const char *const PACKED[] = {"7z", "bz2", "gz", "rar", "xz", "zip"};
+    static const char *const ENDS[] = {"avi", "avif", "bmp", "c", "cpp", "cs", "css", "csv", "doc", "docx", "epub", "flac", "gif", "go", "h", "heic", "htm", "html", "ini", "java", "jpeg", "jpg", "js",
+                                       "json", "jxl", "m4a", "m4v", "md", "mkv", "mov", "mp3", "mp4", "odp", "ods", "odt", "ogg", "opus", "pdf", "php", "png", "ppt", "pptx", "psd", "py", "rb", "rtf",
+                                       "svg", "tex", "tif", "tiff", "txt", "wav", "webm", "webp", "wma", "wmv", "xls", "xlsx", "xml"};
+    return ENDING_IN(name, PACKED, 0) ? 2 : ENDING_IN(name, ENDS, 0);
+}
+
+/* Beside those that are usual: an ending that a program with which people encrypt gives a new file (AES Crypt),
+ * or what holds many (VeraCrypt, KeePass), and that of a download not done yet. Behind the whole name of a file
+ * that went it proves nothing. */
+int bd_ending_own(const char *name)
+{
+    static const char *const ENDS[] = {"!bt", "!qb", "!ut", "aes", "aria2", "bc!", "crdownload", "download", "filepart", "hc", "kdbx", "p7m", "part", "partial", "tc"};
+    return ENDING_IN(name, ENDS, 0);
 }
 
 static void turned_fn(sqlite3_context *c, int n, sqlite3_value **v)
@@ -1093,10 +1181,17 @@ static void usual_fn(sqlite3_context *c, int n, sqlite3_value **v)
     sqlite3_result_int(c, bd_ending_usual((const char *)sqlite3_value_text(v[0])));
 }
 
+static void typed_fn(sqlite3_context *c, int n, sqlite3_value **v)
+{
+    (void)n;
+    sqlite3_result_int(c, bd_ending_typed((const char *)sqlite3_value_text(v[0])));
+}
+
 int bd_looks_register(bd_catalog *cat)
 {
     return sqlite3_create_function_v2(cat->db, "bd_turned", 4, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, turned_fn, NULL, NULL, NULL) == SQLITE_OK &&
-                   sqlite3_create_function_v2(cat->db, "bd_usual", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, usual_fn, NULL, NULL, NULL) == SQLITE_OK
+                   sqlite3_create_function_v2(cat->db, "bd_usual", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, usual_fn, NULL, NULL, NULL) == SQLITE_OK &&
+                   sqlite3_create_function_v2(cat->db, "bd_typed", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, NULL, typed_fn, NULL, NULL, NULL) == SQLITE_OK
                ? 0 : -1;
 }
 

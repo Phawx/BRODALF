@@ -154,7 +154,7 @@ def storyo():
     good=s.now(); cli("backup",s.db,"--plugged","--scan",quiet=True)
     judge(s,"O own conversion, window default (nothing to be asked but deleted files)",good,gui_restore(s,"so",s.home/"back"),set())
     s.red.unplug(); s.blue.unplug()
-for f in(storya,):
+for f in(storya,storyr,storyo):
     print("\n==========",f.__name__,round(time.time()-T0)); 
     try: f()
     except Exception: traceback.print_exc()

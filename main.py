@@ -112,6 +112,13 @@ def ordinary():
     if tree(w.docs)!=good: cli("restore",w.db,w.docs,"--deleted")
     shutil.move(str(w.t),"C:/q/lostpc"); w.t.mkdir(); cli("recover",w.blue.root,w.red.root,w.db)
     a=App(w.db,wait=8); walk(a,"new",w.docs,choose={"cannot be found":"Restore it from my backup drives"}); a.shot("new-done"); says(a); a.close(); cmp("NEWPC",good,tree(w.docs)); cli("status",w.db); cli("backup",w.db,"--plugged","--scan"); cmp("NEWPC after a backup",good,tree(w.docs))
-for f,k in ((small,(3,)),(small,(4,)),(locked,(2,)),(locked,(3,)),(alarm,(1,)),(alarm,(2,)),(two,()),(ordinary,())):
+C2={"may have been hit":"This PC is clean","Unplug the backup drives now":"This PC is clean"}
+def every(way,seed):
+    w=W(f"ev{way}{seed}",seed=seed); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:50],way); cli("backup",w.db,"--plugged","--scan",quiet=True)
+    got=restore(w,"ID_REST_ALL",f"ev{way}{seed}",w.out,C2); cmp(f"EVERY {way}: Restore everything, default choices, refused attack",good,got); print("RESULT of the 70 not hit, there:",sum(p in got for p in fs[50:]))
+def two2(seed):
+    w=W("tw%d"%seed,seed=seed); good=tree(w.docs); fs=sorted(good); w.r.shuffle(fs); w.hit(fs[:2],"lock"); cli("backup",w.db,"--plugged","--scan",quiet=True); w.hit(fs[2:],"lock"); cli("backup",w.db,"--plugged","--scan",quiet=True)
+    cmp("TWO restore everything, clean",good,restore(w,"ID_REST_ALL","tw%d"%seed,w.out,C2))
+for f,k in ((every,("full",1)),(every,("lock",2)),(two2,(7,)),(two2,(8,))):
     try: print("\n=======",f.__name__,k); f(*k)
     except Exception: traceback.print_exc(file=sys.stdout)

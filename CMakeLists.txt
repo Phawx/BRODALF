@@ -1141,6 +1141,10 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_reads.py
                              $<TARGET_FILE:brodalf-cli-hw> $<TARGET_FILE:cli_fixture> $<TARGET_FILE:kill_at_rename>
                              ${CMAKE_CURRENT_BINARY_DIR}/r12-a2-reads)
+            # A drive is looked for once Windows has given it its letter.
+            add_test(NAME r12_a2_letters
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_letters.py ${CMAKE_CURRENT_SOURCE_DIR}
+                             ${CMAKE_C_COMPILER})
             # Another disk at the drive letter of a backup root; and disks that
             # keep no change times (FAT32, exFAT), whose files are read again in
             # turns.

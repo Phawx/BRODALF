@@ -2238,6 +2238,9 @@ typedef struct {
  * any) and rel_prefix ("" or NULL: all of it) had then can still be brought
  * back: not one that was undone since. */
 bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
+/* The same of the one that waits for the person's word, which a restore undoes unless a date
+ * after it is asked for: *n is 1 or 0. */
+bd_status bd_mass_past_waits(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int *n);
 /* The person says that they made those there were: bd_mass_past.unasked and
  * brought are 0 from then on. The way back stays. */
 bd_status bd_mass_past_mine(bd_catalog *cat);

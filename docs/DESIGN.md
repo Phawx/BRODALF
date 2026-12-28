@@ -512,7 +512,8 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 that as it was before (`restore_back_fill`, `temp.restore_back`). `bd_change_since` says which change is
 meant when none is named: one that waits, then the newest that encrypted, then the newest that did not; never one with the
 endings of a person's programs, which is undone only by its own date. What a change left that is not undone is said with the result, each file by
-name (`bd_change_undoes`), and the command line ends with 2 unless somebody had said that it was right.
+name (`bd_change_undoes`), also the one that still waits for an answer where a later date was asked for (`bd_mass_past_waits`),
+and the command line ends with 2 unless somebody had said that it was right.
 
 **The net below every restore** (`restore_net`, `restore_outcomes`) does not trust any of this. Each file that the restore
 goes through has to end as one of the counts of `bd_restore_stats` or on its way there, checked after each file and after each

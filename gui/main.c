@@ -8955,9 +8955,14 @@ static DWORD WINAPI worker(LPVOID arg)
          * of a change that this did not undo. */
         if (s == BD_OK && !j->version_id && !j->undo_changes && !j->deleted && (!j->before_ms || j->before_change)) {
             for (int i = 0; i < (j->n_picks ? j->n_picks : 1) && !j->as_change; i++) {
-                bd_mass_past p[4], *mp = NULL;
-                const int n = past_changes(j->n_picks ? j->pick_src[i] : j->source_id, j->n_picks ? j->pick_rel[i] : j->rel, p, 4);
-                int left = 0;
+                bd_mass_past p[5], *mp = NULL;
+                const int64_t src = j->n_picks ? j->pick_src[i] : j->source_id;
+                const char *rel = j->n_picks ? j->pick_rel[i] : j->rel;
+                /* The one that waits for the person's word too, where a later one was undone. */
+                int left = 0, waits = 0;
+                if (j->before_change && bd_mass_past_waits(g_cat, src, rel, p, &waits) != BD_OK) waits = 0;
+                if (waits) p[0].brought = 1;
+                const int n = waits + past_changes(src, rel, p + waits, 4);
                 for (int k = 0; k < n; k++) {
                     if (j->before_change && (p[k].by_scans || bd_change_undoes(g_cat, since, p[k].before_ms) != 0)) continue;
                     left++;

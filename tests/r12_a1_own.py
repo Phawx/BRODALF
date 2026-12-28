@@ -275,6 +275,38 @@ def second_wave(name):
     return pc
 
 
+def unanswered(name):
+    """An attack that BRODALF warned of and nobody answered, then own encryption: undone by its date, that
+    leaves the attack, and says so."""
+    pc = begun(name, 6)
+    good = tree(pc.docs)
+    hit = sorted(p for p in good if p.startswith("d"))
+    for part in (hit[::4], hit[1::4]):
+        attack(pc, part, "rename")
+        pc.run("backup", pc.db, pc.at["Red"], "--scan", ok=(0, 5))
+        pc.days(1)
+    pc.days(9)
+    own(pc, 6, "gpg")
+    pc.run("backup", pc.db, "--plugged", "--scan", ok=(0, 2, 5))
+    if pc.code == 2:
+        pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
+        pc.run("backup", pc.db, "--plugged", ok=(0, 2, 5))
+    if pc.code == 5:
+        return pc  # the drives hold nothing of the later one
+    bad = set(tree(pc.docs).values()) - set(good.values())
+    said = pc.restored("--before-change")[1]
+    way = re.search(r"--before-change --before \"([^\"]+)\"$", said, re.M)
+    expect("the own one is offered by its date", way)
+    got, said = pc.restored("--before-change", "--before", way[1])
+    left = [p for p in hit[::4] + hit[1::4] if p + ".locked" in got]
+    expect("the attack is left in it (%d)" % len(left), left)
+    expect("that is said, file by file", "not undone in this" in said and all("Docs/" + p in said for p in left) and pc.code == 2)
+    pc.n_out += 1
+    said = pc.run("restore", pc.db, pc.p("out%d" % pc.n_out), "--before-change", "--before", way[1], "--json", ok=(2,))
+    expect("in JSON too", "files_of_a_change_of_many_not_undone" in said or "files_look_encrypted_of_another_change" in said)
+    return pc
+
+
 def two_only(name):
     """A big job of the person's, and weeks later two files are hit: too few to speak of a change, but
     they are not called the person's own work without a word on what they look like."""
@@ -354,7 +386,7 @@ for a in ((0, "inplace", "bin"), (14, "inplace", "bin"), (60, "rename", "bin"), 
 STORIES.update({"one-scan-" + w: (one_scan, (w,)) for w in ("inplace", "rename")})
 STORIES.update({"own-after-" + w: (own_after, (w,)) for w in ("gpg", "inplace")})
 STORIES.update({"slow-" + w: (slow, (w,)) for w in ("inplace", "rename")})
-STORIES.update({"second-wave": (second_wave, ()), "two-only": (two_only, ())})
+STORIES.update({"second-wave": (second_wave, ()), "two-only": (two_only, ()), "unanswered": (unanswered, ())})
 STORIES.update({"by-its-date": (by_its_date, ()), "twice": (twice, ())})
 STORIES.update({"net-" + w: (net, (w,)) for w in ("plain", "change", "changed", "path", "dated")})
 

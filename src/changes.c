@@ -1566,6 +1566,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     p->files_its = x[6];
     p->files_later = x[7];
     const int64_t left = x[5]; /* of this change itself */
+    if (!ev) return left > 0;
     if (p->few) return left >= (source_id || *prefix ? 1 : FEW_MIN);
     if (source_id || *prefix) return left > 0;
     /* Where it encrypted, what is left of it is told by the contents: three or more, or
@@ -1575,7 +1576,8 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     return left >= BURST_MIN_FILES || (left && p->files_back + p->files_later >= BURST_MIN_FILES);
 }
 
-/* One statement at a time looks at temp.change_pick: under the lock. */
+/* few: 0 those of many files, 1 those of a few, -1 the one that waits. One statement at a
+ * time looks at temp.change_pick: under the lock. */
 static bd_status past_list(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int few, bd_mass_past *out, int cap, int *n)
 {
     *n = 0;
@@ -1586,8 +1588,8 @@ static bd_status past_list(bd_catalog *cat, int64_t source_id, const char *rel_p
     int64_t own = bd_own_begin(cat);
     int evs[64], ne = 0;
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT ev FROM temp.change_ev WHERE ev>0 AND few=?1 ORDER BY CASE WHEN few THEN -last ELSE ev END", -1, &q, NULL) == SQLITE_OK) {
-        sqlite3_bind_int(q, 1, few != 0);
+    if (sqlite3_prepare_v2(cat->db, "SELECT ev FROM temp.change_ev WHERE CASE WHEN ?1<0 THEN ev=0 ELSE ev>0 AND few=?1 END ORDER BY CASE WHEN few THEN -last ELSE ev END", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int(q, 1, few);
         while (ne < 64 && sqlite3_step(q) == SQLITE_ROW) evs[ne++] = sqlite3_column_int(q, 0);
         sqlite3_finalize(q);
     } else bad = 1;
@@ -1604,6 +1606,11 @@ static bd_status past_list(bd_catalog *cat, int64_t source_id, const char *rel_p
 bd_status bd_list_mass_past(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n)
 {
     return past_list(cat, source_id, rel_prefix, 0, out, cap, n);
+}
+
+bd_status bd_mass_past_waits(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int *n)
+{
+    return past_list(cat, source_id, rel_prefix, -1, out, 1, n);
 }
 
 bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n)

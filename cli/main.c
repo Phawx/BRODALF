@@ -2054,19 +2054,25 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
 }
 
 /* The changes of many files that were backed up: when, and the way back. since: after
- * a restore that undid that change (0: none), those that it left as they were; else -1. How many there are;
- * *unasked, when given: 1 where nobody was ever asked about one of them. */
+ * a restore that undid that change (0: none), those that it left as they were, the one that
+ * waits for the person's word too; else -1. How many there are;
+ * *unasked, when given: 1 where nobody was ever asked about one of them, or has answered. */
 #define MASS_PAST_SHOWN 3
 static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel, int64_t since, int *unasked)
 {
-    bd_mass_past p[4 * MASS_PAST_SHOWN];
-    int n = 0, said = 0;
-    if (bd_list_mass_past(cat, source_id, rel, p, since >= 0 ? 4 * MASS_PAST_SHOWN : MASS_PAST_SHOWN, &n) != BD_OK) return 0;
+    bd_mass_past p[4 * MASS_PAST_SHOWN + 1];
+    int n = 0, said = 0, waits = 0;
+    int64_t files = 0;
+    if (since >= 0 && bd_mass_past_waits(cat, source_id, rel, p, &waits) != BD_OK) return 0;
+    if (bd_list_mass_past(cat, source_id, rel, p + waits, since >= 0 ? 4 * MASS_PAST_SHOWN : MASS_PAST_SHOWN, &n) != BD_OK) return 0;
+    n += waits;
     for (int i = 0; i < n; i++) {
         if (since >= 0 && (p[i].by_scans || bd_change_undoes(cat, since, p[i].before_ms) != 0)) continue; /* files deleted, or edited: nothing in it is encrypted */
-        if (unasked) *unasked |= p[i].unasked;
-        if (since >= 0) printf(said ? "" : "NOTE: a change is not undone in this:\n");
+        if (unasked) *unasked |= p[i].unasked || i < waits;
+        files += p[i].files_its ? p[i].files_its : p[i].files_back;
         said++;
+        if (g_json) continue;
+        if (since >= 0 && said == 1) printf("NOTE: a change is not undone in this:\n");
         char day[48];
         const char *it = p[i].files == 1 ? "it" : "them";
         format_day(p[i].unasked ? p[i].before_ms : p[i].changed_ms, day, sizeof(day));
@@ -2086,6 +2092,7 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
                "were before it, and every other file as it was last; nothing is overwritten:\n");
         say_way_back(stdout, cat, source_id, rel, &p[i], since >= 0);
     }
+    if (g_json && since >= 0 && said) j_int("files_of_a_change_of_many_not_undone", files);
     return said;
 }
 
@@ -9480,7 +9487,7 @@ static void say_not_undone(bd_catalog *cat)
 {
     if (!g_rs_opts || !(g_rs_opts->before_change || g_rs_opts->changed_only) || g_rs_since < 0) return;
     if (say_few(cat, g_rs_source, g_rs_rel, 0, g_rs_since)) g_rs_others = 1;
-    if (!g_json) say_mass_past_but(cat, g_rs_source, g_rs_rel, g_rs_since, &g_rs_others);
+    say_mass_past_but(cat, g_rs_source, g_rs_rel, g_rs_since, &g_rs_others);
 }
 
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)

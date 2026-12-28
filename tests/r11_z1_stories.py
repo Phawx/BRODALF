@@ -206,16 +206,14 @@ class Story:
         if w.code:
             raise Wrong("no database is recovered from %s: %s" % (n, out))
         got = w.restored()
-        if got != self.held[n] and n in self.where:
+        gives = lambda g: all(g.get(k) == v for k, v in self.held[n].items())  # (and what the PC lost since that backup)
+        if not gives(got) and n in self.where:
             if "Put it back" not in w.out:
                 raise Wrong("nothing says how to have the copies on %s back: %s" % (n, w.out))
             self.put_back(n)
-            if self.folder[n]:  # (back at the top it belongs elsewhere than the program can know)
-                pass
             got = w.restored("--drive", self.base(n))
-        if got != self.held[n]:
-            miss = [k for k in self.held[n] if got.get(k) != self.held[n][k]]
-            raise Wrong("%s alone does not give back what was on it: %s" % (n, miss or sorted(set(got) - set(self.held[n]))))
+        if not gives(got):
+            raise Wrong("%s alone does not give back what was on it: %s" % (n, [k for k, v in self.held[n].items() if got.get(k) != v]))
 
     def put_right(self):
         """All plugged in, folders put back, wiped drives set up again."""

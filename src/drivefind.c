@@ -774,6 +774,20 @@ static void likely_key(char key[48], int64_t media_id)
     snprintf(key, 48, "likely_its_disk:%lld", (long long)media_id);
 }
 
+/* The volume that was taken for the drive, wiped, is where it was then: not
+ * another one that has its letter now. */
+static int likely_there(bd_catalog *cat, const away_drive *a)
+{
+    bd_drive_hw hw;
+    char key[48], was[64] = "";
+    if (!(a->standing & BD_STAND_LIKELY_WIPED)) return 1;
+    likely_key(key, a->id);
+    if (!bd_setting_get(cat, key, was, sizeof(was)) || !was[0]) return 0;
+    if (bd_test_hw_read) bd_test_hw_read(a->seen_at, &hw);
+    else bd_drive_hw_identity(a->seen_at, &hw);
+    return same_nocase(hw.volume_serial, was);
+}
+
 /* The folder found moved before is still there, and still the drive's. */
 static int still_moved(bd_catalog *cat, const away_drive *a, const char *root, bd_moved_folder *out)
 {
@@ -841,9 +855,9 @@ static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
         /* What was seen where it was seen is another disk, or as it should be:
          * nothing is said any more. With that disk away it stays said. */
         bd_stat_t st;
-        int there = !a->seen_at[0] || bd_stat(a->seen_at, &st) == 0;
+        int there = !a->seen_at[0] || (bd_stat(a->seen_at, &st) == 0 && likely_there(cat, a));
         int off = BD_STAND_MAYBE_WIPED | (there || at ? BD_STAND_LIKELY_WIPED : 0);
-        if (at || ((a->standing & BD_STAND_MOVED) && there && a->last[0] && bd_stat(a->last, &st) == 0)) off |= BD_STAND_MOVED;
+        if (at) off |= BD_STAND_MOVED;
         int left = a->standing & (FOUND_BITS & ~BD_STAND_WIPED) & ~off;
         if (bd_drive_stand(cat, a->id, 0, off)) changed |= (a->standing & off & ~BD_STAND_MAYBE_WIPED) != 0;
         if (!left) places_set(cat, a->id, NULL, NULL);

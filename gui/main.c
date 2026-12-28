@@ -19521,16 +19521,10 @@ static int damaged_id_ui(const char *root8)
 
 static int setup_again_ok(int64_t id, const char *root8, int wiped, const wchar_t *name, wchar_t *note, size_t cap);
 
-/* BRODALF's folder is on the disk at root, moved or renamed (that of the
- * drive id, or, 0, of any the disk may be): said, with where it belongs, and
- * shown in Explorer on a yes. Not set up again meanwhile. 1 so, 0 not. */
-static int moved_ui(const char *root8, int64_t id)
+/* BRODALF's folder on the disk at root8 was moved or renamed: said, with where
+ * it belongs, and shown in Explorer on a yes. */
+static void moved_say(bd_moved_folder mv, const char *root8)
 {
-    bd_moved_folder mv;
-    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
-    int is = bd_media_moved_folder(g_cat, root8, 0, &mv) || (id && bd_media_moved_folder(g_cat, root8, id, &mv));
-    SetCursor(old);
-    if (!is) return 0;
     for (int k = 0; k < 2; k++) /* as Explorer writes them */
         for (char *c = k ? mv.to : mv.from; *c; c++)
             if (*c == '/') *c = '\\';
@@ -19564,7 +19558,37 @@ static int moved_ui(const char *root8, int64_t id)
     free(from);
     free(to);
     free(r);
-    return 1;
+}
+
+/* BRODALF's folder is on the disk at root8, moved or renamed (that of the drive
+ * id, or, 0, of any the disk may be): said. Not set up again meanwhile. 1 so,
+ * 0 not. */
+static int moved_ui(const char *root8, int64_t id)
+{
+    bd_moved_folder mv;
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    int is = bd_media_moved_folder(g_cat, root8, 0, &mv) || (id && bd_media_moved_folder(g_cat, root8, id, &mv));
+    SetCursor(old);
+    if (is) moved_say(mv, root8);
+    return is;
+}
+
+/* The drive's, as it was found last: said if it is still there. */
+static int moved_drive_ui(const drive_snap *d)
+{
+    bd_moved_folder mv;
+    wchar_t *from = widen(d->moved_from), *to = widen(d->moved_to);
+    int is = from && to && attributes_of(from) != INVALID_FILE_ATTRIBUTES;
+    memset(&mv, 0, sizeof(mv));
+    snprintf(mv.from, sizeof(mv.from), "%s", d->moved_from);
+    snprintf(mv.to, sizeof(mv.to), "%s", d->moved_to);
+    mv.media_id = d->id;
+    mv.taken = to && attributes_of(to) != INVALID_FILE_ATTRIBUTES;
+    char disk[4] = {d->moved_from[0], ':', '\\', 0};
+    if (is) moved_say(mv, d->moved_from[1] == ':' ? disk : d->root);
+    free(from);
+    free(to);
+    return is;
 }
 
 static int offer_erased_drive(const wchar_t *root, const char *root8)
@@ -23504,7 +23528,7 @@ static void set_up_again(int64_t id)
     const drive_snap *d = find_drive(&dl, id);
     if (d && d->uncounted == 7) {
         /* Not there any more: put back, or the disk is gone. */
-        if (!moved_ui(d->root, d->id) && !moved_ui(d->moved_to, d->id)) enqueue(new_job(JOB_DRIVES));
+        if (!moved_drive_ui(d)) enqueue(new_job(JOB_DRIVES));
     } else if (d && *wiped_at(d) && clean_first()) add_disk_at(xstrdup(wiped_at(d)));
     free(dl.items);
 }

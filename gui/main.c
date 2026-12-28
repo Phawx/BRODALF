@@ -29971,7 +29971,7 @@ static void fill_next(void)
                 wadd(&t, T(L"This drive's test data waits to be read back: read it back or remove it before backing up to the drive."));
             else if (o->held && !wiped)
                 wadd(&t, T(L"This drive failed the drive test: it holds less than it says, so nothing is backed up to it."));
-            else if (!wiped && !o->connected && !g_next_opts[sel].nothing_fits && !(g_figs && g_figs->mass)) /* nothing would be copied (critique 0.26.0, 90) */
+            else if (!wiped && !o->connected && !(g_figs && g_figs->mass) && !g_next_opts[sel].nothing_fits) /* nothing would be copied (critique 0.26.0, 90) */
                 wadd(&t, T(L"Plug in %ls to back up to it.\r\n"), g_next_label);
             if (disk_note[0]) wadd(&t, L"%ls ", disk_note);
             format_bytes(pv.bytes_to_copy, a, 64);

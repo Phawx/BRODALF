@@ -667,17 +667,19 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * never backed up, as when ransomware or a bad edit changed it after the
  * last backup; a version thrown away before then is not brought back),
  * else the current version. Never what something encrypted (temp.change_ver,
- * bd_change_jobs) in place of contents from before that, unless it is all there is, or
- * what the file holds now is of a change too, or may be. */
+ * bd_change_jobs) in place of contents from before that, unless what the file holds now is
+ * later than that, and is of a change too, or may be, or no other version is on a drive: a
+ * file that was taken back to what it held before never gets what the change left. */
 #define BD_SQL_LEFT_BY_CHANGE(vid) "EXISTS(SELECT 1 FROM temp.change_ver lv WHERE lv.id=" vid " AND lv.how IN (1,2))"
 #define BD_SQL_LATEST_VERSION(n, more)                                                                 \
     "(SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE_OWN("ov.id") more    \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1)"
+#define BD_SQL_THAN_NOW(n) " AND ov.first_job<(SELECT nv.first_job FROM versions nv WHERE nv.id=" n ".current_version_id)"
 #define BD_SQL_RESTORE_VERSION(n)                                                                      \
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
-    " COALESCE(" BD_SQL_LATEST_VERSION(n, " AND (NOT " BD_SQL_LEFT_BY_CHANGE("ov.id")                       \
-    "   OR EXISTS(SELECT 1 FROM temp.change_ver lc WHERE lc.id=" n ".current_version_id))") ", "         \
-    BD_SQL_LATEST_VERSION(n, "") ", " n ".current_version_id) END)"
+    " COALESCE(" BD_SQL_LATEST_VERSION(n, " AND (NOT " BD_SQL_LEFT_BY_CHANGE("ov.id") " OR " BD_SQL_LEFT_BY_CHANGE(n ".current_version_id") \
+    "   OR (EXISTS(SELECT 1 FROM temp.change_ver lc WHERE lc.id=" n ".current_version_id)" BD_SQL_THAN_NOW(n) "))") ", "  \
+    BD_SQL_LATEST_VERSION(n, BD_SQL_THAN_NOW(n)) ", " n ".current_version_id) END)"
 /* SQL: a drive plugged in now has that version of node n, in a copy of its own
  * or, of what the file holds now, in one of another file (temp.same_now; for
  * n whose id is node, whose current version is current, and whose version to

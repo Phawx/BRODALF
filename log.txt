@@ -1,0 +1,1158 @@
+
+======== B
+$ brodalf-cli new C:\Home\family.brodalf C:\Home\Documents C:\Home\Pictures
+will back up C:\Home\Documents
+will back up C:\Home\Pictures
+created C:\Home\family.brodalf (database ad455ba1-6dd9-4b9d-a511-6e2f0d6d9200)
+scan it next:  brodalf-cli scan C:\Home\family.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Home\family.brodalf Z:\ Blue
+set up Z:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Home\family.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Blue" is plugged in at Z:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 120 files in 2 folders: 120 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 120 copied (1.9 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  120 of 120 files, 1.9 MB of 1.9 MB, on "Blue"; 120 written, not read back yet
+backup 2: [....................]   0%  0 of 120 files, 0 bytes of 1.9 MB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Blue" is plugged in at Z:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 120 files in 2 folders: 0 new, 9 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 9 copied (44 KB), 0 already there, 0 failed
+9 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  120 of 120 files, 1.8 MB of 1.8 MB, on "Blue"; 120 written, not read back yet
+backup 2: [....................]   0%  0 of 120 files, 0 bytes of 1.8 MB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+
+======== B open
+shot 001-Bopen-main
+--- 001 Bopen-main: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (120)...'
+    <Button> 'Review the changed files...'
+    <Button> 'Unplug Blue'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Changed since backup'
+    <Static> '12/28/2026 12:38 AM'
+    <Static> 'Text Document'
+    <Static> '4.9 KB'
+    <Static> 'd1.txt'
+    <Static> 'd2.txt'
+    <Static> 'd3.txt'
+    <Static> 'd4.txt'
+    <Static> 'd5.txt'
+    <Static> 'd6.txt'
+    <Static> '863 bytes'
+    <Static> 'd7.txt'
+    <Static> 'd8.txt'
+    <Static> 'd9.txt'
+shot 002-Btab6
+--- 002 Btab6: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (120)...'
+    <Button> 'Review the changed files...'
+    <Button> 'Unplug Blue'
+    <Button> 'Restore what is selected in Files...'
+    <Button> 'Restore everything...'
+    <Button> 'Restore deleted files...'
+    <Button> 'Restore the changed files as they were...'
+    <Button> 'Continue the restore that waits for drives'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Button> 'Open in Explorer'
+    <Button> 'Show them in a window...'
+    <Button> 'Clear this list'
+    <Header> 'Header Control'
+    <HeaderItem> 'File'
+    <HeaderItem> 'Where it would go'
+    <HeaderItem> 'Backed-up size'
+    <HeaderItem> 'Backed-up modified'
+    <HeaderItem> 'Size there'
+    <HeaderItem> 'Modified there'
+    <HeaderItem> 'Newer'
+    <Button> 'Hide the log'
+    <Button> 'Close'
+    <Button> 'Page up'
+    <Static> 'Database: family.brodalf'
+    <Static> 'Goal: 2 copies in 2 places'
+    <Static> 'Last scan today at 12:38 AM'
+    <Button> 'Minimize'
+    <Button> 'Maximize'
+
+======== B restore
+shot 003-Brest-0
+--- 003 Brest-0: [#32770] 'BRODALF'
+    <Static> 'Is this PC clean?'
+    <Static> 'Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes:\n\n1. Leave every backup drive unplugged, and take this PC off the network.\n\n2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again.\n\n3. Then plug in one backup drive at a time.'
+    <Button> 'Not yet'
+    <Button> 'This PC is clean, or it was not ransomware'
+    <Button> 'Close'
+  >>> chose 'This PC is clean, or it was not ransomware'
+shot 004-Brest-1
+--- 004 Brest-1: [#32770] 'Choose where to put the files as they were before the change.'
+    <Button> '&Help'
+    <Button> 'View Slider'
+    <Button> 'Organize'
+    <Button> 'New folder'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <ListBox> 'Items View'
+    <Header> 'Header'
+    <Button> 'Filter dropdown'
+    <Edit> 'Name'
+    <Edit> 'Date modified'
+    <Edit> 'Type'
+    <Edit> 'Size'
+    <Static> 'Folders inside keep their structure; nothing there is overwritten.'
+    <Static> 'Folder:'
+    <Edit> 'Folder:'
+    <Button> 'Choose this folder'
+    <Button> 'Cancel'
+    <Button> 'Back (Alt + Left Arrow)'
+    <Button> 'Forward (Alt + Right Arrow)'
+    <Button> 'Recent locations'
+    <Button> 'Up to "Desktop" (Alt + Up Arrow)'
+    <Button> 'Previous Locations'
+    <Button> 'Refresh "Documents" (F5)'
+    <Button> 'Search'
+    <Button> 'Close'
+  typed C:\Back
+  >>> chose 'Choose this folder'
+shot 005-Brest-main
+--- 005 Brest-main: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (120)...'
+    <Button> 'Review the changed files...'
+    <Button> 'Unplug Blue'
+    <Button> 'Restore what is selected in Files...'
+    <Button> 'Restore everything...'
+    <Button> 'Restore deleted files...'
+    <Button> 'Restore the changed files as they were...'
+    <Button> 'Continue the restore that waits for drives'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Button> 'Open in Explorer'
+    <Button> 'Show them in a window...'
+    <Button> 'Clear this list'
+    <Header> 'Header Control'
+    <HeaderItem> 'File'
+    <HeaderItem> 'Where it would go'
+    <HeaderItem> 'Backed-up size'
+    <HeaderItem> 'Backed-up modified'
+    <HeaderItem> 'Size there'
+    <HeaderItem> 'Modified there'
+    <HeaderItem> 'Newer'
+    <Button> 'Open the folder'
+    <Button> 'Hide the log'
+    <Button> 'Close'
+    <Button> 'Page up'
+    <Static> 'Database: family.brodalf'
+    <Static> 'Goal: 2 copies in 2 places'
+    <Static> 'Last scan today at 12:38 AM'
+    <Button> 'Minimize'
+    <Button> 'Maximize'
+#### compare B restored: 100 expected, 0 not right []
+extra []
+mine ['Documents/d58.txt', 'Documents/d55.txt', 'Documents/d6.txt']
+
+======== A
+$ brodalf-cli new C:\Home\family.brodalf C:\Home\Documents C:\Home\Pictures
+will back up C:\Home\Documents
+will back up C:\Home\Pictures
+created C:\Home\family.brodalf (database 7296cc0c-2961-499d-8754-4d7fe8cdc2dd)
+scan it next:  brodalf-cli scan C:\Home\family.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Home\family.brodalf Y:\ Red
+set up Y:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Home\family.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Red" is plugged in at Y:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 60 files in 2 folders: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 60 copied (873 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 873 KB of 873 KB, on "Red"; 60 written, not read back yet
+backup 2: [....................]   0%  0 of 60 files, 0 bytes of 873 KB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Red" is plugged in at Y:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 60 files in 2 folders: 0 new, 12 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 12 copied (59 KB), 0 already there, 0 failed
+12 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 701 KB of 701 KB, on "Red"; 60 written, not read back yet
+backup 2: [....................]   0%  0 of 60 files, 0 bytes of 701 KB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+tail ['Pictures/p4.jpg', 'Documents/d28.txt']
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Red" is plugged in at Y:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 60 files in 2 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 2 copied (9.8 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 699 KB of 699 KB, on "Red"; 60 written, not read back yet
+backup 2: [....................]   0%  0 of 60 files, 0 bytes of 699 KB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+
+======== A recover
+start dialog
+  >>> chose 'Recover the database from a backup drive...'
+shot 006-Arec-0
+--- 006 Arec-0: [#32770] 'BRODALF'
+    <Static> 'Recover your database from the drive Red (Y:)?'
+    <Static> 'The newest copy there is version 9, saved 12/28/2026 12:39 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    <Button> 'Recover it'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 007-Arec-1
+--- 007 Arec-1: [#32770] 'Choose where to keep your database on this PC'
+    <Button> '&Help'
+    <Button> 'View Slider'
+    <Button> 'Organize'
+    <Button> 'New folder'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <ListBox> 'Items View'
+    <Header> 'Header'
+    <Button> 'Filter dropdown'
+    <Static> 'No items match your search.'
+    <Static> 'File name:'
+    <Edit> 'File name:'
+    <Button> 'Open'
+    <Static> 'Save as type:'
+    <Button> 'Hide Folders'
+    <Button> 'Save'
+    <Button> 'Cancel'
+    <Button> 'Back (Alt + Left Arrow)'
+    <Button> 'Forward (Alt + Right Arrow)'
+    <Button> 'Recent locations'
+    <Button> 'Up to "Windows (C:)" (Alt + Up Arrow)'
+    <Button> 'Previous Locations'
+    <Button> 'Refresh "Home" (F5)'
+    <Button> 'Search'
+    <Button> 'Close'
+  typed C:\Home\family.brodalf
+shot 008-Arec-2
+--- 008 Arec-2: [#32770] 'BRODALF'
+    <Static> '"Documents" cannot be found'
+    <Static> 'C:\\Home\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    <Button> 'It is somewhere else: choose where...'
+    <Button> 'Restore it from my backup drives...'
+    <Button> 'Leave it for now'
+    <Button> 'Close'
+  >>> chose 'Restore it from my backup drives...'
+shot 009-Arec-3
+--- 009 Arec-3: [#32770] 'BRODALF'
+    <Static> 'Many files had changed: 12/28/2026 12:39 AM'
+    <Static> '14 files were rewritten or replaced from 12/28/2026 12:39 AM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+    <Button> 'Restore it, with the files that this hit as they were before 12/28/2026 12:39 AM'
+    <Button> 'Restore it as it was before 12/28/2026 12:39 AM'
+    <Button> 'Restore it as it was backed up last'
+    <Button> 'Close'
+  pressed Enter
+shot 010-Arec-4
+--- 010 Arec-4: [#32770] 'BRODALF'
+    <Static> 'Where should "Documents" go?'
+    <Button> 'Back where it was'
+    <Button> 'Into another folder...'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 011-Arec-5
+--- 011 Arec-5: [#32770] 'BRODALF'
+    <Static> '"Pictures" cannot be found'
+    <Static> 'C:\\Home\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    <Button> 'It is somewhere else: choose where...'
+    <Button> 'Restore it from my backup drives...'
+    <Button> 'Leave it for now'
+    <Button> 'Close'
+  >>> chose 'Restore it from my backup drives...'
+shot 012-Arec-6
+--- 012 Arec-6: [#32770] 'BRODALF'
+    <Static> 'Many files had changed: 12/28/2026 12:39 AM'
+    <Static> '14 files were rewritten or replaced from 12/28/2026 12:39 AM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+    <Button> 'Restore it, with the files that this hit as they were before 12/28/2026 12:39 AM'
+    <Button> 'Restore it as it was before 12/28/2026 12:39 AM'
+    <Button> 'Restore it as it was backed up last'
+    <Button> 'Close'
+  pressed Enter
+shot 013-Arec-7
+--- 013 Arec-7: [#32770] 'BRODALF'
+    <Static> 'Where should "Pictures" go?'
+    <Button> 'Back where it was'
+    <Button> 'Into another folder...'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 014-Arec-main
+--- 014 Arec-main: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (60)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Restore what is selected in Files...'
+    <Button> 'Restore everything...'
+    <Button> 'Restore deleted files...'
+    <Button> 'Restore the changed files as they were...'
+    <Button> 'Continue the restore that waits for drives'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Button> 'Open in Explorer'
+    <Button> 'Show them in a window...'
+    <Button> 'Clear this list'
+    <Header> 'Header Control'
+    <HeaderItem> 'File'
+    <HeaderItem> 'Where it would go'
+    <HeaderItem> 'Backed-up size'
+    <HeaderItem> 'Backed-up modified'
+    <HeaderItem> 'Size there'
+    <HeaderItem> 'Modified there'
+    <HeaderItem> 'Newer'
+    <Button> 'Hide the log'
+    <Button> 'Close'
+    <Button> 'Page up'
+    <Static> 'Database: family.brodalf'
+    <Static> 'Goal: 2 copies in 2 places'
+    <Static> 'Last scan today at 12:39 AM'
+    <Button> 'Minimize'
+    <Button> 'Maximize'
+#### compare A after recover and the restore offered: 60 expected, 0 not right []
+
+======== A bring
+shot 015-A-tab1
+--- 015 A-tab1: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (60)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Red'
+    <Static> '12/28/2026 12:39 AM'
+    <Static> 'Text Document'
+    <Static> '603 bytes'
+    <Static> 'd1.txt'
+    <Static> '869 bytes'
+    <Static> 'd2.txt'
+    <Static> '1.2 KB'
+    <Static> 'd3.txt'
+    <Static> '465 bytes'
+    <Static> 'd4.txt'
+    <Static> '2 KB'
+    <Static> 'd5.txt'
+    <Static> '779 bytes'
+    <Static> 'd6.txt'
+    <Static> '782 bytes'
+    <Static> 'd7.txt'
+    <Static> '701 bytes'
+    <Static> 'd8.txt'
+no such button: no button 'Bring them up to date' in 'family.brodalf - BRODALF'
+no such button: no button 'Look at them' in 'family.brodalf - BRODALF'
+#### compare A after what the window offers next, 1: 60 expected, 0 not right []
+shot 016-A-tab1
+--- 016 A-tab1: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (60)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Red'
+    <Static> '12/28/2026 12:39 AM'
+    <Static> 'Text Document'
+    <Static> '603 bytes'
+    <Static> 'd1.txt'
+    <Static> '869 bytes'
+    <Static> 'd2.txt'
+    <Static> '1.2 KB'
+    <Static> 'd3.txt'
+    <Static> '465 bytes'
+    <Static> 'd4.txt'
+    <Static> '2 KB'
+    <Static> 'd5.txt'
+    <Static> '779 bytes'
+    <Static> 'd6.txt'
+    <Static> '782 bytes'
+    <Static> 'd7.txt'
+    <Static> '701 bytes'
+    <Static> 'd8.txt'
+no such button: no button 'Bring them up to date' in 'family.brodalf - BRODALF'
+no such button: no button 'Look at them' in 'family.brodalf - BRODALF'
+#### compare A after what the window offers next, 2: 60 expected, 0 not right []
+$ brodalf-cli catch-up C:\Home\family.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+#### compare A end: 60 expected, 0 not right []
+
+======== D
+$ brodalf-cli new C:\Home\family.brodalf C:\Home\Documents C:\Home\Pictures
+will back up C:\Home\Documents
+will back up C:\Home\Pictures
+created C:\Home\family.brodalf (database 698a31bb-99cd-4a81-9bcc-1ea03329cb7f)
+scan it next:  brodalf-cli scan C:\Home\family.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Home\family.brodalf X:\ Tan
+set up X:\ as "Tan"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Home\family.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Tan" is plugged in at X:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 100 files in 2 folders: 100 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Tan: 100 copied (1.3 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  100 of 100 files, 1.3 MB of 1.3 MB, on "Tan"; 100 written, not read back yet
+backup 2: [....................]   0%  0 of 100 files, 0 bytes of 1.3 MB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Tan" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Tan" is plugged in at X:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 101 files in 2 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Tan: 1 copied (8.8 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  101 of 101 files, 1.4 MB of 1.4 MB, on "Tan"; 101 written, not read back yet
+backup 2: [....................]   0%  0 of 101 files, 0 bytes of 1.4 MB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Tan" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Tan" is plugged in at X:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 101 files in 2 folders: 0 new, 18 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Tan: 18 copied (75 KB), 0 already there, 0 failed
+18 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  101 of 101 files, 1.1 MB of 1.1 MB, on "Tan"; 101 written, not read back yet
+backup 2: [....................]   0%  0 of 101 files, 0 bytes of 1.1 MB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Tan" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+mine ['Documents/d44.txt', 'Documents/d34.txt', 'Documents/d0.txt', 'Documents/d9.txt', 'Documents/d21.txt']
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+
+======== D recover
+start dialog
+  >>> chose 'Recover the database from a backup drive...'
+shot 017-Drec-0
+--- 017 Drec-0: [#32770] 'BRODALF'
+    <Static> 'Recover your database from the drive Tan (X:)?'
+    <Static> 'The newest copy there is version 9, saved 12/28/2026 12:40 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    <Button> 'Recover it'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 018-Drec-1
+--- 018 Drec-1: [#32770] 'Choose where to keep your database on this PC'
+    <Button> '&Help'
+    <Button> 'View Slider'
+    <Button> 'Organize'
+    <Button> 'New folder'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <ListBox> 'Items View'
+    <Header> 'Header'
+    <Button> 'Filter dropdown'
+    <Static> 'No items match your search.'
+    <Static> 'File name:'
+    <Edit> 'File name:'
+    <Button> 'Open'
+    <Static> 'Save as type:'
+    <Button> 'Hide Folders'
+    <Button> 'Save'
+    <Button> 'Cancel'
+    <Button> 'Back (Alt + Left Arrow)'
+    <Button> 'Forward (Alt + Right Arrow)'
+    <Button> 'Recent locations'
+    <Button> 'Up to "Windows (C:)" (Alt + Up Arrow)'
+    <Button> 'Previous Locations'
+    <Button> 'Refresh "Home" (F5)'
+    <Button> 'Search'
+    <Button> 'Close'
+  typed C:\Home\family.brodalf
+shot 019-Drec-2
+--- 019 Drec-2: [#32770] 'BRODALF'
+    <Static> '"Documents" cannot be found'
+    <Static> 'C:\\Home\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    <Button> 'It is somewhere else: choose where...'
+    <Button> 'Restore it from my backup drives...'
+    <Button> 'Leave it for now'
+    <Button> 'Close'
+  >>> chose 'Restore it from my backup drives...'
+shot 020-Drec-3
+--- 020 Drec-3: [#32770] 'BRODALF'
+    <Static> 'Many files had changed: 12/28/2026 12:40 AM'
+    <Static> '12 files were rewritten or replaced from 12/28/2026 12:40 AM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.\n5 files were changed since then too, but not by that: they are your own work, and come in their newest version: Documents\\d0.txt, Documents\\d21.txt, Documents\\d34.txt, Documents\\d44.txt, Documents\\d9.txt.\nWhether that hit 1 file cannot be told, as nothing in it says what it is (an encrypted vault is like that). Your drives keep every version of it, and the log says which comes: Documents\\vault.dat.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+    <Button> 'Restore it, with the files that this hit as they were before 12/28/2026 12:40 AM'
+    <Button> 'Restore it as it was before 12/28/2026 12:40 AM'
+    <Button> 'Restore it as it was backed up last'
+    <Button> 'Close'
+  pressed Enter
+shot 021-Drec-4
+--- 021 Drec-4: [#32770] 'BRODALF'
+    <Static> 'Where should "Documents" go?'
+    <Button> 'Back where it was'
+    <Button> 'Into another folder...'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 022-Drec-5
+--- 022 Drec-5: [#32770] 'BRODALF'
+    <Static> '"Pictures" cannot be found'
+    <Static> 'C:\\Home\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    <Button> 'It is somewhere else: choose where...'
+    <Button> 'Restore it from my backup drives...'
+    <Button> 'Leave it for now'
+    <Button> 'Close'
+  >>> chose 'Restore it from my backup drives...'
+shot 023-Drec-6
+--- 023 Drec-6: [#32770] 'BRODALF'
+    <Static> 'Many files had changed: 12/28/2026 12:40 AM'
+    <Static> '12 files were rewritten or replaced from 12/28/2026 12:40 AM on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+    <Button> 'Restore it, with the files that this hit as they were before 12/28/2026 12:40 AM'
+    <Button> 'Restore it as it was before 12/28/2026 12:40 AM'
+    <Button> 'Restore it as it was backed up last'
+    <Button> 'Close'
+  pressed Enter
+shot 024-Drec-7
+--- 024 Drec-7: [#32770] 'BRODALF'
+    <Static> 'Where should "Pictures" go?'
+    <Button> 'Back where it was'
+    <Button> 'Into another folder...'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 025-Drec-main
+--- 025 Drec-main: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (101)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Tan'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.6 KB'
+    <Static> 'd1.txt'
+    <Static> '2 KB'
+    <Static> 'd2.txt'
+    <Static> '414 bytes'
+    <Static> 'd3.txt'
+    <Static> '1.1 KB'
+    <Static> 'd4.txt'
+    <Static> '367 bytes'
+    <Static> 'd5.txt'
+    <Static> '1.9 KB'
+    <Static> 'd6.txt'
+    <Static> '751 bytes'
+    <Static> 'd7.txt'
+    <Static> '497 bytes'
+    <Static> 'd8.txt'
+#### compare D after recover and the restore offered (the vault may be the one before): 101 expected, 1 not right [('Documents/vault.dat', 'older v0')]
+
+======== D log
+shot 026-Dtab7
+--- 026 Dtab7: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (101)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Tan'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.6 KB'
+    <Static> 'd1.txt'
+    <Static> '2 KB'
+    <Static> 'd2.txt'
+    <Static> '414 bytes'
+    <Static> 'd3.txt'
+    <Static> '1.1 KB'
+    <Static> 'd4.txt'
+    <Static> '367 bytes'
+    <Static> 'd5.txt'
+    <Static> '1.9 KB'
+    <Static> 'd6.txt'
+    <Static> '751 bytes'
+    <Static> 'd7.txt'
+    <Static> '497 bytes'
+    <Static> 'd8.txt'
+
+======== D bring
+shot 027-D-tab1
+--- 027 D-tab1: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (101)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Tan'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.6 KB'
+    <Static> 'd1.txt'
+    <Static> '2 KB'
+    <Static> 'd2.txt'
+    <Static> '414 bytes'
+    <Static> 'd3.txt'
+    <Static> '1.1 KB'
+    <Static> 'd4.txt'
+    <Static> '367 bytes'
+    <Static> 'd5.txt'
+    <Static> '1.9 KB'
+    <Static> 'd6.txt'
+    <Static> '751 bytes'
+    <Static> 'd7.txt'
+    <Static> '497 bytes'
+    <Static> 'd8.txt'
+no such button: no button 'Bring them up to date' in 'family.brodalf - BRODALF'
+no such button: no button 'Look at them' in 'family.brodalf - BRODALF'
+#### compare D after what the window offers next, 1: 101 expected, 1 not right [('Documents/vault.dat', 'older v0')]
+shot 028-D-tab1
+--- 028 D-tab1: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (101)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Tan'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.6 KB'
+    <Static> 'd1.txt'
+    <Static> '2 KB'
+    <Static> 'd2.txt'
+    <Static> '414 bytes'
+    <Static> 'd3.txt'
+    <Static> '1.1 KB'
+    <Static> 'd4.txt'
+    <Static> '367 bytes'
+    <Static> 'd5.txt'
+    <Static> '1.9 KB'
+    <Static> 'd6.txt'
+    <Static> '751 bytes'
+    <Static> 'd7.txt'
+    <Static> '497 bytes'
+    <Static> 'd8.txt'
+no such button: no button 'Bring them up to date' in 'family.brodalf - BRODALF'
+no such button: no button 'Look at them' in 'family.brodalf - BRODALF'
+#### compare D after what the window offers next, 2: 101 expected, 1 not right [('Documents/vault.dat', 'older v0')]
+$ brodalf-cli catch-up C:\Home\family.brodalf
+every file here is up to date with its last backup, or changed since
+[exit 0]
+
+#### compare D end: 101 expected, 1 not right [('Documents/vault.dat', 'older v0')]
+
+======== E
+$ brodalf-cli new C:\Home\family.brodalf C:\Home\Documents C:\Home\Pictures
+will back up C:\Home\Documents
+will back up C:\Home\Pictures
+created C:\Home\family.brodalf (database a38c1852-53e0-4150-846c-6385974ce390)
+scan it next:  brodalf-cli scan C:\Home\family.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Home\family.brodalf W:\ Grey
+set up W:\ as "Grey"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Home\family.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Grey" is plugged in at W:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 60 files in 2 folders: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Grey: 60 copied (992 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 992 KB of 992 KB, on "Grey"; 60 written, not read back yet
+backup 2: [....................]   0%  0 of 60 files, 0 bytes of 992 KB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Grey" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\Home\family.brodalf --plugged --scan
+"Grey" is plugged in at W:\
+  scanning C:\Home\Documents
+  scanning C:\Home\Pictures
+scanned 60 files in 2 folders: 0 new, 5 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Grey: 5 copied (24 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  60 of 60 files, 967 KB of 967 KB, on "Grey"; 60 written, not read back yet
+backup 2: [....................]   0%  0 of 60 files, 0 bytes of 967 KB
+  # read back from the drive, + written but not read back yet: verify C:\Home\family.brodalf "Grey" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+hit ['Documents/d15.txt', 'Pictures/p6.jpg', 'Documents/d27.txt', 'Pictures/p17.jpg', 'Pictures/p4.jpg']
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+
+======== E recover
+start dialog
+  >>> chose 'Recover the database from a backup drive...'
+shot 029-Erec-0
+--- 029 Erec-0: [#32770] 'BRODALF'
+    <Static> 'Recover your database from the drive Grey (W:)?'
+    <Static> 'The newest copy there is version 7, saved 12/28/2026 12:40 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+    <Button> 'Recover it'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 030-Erec-1
+--- 030 Erec-1: [#32770] 'Choose where to keep your database on this PC'
+    <Button> '&Help'
+    <Button> 'View Slider'
+    <Button> 'Organize'
+    <Button> 'New folder'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <ListBox> 'Items View'
+    <Header> 'Header'
+    <Button> 'Filter dropdown'
+    <Static> 'No items match your search.'
+    <Static> 'File name:'
+    <Edit> 'File name:'
+    <Button> 'Open'
+    <Static> 'Save as type:'
+    <Button> 'Hide Folders'
+    <Button> 'Save'
+    <Button> 'Cancel'
+    <Button> 'Back (Alt + Left Arrow)'
+    <Button> 'Forward (Alt + Right Arrow)'
+    <Button> 'Recent locations'
+    <Button> 'Up to "Windows (C:)" (Alt + Up Arrow)'
+    <Button> 'Previous Locations'
+    <Button> 'Refresh "Home" (F5)'
+    <Button> 'Search'
+    <Button> 'Close'
+  typed C:\Home\family.brodalf
+shot 031-Erec-2
+--- 031 Erec-2: [#32770] 'BRODALF'
+    <Static> '"Documents" cannot be found'
+    <Static> 'C:\\Home\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    <Button> 'It is somewhere else: choose where...'
+    <Button> 'Restore it from my backup drives...'
+    <Button> 'Leave it for now'
+    <Button> 'Close'
+  >>> chose 'Restore it from my backup drives...'
+shot 032-Erec-3
+--- 032 Erec-3: [#32770] 'BRODALF'
+    <Static> '2 files look encrypted'
+    <Static> '2 files look encrypted since 12/28/2026 12:40 AM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware.\nThey are: Documents\\d15.txt, Documents\\d27.txt.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+    <Button> 'Restore it, with the files that this hit as they were before 12/28/2026 12:40 AM'
+    <Button> 'Restore it as it was backed up last'
+    <Button> 'Close'
+  pressed Enter
+shot 033-Erec-4
+--- 033 Erec-4: [#32770] 'BRODALF'
+    <Static> 'Where should "Documents" go?'
+    <Button> 'Back where it was'
+    <Button> 'Into another folder...'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 034-Erec-5
+--- 034 Erec-5: [#32770] 'BRODALF'
+    <Static> '"Pictures" cannot be found'
+    <Static> 'C:\\Home\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+    <Button> 'It is somewhere else: choose where...'
+    <Button> 'Restore it from my backup drives...'
+    <Button> 'Leave it for now'
+    <Button> 'Close'
+  >>> chose 'Restore it from my backup drives...'
+shot 035-Erec-6
+--- 035 Erec-6: [#32770] 'BRODALF'
+    <Static> '3 files look encrypted'
+    <Static> '3 files look encrypted since 12/28/2026 12:40 AM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware.\nThey are: Pictures\\p17.jpg, Pictures\\p4.jpg, Pictures\\p6.jpg.\n\nYour drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.'
+    <Button> 'Restore it, with the files that this hit as they were before 12/28/2026 12:40 AM'
+    <Button> 'Restore it as it was backed up last'
+    <Button> 'Close'
+  pressed Enter
+shot 036-Erec-7
+--- 036 Erec-7: [#32770] 'BRODALF'
+    <Static> 'Where should "Pictures" go?'
+    <Button> 'Back where it was'
+    <Button> 'Into another folder...'
+    <Button> 'Cancel'
+    <Button> 'Close'
+  pressed Enter
+shot 037-Erec-main
+--- 037 Erec-main: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (60)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Grey'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.3 KB'
+    <Static> 'd1.txt'
+    <Static> '1.9 KB'
+    <Static> 'd2.txt'
+    <Static> '1.8 KB'
+    <Static> 'd3.txt'
+    <Static> '659 bytes'
+    <Static> 'd4.txt'
+    <Static> 'd5.txt'
+    <Static> '697 bytes'
+    <Static> 'd6.txt'
+    <Static> '1.6 KB'
+    <Static> 'd7.txt'
+    <Static> 'd8.txt'
+#### compare E after recover and the restore offered: 60 expected, 0 not right []
+
+======== E bring
+shot 038-E-tab1
+--- 038 E-tab1: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (60)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Grey'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.3 KB'
+    <Static> 'd1.txt'
+    <Static> '1.9 KB'
+    <Static> 'd2.txt'
+    <Static> '1.8 KB'
+    <Static> 'd3.txt'
+    <Static> '659 bytes'
+    <Static> 'd4.txt'
+    <Static> 'd5.txt'
+    <Static> '697 bytes'
+    <Static> 'd6.txt'
+    <Static> '1.6 KB'
+    <Static> 'd7.txt'
+    <Static> 'd8.txt'
+no such button: no button 'Bring them up to date' in 'family.brodalf - BRODALF'
+no such button: no button 'Look at them' in 'family.brodalf - BRODALF'
+#### compare E after what the window offers next, 1: 60 expected, 0 not right []
+shot 039-E-tab1
+--- 039 E-tab1: [BrodalfMain] 'family.brodalf - BRODALF'
+    <Button> 'Scan now'
+    <Button> 'Back up...'
+    <Button> 'Check drive...'
+    <Button> 'Restore...'
+    <Button> 'Drives...'
+    <Button> 'Settings...'
+    <Button> 'Files at risk (60)...'
+    <Button> 'Set up another drive...'
+    <Button> 'Change...'
+    <Button> 'Add another drive...'
+    <Button> '1 warning: show it'
+    <Button> 'Add backup root...'
+    <Button> 'Star it'
+    <Button> 'Encrypt it...'
+    <Button> 'What to leave out...'
+    <Button> 'More ▾'
+    <Header> 'Header Control'
+    <HeaderItem> 'Name'
+    <HeaderItem> 'Status'
+    <HeaderItem> 'Copies on'
+    <HeaderItem> 'Date modified'
+    <HeaderItem> 'Type'
+    <HeaderItem> 'Size'
+    <Button> 'Line up'
+    <Button> 'Page down'
+    <Button> 'Line down'
+    <Static> 'd0.txt'
+    <Static> 'Grey'
+    <Static> '12/28/2026 12:40 AM'
+    <Static> 'Text Document'
+    <Static> '1.3 KB'
+    <Static> 'd1.txt'
+    <Static> '1.9 KB'
+    <Static> 'd2.txt'
+    <Static> '1.8 KB'
+    <Static> 'd3.txt'
+    <Static> '659 bytes'
+    <Static> 'd4.txt'
+    <Static> 'd5.txt'
+    <Static> '697 bytes'
+    <Static> 'd6.txt'
+    <Static> '1.6 KB'
+    <Static> 'd7.txt'
+    <Static> 'd8.txt'
+no such button: no button 'Bring them up to date' in 'family.brodalf - BRODALF'
+no such button: no button 'Look at them' in 'family.brodalf - BRODALF'
+#### compare E after what the window offers next, 2: 60 expected, 0 not right []

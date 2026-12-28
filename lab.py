@@ -19,6 +19,7 @@ CLI = path of brodalf-cli.exe, EXE = path of brodalf.exe, OUT = folder kept.
 """
 import ctypes, os, subprocess, sys, time
 from pathlib import Path
+os.environ.setdefault("BRODALF_TEST_IMAGE_AS_DISK", "1")  # virtual disks stand in for real ones
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"; OUT.mkdir(exist_ok=True)
 CLI = str(next((HERE / "app").rglob("brodalf-cli.exe")))

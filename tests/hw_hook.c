@@ -40,7 +40,8 @@
  * known by the folder's name, and all else a disk that is always there (the
  * computer's). So a drive whose folder is renamed is unplugged, whatever the
  * real disk under the test says: on one disk, BRODALF finds a renamed folder
- * and says that it was moved. No real volume is looked at then.
+ * and says that it was moved.
+ * With BRODALF_TEST_HW or BRODALF_TEST_DISKS no real volume is looked at.
  * brodalf-cli itself has no such hook. */
 #include "drivelist.h"
 #include "internal.h"
@@ -307,7 +308,9 @@ __attribute__((constructor)) static void set_hw_hook(void)
     static char disks[4096];
     const char *each = getenv("BRODALF_TEST_DISKS");
     if (each) snprintf(disks, sizeof(disks), "%.*s", (int)strcspn(each, "|"), each);
-    if (disks[0]) bd_test_mounts = disks; /* no real volume is plugged in then */
+    /* With made-up disks no real volume is plugged in. */
+    if (disks[0]) bd_test_mounts = disks;
+    else if (getenv("BRODALF_TEST_HW")) bd_test_mounts = "/no volumes";
     if (mounts && *mounts) bd_test_mounts = mounts;
     /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */
     const char *unreadable = getenv("BRODALF_TEST_UNREADABLE");

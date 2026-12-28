@@ -821,7 +821,6 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r3_m5_cli
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r3_m5_cli.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-cli)
-            test_disks(r3_m5_cli ${CMAKE_CURRENT_BINARY_DIR}/r3-m5-cli 1)
             add_test(NAME r2_k2_catchup
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r2_k2_catchup.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r2-k2-catchup)

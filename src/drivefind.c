@@ -829,7 +829,7 @@ static int still_moved(bd_catalog *cat, const away_drive *a, const char *root, b
     return 0;
 }
 
-enum { FOUND_BITS = BD_STAND_WIPED | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED };
+#define FOUND_BITS (BD_STAND_WIPED | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED)
 
 /* One drive that is not plugged in: 1 when what counts changed. */
 static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)

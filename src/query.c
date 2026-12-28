@@ -1396,9 +1396,16 @@ static char *where_text(const bd_pass *w, const unsigned char *on)
     int n = 0;
     char **v = calloc((size_t)bd_pass_drives(w) + 1, sizeof(*v));
     name_list a = {NULL, 0, 0};
+    int drives = 0, there = 0;
+    for (int i = 0; i < bd_pass_drives(w); i++) {
+        const bd_pass_drive *d = bd_pass_drive_at(w, i);
+        if (!on[i] || d->other) continue;
+        drives = 1;
+        there |= d->connected;
+    }
     for (int i = 0; v && i < bd_pass_drives(w); i++) {
         const bd_pass_drive *d = bd_pass_drive_at(w, i);
-        if (on[i] && (v[n] = d->location[0] ? bd_sprintf("%s (%s)", d->label, d->location) : bd_strdup(d->label))) n++;
+        if (on[i] && other_told(d, drives, there) && (v[n] = d->location[0] ? bd_sprintf("%s (%s)", d->label, d->location) : bd_strdup(d->label))) n++;
     }
     if (n) qsort(v, (size_t)n, sizeof(*v), cmp_text);
     for (int i = 0; i < n; i++)

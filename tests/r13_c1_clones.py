@@ -99,6 +99,16 @@ def words(w):
         want("Red (other disk)" in w.out and "W1-0001" in w.out and "erase it or give it away" in w.out, "%s does not name the other disk" % cmd[0], w)
     one = [d for d in w.js("deleted", w.db) if d["path"] == "docs/letter.txt"][0]
     want(one["restorable"] and one["only_on_another_disk_of_a_drive"] and not one["no_good_copy_left"], "deleted --json", w)
+    # Where a drive has it, the other disk is not named beside it.
+    w.cli("search", w.db, "d3.txt", code=0)
+    want(not any("d3.txt" in x and "other disk)" in x for x in w.out.splitlines()), "search names the other disk for a file that is on the drive", w)
+    out = w.p("list.csv")
+    w.cli("export", w.db, out, "--replace", code=0)
+    with open(out, encoding="utf-8-sig") as f:
+        lines = f.read().splitlines()
+    os.remove(out)
+    of = lambda name: [x for x in lines if name in x][0]  # noqa: E731
+    want("Red (other disk)" in of("letter.txt") and "other disk)" not in of("d3.txt"), "export: %s / %s" % (of("letter.txt"), of("d3.txt")), w)
 
 
 @case

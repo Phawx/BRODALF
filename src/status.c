@@ -375,7 +375,11 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
                            "    THEN ' (does not count)' ELSE '' END ||"
                            "   CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN ' (as it was before it changed)' ELSE '' END AS lbl"
                            "   FROM copies c JOIN media m ON m.id=c.media_id"
-                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label COLLATE NOCASE))"
+                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.retired_ms IS NULL"
+                           /* Another disk of a drive only where no drive has it, as the tree. */
+                           "    AND (m.secondary<>" BD_STR(BD_OTHER_DISK) " OR NOT EXISTS(SELECT 1 FROM copies dc JOIN media dm ON dm.id=dc.media_id"
+                           "     WHERE dc.version_id=c.version_id AND dc.state='ok' AND dm.retired_ms IS NULL AND dm.secondary<>" BD_STR(BD_OTHER_DISK) "))"
+                           "   ORDER BY m.label COLLATE NOCASE))"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"
                            " ORDER BY s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)

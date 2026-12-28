@@ -8,10 +8,10 @@
 #include <stdio.h>
 #include <string.h>
 
-static int later(void *ctx, const char *path)
+static int later(void *ctx, const bd_changed_info *c)
 {
     (void)ctx;
-    printf("later %s\n", path);
+    printf("later %s/%s\n", c->source_name, c->rel_path);
     return 0;
 }
 
@@ -28,7 +28,7 @@ int main(int argc, char **argv)
     int64_t count = 0;
     if (bd_list_mass_past(cat, 0, NULL, p, 4, &n) != BD_OK || !n) return 3;
     printf("back %lld later %lld\n", (long long)p[n - 1].files_back, (long long)p[n - 1].files_later);
-    if (bd_list_changed_later(cat, p[n - 1].before_ms, later, NULL, &count) != BD_OK || count != p[n - 1].files_later) return 4;
+    if (bd_list_change_files(cat, p[n - 1].before_ms, 0, NULL, BD_CHANGE_OWN, later, NULL, &count) != BD_OK || count != p[n - 1].files_later) return 4;
     bd_restore_opts ro;
     bd_restore_stats rs;
     bd_restore_counts rc;

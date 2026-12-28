@@ -1635,6 +1635,36 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: brought back as it was before %ls, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version."
+msgstr ""
+"%ls: So wiederhergestellt, wie sie vor %ls war, als ein Scan sie durch die Änderung vieler Dateien verschlüsselt oder verschwunden vorfand. Was diese hinterließ, bleibt als weitere Version erhalten."
+
+#, c-format
+msgid ""
+"%ls: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before %ls. What it held after that is kept as another version."
+msgstr ""
+"%ls: Ob die Änderung vieler Dateien sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so wiederhergestellt, wie sie vor %ls war. Was sie danach enthielt, bleibt als weitere Version erhalten."
+
+#, c-format
+msgid ""
+"%ls: taken as it was before the change of many files. What that left is kept as another version."
+msgstr ""
+"%ls: So übernommen, wie sie vor der Änderung vieler Dateien war. Was diese hinterließ, bleibt als weitere Version erhalten."
+
+#, c-format
+msgid ""
+"%ls: it came with that change, though it cannot be told from its contents whether that left it, so it is left out. The drives keep it, and it is among the deleted files."
+msgstr ""
+"%ls: Sie kam mit dieser Änderung. Ob diese sie hinterließ, ist am Inhalt nicht zu erkennen, daher wird sie weggelassen. Die Laufwerke behalten sie, und sie steht bei den gelöschten Dateien."
+
+#, c-format
+msgid ""
+"%ls: whether that change hit it cannot be told from its contents, so it is taken as it was before. The drives keep the newer version too."
+msgstr ""
+"%ls: Ob diese Änderung sie getroffen hat, ist am Inhalt nicht zu erkennen, daher so übernommen, wie sie vorher war. Die Laufwerke behalten auch die neuere Version."
+
+#, c-format
+msgid ""
 "%ls: brought back as it was before %ls, when a scan found it and many of the other changed files rewritten at once. What it found then is kept as an older version."
 msgstr ""
 "%ls: So wiederhergestellt, wie sie vor %ls war, als ein Scan sie und viele der anderen geänderten Dateien auf einmal neu geschrieben vorfand. Was er dabei fand, bleibt als ältere Version erhalten."
@@ -1860,6 +1890,105 @@ msgid ""
 "%ls copies on %ls are gone: they no longer count. The next backup to it copies the files you still have again."
 msgstr ""
 "%ls Kopien auf %ls sind weg: Sie zählen nicht mehr. Die nächste Sicherung darauf kopiert die Dateien, die Sie noch haben, erneut."
+
+#, c-format
+msgid ""
+"1 copy on %ls is gone: it no longer counts. This backup copies that file again if you still have it."
+msgstr ""
+"1 Kopie auf %ls ist weg: Sie zählt nicht mehr. Diese Sicherung kopiert die Datei erneut, wenn Sie sie noch haben."
+
+#, c-format
+msgid ""
+"%ls copies on %ls are gone: they no longer count. This backup copies the files you still have again."
+msgstr ""
+"%ls Kopien auf %ls sind weg: Sie zählen nicht mehr. Diese Sicherung kopiert die Dateien, die Sie noch haben, erneut."
+
+#, c-format
+msgid ""
+"1 copy on %ls has another size than it was written with: it no longer counts. This backup copies that file again if you still have it."
+msgstr ""
+"1 Kopie auf %ls hat eine andere Größe als beim Schreiben: Sie zählt nicht mehr. Diese Sicherung kopiert die Datei erneut, wenn Sie sie noch haben."
+
+#, c-format
+msgid ""
+"%ls copies on %ls have another size than they were written with: they no longer count. This backup copies the files you still have again."
+msgstr ""
+"%ls Kopien auf %ls haben eine andere Größe als beim Schreiben: Sie zählen nicht mehr. Diese Sicherung kopiert die Dateien, die Sie noch haben, erneut."
+
+#, c-format
+msgid "Gone from %ls: the folder %ls (%ls copy)."
+msgstr "Weg von %ls: der Ordner %ls (%ls Kopie)."
+
+#, c-format
+msgid "Gone from %ls: the folder %ls (%ls copies)."
+msgstr "Weg von %ls: der Ordner %ls (%ls Kopien)."
+
+#, c-format
+msgid "Gone from %ls: files in the folder %ls (%ls copy)."
+msgstr "Weg von %ls: Dateien im Ordner %ls (%ls Kopie)."
+
+#, c-format
+msgid "Gone from %ls: files in the folder %ls (%ls copies)."
+msgstr "Weg von %ls: Dateien im Ordner %ls (%ls Kopien)."
+
+#, c-format
+msgid "Of another size on %ls: files in the folder %ls (%ls copy)."
+msgstr "Andere Größe auf %ls: Dateien im Ordner %ls (%ls Kopie)."
+
+#, c-format
+msgid "Of another size on %ls: files in the folder %ls (%ls copies)."
+msgstr "Andere Größe auf %ls: Dateien im Ordner %ls (%ls Kopien)."
+
+#, c-format
+msgid "And in %ls more folder there."
+msgstr "Und in %ls weiteren Ordner dort."
+
+#, c-format
+msgid "And in %ls more folders there."
+msgstr "Und in %ls weiteren Ordnern dort."
+
+#, c-format
+msgid ""
+"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."
+msgstr ""
+"Die einzige Kopie von %ls war dabei, und die Datei ist nicht mehr auf diesem PC: Keine Sicherung kann sie erneut kopieren."
+
+#, c-format
+msgid ""
+"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."
+msgstr ""
+"Die einzige Kopie einer älteren Version von %ls (Version %ls) war dabei: Keine Sicherung kann diese erneut kopieren."
+
+#, c-format
+msgid "And the only copy of %ls more like those."
+msgstr "Und die einzige Kopie von %ls weiteren solchen."
+
+#, c-format
+msgid "And the only copies of %ls more like those."
+msgstr "Und die einzigen Kopien von %ls weiteren solchen."
+
+msgid ""
+"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it."
+msgstr ""
+"1 davon ist eine ältere Version oder gehört zu einer Datei, die nicht mehr auf diesem PC ist: Keine Sicherung kopiert sie erneut auf dieses Laufwerk, aber es gibt eine andere Kopie davon."
+
+#, c-format
+msgid ""
+"%ls of them are older versions, or of files not on this PC any more: no backup copies them to this drive again, but there are other copies of them."
+msgstr ""
+"%ls davon sind ältere Versionen oder gehören zu Dateien, die nicht mehr auf diesem PC sind: Keine Sicherung kopiert sie erneut auf dieses Laufwerk, aber es gibt andere Kopien davon."
+
+#, c-format
+msgid ""
+"%ls copy on %ls could not be looked for: the folder %ls there cannot be listed."
+msgstr ""
+"%ls Kopie auf %ls konnte nicht gesucht werden: Der Inhalt des Ordners %ls dort lässt sich nicht lesen."
+
+#, c-format
+msgid ""
+"%ls copies on %ls could not be looked for: the folder %ls there cannot be listed."
+msgstr ""
+"%ls Kopien auf %ls konnten nicht gesucht werden: Der Inhalt des Ordners %ls dort lässt sich nicht lesen."
 
 #, c-format
 msgid ""
@@ -2384,6 +2513,28 @@ msgid ""
 "%ls: version %ls has no good copy left on any drive, so it cannot be restored."
 msgstr ""
 "%ls: Von Version %ls ist auf keinem Laufwerk mehr eine intakte Kopie übrig, daher lässt sie sich nicht wiederherstellen."
+
+#, c-format
+msgid "%ls file is taken as it was before many files changed."
+msgstr ""
+"%ls Datei gilt nun so, wie sie war, bevor sich viele Dateien auf einmal änderten."
+
+#, c-format
+msgid "%ls files are taken as they were before many files changed."
+msgstr ""
+"%ls Dateien gelten nun so, wie sie waren, bevor sich viele Dateien auf einmal änderten."
+
+#, c-format
+msgid ""
+"%ls file that was new with that change is left out. It is listed with the deleted files."
+msgstr ""
+"%ls Datei, die mit dieser Änderung neu war, wird ausgelassen. Sie steht bei den gelöschten Dateien."
+
+#, c-format
+msgid ""
+"%ls files that were new with that change are left out. They are listed with the deleted files."
+msgstr ""
+"%ls Dateien, die mit dieser Änderung neu waren, werden ausgelassen. Sie stehen bei den gelöschten Dateien."
 
 #, c-format
 msgid ""
@@ -3871,10 +4022,6 @@ msgstr[0] ""
 msgstr[1] ""
 "%ls Dateien auf %ls haben noch die vorläufigen Namen einer abgebrochenen Sicherung und können vollständige Kopien sein. Die nächste Sicherung, Prüfung oder Wiederherstellung sieht nach."
 
-#, c-format
-msgid "Left out, as it changed again later: %ls"
-msgstr "Ausgelassen, da später noch einmal geändert: %ls"
-
 msgid ", less than a minute left"
 msgstr ", noch weniger als eine Minute"
 
@@ -3953,6 +4100,9 @@ msgstr "Wiederherstellen"
 msgid "Checking copies"
 msgstr "Kopien prüfen"
 
+msgid "Looking for the copies on the drive"
+msgstr "Die Kopien auf dem Laufwerk werden gesucht"
+
 msgid "Writing test data"
 msgstr "Testdaten schreiben"
 
@@ -3964,6 +4114,9 @@ msgstr "Dateien gescannt"
 
 msgid "files copied"
 msgstr "Dateien kopiert"
+
+msgid "files found"
+msgstr "Dateien gefunden"
 
 msgid "files restored"
 msgstr "Dateien wiederhergestellt"
@@ -3980,6 +4133,10 @@ msgstr "Kopien gelesen"
 #, c-format
 msgid "%ls: %lld of %lld %ls, %ls of %ls%ls%ls%ls."
 msgstr "%ls: %lld von %lld %ls, %ls von %ls%ls%ls%ls."
+
+#, c-format
+msgid "%ls: %lld of about %lld %ls."
+msgstr "%ls: %lld von etwa %lld %ls."
 
 #, c-format
 msgid "%ls: %lld of about %lld %ls, %ls read%ls%ls."
@@ -4087,6 +4244,16 @@ msgstr[0] ""
 " %lld Datei ist noch nicht gelesen, weil ein Scan vorher abgebrochen wurde: Scannen Sie erneut und sichern Sie dann."
 msgstr[1] ""
 " %lld Dateien sind noch nicht gelesen, weil ein Scan vorher abgebrochen wurde: Scannen Sie erneut und sichern Sie dann."
+
+#, c-format
+msgid ""
+" %lld file is left out until you say which is right: what is here, or what a change of many files at once left on the drives."
+msgid_plural ""
+" %lld files are left out until you say which are right: what is here, or what a change of many files at once left on the drives."
+msgstr[0] ""
+" %lld Datei wird ausgelassen, bis Sie sagen, was richtig ist: was hier ist, oder was eine Änderung vieler Dateien auf einmal auf den Laufwerken hinterließ."
+msgstr[1] ""
+" %lld Dateien werden ausgelassen, bis Sie sagen, was richtig ist: was hier ist, oder was eine Änderung vieler Dateien auf einmal auf den Laufwerken hinterließ."
 
 #, c-format
 msgid ""
@@ -4771,6 +4938,26 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+" %lld file is as before that change too, though it cannot be told whether that hit it: look at it. The log names it, and your drives keep the newer version."
+msgid_plural ""
+" %lld files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions."
+msgstr[0] ""
+" %lld Datei ist ebenfalls wie vor dieser Änderung, obwohl nicht zu erkennen ist, ob sie getroffen wurde: Sehen Sie sie an. Das Protokoll nennt sie, und Ihre Laufwerke behalten die neuere Version."
+msgstr[1] ""
+" %lld Dateien sind ebenfalls wie vor dieser Änderung, obwohl nicht zu erkennen ist, ob sie getroffen wurden: Sehen Sie sie an. Das Protokoll nennt sie, und Ihre Laufwerke behalten die neueren Versionen."
+
+#, c-format
+msgid ""
+" %lld file is otherwise on the drives, as many files had changed there; what is here was left as it is."
+msgid_plural ""
+" %lld files are otherwise on the drives, as many files had changed there; what is here was left as it is."
+msgstr[0] ""
+" %lld Datei ist auf den Laufwerken anders, da sich dort viele Dateien auf einmal änderten; was hier ist, blieb, wie es ist."
+msgstr[1] ""
+" %lld Dateien sind auf den Laufwerken anders, da sich dort viele Dateien auf einmal änderten; was hier ist, blieb, wie es ist."
+
+#, c-format
+msgid ""
 " %lld file is not brought up to date yet: it is older here than its last backup, or not here."
 msgid_plural ""
 " %lld files are not brought up to date yet: they are older here than their last backup, or not here."
@@ -5431,13 +5618,92 @@ msgstr " Sie sind so, wie sie vor %ls waren."
 
 #, c-format
 msgid ""
-" %lld file that you changed again or deleted after that change was left out; the log names it."
+" %lld file of them looks encrypted since %ls, and an earlier version of it does not. If you did not encrypt it yourself, it can be ransomware: your drives hold it as it was before too."
 msgid_plural ""
-" %lld files that you changed again or deleted after that change were left out; the log names them."
+" %lld files of them look encrypted since %ls, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too."
 msgstr[0] ""
-" %lld Datei, die Sie nach dieser Änderung noch einmal geändert oder gelöscht haben, wurde ausgelassen; das Protokoll nennt sie."
+" %lld Datei davon sieht seit %ls verschlüsselt aus, eine frühere Version von ihr nicht. Falls Sie sie nicht selbst verschlüsselt haben, kann es Ransomware sein: Ihre Laufwerke haben sie auch so, wie sie vorher war."
 msgstr[1] ""
-" %lld Dateien, die Sie nach dieser Änderung noch einmal geändert oder gelöscht haben, wurden ausgelassen; das Protokoll nennt sie."
+" %lld Dateien davon sehen seit %ls verschlüsselt aus, eine frühere Version von jeder nicht. Falls Sie sie nicht selbst verschlüsselt haben, kann es Ransomware sein: Ihre Laufwerke haben sie auch so, wie sie vorher waren."
+
+#, c-format
+msgid ""
+" %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too."
+msgid_plural ""
+" %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."
+msgstr[0] ""
+" %lld Datei davon ist so, wie eine Änderung vieler Dateien auf einmal sie hinterließ, vielleicht Ransomware. Ihre Laufwerke haben sie auch so, wie sie vor %ls war."
+msgstr[1] ""
+" %lld Dateien davon sind so, wie eine Änderung vieler Dateien auf einmal sie hinterließ, vielleicht Ransomware. Ihre Laufwerke haben sie auch so, wie sie vor %ls waren."
+
+#, c-format
+msgid ""
+" %lld file is as it was before the change of many files hit it; the log names it."
+msgid_plural ""
+" %lld files are as they were before the change of many files hit them; the log names them."
+msgstr[0] ""
+" %lld Datei ist so, wie sie war, bevor die Änderung vieler Dateien sie traf; das Protokoll nennt sie."
+msgstr[1] ""
+" %lld Dateien sind so, wie sie waren, bevor die Änderung vieler Dateien sie traf; das Protokoll nennt sie."
+
+#, c-format
+msgid "Your own work, in its newest version: %ls"
+msgstr "Ihre eigene Arbeit, in der neuesten Version: %ls"
+
+#, c-format
+msgid "Left out, as it is your own work, newer where it is: %ls"
+msgstr "Weggelassen, da es Ihre eigene Arbeit ist, neuer an ihrem Ort: %ls"
+
+#, c-format
+msgid ""
+"In its newest version, though it cannot be told whether that change left it so: %ls"
+msgstr ""
+"In der neuesten Version, obwohl nicht zu erkennen ist, ob diese Änderung sie so hinterließ: %ls"
+
+#, c-format
+msgid "Left out, as it cannot be told whether that change left it so: %ls"
+msgstr ""
+"Weggelassen, da nicht zu erkennen ist, ob diese Änderung sie so hinterließ: %ls"
+
+#, c-format
+msgid ""
+" %lld file was changed since then too, but not by that change: it is your own work, in its newest version (the log names it)."
+msgid_plural ""
+" %lld files were changed since then too, but not by that change: they are your own work, in their newest version (the log names them)."
+msgstr[0] ""
+" %lld Datei wurde seitdem ebenfalls geändert, aber nicht durch diese Änderung: Sie ist Ihre eigene Arbeit, in der neuesten Version (das Protokoll nennt sie)."
+msgstr[1] ""
+" %lld Dateien wurden seitdem ebenfalls geändert, aber nicht durch diese Änderung: Sie sind Ihre eigene Arbeit, in der neuesten Version (das Protokoll nennt sie)."
+
+#, c-format
+msgid ""
+" %lld file that was changed since then too, but not by that change, was left out: it is your own work, newer where it is (the log names it)."
+msgid_plural ""
+" %lld files that were changed since then too, but not by that change, were left out: they are your own work, newer where they are (the log names them)."
+msgstr[0] ""
+" %lld Datei, die seitdem ebenfalls geändert wurde, aber nicht durch diese Änderung, wurde weggelassen: Sie ist Ihre eigene Arbeit, neuer an ihrem Ort (das Protokoll nennt sie)."
+msgstr[1] ""
+" %lld Dateien, die seitdem ebenfalls geändert wurden, aber nicht durch diese Änderung, wurden weggelassen: Sie sind Ihre eigene Arbeit, neuer an ihrem Ort (das Protokoll nennt sie)."
+
+#, c-format
+msgid ""
+" %lld file is in its newest version, though it cannot be told whether that change left it so: look at it (the log names it)."
+msgid_plural ""
+" %lld files are in their newest version, though it cannot be told whether that change left them so: look at them (the log names them)."
+msgstr[0] ""
+" %lld Datei ist in der neuesten Version, obwohl nicht zu erkennen ist, ob diese Änderung sie so hinterließ: Sehen Sie sie an (das Protokoll nennt sie)."
+msgstr[1] ""
+" %lld Dateien sind in der neuesten Version, obwohl nicht zu erkennen ist, ob diese Änderung sie so hinterließ: Sehen Sie sie an (das Protokoll nennt sie)."
+
+#, c-format
+msgid ""
+" %lld file was left out, as it cannot be told whether that change left it so: look at it (the log names it)."
+msgid_plural ""
+" %lld files were left out, as it cannot be told whether that change left them so: look at them (the log names them)."
+msgstr[0] ""
+" %lld Datei wurde weggelassen, da nicht zu erkennen ist, ob diese Änderung sie so hinterließ: Sehen Sie sie an (das Protokoll nennt sie)."
+msgstr[1] ""
+" %lld Dateien wurden weggelassen, da nicht zu erkennen ist, ob diese Änderung sie so hinterließ: Sehen Sie sie an (das Protokoll nennt sie)."
 
 msgid ""
 " The damaged file is no longer listed: the good copy is back in its place."
@@ -7329,6 +7595,13 @@ msgstr[1] "%ls, %lld Kopien erfasst"
 
 msgid "Good copies"
 msgstr "Intakte Kopien"
+
+msgid "Looked through"
+msgstr "Durchgesehen"
+
+#, c-format
+msgid "%ls (every copy, by name and size)"
+msgstr "%ls (jede Kopie, nach Name und Größe)"
 
 msgid "Checked"
 msgstr "Geprüft"
@@ -12093,6 +12366,35 @@ msgstr ""
 "Die geänderten Dateien kommen so zurück, wie sie zuletzt gesichert wurden."
 
 #, c-format
+msgid " and %lld more"
+msgstr " und %lld weitere"
+
+#, c-format
+msgid ""
+"%lld file looks encrypted since %ls, and an earlier version of it does not. If you encrypted it yourself, all is well. If not, it can be ransomware."
+msgid_plural ""
+"%lld files look encrypted since %ls, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware."
+msgstr[0] ""
+"%lld Datei sieht seit %ls verschlüsselt aus, eine frühere Version von ihr nicht. Wenn Sie sie selbst verschlüsselt haben, ist alles in Ordnung. Wenn nicht, kann es Ransomware sein."
+msgstr[1] ""
+"%lld Dateien sehen seit %ls verschlüsselt aus, eine frühere Version von jeder nicht. Wenn Sie sie selbst verschlüsselt haben, ist alles in Ordnung. Wenn nicht, kann es Ransomware sein."
+
+msgid "It is: "
+msgid_plural "They are: "
+msgstr[0] "Es ist: "
+msgstr[1] "Es sind: "
+
+#, c-format
+msgid ""
+"%lld file was rewritten or replaced from %ls on, and backed up like that without a word, as each time it was too few to warn about. It looks encrypted since, as ransomware leaves files."
+msgid_plural ""
+"%lld files were rewritten or replaced from %ls on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files."
+msgstr[0] ""
+"%lld Datei wurde ab %ls überschrieben oder ersetzt und ohne ein Wort so gesichert, da es jedes Mal zu wenige für eine Warnung waren. Sie sieht seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt."
+msgstr[1] ""
+"%lld Dateien wurden ab %ls überschrieben oder ersetzt und ohne ein Wort so gesichert, da es jedes Mal zu wenige für eine Warnung waren. Sie sehen seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt."
+
+#, c-format
 msgid ""
 "%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
 msgid_plural ""
@@ -12113,21 +12415,45 @@ msgstr[1] ""
 "%lld weitere hatten sich schon beim Scan vom %ls geändert oder waren weg: So kann Ransomware anfangen, daher geht es bis vor diesen Scan zurück."
 
 #, c-format
-msgid "%lld file that you changed again or deleted after it is left out: "
-msgid_plural "%lld files that you changed again or deleted after it are left out: "
+msgid ""
+"%lld file that was changed since then too, but not by that, is left out, as it is your own work: "
+msgid_plural ""
+"%lld files that were changed since then too, but not by that, are left out, as they are your own work: "
 msgstr[0] ""
-"%lld Datei, die Sie danach noch einmal geändert oder gelöscht haben, bleibt außen vor: "
+"%lld Datei, die seitdem ebenfalls geändert wurde, aber nicht dadurch, wird weggelassen, da sie Ihre eigene Arbeit ist: "
 msgstr[1] ""
-"%lld Dateien, die Sie danach noch einmal geändert oder gelöscht haben, bleiben außen vor: "
+"%lld Dateien, die seitdem ebenfalls geändert wurden, aber nicht dadurch, werden weggelassen, da sie Ihre eigene Arbeit sind: "
 
 #, c-format
-msgid " and %lld more"
-msgstr " und %lld weitere"
+msgid ""
+"%lld file was changed since then too, but not by that: it is your own work, and comes in its newest version: "
+msgid_plural ""
+"%lld files were changed since then too, but not by that: they are your own work, and come in their newest version: "
+msgstr[0] ""
+"%lld Datei wurde seitdem ebenfalls geändert, aber nicht dadurch: Sie ist Ihre eigene Arbeit und kommt in der neuesten Version: "
+msgstr[1] ""
+"%lld Dateien wurden seitdem ebenfalls geändert, aber nicht dadurch: Sie sind Ihre eigene Arbeit und kommen in der neuesten Version: "
+
+#, c-format
+msgid ""
+"Whether that hit %lld file cannot be told, as nothing in it says what it is (an encrypted vault is like that). Your drives keep every version of it, and the log says which comes: "
+msgid_plural ""
+"Whether that hit %lld files cannot be told, as nothing in them says what they are (an encrypted vault is like that). Your drives keep every version of them, and the log says which comes: "
+msgstr[0] ""
+"Ob %lld Datei davon getroffen wurde, ist nicht zu erkennen, da nichts darin sagt, was sie ist (wie bei einem verschlüsselten Tresor). Ihre Laufwerke behalten jede Version davon, und das Protokoll sagt, welche kommt: "
+msgstr[1] ""
+"Ob %lld Dateien davon getroffen wurden, ist nicht zu erkennen, da nichts darin sagt, was sie sind (wie bei einem verschlüsselten Tresor). Ihre Laufwerke behalten jede Version davon, und das Protokoll sagt, welche kommt: "
 
 msgid ""
 "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
 msgstr ""
 "Ihre Laufwerke haben sie auch noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zurück, sobald dieser PC sauber ist."
+
+#, c-format
+msgid "%lld file looks encrypted"
+msgid_plural "%lld files look encrypted"
+msgstr[0] "%lld Datei sieht verschlüsselt aus"
+msgstr[1] "%lld Dateien sehen verschlüsselt aus"
 
 #, c-format
 msgid "Many files had changed: %ls"
@@ -12146,6 +12472,22 @@ msgstr[0] ""
 msgstr[1] ""
 "Geänderte Dateien wiederherstellen, wie sie vor %ls waren\n"
 "%lld Dateien, die dabei geändert oder gelöscht wurden, in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
+
+#, c-format
+msgid ""
+"Restore it, with the files that this hit as they were before %ls\n"
+"Every other file comes as it was backed up last. Nothing is overwritten."
+msgstr ""
+"So wiederherstellen, dass die davon getroffenen Dateien sind, wie sie vor %ls waren\n"
+"Jede andere Datei kommt, wie sie zuletzt gesichert wurde. Nichts wird überschrieben."
+
+#, c-format
+msgid ""
+"Restore everything, with the files that this hit as they were before %ls\n"
+"Every other file comes as it was backed up last. Nothing is overwritten."
+msgstr ""
+"Alles so wiederherstellen, dass die davon getroffenen Dateien sind, wie sie vor %ls waren\n"
+"Jede andere Datei kommt, wie sie zuletzt gesichert wurde. Nichts wird überschrieben."
 
 #, c-format
 msgid ""
@@ -13896,6 +14238,32 @@ msgstr ""
 msgid "Look at them..."
 msgstr "Ansehen..."
 
+#, c-format
+msgid "%lld file had changed by %ls, and was backed up like that"
+msgid_plural "%lld files had changed by %ls, and were backed up like that"
+msgstr[0] ""
+"%lld Datei hatte sich bis %ls auf einmal geändert und wurde so gesichert"
+msgstr[1] ""
+"%lld Dateien hatten sich bis %ls auf einmal geändert und wurden so gesichert"
+
+#, c-format
+msgid ""
+"They look encrypted since, as ransomware leaves files, and no backup was held back. Your drives hold them as they were before %ls too: a restore asks which you want."
+msgstr ""
+"Sie sehen seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt, und keine Sicherung wurde zurückgehalten. Ihre Laufwerke haben sie auch so, wie sie vor %ls waren: Eine Wiederherstellung fragt, was Sie möchten."
+
+#, c-format
+msgid ""
+"If that was not you, it can be ransomware. Your drives hold them as they were before %ls too: a restore asks which you want."
+msgstr ""
+"Wenn Sie das nicht waren, kann es Ransomware sein. Ihre Laufwerke haben sie auch so, wie sie vor %ls waren: Eine Wiederherstellung fragt, was Sie möchten."
+
+msgid "Restore them as they were..."
+msgstr "So wiederherstellen, wie sie waren..."
+
+msgid "I made that change"
+msgstr "Das war ich selbst"
+
 msgid "Newer files may be on a drive that this database does not list"
 msgstr ""
 "Auf einem Laufwerk liegen vielleicht neuere Dateien, die diese Datenbank nicht nennt"
@@ -14103,6 +14471,68 @@ msgstr[0] "%lld Datei wurde an zwei Orten geändert, umbenannt oder gelöscht"
 msgstr[1] "%lld Dateien wurden an zwei Orten geändert, umbenannt oder gelöscht"
 
 #, c-format
+msgid "%lld file looks encrypted on your drives"
+msgid_plural "%lld files look encrypted on your drives"
+msgstr[0] "%lld Datei sieht auf Ihren Laufwerken verschlüsselt aus"
+msgstr[1] "%lld Dateien sehen auf Ihren Laufwerken verschlüsselt aus"
+
+#, c-format
+msgid ""
+"%lld file on your drives looks encrypted since %ls, and an earlier version of it does not. It was backed up like that on another PC or before the database was recovered. If you did not encrypt it yourself, it can be ransomware."
+msgid_plural ""
+"%lld files on your drives look encrypted since %ls, and an earlier version of each does not. They were backed up like that on another PC or before the database was recovered. If you did not encrypt them yourself, it can be ransomware."
+msgstr[0] ""
+"%lld Datei auf Ihren Laufwerken sieht seit %ls verschlüsselt aus, eine frühere Version von ihr nicht. Sie wurde so auf einem anderen PC gesichert oder bevor die Datenbank wiederhergestellt wurde. Falls Sie sie nicht selbst verschlüsselt haben, kann es Ransomware sein."
+msgstr[1] ""
+"%lld Dateien auf Ihren Laufwerken sehen seit %ls verschlüsselt aus, eine frühere Version von jeder nicht. Sie wurden so auf einem anderen PC gesichert oder bevor die Datenbank wiederhergestellt wurde. Falls Sie sie nicht selbst verschlüsselt haben, kann es Ransomware sein."
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone when BRODALF scanned on %ls, and was backed up like that, on another PC or before the database was recovered. Ransomware encrypting your files looks like that."
+msgid_plural ""
+"%lld files had changed or were gone when BRODALF scanned on %ls, and were backed up like that, on another PC or before the database was recovered. Ransomware encrypting your files looks like that."
+msgstr[0] ""
+"%lld Datei war beim Scan am %ls geändert oder weg und wurde so gesichert, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt."
+msgstr[1] ""
+"%lld Dateien waren beim Scan am %ls geändert oder weg und wurden so gesichert, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld file on this PC is as it was before that, or older. Nothing was changed here."
+msgid_plural ""
+"\n"
+"\n"
+"%lld files on this PC are as they were before that, or older. Nothing was changed here."
+msgstr[0] ""
+"\n"
+"\n"
+"%lld Datei auf diesem PC ist so, wie sie davor war, oder älter. Hier wurde nichts geändert."
+msgstr[1] ""
+"\n"
+"\n"
+"%lld Dateien auf diesem PC sind so, wie sie davor waren, oder älter. Hier wurde nichts geändert."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told, as nothing in it says what it is (an encrypted vault is like that). The log names it, and your drives keep every version."
+msgid_plural ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told, as nothing in them says what they are (an encrypted vault is like that). The log names them, and your drives keep every version."
+msgstr[0] ""
+"\n"
+"\n"
+"Ob diese Änderung %lld davon getroffen hat, ist nicht zu erkennen, da nichts darin sagt, was sie ist (wie bei einem verschlüsselten Tresor). Das Protokoll nennt sie, und Ihre Laufwerke behalten jede Version."
+msgstr[1] ""
+"\n"
+"\n"
+"Ob diese Änderung %lld davon getroffen hat, ist nicht zu erkennen, da nichts darin sagt, was sie sind (wie bei einem verschlüsselten Tresor). Das Protokoll nennt sie, und Ihre Laufwerke behalten jede Version."
+
+#, c-format
 msgid "%lld file is an older version than its last backup.\n"
 msgid_plural "%lld files are older versions than their last backup.\n"
 msgstr[0] "%lld Datei ist eine ältere Version als ihre letzte Sicherung.\n"
@@ -14223,6 +14653,27 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld Dateien wurden am anderen Ort gelöscht und sind hier noch da. BRODALF löscht sie nicht; tun Sie das selbst, wenn sie weg sollen:"
 
+#, c-format
+msgid ""
+"Take the files as they were before %ls\n"
+"The good files here stay; those that are older or not here come back as they were then, from the drives plugged in. What that change left stays on your drives alone."
+msgstr ""
+"Die Dateien so nehmen, wie sie vor %ls waren\n"
+"Die guten Dateien hier bleiben; ältere und fehlende kommen von den angeschlossenen Laufwerken so zurück, wie sie damals waren. Was diese Änderung hinterließ, bleibt nur auf Ihren Laufwerken."
+
+msgid ""
+"Bring only the other file up to date\n"
+"The files of that change wait."
+msgid_plural ""
+"Bring only the other files up to date\n"
+"The files of that change wait."
+msgstr[0] ""
+"Nur die andere Datei auf den neuesten Stand bringen\n"
+"Die Dateien dieser Änderung warten."
+msgstr[1] ""
+"Nur die anderen Dateien auf den neuesten Stand bringen\n"
+"Die Dateien dieser Änderung warten."
+
 msgid ""
 "Bring them up to date\n"
 "BRODALF puts the last version of each back in its folder, from the drives plugged in, and gives renamed files their last names. An older file is taken away only when a drive plugged in has a good copy of it; otherwise it stays beside, named .brodalf-older."
@@ -14243,6 +14694,13 @@ msgid ""
 msgstr ""
 "Die andere Version neben meine legen\n"
 "Für jede Datei, die an beiden Orten geändert wurde, von den angeschlossenen Laufwerken. Ihr Name sagt, dass sie wiederhergestellt wurde; Ihre wird nicht geändert."
+
+msgid ""
+"I made that change: bring the files as it left them\n"
+"They take the place of the files here. Not if you are unsure: it can be ransomware."
+msgstr ""
+"Das war ich selbst: die Dateien so holen, wie die Änderung sie hinterließ\n"
+"Sie treten an die Stelle der Dateien hier. Nicht wählen, wenn Sie unsicher sind: Es kann Ransomware sein."
 
 msgid ""
 "It is gone\n"
@@ -15554,6 +16012,16 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%lld file looks encrypted since %ls, and an earlier version of it does not. If that was not you: Restore the changed files as they were... brings it back as it was before."
+msgid_plural ""
+"%lld files look encrypted since %ls, and an earlier version of each does not. If that was not you: Restore the changed files as they were... brings them back as they were before."
+msgstr[0] ""
+"%lld Datei sieht seit %ls verschlüsselt aus, eine frühere Version von ihr nicht. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vorher war."
+msgstr[1] ""
+"%lld Dateien sehen seit %ls verschlüsselt aus, eine frühere Version von jeder nicht. Falls Sie das nicht waren: „Geänderte Dateien wiederherstellen, wie sie waren...“ bringt sie so zurück, wie sie vorher waren."
+
+#, c-format
+msgid ""
 "%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed files as they were... brings it back as it was before %ls."
 msgid_plural ""
 "%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed files as they were... brings them back as they were before %ls."
@@ -16153,6 +16621,12 @@ msgstr[1] "%lld Kopien wurden nie geprüft."
 
 #, c-format
 msgid ""
+"All its copies last looked for: %ls. A backup to it does it, and so does a check."
+msgstr ""
+"Alle Kopien darauf zuletzt gesucht: %ls. Das macht jede Sicherung darauf und jede Prüfung."
+
+#, c-format
+msgid ""
 "The last scan was %ls: what is new or changed since then is not on it."
 msgstr ""
 "Der letzte Scan war %ls: Was seither neu oder geändert ist, ist nicht darauf."
@@ -16424,6 +16898,20 @@ msgstr ""
 msgid "Continue the restore..."
 msgstr "Wiederherstellung fortsetzen..."
 
+msgid "Many files had changed on your drives: say what is right"
+msgstr ""
+"Viele Dateien änderten sich auf Ihren Laufwerken auf einmal: Sagen Sie, was richtig ist"
+
+#, c-format
+msgid ""
+"%lld file had changed or was gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."
+msgid_plural ""
+"%lld files had changed or were gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."
+msgstr[0] ""
+"%lld Datei war am %ls geändert oder weg, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. Wenn Sie das nicht waren, kann es Ransomware sein: Behalten Sie die Dateien hier."
+msgstr[1] ""
+"%lld Dateien waren am %ls geändert oder weg, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. Wenn Sie das nicht waren, kann es Ransomware sein: Behalten Sie die Dateien hier."
+
 msgid ""
 "This database knows it, and nothing brings it back. If you have it elsewhere, put it where it was. If it is gone, say so."
 msgid_plural ""
@@ -16612,6 +17100,10 @@ msgid "%ls file. Last backup %ls."
 msgid_plural "%ls files. Last backup %ls."
 msgstr[0] "%ls Datei. Letzte Sicherung %ls."
 msgstr[1] "%ls Dateien. Letzte Sicherung %ls."
+
+#, c-format
+msgid " Copies on %.120ls last looked for: %ls."
+msgstr " Kopien auf %.120ls zuletzt gesucht: %ls."
 
 #, c-format
 msgid " Copies on %ls are not read back yet."
@@ -17088,6 +17580,10 @@ msgstr "Wird getestet..."
 
 msgid "In use..."
 msgstr "In Verwendung..."
+
+#, c-format
+msgid "Complete as of %ls"
+msgstr "Vollständig, Stand %ls"
 
 #, c-format
 msgid "Complete; %ls file not read back yet"
@@ -17633,6 +18129,30 @@ msgstr "Sicherung abgeschlossen, aber diese Kopien zählen nicht"
 #, c-format
 msgid "Restored, but not the files of %ls"
 msgstr "Wiederhergestellt, aber nicht die Dateien von %ls"
+
+#, c-format
+msgid "Restored, with %lld file that looks encrypted"
+msgid_plural "Restored, with %lld files that look encrypted"
+msgstr[0] "Wiederhergestellt, mit %lld Datei, die verschlüsselt aussieht"
+msgstr[1] "Wiederhergestellt, mit %lld Dateien, die verschlüsselt aussehen"
+
+#, c-format
+msgid "Restored, with %lld file as a change of many files at once left it"
+msgid_plural "Restored, with %lld files as a change of many files at once left them"
+msgstr[0] ""
+"Wiederhergestellt, mit %lld Datei so, wie eine Änderung vieler auf einmal sie hinterließ"
+msgstr[1] ""
+"Wiederhergestellt, mit %lld Dateien so, wie eine Änderung vieler auf einmal sie hinterließ"
+
+#, c-format
+msgid ""
+"Scan finished, with %lld file as a change of many files at once left it"
+msgid_plural ""
+"Scan finished, with %lld files as a change of many files at once left them"
+msgstr[0] ""
+"Scan abgeschlossen, mit %lld Datei so, wie eine Änderung vieler auf einmal sie hinterließ"
+msgstr[1] ""
+"Scan abgeschlossen, mit %lld Dateien so, wie eine Änderung vieler auf einmal sie hinterließ"
 
 msgid "Show the damaged files"
 msgstr "Beschädigte Dateien anzeigen"
@@ -18895,309 +19415,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#, c-format
-msgid ""
-"1 copy on %ls is gone: it no longer counts. This backup copies that file again if you still have it."
-msgstr ""
-"1 Kopie auf %ls ist weg: Sie zählt nicht mehr. Diese Sicherung kopiert die Datei erneut, wenn Sie sie noch haben."
-
-#, c-format
-msgid ""
-"%ls copies on %ls are gone: they no longer count. This backup copies the files you still have again."
-msgstr ""
-"%ls Kopien auf %ls sind weg: Sie zählen nicht mehr. Diese Sicherung kopiert die Dateien, die Sie noch haben, erneut."
-
-#, c-format
-msgid ""
-"1 copy on %ls has another size than it was written with: it no longer counts. This backup copies that file again if you still have it."
-msgstr ""
-"1 Kopie auf %ls hat eine andere Größe als beim Schreiben: Sie zählt nicht mehr. Diese Sicherung kopiert die Datei erneut, wenn Sie sie noch haben."
-
-#, c-format
-msgid ""
-"%ls copies on %ls have another size than they were written with: they no longer count. This backup copies the files you still have again."
-msgstr ""
-"%ls Kopien auf %ls haben eine andere Größe als beim Schreiben: Sie zählen nicht mehr. Diese Sicherung kopiert die Dateien, die Sie noch haben, erneut."
-
-#, c-format
-msgid "Gone from %ls: the folder %ls (%ls copy)."
-msgstr "Weg von %ls: der Ordner %ls (%ls Kopie)."
-
-#, c-format
-msgid "Gone from %ls: the folder %ls (%ls copies)."
-msgstr "Weg von %ls: der Ordner %ls (%ls Kopien)."
-
-#, c-format
-msgid "Gone from %ls: files in the folder %ls (%ls copy)."
-msgstr "Weg von %ls: Dateien im Ordner %ls (%ls Kopie)."
-
-#, c-format
-msgid "Gone from %ls: files in the folder %ls (%ls copies)."
-msgstr "Weg von %ls: Dateien im Ordner %ls (%ls Kopien)."
-
-#, c-format
-msgid "Of another size on %ls: files in the folder %ls (%ls copy)."
-msgstr "Andere Größe auf %ls: Dateien im Ordner %ls (%ls Kopie)."
-
-#, c-format
-msgid "Of another size on %ls: files in the folder %ls (%ls copies)."
-msgstr "Andere Größe auf %ls: Dateien im Ordner %ls (%ls Kopien)."
-
-#, c-format
-msgid "And in %ls more folder there."
-msgstr "Und in %ls weiteren Ordner dort."
-
-#, c-format
-msgid "And in %ls more folders there."
-msgstr "Und in %ls weiteren Ordnern dort."
-
-#, c-format
-msgid ""
-"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."
-msgstr ""
-"Die einzige Kopie von %ls war dabei, und die Datei ist nicht mehr auf diesem PC: Keine Sicherung kann sie erneut kopieren."
-
-#, c-format
-msgid ""
-"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."
-msgstr ""
-"Die einzige Kopie einer älteren Version von %ls (Version %ls) war dabei: Keine Sicherung kann diese erneut kopieren."
-
-#, c-format
-msgid "And the only copy of %ls more like those."
-msgstr "Und die einzige Kopie von %ls weiteren solchen."
-
-#, c-format
-msgid "And the only copies of %ls more like those."
-msgstr "Und die einzigen Kopien von %ls weiteren solchen."
-
-msgid ""
-"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it."
-msgstr ""
-"1 davon ist eine ältere Version oder gehört zu einer Datei, die nicht mehr auf diesem PC ist: Keine Sicherung kopiert sie erneut auf dieses Laufwerk, aber es gibt eine andere Kopie davon."
-
-#, c-format
-msgid ""
-"%ls of them are older versions, or of files not on this PC any more: no backup copies them to this drive again, but there are other copies of them."
-msgstr ""
-"%ls davon sind ältere Versionen oder gehören zu Dateien, die nicht mehr auf diesem PC sind: Keine Sicherung kopiert sie erneut auf dieses Laufwerk, aber es gibt andere Kopien davon."
-
-#, c-format
-msgid ""
-"%ls copy on %ls could not be looked for: the folder %ls there cannot be listed."
-msgstr ""
-"%ls Kopie auf %ls konnte nicht gesucht werden: Der Inhalt des Ordners %ls dort lässt sich nicht lesen."
-
-#, c-format
-msgid ""
-"%ls copies on %ls could not be looked for: the folder %ls there cannot be listed."
-msgstr ""
-"%ls Kopien auf %ls konnten nicht gesucht werden: Der Inhalt des Ordners %ls dort lässt sich nicht lesen."
-
-msgid "Looking for the copies on the drive"
-msgstr "Die Kopien auf dem Laufwerk werden gesucht"
-
-msgid "files found"
-msgstr "Dateien gefunden"
-
-#, c-format
-msgid "%ls: %lld of about %lld %ls."
-msgstr "%ls: %lld von etwa %lld %ls."
-
-msgid "Looked through"
-msgstr "Durchgesehen"
-
-#, c-format
-msgid "%ls (every copy, by name and size)"
-msgstr "%ls (jede Kopie, nach Name und Größe)"
-
-#, c-format
-msgid ""
-"All its copies last looked for: %ls. A backup to it does it, and so does a check."
-msgstr ""
-"Alle Kopien darauf zuletzt gesucht: %ls. Das macht jede Sicherung darauf und jede Prüfung."
-
-#, c-format
-msgid " Copies on %.120ls last looked for: %ls."
-msgstr " Kopien auf %.120ls zuletzt gesucht: %ls."
-
-#, c-format
-msgid "Complete as of %ls"
-msgstr "Vollständig, Stand %ls"
-
-#, c-format
-msgid "%ls file is taken as it was before many files changed."
-msgstr ""
-"%ls Datei gilt nun so, wie sie war, bevor sich viele Dateien auf einmal änderten."
-
-#, c-format
-msgid "%ls files are taken as they were before many files changed."
-msgstr ""
-"%ls Dateien gelten nun so, wie sie waren, bevor sich viele Dateien auf einmal änderten."
-
-#, c-format
-msgid ""
-"%ls file that was new with that change is left out. It is listed with the deleted files."
-msgstr ""
-"%ls Datei, die mit dieser Änderung neu war, wird ausgelassen. Sie steht bei den gelöschten Dateien."
-
-#, c-format
-msgid ""
-"%ls files that were new with that change are left out. They are listed with the deleted files."
-msgstr ""
-"%ls Dateien, die mit dieser Änderung neu waren, werden ausgelassen. Sie stehen bei den gelöschten Dateien."
-
-#, c-format
-msgid ""
-" %lld file is left out until you say which is right: what is here, or what a change of many files at once left on the drives."
-msgid_plural ""
-" %lld files are left out until you say which are right: what is here, or what a change of many files at once left on the drives."
-msgstr[0] ""
-" %lld Datei wird ausgelassen, bis Sie sagen, was richtig ist: was hier ist, oder was eine Änderung vieler Dateien auf einmal auf den Laufwerken hinterließ."
-msgstr[1] ""
-" %lld Dateien werden ausgelassen, bis Sie sagen, was richtig ist: was hier ist, oder was eine Änderung vieler Dateien auf einmal auf den Laufwerken hinterließ."
-
-#, c-format
-msgid ""
-" %lld file is otherwise on the drives, as many files had changed there; what is here was left as it is."
-msgid_plural ""
-" %lld files are otherwise on the drives, as many files had changed there; what is here was left as it is."
-msgstr[0] ""
-" %lld Datei ist auf den Laufwerken anders, da sich dort viele Dateien auf einmal änderten; was hier ist, blieb, wie es ist."
-msgstr[1] ""
-" %lld Dateien sind auf den Laufwerken anders, da sich dort viele Dateien auf einmal änderten; was hier ist, blieb, wie es ist."
-
-#, c-format
-msgid ""
-" %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too."
-msgid_plural ""
-" %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."
-msgstr[0] ""
-" %lld Datei davon ist so, wie eine Änderung vieler Dateien auf einmal sie hinterließ, vielleicht Ransomware. Ihre Laufwerke haben sie auch so, wie sie vor %ls war."
-msgstr[1] ""
-" %lld Dateien davon sind so, wie eine Änderung vieler Dateien auf einmal sie hinterließ, vielleicht Ransomware. Ihre Laufwerke haben sie auch so, wie sie vor %ls waren."
-
-#, c-format
-msgid ""
-"%lld file was rewritten or replaced from %ls on, and backed up like that without a word, as each time it was too few to warn about. It looks encrypted since, as ransomware leaves files."
-msgid_plural ""
-"%lld files were rewritten or replaced from %ls on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files."
-msgstr[0] ""
-"%lld Datei wurde ab %ls überschrieben oder ersetzt und ohne ein Wort so gesichert, da es jedes Mal zu wenige für eine Warnung waren. Sie sieht seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt."
-msgstr[1] ""
-"%lld Dateien wurden ab %ls überschrieben oder ersetzt und ohne ein Wort so gesichert, da es jedes Mal zu wenige für eine Warnung waren. Sie sehen seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt."
-
-#, c-format
-msgid "%lld file had changed by %ls, and was backed up like that"
-msgid_plural "%lld files had changed by %ls, and were backed up like that"
-msgstr[0] ""
-"%lld Datei hatte sich bis %ls auf einmal geändert und wurde so gesichert"
-msgstr[1] ""
-"%lld Dateien hatten sich bis %ls auf einmal geändert und wurden so gesichert"
-
-#, c-format
-msgid ""
-"They look encrypted since, as ransomware leaves files, and no backup was held back. Your drives hold them as they were before %ls too: a restore asks which you want."
-msgstr ""
-"Sie sehen seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt, und keine Sicherung wurde zurückgehalten. Ihre Laufwerke haben sie auch so, wie sie vor %ls waren: Eine Wiederherstellung fragt, was Sie möchten."
-
-#, c-format
-msgid ""
-"If that was not you, it can be ransomware. Your drives hold them as they were before %ls too: a restore asks which you want."
-msgstr ""
-"Wenn Sie das nicht waren, kann es Ransomware sein. Ihre Laufwerke haben sie auch so, wie sie vor %ls waren: Eine Wiederherstellung fragt, was Sie möchten."
-
-msgid "Restore them as they were..."
-msgstr "So wiederherstellen, wie sie waren..."
-
-msgid "I made that change"
-msgstr "Das war ich selbst"
-
-#, c-format
-msgid ""
-"%lld file had changed or was gone when BRODALF scanned on %ls, and was backed up like that, on another PC or before the database was recovered. Ransomware encrypting your files looks like that."
-msgid_plural ""
-"%lld files had changed or were gone when BRODALF scanned on %ls, and were backed up like that, on another PC or before the database was recovered. Ransomware encrypting your files looks like that."
-msgstr[0] ""
-"%lld Datei war beim Scan am %ls geändert oder weg und wurde so gesichert, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt."
-msgstr[1] ""
-"%lld Dateien waren beim Scan am %ls geändert oder weg und wurden so gesichert, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. So sieht es aus, wenn Ransomware Ihre Dateien verschlüsselt."
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"%lld file on this PC is as it was before that, or older. Nothing was changed here."
-msgid_plural ""
-"\n"
-"\n"
-"%lld files on this PC are as they were before that, or older. Nothing was changed here."
-msgstr[0] ""
-"\n"
-"\n"
-"%lld Datei auf diesem PC ist so, wie sie davor war, oder älter. Hier wurde nichts geändert."
-msgstr[1] ""
-"\n"
-"\n"
-"%lld Dateien auf diesem PC sind so, wie sie davor waren, oder älter. Hier wurde nichts geändert."
-
-#, c-format
-msgid ""
-"Take the files as they were before %ls\n"
-"The good files here stay; those that are older or not here come back as they were then, from the drives plugged in. What that change left stays on your drives alone."
-msgstr ""
-"Die Dateien so nehmen, wie sie vor %ls waren\n"
-"Die guten Dateien hier bleiben; ältere und fehlende kommen von den angeschlossenen Laufwerken so zurück, wie sie damals waren. Was diese Änderung hinterließ, bleibt nur auf Ihren Laufwerken."
-
-msgid ""
-"Bring only the other file up to date\n"
-"The files of that change wait."
-msgid_plural ""
-"Bring only the other files up to date\n"
-"The files of that change wait."
-msgstr[0] ""
-"Nur die andere Datei auf den neuesten Stand bringen\n"
-"Die Dateien dieser Änderung warten."
-msgstr[1] ""
-"Nur die anderen Dateien auf den neuesten Stand bringen\n"
-"Die Dateien dieser Änderung warten."
-
-msgid ""
-"I made that change: bring the files as it left them\n"
-"They take the place of the files here. Not if you are unsure: it can be ransomware."
-msgstr ""
-"Das war ich selbst: die Dateien so holen, wie die Änderung sie hinterließ\n"
-"Sie treten an die Stelle der Dateien hier. Nicht wählen, wenn Sie unsicher sind: Es kann Ransomware sein."
-
-msgid "Many files had changed on your drives: say what is right"
-msgstr ""
-"Viele Dateien änderten sich auf Ihren Laufwerken auf einmal: Sagen Sie, was richtig ist"
-
-#, c-format
-msgid ""
-"%lld file had changed or was gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."
-msgid_plural ""
-"%lld files had changed or were gone on %ls, on another PC or before the database was recovered. If it was not you, it can be ransomware: keep the files here."
-msgstr[0] ""
-"%lld Datei war am %ls geändert oder weg, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. Wenn Sie das nicht waren, kann es Ransomware sein: Behalten Sie die Dateien hier."
-msgstr[1] ""
-"%lld Dateien waren am %ls geändert oder weg, auf einem anderen PC oder bevor die Datenbank wiederhergestellt wurde. Wenn Sie das nicht waren, kann es Ransomware sein: Behalten Sie die Dateien hier."
-
-#, c-format
-msgid "Restored, with %lld file as a change of many files at once left it"
-msgid_plural "Restored, with %lld files as a change of many files at once left them"
-msgstr[0] ""
-"Wiederhergestellt, mit %lld Datei so, wie eine Änderung vieler auf einmal sie hinterließ"
-msgstr[1] ""
-"Wiederhergestellt, mit %lld Dateien so, wie eine Änderung vieler auf einmal sie hinterließ"
-
-#, c-format
-msgid ""
-"Scan finished, with %lld file as a change of many files at once left it"
-msgid_plural ""
-"Scan finished, with %lld files as a change of many files at once left them"
-msgstr[0] ""
-"Scan abgeschlossen, mit %lld Datei so, wie eine Änderung vieler auf einmal sie hinterließ"
-msgstr[1] ""
-"Scan abgeschlossen, mit %lld Dateien so, wie eine Änderung vieler auf einmal sie hinterließ"

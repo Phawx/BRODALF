@@ -10,6 +10,8 @@ order they took effect. The scenarios (--scenario NAME):
   first-backup, next-backup, encrypted-backup   a backup
   restore, restore-keep-both   a restore (with --keep-both, into a folder
                                with files in the way)
+  restore-before-change        a restore into the backup root itself, with the
+                               files that something encrypted as before that
   check, verify-unread         a check; verify --unread
   drive-setup, drive-wiped     a drive set up; set up again with --wiped
   drive-same                   set up again with --same: its ID file gone,
@@ -1520,6 +1522,54 @@ class CatchUp(Scenario):
                 bad.append("afterwards, the scan finds: %s" % out.strip()[-400:])
 
 
+class RestoreBefore(Scenario):
+    """A new PC: some files on the drive are encrypted since. Everything into
+    the backup root itself with those as they were before."""
+    name = "restore-before-change"
+
+    def setup(self, run):
+        rnd, dest = random.Random(5), os.path.join(run, "dest")
+
+        def pictures(src):
+            for f in range(60):
+                write_file(os.path.join(src, "pics", "p%02d.jpg" % f), b"\xff\xd8\xff\xe1\x12\x34Exif\0\0" + rnd.randbytes(1500), 1_700_000_001_000_000_000 + f)
+
+        first_backup_setup(self.cli, run, extra=pictures)
+        src = os.path.join(run, "src")
+        must(self.cli, run, ["backup", CAT, "drive"])
+        write_file(os.path.join(src, "pics", "p59.jpg"), b"\xff\xd8\xff\xe1\x12\x34Exif\0\0" + rnd.randbytes(1500), 1_700_000_090_000_000_000)
+        self.good = tree(src)
+        for f in range(12):
+            write_file(os.path.join(src, "pics", "p%02d.jpg" % f), rnd.randbytes(1700), 1_700_000_100_000_000_000 + f)
+        must(self.cli, run, ["backup", CAT, "drive", "--scan"])
+        must(self.cli, run, ["root-move", CAT, "src", dest])
+
+    def cmd(self, base):
+        return ["restore", CAT, os.path.join(base, "dest"), "--before-change", "--drive", "drive"]
+
+    def opens(self, case, base, ctx, bad):
+        if not super().opens(case, base, ctx, bad):
+            return False
+        rc, out = case.cli_run(base, ["root-move", CAT, "src", os.path.join(base, "dest")], ctx.get("env"))
+        if rc != 0:
+            bad.append("root-move: exit %d: %s" % (rc, out.strip()[-300:]))
+        return True
+
+    def state(self, case, base, variant, bad):
+        for p, h in tree(os.path.join(base, "dest"), skip_scratch=True).items():
+            if h != self.good.get(p) and not is_liar(variant):
+                bad.append("dest/%s is not as before" % p)
+
+    def afterwards(self, case, base, ctx, bad):
+        for args in (["scan", CAT], ["catch-up", CAT], ["scan", CAT]):
+            rc, out = case.cli_run(base, args, ctx.get("env"))
+            if rc != 0 or "is here, v" in out or "not brought up to date" in out:
+                bad.append("afterwards, %s: exit %d: %s" % (args[0], rc, out.strip()[-400:]))
+        got = tree(os.path.join(base, "dest"), skip_scratch=True)
+        if got != self.good:
+            bad.append("the root afterwards: not as before %s" % sorted(p for p in set(got) | set(self.good) if got.get(p) != self.good.get(p))[:5])
+
+
 class TakeIn(Scenario):
     """Another copy of the database backed up to the drive too: what it knows
     is brought in whole or not at all, and only the catalog changes."""
@@ -1911,7 +1961,7 @@ class TakeInCut(TakeIn):
         standard_after(case, base, ctx, bad, backup_first=True)
 
 
-SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup,
+SCENARIOS = [FirstBackup, NextBackup, Restore, RestoreBefore, Check, DriveSetup, Recover, EncryptedBackup,
              DriveTestWrite, DriveTestRead, Wiped, Same, Scan, CatchUp, TakeIn, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
              Leftovers, KeepBoth, BackupPcLost, EncryptedPcLost, RecoverCut, TakeInCut]
 

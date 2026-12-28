@@ -347,7 +347,7 @@ if want("U28"):
     change(r, names(16))
     expect(0, "u28: scan warns", "scan", db, out="WARNING")
     o, _ = expect(0, "u28: G1 takes the change", "backup", db, "G1", "--accept-changes", out="--before")
-    line = [l for l in o.splitlines() if "--before" in l]
+    line = [l for l in o.splitlines() if '--before "' in l]
     when = line[0].split('--before "')[1].rstrip('"') if line else ""
     os.rename(g1, g1 + "-away")
     out = os.path.join(b, "out")

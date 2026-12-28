@@ -32,7 +32,6 @@ static const mark MARKS[] = {
 static int is_text(const uint8_t *p, size_t n)
 {
     size_t odd = 0, high = 0, bad = 0;
-    if (n >= 2 && ((p[0] == 0xFF && p[1] == 0xFE) || (p[0] == 0xFE && p[1] == 0xFF))) return 1; /* UTF-16 */
     for (size_t i = 0; i < n; i++) {
         uint8_t c = p[i];
         if (c >= 0x80) high++;
@@ -50,28 +49,46 @@ static int is_text(const uint8_t *p, size_t n)
     return !high || bad * 100 < high || high * 10 < n * 3 || n >= 256;
 }
 
+/* MP3 and AAC without a tag: eleven bits set, a layer, and a bit rate and a
+ * sample rate that there are. How long that frame is, after which the next
+ * begins alike; 0: neither of them. */
+static size_t sound_frame(const uint8_t *p, size_t n)
+{
+    static const uint16_t RATES[2][16] = {{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}, {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}};
+    static const uint16_t HZ[4] = {441, 480, 320, 1}; /* hundreds, of MPEG 1; half of it for MPEG 2 */
+    if (n < 64 || p[0] != 0xFF) return 0;
+    if (p[1] == 0xF1 || p[1] == 0xF9) return (p[2] & 0x3C) < 0x34 ? ((size_t)(p[3] & 3) << 11 | (size_t)p[4] << 3 | p[5] >> 5) : 0;
+    if ((p[1] != 0xFB && p[1] != 0xFA && p[1] != 0xF3 && p[1] != 0xF2) || p[2] < 0x10 || p[2] >= 0xF0 || (p[2] & 0x0C) == 0x0C || (p[3] & 3) == 2) return 0;
+    int one = p[1] >= 0xFA;
+    size_t rate = RATES[one][p[2] >> 4], hz = HZ[p[2] >> 2 & 3];
+    return 1440 * rate / hz + (p[2] >> 1 & 1);
+}
+
 int bd_looks_of(const void *data, size_t n)
 {
     const uint8_t *p = data;
     uint32_t count[256] = {0};
+    int weak = 0, wide = n >= 2 && ((p[0] == 0xFF && p[1] == 0xFE) || (p[0] == 0xFE && p[1] == 0xFF)); /* UTF-16 */
     if (n > BD_LOOKS_HEAD) n = BD_LOOKS_HEAD;
     if (!n) return BD_LOOKS_UNKNOWN;
     for (size_t i = 0; i < sizeof(MARKS) / sizeof(MARKS[0]); i++)
-        if (n >= (size_t)MARKS[i].at + MARKS[i].len && memcmp(p + MARKS[i].at, MARKS[i].mark, MARKS[i].len) == 0) return BD_LOOKS_KNOWN;
+        if (n >= (size_t)MARKS[i].at + MARKS[i].len && memcmp(p + MARKS[i].at, MARKS[i].mark, MARKS[i].len) == 0) {
+            if (MARKS[i].len > 2) return BD_LOOKS_KNOWN;
+            weak = 1; /* two bytes alone say little of what is noise after them */
+        }
     /* A picture (BMP): two letters, and four bytes that are always zero. */
     if (n >= 10 && p[0] == 'B' && p[1] == 'M' && !p[6] && !p[7] && !p[8] && !p[9]) return BD_LOOKS_KNOWN;
-    /* MP3 and AAC without a tag: eleven bits set, a layer, and a bit rate and
-     * a sample rate that there are. */
-    if (n >= 64 && p[0] == 0xFF && (p[1] == 0xFB || p[1] == 0xFA || p[1] == 0xF3 || p[1] == 0xF2) && p[2] >= 0x10 && p[2] < 0xF0 && (p[2] & 0x0C) != 0x0C && (p[3] & 3) != 2)
-        return BD_LOOKS_KNOWN;
-    if (n >= 64 && p[0] == 0xFF && (p[1] == 0xF1 || p[1] == 0xF9) && (p[2] & 0x3C) < 0x34) return BD_LOOKS_KNOWN;
-    if (is_text(p, n)) return BD_LOOKS_TEXT;
-    if (n < 32) return BD_LOOKS_OTHER;
+    size_t frame = sound_frame(p, n);
+    if (frame && frame + 2 <= n && p[frame] == 0xFF && p[frame + 1] == p[1]) return BD_LOOKS_KNOWN;
+    if (frame && frame + 2 > n) weak = 1;
+    if (is_text(p, n) || (wide && n < 32)) return BD_LOOKS_TEXT;
+    if (n < 32) return weak ? BD_LOOKS_WEAK : BD_LOOKS_OTHER;
     /* Every byte as often as any other, as encryption leaves it: the sum of
      * (count - expected)^2 / expected is about 255 then, and far more for
      * anything that has a structure. */
     for (size_t i = 0; i < n; i++) count[p[i]]++;
     double expect = (double)n / 256, off = 0;
     for (int i = 0; i < 256; i++) off += ((double)count[i] - expect) * ((double)count[i] - expect) / expect;
-    return off < 400 ? BD_LOOKS_NOISE : BD_LOOKS_OTHER;
+    if (off >= 400) return wide ? BD_LOOKS_TEXT : weak ? BD_LOOKS_KNOWN : BD_LOOKS_OTHER;
+    return wide || weak ? BD_LOOKS_WEAK : BD_LOOKS_NOISE;
 }

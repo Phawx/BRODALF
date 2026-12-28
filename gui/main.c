@@ -3228,6 +3228,7 @@ typedef struct job {
     int64_t need_pass, rest_failed, rest_conflict; /* restore: files only on encrypted copies; that failed; left alone */
     int undo_changes;   /* restore: every file a mass change counts, as it was before (bd_restore_opts.changed_only) */
     int64_t before_ms;  /* restore: the files as they were then (bd_restore_opts.before_ms) */
+    int before_change;  /* restore: only what a change of many files hit is as before it (bd_restore_opts.before_change) */
     wchar_t way_back[500]; /* backup: how to undo that change; the end of summary */
     int took_change;    /* backup: the first since the person took in many files changed at once */
     int64_t held_root, held_files; /* restore, undo_changes: a held backup root whose files are not among those (bd_root_replaced) */
@@ -3257,6 +3258,7 @@ typedef struct job {
     int64_t as_change;  /* restore: files that came back as such a change left them, of these many ... */
     int64_t as_change_ms; /* ... from before then */
     int as_change_new;  /* ... and nobody on this PC said that it was theirs (bd_mass_past.brought) */
+    int as_change_few;  /* ... which look encrypted, and are too few for a change (bd_few_turned) */
     int in_use_only;    /* scan: only the files in use, from the shadow copy (bd_scan_opts.in_use) */
     int compress_on;    /* compress: turn compression on (else off) */
     int just_written;   /* verify: only the copies not read back since they were written */
@@ -4613,6 +4615,7 @@ enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OP
 static int g_jp_file_line; /* the running job has named a file */
 static int g_jp_unsaved; /* the job panel says the database could not be written after the job */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
+static int g_jp_asked; /* the kind of the job whose end asks whether a change was the person's */
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700];
 static int g_jp_act[2];
 static wchar_t g_jp_dest[600]; /* the folder the last restore went into */
@@ -5251,6 +5254,16 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: restored the version from before; the newer one is only on drives marked lost or broken, or found wiped",
      N_(L"%ls: restored an older version; the newer one is only on drives marked lost or broken, or found wiped.")},
     {"%p: restored the version from before; the newer one was never backed up", N_(L"%ls: restored an older version; the newer one was never backed up.")},
+    {"%p: brought back as it was before %s, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)",
+     N_(L"%ls: brought back as it was before %ls, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version."), 0},
+    {"%p: whether the change of many files hit it cannot be told from its contents: brought back as it was before %s; what it held after that is kept (versions lists it)",
+     N_(L"%ls: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before %ls. What it held after that is kept as another version."), 0},
+    {"%p: taken as it was before the change of many files; what that left is kept (versions lists it)",
+     N_(L"%ls: taken as it was before the change of many files. What that left is kept as another version."), 0},
+    {"%p: whether that change left it cannot be told from its contents: it came with it, and is left out; the drives keep it (deleted lists it)",
+     N_(L"%ls: it came with that change, though it cannot be told from its contents whether that left it, so it is left out. The drives keep it, and it is among the deleted files."), 0},
+    {"%p: whether that change hit it cannot be told from its contents: taken as it was before; the drives keep the newer one too (versions lists it)",
+     N_(L"%ls: whether that change hit it cannot be told from its contents, so it is taken as it was before. The drives keep the newer version too."), 0},
     {"%p: brought back as it was before %s, when a scan found it and many of the other changed files rewritten at once; "
      "what it found then is kept (versions lists it)",
      N_(L"%ls: brought back as it was before %ls, when a scan found it and many of the other changed files rewritten at once. "
@@ -6470,18 +6483,21 @@ static int held_root_cb(void *ctx, const bd_root_left_out *r)
     return 0;
 }
 
-/* A file that undoing a change of many files leaves out, as it changed again
- * after it: into the log, the first LATER_LOGGED of them. */
+/* Files of a change (bd_list_change_files), each a line in the log: the first
+ * LATER_LOGGED of them. */
 enum { LATER_LOGGED = 200 };
-static int later_log_cb(void *ctx, const char *path)
+typedef struct { const wchar_t *words; int n; } change_log;
+static int change_log_cb(void *ctx, const bd_changed_info *c)
 {
-    wchar_t *w = widen(path), line[1200];
-    for (wchar_t *c = w; c && *c; c++) if (*c == L'/') *c = L'\\';
-    _snwprintf(line, 1199, T(L"Left out, as it changed again later: %ls"), w ? w : L"");
-    line[1199] = 0;
+    change_log *k = ctx;
+    wchar_t *root = widen(c->source_name), *w = widen(c->rel_path), file[1000], line[1300];
+    for (wchar_t *p = w; p && *p; p++) if (*p == L'/') *p = L'\\';
+    swprintf(file, 1000, L"%.200ls\\%.780ls", root ? root : L"", w ? w : L"");
+    swprintf(line, 1300, k->words, file);
+    free(root);
     free(w);
     post_text(WM_APP_LOG, line);
-    return ++*(int *)ctx >= LATER_LOGGED;
+    return ++k->n >= LATER_LOGGED;
 }
 
 static void job_log(void *ctx, const char *message)
@@ -8095,6 +8111,10 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(cu.files_need_passphrase, L" %lld file waits for the passphrase: its only copy plugged in is encrypted.",
                       L" %lld files wait for the passphrase: their only copies plugged in are encrypted."),
                 (long long)cu.files_need_passphrase);
+        if (cu.files_unsure)
+            say(j, TN(cu.files_unsure, L" %lld file is as before that change too, though it cannot be told whether that hit it: look at it. The log names it, and your drives keep the newer version.",
+                      L" %lld files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions."),
+                (long long)cu.files_unsure);
         if (j->in_change)
             say(j, TN(j->in_change, L" %lld file is otherwise on the drives, as many files had changed there; what is here was left as it is.",
                       L" %lld files are otherwise on the drives, as many files had changed there; what is here was left as it is."),
@@ -8747,6 +8767,9 @@ static DWORD WINAPI worker(LPVOID arg)
         ro.keep_both = j->keep_both;
         ro.changed_only = j->undo_changes;
         ro.before_ms = j->before_ms;
+        ro.before_change = j->before_change;
+        /* Which change it undoes, before it does: said after. */
+        const int64_t since = j->version_id ? 0 : j->undo_changes || j->before_change ? j->before_ms > 0 ? j->before_ms : bd_change_since(g_cat) : 0;
         {
             restore_from rf;
             memset(&rf, 0, sizeof(rf));
@@ -8847,15 +8870,23 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_cannot_write += one.files_cannot_write;
             rs.files_not_confirmed += one.files_not_confirmed;
             rs.files_link += one.files_link;
+            rs.files_as_before += one.files_as_before;
+            rs.files_unsure += one.files_unsure;
         }
         g_job_dest[0] = 0;
-        if (s == BD_OK && !j->version_id && !j->before_ms && !j->undo_changes && !j->deleted) {
+        if (s == BD_OK && !j->version_id && !j->before_ms && !j->before_change && !j->undo_changes && !j->deleted) {
             for (int i = 0; i < (j->n_picks ? j->n_picks : 1) && !j->as_change; i++) {
                 bd_mass_past mp;
                 int nm = 0;
-                if (bd_list_mass_past(g_cat, j->n_picks ? j->pick_src[i] : j->source_id, j->n_picks ? j->pick_rel[i] : j->rel, &mp, 1, &nm) != BD_OK || !nm) continue;
-                j->as_change = mp.files_back + mp.files_later > mp.files_came ? mp.files_back + mp.files_later : mp.files_came;
-                j->as_change_new = mp.brought;
+                const int64_t of = j->n_picks ? j->pick_src[i] : j->source_id;
+                const char *rel = j->n_picks ? j->pick_rel[i] : j->rel;
+                /* The files that look encrypted first, where the change of many was something else. */
+                if (bd_few_turned(g_cat, of, rel, &mp, &nm) != BD_OK || !nm) {
+                    if (bd_list_mass_past(g_cat, of, rel, &mp, 1, &nm) != BD_OK || !nm) continue;
+                }
+                j->as_change = mp.files_back > mp.files_came ? mp.files_back : mp.files_came;
+                j->as_change_new = mp.brought || mp.few;
+                j->as_change_few = mp.few;
                 j->as_change_ms = mp.before_ms;
             }
         }
@@ -8872,7 +8903,7 @@ static DWORD WINAPI worker(LPVOID arg)
                          (long long)rs.files_restored, size, dw ? dw : L"");
             free(dw);
             j->restored = rs.files_restored;
-            if (j->before_ms) {
+            if (j->before_ms && !j->before_change) {
                 wchar_t when[160];
                 format_time_ms(j->before_ms, when, 160);
                 say(j, T(L" They are as they were before %ls."), when);
@@ -8880,19 +8911,41 @@ static DWORD WINAPI worker(LPVOID arg)
             if (j->as_change) {
                 wchar_t when[160];
                 format_time_ms(j->as_change_ms, when, 160);
-                say(j, TN(j->as_change, L" %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too.",
+                if (j->as_change_few)
+                    say(j, TN(j->as_change, L" %lld file of them looks encrypted since %ls, and an earlier version of it does not. If you did not encrypt it yourself, it can be ransomware: your drives hold it as it was before too.",
+                              L" %lld files of them look encrypted since %ls, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too."),
+                        (long long)j->as_change, when);
+                else say(j, TN(j->as_change, L" %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too.",
                           L" %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."),
                     (long long)j->as_change, when);
             }
-            int64_t later = 0;
-            if (j->before_ms && j->undo_changes) {
-                int named = 0;
-                bd_list_changed_later(g_cat, j->before_ms, later_log_cb, &named, &later);
+            if (j->before_change && rs.files_as_before)
+                say(j, TN(rs.files_as_before, L" %lld file is as it was before the change of many files hit it; the log names it.",
+                          L" %lld files are as they were before the change of many files hit them; the log names them."), (long long)rs.files_as_before);
+            if (rs.files_unsure)
+                say(j, TN(rs.files_unsure, L" %lld file is as before that change too, though it cannot be told whether that hit it: look at it. The log names it, and your drives keep the newer version.",
+                          L" %lld files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions."),
+                    (long long)rs.files_unsure);
+            if (s == BD_OK && since > 0) {
+                int64_t own = 0, kept = 0;
+                change_log lo = {j->before_change ? T(L"Your own work, in its newest version: %ls") : T(L"Left out, as it is your own work, newer where it is: %ls"), 0},
+                           lk = {j->before_change ? T(L"In its newest version, though it cannot be told whether that change left it so: %ls")
+                                                  : T(L"Left out, as it cannot be told whether that change left it so: %ls"), 0};
+                bd_list_change_files(g_cat, since, j->source_id, j->rel, BD_CHANGE_OWN, change_log_cb, &lo, &own);
+                bd_list_change_files(g_cat, since, j->source_id, j->rel, BD_CHANGE_KEPT, change_log_cb, &lk, &kept);
+                if (own)
+                    say(j, j->before_change ? TN(own, L" %lld file was changed since then too, but not by that change: it is your own work, in its newest version (the log names it).",
+                                                 L" %lld files were changed since then too, but not by that change: they are your own work, in their newest version (the log names them).")
+                                            : TN(own, L" %lld file that was changed since then too, but not by that change, was left out: it is your own work, newer where it is (the log names it).",
+                                                 L" %lld files that were changed since then too, but not by that change, were left out: they are your own work, newer where they are (the log names them)."),
+                        (long long)own);
+                if (kept)
+                    say(j, j->before_change ? TN(kept, L" %lld file is in its newest version, though it cannot be told whether that change left it so: look at it (the log names it).",
+                                                 L" %lld files are in their newest version, though it cannot be told whether that change left them so: look at them (the log names them).")
+                                            : TN(kept, L" %lld file was left out, as it cannot be told whether that change left it so: look at it (the log names it).",
+                                                 L" %lld files were left out, as it cannot be told whether that change left them so: look at them (the log names them)."),
+                        (long long)kept);
             }
-            if (later)
-                say(j, TN(later, L" %lld file that you changed again or deleted after that change was left out; the log names it.",
-                          L" %lld files that you changed again or deleted after that change were left out; the log names them."),
-                    (long long)later);
         }
         if (j->damaged_node < 0) say(j, L"%ls", T(L" The damaged file is no longer listed: the good copy is back in its place."));
         put_back_say(j);
@@ -8965,7 +9018,7 @@ static DWORD WINAPI worker(LPVOID arg)
                                                 L" With them %lld files that a skip rule leaves out of backups (%ls): they come back as they were then."),
                     (long long)lo.files, since);
             }
-            if (!j->undo_changes && bd_restore_went_get(g_cat, j->source_id, j->rel, j->before_ms, &went) == BD_OK && went.files)
+            if (!j->undo_changes && !j->before_change && bd_restore_went_get(g_cat, j->source_id, j->rel, j->before_ms, &went) == BD_OK && went.files)
                 say(j, TN(went.files, L" Not in it: %lld file that was there in the week before, and gone from its folder by then. Your drives still hold it: "
                                       L"Restore deleted files... on the Tools menu lists it.",
                           L" Not in it: %lld files that were there in the week before, and gone from their folders by then. Your drives still hold them: "
@@ -18224,6 +18277,7 @@ static job *restore_job_copy(const job *j)
     r->version_id = j->version_id;
     r->undo_changes = j->undo_changes;
     r->before_ms = j->before_ms;
+    r->before_change = j->before_change;
     r->offer_root = j->offer_root;
     if (j->n_picks > 0) {
         r->pick_src = calloc((size_t)j->n_picks, sizeof(int64_t));
@@ -18253,7 +18307,7 @@ static int same_text(const char *a, const char *b) { return !strcmp(a ? a : "", 
 static int same_restore(const job *a, const job *b)
 {
     if (a->source_id != b->source_id || a->version_id != b->version_id || a->undo_changes != b->undo_changes ||
-        a->before_ms != b->before_ms ||
+        a->before_ms != b->before_ms || a->before_change != b->before_change ||
         a->deleted != b->deleted || a->n_picks != b->n_picks || !same_text(a->rel, b->rel) || !same_text(a->dest, b->dest))
         return 0;
     for (int i = 0; i < a->n_picks; i++)
@@ -18780,6 +18834,7 @@ static void pending_from_job(const job *j)
     g_pending.ro.keep_both = j->keep_both;
     g_pending.ro.changed_only = j->undo_changes;
     g_pending.ro.before_ms = j->before_ms;
+    g_pending.ro.before_change = j->before_change;
     g_pending.offer_root = j->offer_root;
     pending_note_own();
 }
@@ -18896,6 +18951,7 @@ static void after_restore(job *j)
     ro.keep_both = j->keep_both;
     ro.changed_only = j->undo_changes;
     ro.before_ms = j->before_ms;
+    ro.before_change = j->before_change;
     bd_restore_plan_ex(g_cat, j->source_id, j->rel, j->dest, &ro, plan_text_cb, &p, NULL, NULL);
     if (p.t.p) {
         wtext msg = {NULL, 0, 0};
@@ -19052,6 +19108,7 @@ static void continue_restore(void)
     r->keep_both = g_pending.ro.keep_both;
     r->undo_changes = g_pending.ro.changed_only;
     r->before_ms = g_pending.ro.before_ms;
+    r->before_change = g_pending.ro.before_change;
     r->offer_root = g_pending.offer_root;
     enqueue(r);
 }
@@ -23665,32 +23722,59 @@ static int ask_restore_hit(int64_t source_id, const char *rel)
 }
 
 /* Changes of many files at once that were backed up, whose files the drives
- * still hold as they were (bd_list_mass_past): what a restore of all that is
- * there now gives back is what the change left. All of it (what 0), a backup
- * root or folder (1), or only the changed files (2), without those that
- * changed again after it.
- * 1 as it was before one of them, *before; 2 as it is now, 0 no. Without one
- * (n 0) nothing is asked: 2. */
+ * still hold as they were (bd_list_mass_past), and files that look encrypted
+ * and are too few for one (bd_few_turned): what a restore of all that is
+ * there now gives back is what those left. All of it (what 0), a backup root or
+ * folder (1), or only the changed files (2), without the person's own work.
+ * 1 as it was before one of them, *before: all of it, or with 2 the files it hit;
+ * 3 all of it, but only what that hit as it was before it; 2 as it is now, 0 no.
+ * Without one (n 0) nothing is asked: 2. */
 #define MASS_PAST_ASKED 3
 
-/* The files a question leaves out: the first LATER_NAMED by name. */
+/* A question names the first LATER_NAMED files. */
 enum { LATER_NAMED = 5 };
 typedef struct { wtext *t; int n; } later_names;
-static int later_name_cb(void *ctx, const char *path)
+static int later_name_cb(void *ctx, const bd_changed_info *c)
 {
     later_names *l = ctx;
-    wchar_t *w = widen(path);
-    for (wchar_t *c = w; c && *c; c++) if (*c == L'/') *c = L'\\';
-    wadd(l->t, l->n ? L", %ls" : L"%ls", w ? w : L"");
+    wchar_t *root = widen(c->source_name), *w = widen(c->rel_path);
+    for (wchar_t *p = w; p && *p; p++) if (*p == L'/') *p = L'\\';
+    wadd(l->t, l->n ? L", %ls\\%ls" : L"%ls\\%ls", root ? root : L"", w ? w : L"");
+    free(root);
     free(w);
     return ++l->n >= LATER_NAMED;
+}
+
+/* words, then the files of that kind by name. */
+static void add_change_names(wtext *t, const wchar_t *words, int64_t source_id, const char *rel, int64_t since_ms, bd_change_file kind, int64_t files)
+{
+    later_names l = {t, 0};
+    wadd(t, L"\n");
+    wadd(t, words, (long long)files);
+    bd_list_change_files(g_cat, since_ms, source_id, rel, kind, later_name_cb, &l, NULL);
+    if (files > l.n) wadd(t, T(L" and %lld more"), (long long)(files - l.n));
+    wadd(t, L".");
+}
+
+/* Those changes, and the few: the one that a restore undoes by itself
+ * (bd_change_since) first. */
+static int past_changes(int64_t source_id, const char *rel, bd_mass_past *p, int cap)
+{
+    bd_mass_past few;
+    int n = 0, nf = 0;
+    if (bd_few_turned(g_cat, source_id, rel, &few, &nf) != BD_OK) nf = 0;
+    if (bd_list_mass_past(g_cat, source_id, rel, p, cap - (nf != 0), &n) != BD_OK) n = 0;
+    if (!nf) return n;
+    int at = n && !p[0].by_scans ? n : 0;
+    memmove(p + at + 1, p + at, (size_t)(n - at) * sizeof(*p));
+    p[at] = few;
+    return n + 1;
 }
 
 static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *before)
 {
     bd_mass_past p[MASS_PAST_ASKED];
-    int n = 0;
-    if (bd_list_mass_past(g_cat, source_id, rel, p, MASS_PAST_ASKED, &n) != BD_OK) return 2;
+    int n = past_changes(source_id, rel, p, MASS_PAST_ASKED);
     if (what == 2) { /* those with a file left to undo */
         int k = 0;
         for (int i = 0; i < n; i++) if (p[i].files_back) p[k++] = p[i];
@@ -23700,8 +23784,13 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
     wtext t = {NULL, 0, 0};
     wchar_t when[160], was[160], title[300];
     for (int i = 0; i < n; i++) {
-        format_time_ms(p[i].unasked ? p[i].before_ms : p[i].changed_ms, when, 160);
-        if (p[i].unasked)
+        format_time_ms(p[i].unasked || p[i].few ? p[i].before_ms : p[i].changed_ms, when, 160);
+        if (p[i].few) {
+            wadd(&t, TN(p[i].files_back, L"%lld file looks encrypted since %ls, and an earlier version of it does not. If you encrypted it yourself, all is well. If not, it can be ransomware.",
+                        L"%lld files look encrypted since %ls, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware."),
+                 (long long)p[i].files_back, when);
+            add_change_names(&t, TN(p[i].files_back, L"It is: ", L"They are: "), source_id, rel, p[i].before_ms, BD_CHANGE_HIT, p[i].files_back);
+        } else if (p[i].unasked)
             wadd(&t, TN(p[i].files, L"%lld file was rewritten or replaced from %ls on, and backed up like that without a word, as each time it was too few to warn about. "
                                     L"It looks encrypted since, as ransomware leaves files.",
                         L"%lld files were rewritten or replaced from %ls on, and backed up like that without a word, as each time they were too few to warn about. "
@@ -23717,23 +23806,25 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
                         L"%lld more had changed or were gone by the scan of %ls: ransomware can begin that way, so this goes back to before that."),
                  (long long)p[i].files_earlier, was);
         }
-        if (what == 2 && p[i].files_later) {
-            later_names l = {&t, 0};
-            wadd(&t, L" ");
-            wadd(&t, TN(p[i].files_later, L"%lld file that you changed again or deleted after it is left out: ",
-                        L"%lld files that you changed again or deleted after it are left out: "), (long long)p[i].files_later);
-            bd_list_changed_later(g_cat, p[i].before_ms, later_name_cb, &l, NULL);
-            if (p[i].files_later > l.n) wadd(&t, T(L" and %lld more"), (long long)(p[i].files_later - l.n));
-            wadd(&t, L".");
-        }
+        if (p[i].files_later)
+            add_change_names(&t, what == 2 ? TN(p[i].files_later, L"%lld file that was changed since then too, but not by that, is left out, as it is your own work: ",
+                                                L"%lld files that were changed since then too, but not by that, are left out, as they are your own work: ")
+                                           : TN(p[i].files_later, L"%lld file was changed since then too, but not by that: it is your own work, and comes in its newest version: ",
+                                                L"%lld files were changed since then too, but not by that: they are your own work, and come in their newest version: "),
+                             source_id, rel, p[i].before_ms, BD_CHANGE_OWN, p[i].files_later);
+        if (p[i].files_unsure)
+            add_change_names(&t, TN(p[i].files_unsure, L"Whether that hit %lld file cannot be told, as nothing in it says what it is (an encrypted vault is like that). Your drives keep every version of it, and the log says which comes: ",
+                                    L"Whether that hit %lld files cannot be told, as nothing in them says what they are (an encrypted vault is like that). Your drives keep every version of them, and the log says which comes: "),
+                             source_id, rel, p[i].before_ms, BD_CHANGE_UNSURE, p[i].files_unsure);
         wadd(&t, L"\n\n");
     }
     wadd(&t, L"%ls", T(L"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your "
                        L"files: go back to before it, once this PC is clean."));
-    format_time_ms(p[0].unasked ? p[0].before_ms : p[0].changed_ms, when, 160);
-    swprintf(title, 300, T(L"Many files had changed: %ls"), when);
-    TASKDIALOG_BUTTON b[MASS_PAST_ASKED + 1];
-    wchar_t words[MASS_PAST_ASKED][400];
+    format_time_ms(p[0].unasked || p[0].few ? p[0].before_ms : p[0].changed_ms, when, 160);
+    if (p[0].few) swprintf(title, 300, TN(p[0].files_back, L"%lld file looks encrypted", L"%lld files look encrypted"), (long long)p[0].files_back);
+    else swprintf(title, 300, T(L"Many files had changed: %ls"), when);
+    TASKDIALOG_BUTTON b[MASS_PAST_ASKED + 2];
+    wchar_t words[MASS_PAST_ASKED][400], then[400];
     int nb = 0;
     for (int i = 0; i < n; i++) {
         format_time_ms(p[i].before_ms, was, 160);
@@ -23744,10 +23835,19 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
                                        L"choose. Nothing there is overwritten."),
                      was, (long long)p[i].files_back);
         else
-            swprintf(words[i], 400, what ? T(L"Restore it as it was before %ls\nWhat is newer than that is not in it. Nothing is overwritten.")
-                                         : T(L"Restore everything as it was before %ls\nWhat is newer than that is not in it. Nothing is overwritten."), was);
+            swprintf(words[i], 400, what ? T(L"Restore it, with the files that this hit as they were before %ls\nEvery other file comes as it was backed up last. Nothing is overwritten.")
+                                         : T(L"Restore everything, with the files that this hit as they were before %ls\nEvery other file comes as it was backed up last. Nothing is overwritten."), was);
         b[nb].nButtonID = 4320 + i;
         b[nb++].pszButtonText = words[i];
+    }
+    int dated = 0;
+    while (dated < n && p[dated].few) dated++;
+    if (what != 2 && dated < n) {
+        format_time_ms(p[dated].before_ms, was, 160);
+        swprintf(then, 400, what ? T(L"Restore it as it was before %ls\nWhat is newer than that is not in it. Nothing is overwritten.")
+                                 : T(L"Restore everything as it was before %ls\nWhat is newer than that is not in it. Nothing is overwritten."), was);
+        b[nb].nButtonID = 4329;
+        b[nb++].pszButtonText = then;
     }
     if (what != 2) {
         b[nb].nButtonID = 4330;
@@ -23757,9 +23857,13 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
     int r = ask_links(title, t.p ? t.p : L"", b, nb, 4320);
     free(t.p);
     if (r == 4330) return 2;
+    if (r == 4329) {
+        *before = p[dated].before_ms;
+        return 1;
+    }
     if (r < 4320 || r >= 4320 + n) return 0;
     *before = p[r - 4320].before_ms;
-    return 1;
+    return what == 2 ? 1 : 3;
 }
 
 /* Near a change of many files, going back to *before: files there in the week
@@ -23961,13 +24065,17 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
         int as = ask_restore_hit(r->source_id, rel);
         if (!as) return 0;
         if (as == 1) return restore_selection_as(1, 0, 1, 0);
-        if (as == 3 && !ask_mass_past(r->source_id, rel, whole && !source_id ? 0 : 1, &before)) return 0;
-        if (before && !ask_went_before(r->source_id, rel, &before)) return 0;
+        if (as == 3) {
+            const int way = ask_mass_past(r->source_id, rel, whole && !source_id ? 0 : 1, &before);
+            if (!way) return 0;
+            ro.before_change = way == 3;
+        }
+        if (before && !ro.before_change && !ask_went_before(r->source_id, rel, &before)) return 0;
     }
     ro.before_ms = before;
     if (changed) {
         ro.changed_only = 1;
-    } else if (before) {
+    } else if (before && !ro.before_change) {
         /* Those deleted since are in it. */
     } else if (!whole && r->state == BD_STATE_DELETED) {
         ro.with_deleted = 1;
@@ -24181,6 +24289,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
     j->offer_root = one_root ? r->source_id : 0;
     j->undo_changes = changed;
     j->before_ms = before;
+    j->before_change = ro.before_change;
     if (!changed || before) forget_pending();
     enqueue(j);
     return 1;
@@ -27832,13 +27941,25 @@ static void ask_behind(void)
         /* First, and in its own words: what is here is not out of date. */
         format_time_ms(b.change_ms, chg_when, 160);
         swprintf(title, 300, T(L"Many files had changed: %ls"), chg_when);
-        swprintf(text, COUNT_OF(text), TN(b.change_files, L"%lld file had changed or was gone when BRODALF scanned on %ls, and was backed up like that, on another PC or before the database was recovered. "
+        if (b.change_few) {
+            swprintf(title, 300, TN(b.change_files, L"%lld file looks encrypted on your drives", L"%lld files look encrypted on your drives"), (long long)b.change_files);
+            swprintf(text, COUNT_OF(text), TN(b.change_files, L"%lld file on your drives looks encrypted since %ls, and an earlier version of it does not. It was backed up like that on another PC or before the database was recovered. "
+                                                              L"If you did not encrypt it yourself, it can be ransomware.",
+                                              L"%lld files on your drives look encrypted since %ls, and an earlier version of each does not. They were backed up like that on another PC or before the database was recovered. "
+                                              L"If you did not encrypt them yourself, it can be ransomware."), (long long)b.change_files, chg_when);
+        } else swprintf(text, COUNT_OF(text), TN(b.change_files, L"%lld file had changed or was gone when BRODALF scanned on %ls, and was backed up like that, on another PC or before the database was recovered. "
                                                           L"Ransomware encrypting your files looks like that.",
                                           L"%lld files had changed or were gone when BRODALF scanned on %ls, and were backed up like that, on another PC or before the database was recovered. "
                                           L"Ransomware encrypting your files looks like that."), (long long)b.change_files, chg_when);
         if (chg_here) {
             swprintf(part, 600, TN(chg_here, L"\n\n%lld file on this PC is as it was before that, or older. Nothing was changed here.",
                                    L"\n\n%lld files on this PC are as they were before that, or older. Nothing was changed here."), (long long)chg_here);
+            wcscat(text, part);
+        }
+        if (b.change_unsure) {
+            swprintf(part, 600, TN(b.change_unsure, L"\n\nWhether that change hit %lld of them cannot be told, as nothing in it says what it is (an encrypted vault is like that). The log names it, and your drives keep every version.",
+                                   L"\n\nWhether that change hit %lld of them cannot be told, as nothing in them says what they are (an encrypted vault is like that). The log names them, and your drives keep every version."),
+                     (long long)b.change_unsure);
             wcscat(text, part);
         }
         if (n || parted) wcscat(text, L"\n\n");
@@ -31266,7 +31387,9 @@ static int changes_to_undo(void)
     if (mass_change_waits()) return 1;
     int64_t now = bd_catalog_changes(g_cat);
     if (of != g_cat || at != now) {
-        if (bd_list_mass_past(g_cat, 0, NULL, &g_mass_past, 1, &n) != BD_OK) n = 0;
+        bd_mass_past p[2];
+        n = past_changes(0, NULL, p, 2);
+        if (n) g_mass_past = p[0];
         of = g_cat;
         at = bd_catalog_changes(g_cat);
     }
@@ -31366,7 +31489,14 @@ static void page_buttons_state(void)
             format_time_ms(g_mass_past.before_ms, was, 160);
             swprintf(rt + len, 1600 - len, L"\r\n");
             len += 2;
-            swprintf(rt + len, 1600 - len,
+            if (g_mass_past.few)
+                swprintf(rt + len, 1600 - len,
+                         TN(g_mass_past.files_back, L"%lld file looks encrypted since %ls, and an earlier version of it does not. If that was not you: Restore the changed "
+                            L"files as they were... brings it back as it was before.",
+                            L"%lld files look encrypted since %ls, and an earlier version of each does not. If that was not you: Restore the changed "
+                            L"files as they were... brings them back as they were before."),
+                         (long long)g_mass_past.files_back, was);
+            else swprintf(rt + len, 1600 - len,
                      TN(g_mass_past.files, L"%lld file had changed by the scan of %ls, more than usual, and was backed up like that. If that was not you: Restore the changed "
                         L"files as they were... brings it back as it was before %ls.",
                         L"%lld files had changed by the scan of %ls, more than usual, and were backed up like that. If that was not you: Restore the changed "
@@ -36820,10 +36950,16 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
     } else if (j->kind == JOB_RESTORE && j->as_change && j->as_change_new && !j->n_problems) {
         /* As the person chose; but no green tick over what may be encrypted. */
         g_jp_state = JP_PROBLEM;
-        swprintf(g_jp_title, 600, TN(j->as_change, L"Restored, with %lld file as a change of many files at once left it",
-                                     L"Restored, with %lld files as a change of many files at once left them"), (long long)j->as_change);
+        swprintf(g_jp_title, 600, j->as_change_few ? TN(j->as_change, L"Restored, with %lld file that looks encrypted", L"Restored, with %lld files that look encrypted")
+                                                   : TN(j->as_change, L"Restored, with %lld file as a change of many files at once left it",
+                                                        L"Restored, with %lld files as a change of many files at once left them"), (long long)j->as_change);
         g_jp_act[0] = JA_UNDO_PAST;
         SetWindowTextW(g_jp_btn[0], T(L"Restore them as they were..."));
+        if (j->as_change_few) {
+            g_jp_asked = JOB_RESTORE;
+            g_jp_act[1] = JA_PAST_MINE;
+            SetWindowTextW(g_jp_btn[1], T(L"I made that change"));
+        }
     } else if (j->kind == JOB_SCAN && !j->bitrot && !j->n_took && !j->n_problems && g_figs && g_figs->n_past && g_figs->past.files_back > 0 && !g_figs->parted.change_ms) {
         /* It found the files as the change left them, right after a restore
          * brought them, say: nothing to be green about before the person says. */
@@ -36832,6 +36968,7 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
                                      L"Scan finished, with %lld files as a change of many files at once left them"), (long long)g_figs->past.files_back);
         g_jp_act[0] = JA_UNDO_PAST;
         SetWindowTextW(g_jp_btn[0], T(L"Restore them as they were..."));
+        g_jp_asked = JOB_SCAN;
         g_jp_act[1] = JA_PAST_MINE;
         SetWindowTextW(g_jp_btn[1], T(L"I made that change"));
     } else if (j->n_problems > 0) {
@@ -36965,9 +37102,9 @@ static void past_mine(void)
     if (!g_cat) return;
     if (bd_mass_past_mine(g_cat) == BD_OK) ui_save();
     if (g_figs) g_figs->n_past = 0;
-    if (g_jp_act[1] == JA_PAST_MINE && g_jp_state == JP_PROBLEM) { /* the scan's end asked too */
+    if (g_jp_act[1] == JA_PAST_MINE && g_jp_state == JP_PROBLEM) { /* the end of a scan or a restore asked too */
         g_jp_state = JP_OK;
-        swprintf(g_jp_title, 600, L"%ls", T(g_job_done_title[JOB_SCAN]));
+        swprintf(g_jp_title, 600, L"%ls", T(g_job_done_title[g_jp_asked]));
         for (int i = 0; i < 2; i++) {
             g_jp_act[i] = JA_NONE;
             SetWindowTextW(g_jp_btn[i], L"");

@@ -259,13 +259,18 @@ def hit(name, first, ext, between=None):
 def waves():
     for name, ext in (("waves", ".locked"), ("wiped", "")):
         c, good, when = hit(name, 25, ext)
-        if len(when) != 2:
+        # Which files were encrypted is known one by one, so that one way back does
+        # for all; those that were only deleted first may have been the person's.
+        if len(when) != (1 if ext else 2):
             c.bad("dates: %r" % when)
             continue
         c.restore(good, "--before", when[0], hasnt=["not in it"])
-        out = c.run("restore", c.db, c.p("now"), has=["which found 25 files changed or gone", when[0], when[1]])
+        c.restore(good, "--before-change", hasnt=["not in it"])
+        out = c.run("restore", c.db, c.p("now"), has=["which found 25 files changed or gone", *when])
         if dates(out) != when:
             c.bad("restore gives other dates: %r, not %r" % (dates(out), when))
+        if ext:
+            continue
         out = c.run("restore", c.db, c.p("later"), "--before", when[1], has=["not in it: 25 files that were there in the week before"])
         c.restore(good, "--before", dates(out)[0], hasnt=["not in it"])
         j = c.json("restore-plan", c.db, "--before", when[1])
@@ -274,8 +279,9 @@ def waves():
     c, good, when = hit("few", 6, ".locked")
     if len(when) != 1:
         c.bad("dates: %r" % when)
-    out = c.run("restore", c.db, c.p("then"), "--before", when[0], has=["not in it: 6 files that were there in the week before"])
-    c.restore(good, "--before", dates(out)[0], hasnt=["not in it"])
+    # However few it began with: they are of it, and the date is from before them.
+    c.restore(good, "--before", when[0], hasnt=["not in it"])
+    c.restore(good, "--before-change", hasnt=["not in it"])
 
 
 def tidy():

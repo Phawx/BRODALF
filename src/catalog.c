@@ -992,9 +992,15 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS restore_pick(who INTEGER, node_id INTEGER, PRIMARY KEY(who, node_id)) WITHOUT ROWID;"
                      "CREATE TEMP TABLE IF NOT EXISTS then_state(node_id INTEGER PRIMARY KEY, state INTEGER NOT NULL, version_id INTEGER,"
                      " mtime_ns INTEGER, btime_ns INTEGER, source_id INTEGER, rel_path TEXT);"
-                     /* Undoing a change of many files that was backed up: the
-                      * files that changed again after it (then_later_fill). */
-                     "CREATE TEMP TABLE IF NOT EXISTS then_later(node_id INTEGER PRIMARY KEY);"
+                     /* The versions that a change of many files left (changes.c). */
+                     "CREATE TEMP TABLE IF NOT EXISTS change_ver(id INTEGER PRIMARY KEY, node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, how INTEGER NOT NULL);"
+                     "CREATE INDEX IF NOT EXISTS temp.change_ver_of ON change_ver(node_id);"
+                     /* A restore that undoes a change of many files: the files it
+                      * hit, with the version from before it (NULL: there is none, and
+                      * the file does not come), and those left out as the person's
+                      * own (restore_back_fill). */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_back(node_id INTEGER PRIMARY KEY, version_id INTEGER, how INTEGER NOT NULL, older INTEGER NOT NULL, at_ms INTEGER, take INTEGER NOT NULL);"
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_own(node_id INTEGER PRIMARY KEY);"
                      /* A restore: the versions with a good copy by their contents, and
                       * those without one of their own whose contents have one
                       * (same_now_fill). */

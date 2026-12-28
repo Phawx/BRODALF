@@ -684,7 +684,11 @@ unplug the backup drives at once, and plug one in only once the PC is clean.
 Then **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
 the command line), also files deleted before it that you have not marked as
-seen; nothing is overwritten. A backup root whose files are all gone, with
+seen; nothing is overwritten. Files that look encrypted now and did not before belong to the
+change however few a scan found, also the first ones, which were backed up before it was
+noticed. What you edited in between still looks like what it was: it is left out, as your own
+work, and named (`restore --before-change` brings everything, with only what the change hit as
+it was before). A backup root whose files are all gone, with
 other files in their place, is not among them: the list and the restore
 name it, before and after, and it is restored on its own. When some of them are on a
 drive that is not plugged in, plug it in and choose it again, into the same
@@ -1350,15 +1354,20 @@ all of them back as they were.
 It can still be undone after such a change was backed up, as the drives keep
 the older versions. The backup that took it in says how. **Restore
 everything...** (or a folder) first says on which day many files changed at
-once, and offers them as they were before that; **Restore the changed files
-as they were...** brings back only those that the change hit. Files you edited
-or wrote anew after it was backed up are your own later work: they are left out,
-and named.
-Changes within a week of one another are taken as one, and when an earlier
-scan in the week before had found fewer files changed at once, or replaced by
-files with other names, it goes back
-to before that one too: ransomware can begin that way. On the command line
-`changed`, `restore` and `restore-plan` give the `--before` date to use.
+once, and offers everything with the files that this hit as they were before it, and every
+other file as it was last (`restore --before-change`); **Restore the changed files
+as they were...** brings back only those that the change hit.
+
+What the change hit is told file by file, by what the files hold. A file that was text
+or of a known type and is noise since was encrypted, in whichever scan that was found: also
+the first one or two, and the last. A file that still looks like what it was is your own work,
+also when the same scan found it: it comes in its newest version, and is named. Of some files
+it cannot be told, as nothing in them says what they are: an encrypted vault, or a file of a kind that
+BRODALF does not know. Each of those is named, with which version came; the drives keep the
+others. Where a change encrypted nothing (files deleted, or rewritten as what they were), it is
+all that its scans found, and what scans in the week before found that hit fewer files at
+once: ransomware can begin that way. On the command line `changed`, `restore` and
+`restore-plan` give the command to use, and `--before` with a date for every file as it was then.
 A restore to a date within a week of such a change also says how many files that were
 there in the week before that date were gone by then, and offers the date before they
 went: that may have been you, or the first few files of an attack. Files that were
@@ -1372,8 +1381,13 @@ few. BRODALF says how many there were and since when before the first restore, a
 offers the files as they were before. A restore of what was backed up last that
 holds such files says so in its result, with **Restore them as they were...**, and
 ends with 2 on the command line. If it was you, say so there, and it is
-not asked again. A scan that hit fewer than 3 files is not seen by this, nor
-are fewer than 10 in all.
+not asked again.
+
+Fewer than 10 raise no warning, as you may have encrypted them yourself. But when three or
+more files that a restore brings look encrypted, though an earlier version of each does not, and
+no more than five weeks lie between them, Restore says how many and which, and how to get them as
+they were; the command line ends with 2. If it was you, `catch-up --accept-changes`, or **I made
+that change** in the window, ends that. One or two such files are not spoken of.
 
 On the command line `restore --before` gives every file as the last scan or
 backup before a date found it: under the name it had then, with its contents
@@ -1443,11 +1457,11 @@ When many files changed at once on the other PC, or before the PC was lost, brin
 what the drive knows brings that in too, whichever drive came first. Then nothing of that
 change is brought by itself: the files here stay, and BRODALF first says how many changed
 and when. **Take the files as they were before...** (`catch-up --before-change`) is the first choice:
-good files stay, and those that are missing or older come as they were last before
-the change. What was new with it and looks like no known file is left out, and listed with the
+good files stay, those that the change hit come as they were last before
+it, and your own work in its newest version. What was new with it and looks like no known file is left out, and listed with the
 deleted files. Only if the change was yours, **I made that change: bring the files as it
 left them** (`catch-up --accept-changes`) brings them. A plain `catch-up` brings only the
-files that the change did not touch, and ends with 2 while others wait. A restore `--before`
+files that the change did not touch, never one that looks encrypted since, and ends with 2 while others wait. A restore `--before`
 such a change, back where the files were, settles it in the same way.
 
 If the files are right as they are, say so there (`catch-up --keep`). The same goes for a
@@ -1666,6 +1680,7 @@ brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then bac
 brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one folder, as search prints it
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
 brodalf-cli restore family.brodalf D:\restored --changed  # only the files changed at once, as they were before
+brodalf-cli restore family.brodalf D:\restored --before-change   # everything: what that change hit as before it, all else newest
 brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as the last scan before then found it, under the name it had
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
@@ -1748,7 +1763,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

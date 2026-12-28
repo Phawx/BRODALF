@@ -1443,6 +1443,36 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: came with the change of many files, so it is left out. No drive has it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: came with the change of many files, so it is left out. The drives keep it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: came with the change of many files, so it is left out. The drives keep it, and it is among the deleted files."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: was new with the change of many files, so it is left out. If it is yours, find it on the Files tab and restore it on its own."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls was left out of this restore, for no reason that BRODALF can say. Take it as not restored."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls was to come back, and BRODALF cannot say what became of it. Take it as not restored."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: taken as it was before the change of many files. What that left is kept as another version."
 msgstr ""
 
@@ -1558,6 +1588,10 @@ msgstr ""
 
 msgid ""
 "Files changed since the scan are read again and backed up as they are now."
+msgstr ""
+
+msgid ""
+"Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them."
 msgstr ""
 
 msgid ""
@@ -3891,6 +3925,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid " %lld file that changed while it ran was not copied."
+msgid_plural " %lld files that changed while it ran were not copied."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "Backing up to %ls at once"
 msgstr ""
 
@@ -4941,6 +4981,22 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid ""
+" %lld file was new with that change, so it is left out. Look in the log whether it is yours; your drives keep it."
+msgid_plural ""
+" %lld files were new with that change, so they are left out. Look in the log whether some are yours; your drives keep them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file was new with that change, so it is left out (the log names it)."
+msgid_plural ""
+" %lld files were new with that change, so they are left out (the log names them)."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid "Your own work, in its newest version: %ls"
 msgstr ""
 
@@ -5158,6 +5214,14 @@ msgid ""
 " Not restored: %lld file of %ls, whose folder holds other files now. Restore that backup root on its own."
 msgid_plural ""
 " Not restored: the %lld files of %ls, whose folder holds other files now. Restore that backup root on its own."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file was to come back, and BRODALF cannot say what became of it: a fault of BRODALF's. Take it as not restored; the log names it, and your drives still hold it."
+msgid_plural ""
+" %lld files were to come back, and BRODALF cannot say what became of them: a fault of BRODALF's. Take them as not restored; the log names them, and your drives still hold them."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7996,6 +8060,10 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+msgid ""
+"The files changed while a backup ran, and no drive has them as they were before. Open some of them in their folder."
+msgstr ""
+
 #, c-format
 msgid "%lld file changed since its copy on %ls was made (%ls)."
 msgid_plural "%lld files changed since their copies on %ls were made (%ls)."
@@ -8149,6 +8217,9 @@ msgid ""
 msgstr ""
 
 msgid "I changed these files myself"
+msgstr ""
+
+msgid "Many files changed while the backup ran"
 msgstr ""
 
 msgid "Nothing was backed up: nothing fits on the drives"
@@ -10804,6 +10875,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"Going back to before that takes back a later change too, which encrypted %lld more."
+msgid_plural ""
+"Going back to before that takes back a later change too, which encrypted %lld more."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "%lld file that was changed since then too, but not by that, is left out, as it is your own work: "
 msgid_plural ""
 "%lld files that were changed since then too, but not by that, are left out, as they are your own work: "
@@ -10815,6 +10894,14 @@ msgid ""
 "%lld file was changed since then too, but not by that: it is your own work, and comes in its newest version: "
 msgid_plural ""
 "%lld files were changed since then too, but not by that: they are your own work, and come in their newest version: "
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: "
+msgid_plural ""
+"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12539,6 +12626,18 @@ msgid_plural ""
 "\n"
 "\n"
 "%lld files on this PC are as they were before that, or older. Nothing was changed here."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told from its contents (an encrypted vault and a film are like that). The log names it, and your drives keep every version."
+msgid_plural ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told from their contents (an encrypted vault and a film are like that). The log names them, and your drives keep every version."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14562,6 +14661,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls files changed while a backup ran, and no drive has them as they were before. Open some of them: if they are not as you know them, it can be ransomware. Then unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls file changed or was deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier version is on your drives."
 msgid_plural ""
 "%ls files changed or were deleted. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. The earlier versions are on your drives."
@@ -15653,6 +15757,10 @@ msgid "Test data written: read it back to finish the test"
 msgstr ""
 
 msgid "Test files removed"
+msgstr ""
+
+msgid ""
+"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean."
 msgstr ""
 
 #, c-format
@@ -16794,50 +16902,4 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
-msgstr ""
-
-msgid ""
-"Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them."
-msgstr ""
-
-#, c-format
-msgid " %lld file that changed while it ran was not copied."
-msgid_plural " %lld files that changed while it ran were not copied."
-msgstr[0] ""
-msgstr[1] ""
-
-msgid ""
-"The files changed while a backup ran, and no drive has them as they were before. Open some of them in their folder."
-msgstr ""
-
-msgid "Many files changed while the backup ran"
-msgstr ""
-
-#, c-format
-msgid ""
-"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: "
-msgid_plural ""
-"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"Whether that change hit %lld of them cannot be told from its contents (an encrypted vault and a film are like that). The log names it, and your drives keep every version."
-msgid_plural ""
-"\n"
-"\n"
-"Whether that change hit %lld of them cannot be told from their contents (an encrypted vault and a film are like that). The log names them, and your drives keep every version."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"%ls files changed while a backup ran, and no drive has them as they were before. Open some of them: if they are not as you know them, it can be ransomware. Then unplug your backup drives now, and plug one in only once this PC is clean."
-msgstr ""
-
-msgid ""
-"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean."
 msgstr ""

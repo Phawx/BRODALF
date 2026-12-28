@@ -1893,6 +1893,9 @@ char *bd_test_efs_read_path(const char *path, int efs);
  * as on a read-only disk (bd_test_dest_read_only). */
 extern int64_t bd_test_dest_room;
 extern int bd_test_dest_read_only;
+/* Tests only: the mistakes that the net below a restore is there for. That file (from 1) of a
+ * restore is passed by without a word; that file which a change hit is not picked. */
+extern int64_t bd_test_restore_forgets, bd_test_restore_picks_not;
 /* Tests only: the file system where a restore writes has this name (FAT
  * ones hold files up to bd_test_fat_limit when that is set). */
 extern const char *bd_test_dest_fs_name;

@@ -629,6 +629,7 @@ static int record_copy(backup_sql *sq, int64_t version_id, int64_t media_id, con
 }
 
 int64_t bd_test_dest_room = -1;
+int64_t bd_test_restore_forgets, bd_test_restore_picks_not;
 int bd_test_dest_read_only = 0;
 
 /* The temp files of this run that wait, written, for their group's flush:
@@ -6499,7 +6500,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
         " WHERE e.ev=0 AND e.encrypts AND n.is_dir=0 AND n.deleted=0 AND cv.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) ")";
     static const char UNDO[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "v IS NOT NULL FROM ("
-        "SELECT n.id AS id, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") " AS at_ms"
+        "SELECT n.id AS id, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("CASE WHEN n.deleted AND NOT " BD_SQL_HOLDS_HIT("n") " THEN n.since ELSE COALESCE(ch.job, n.since) END") " AS at_ms"
         " FROM " BD_CHANGE_FROM " LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id WHERE n.is_dir=0 AND " BD_SQL_HIT_NOW("n") ")";
     int mode = restore_mode(opts), rc = 0;
     *by_scans = 1;
@@ -6527,6 +6528,11 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
                           " UPDATE temp.restore_back SET came=CASE WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=restore_back.node_id AND v.first_job<" BACK_FROM ") THEN 0"
                           "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take") != 0;
     if (!rc && mode == 3) rc = bd_exec(cat, "UPDATE temp.restore_back SET came=1 WHERE NOT take") != 0;
+    if (!rc && bd_test_restore_picks_not) {
+        char sql[200];
+        snprintf(sql, sizeof(sql), "UPDATE temp.restore_back SET take=0, came=0 WHERE node_id=(SELECT node_id FROM temp.restore_back ORDER BY node_id LIMIT 1 OFFSET %lld)", (long long)bd_test_restore_picks_not - 1);
+        rc = bd_exec(cat, sql) != 0;
+    }
 #undef BACK_HELD
 #undef BACK_FROM
     return rc ? -1 : 0;
@@ -9812,7 +9818,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             }
             int r;
             const int64_t told = restore_outcomes(stats) + restore_waiting(&run);
-            if (it->small && strlen(dest) > top && restore_small_put(&run, it->small, dest + top + 1, dest)) {
+            if (bd_test_restore_forgets && files_seen == bd_test_restore_forgets) {
+                r = 0;
+            } else if (it->small && strlen(dest) > top && restore_small_put(&run, it->small, dest + top + 1, dest)) {
                 it->small = NULL;
                 bd_io_tick(it->size);
                 r = restore_writes_over(cat, &run, run.write_bytes > AHEAD_BYTES / 2 ? 2 : WRITES_BEHIND, stats, log, log_ctx);

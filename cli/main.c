@@ -2059,9 +2059,9 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
 #define MASS_PAST_SHOWN 3
 static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel, int64_t since, int *unasked)
 {
-    bd_mass_past p[MASS_PAST_SHOWN];
+    bd_mass_past p[4 * MASS_PAST_SHOWN];
     int n = 0, said = 0;
-    if (bd_list_mass_past(cat, source_id, rel, p, MASS_PAST_SHOWN, &n) != BD_OK) return 0;
+    if (bd_list_mass_past(cat, source_id, rel, p, since > 0 ? 4 * MASS_PAST_SHOWN : MASS_PAST_SHOWN, &n) != BD_OK) return 0;
     for (int i = 0; i < n; i++) {
         if (since > 0 && (p[i].by_scans || bd_change_undoes(cat, since, p[i].before_ms) != 0)) continue; /* files deleted, or edited: nothing in it is encrypted */
         if (unasked) *unasked |= p[i].unasked;
@@ -2096,11 +2096,11 @@ static int say_mass_past(bd_catalog *cat, int64_t source_id, const char *rel) { 
  * after a restore that undid that change and left these as they were. How many files. */
 static int64_t say_few(bd_catalog *cat, int64_t source_id, const char *rel, int plan, int64_t since)
 {
-    bd_mass_past p[MASS_PAST_SHOWN];
+    bd_mass_past p[4 * MASS_PAST_SHOWN];
     int n = 0;
     int64_t all = 0, first = 0;
     char day[48];
-    if (bd_few_turned(cat, source_id, rel, p, MASS_PAST_SHOWN, &n) != BD_OK || !n) return 0;
+    if (bd_few_turned(cat, source_id, rel, p, 4 * MASS_PAST_SHOWN, &n) != BD_OK || !n) return 0;
     for (int i = 0; i < n; i++) {
         const int64_t its = p[i].files_its ? p[i].files_its : p[i].files_back;
         if (since > 0 && bd_change_undoes(cat, since, p[i].before_ms) != 0) continue;
@@ -2114,11 +2114,13 @@ static int64_t say_few(bd_catalog *cat, int64_t source_id, const char *rel, int 
                count_of(its, since > 0 ? "file is" : "file comes", since > 0 ? "files are" : "files come"), its == 1 ? "it" : "them", day,
                since > 0 ? its == 1 ? "It looks" : "They look" : its == 1 ? "it looks" : "they look", its == 1 ? "it" : "each");
         say_change_names(stdout, cat, p[i].before_ms, source_id, rel, BD_CHANGE_ITS, since > 0);
-        printf("If you encrypted %s yourself, all is well, and this says so no more:  brodalf-cli catch-up %s --accept-changes\n"
-               "If not, it can be ransomware: this brings %s back as before, and every other file as it was last:\n", its == 1 ? "it" : "them", CATT("<database>"),
-               its == 1 ? "it" : "them");
+        /* That is said of all such changes at once: only where there is no other. */
+        if (n == 1 && !since) printf("If you encrypted %s yourself, all is well, and this says so no more:  brodalf-cli catch-up %s --accept-changes\n", its == 1 ? "it" : "them", CATT("<database>"));
+        else printf("If you encrypted %s yourself, all is well.\n", its == 1 ? "it" : "them");
+        printf("If not, it can be ransomware: this brings %s back as before, and every other file as it was last:\n", its == 1 ? "it" : "them");
         say_way_back(stdout, cat, source_id, rel, &p[i], since > 0);
     }
+    if (!g_json && n > 1 && !since) printf("If you made each of these changes yourself, this says so no more:  brodalf-cli catch-up %s --accept-changes\n", CATT("<database>"));
     if (g_json && all) {
         j_int(since > 0 ? "files_look_encrypted_of_another_change" : "files_look_encrypted", all);
         j_int("look_encrypted_since_ms", first);

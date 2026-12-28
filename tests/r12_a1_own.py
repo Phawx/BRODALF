@@ -276,11 +276,10 @@ def net(name, what):
     attack(pc, sorted(good), "inplace")
     backup(pc, yes=False)
     if what == "dated":
-        way = ["--before", re.search(r"2\d\d\d-\d\d-\d\d", pc.run("restore", pc.db, pc.p("x"), ok=(0, 2)))[0]]
-        way = ["--before", "2100-01-01"]
+        way = ["--before", re.search(r"2\d\d\d-\d\d-\d\d \d\d:\d\d", pc.run("changed", pc.db, ok=(0, 2)))[0]]
     else:
         way = {"plain": [], "change": ["--before-change"], "changed": ["--changed"], "path": ["--before-change", "--path", "Private"]}[what]
-    for hook in ("BRODALF_TEST_RESTORE_FORGETS", "BRODALF_TEST_RESTORE_PICKS_NOT"):
+    for hook in ("BRODALF_TEST_RESTORE_FORGETS", "BRODALF_TEST_RESTORE_PICKS_NOT") if what in ("change", "path") else ("BRODALF_TEST_RESTORE_FORGETS",):
         pc.n_out += 1
         to = pc.p("out%d" % pc.n_out)
         said = pc.run("restore", pc.db, to, *way, ok=None, more={hook: "2"})

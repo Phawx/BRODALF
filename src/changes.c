@@ -893,12 +893,18 @@ static int judged(const hit_row *r, const event *e, int with)
     return CHANGE_UNSURE;
 }
 
+/* The scan that found r is of the time that e went on, or no more than a week from it. */
+static int near_to(const hit_row *r, const event *e)
+{
+    return (r->job < e->lo ? e->lo_ms - r->ms : r->job > e->hi ? r->ms - e->hi_ms : 0) <= BURST_WINDOW_MS;
+}
+
 /* judged; and of what another scan found while e went on, or within a week of it,
  * nobody says that it is the person's where it cannot be told. */
 static int judged_in(const hit_row *r, const event *e, int with)
 {
     const int how = judged(r, e, with);
-    if (how || with || (r->job < e->lo ? e->lo_ms - r->ms : r->job > e->hi ? r->ms - e->hi_ms : 0) > BURST_WINDOW_MS) return how;
+    if (how || with || !near_to(r, e)) return how;
     return judged(r, e, 1) ? CHANGE_KEPT : 0;
 }
 
@@ -966,7 +972,7 @@ static int again_settle(hits *h)
         }
         for (int k = 0; k < h->ne && !of && then; k++) {
             const event *e = &h->e[k];
-            if (!e->encrypts || e->mine || e == then || e->lo <= then->hi || (r->job < e->lo ? e->lo_ms - r->ms : r->job > e->hi ? r->ms - e->hi_ms : 0) > BURST_WINDOW_MS) continue;
+            if (!e->encrypts || e->mine || e == then || e->lo <= then->hi || !near_to(r, e)) continue;
             r->how = CHANGE_KEPT;
             r->ev = e->ev;
         }
@@ -1111,8 +1117,9 @@ static int few_find(hits *h, around *v, size_t n)
         if (as != TURN_UNTOLD && as != TURN_OTHER) continue;
         const around *at = around_at(v, n, r->job, 0);
         const event *e = at && at->ev >= 0 ? event_no(h, at->ev) : NULL;
-        for (int k = 0; k < h->ne && !e; k++) if (h->e[k].few && !h->e[k].mine && as == TURN_UNTOLD && judged_in(r, &h->e[k], 0)) e = &h->e[k];
+        for (int k = 0; k < h->ne && !e; k++) if (h->e[k].few && !h->e[k].mine && judged_in(r, &h->e[k], 0) && (as == TURN_UNTOLD || near_to(r, &h->e[k]))) e = &h->e[k];
         if (!e || !e->few || !(r->how = judged_in(r, e, at && at->ev >= 0))) continue;
+        if (as == TURN_OTHER && !(at && at->ev >= 0)) r->how = CHANGE_KEPT;
         r->ev = e->ev;
     }
     for (size_t i = 0; i < h->nw; i++) {
@@ -1451,7 +1458,7 @@ static int scope_ask(bd_catalog *cat, const char *sql, int64_t source_id, const 
 /* temp.change_pick, of the changes as they were found (bd_change_pick). */
 static int pick_since(bd_catalog *cat, int64_t since_ms)
 {
-    char sql[900];
+    char sql[1200];
     int64_t from = 0;
     if (bd_exec(cat, "DELETE FROM temp.change_pick") != 0) return -1;
     snprintf(sql, sizeof(sql), "SELECT MIN(j.id) FROM jobs j WHERE j.started_ms>=%lld AND j.id>=(SELECT MIN(first) FROM temp.change_ev)", (long long)since_ms);
@@ -1459,14 +1466,17 @@ static int pick_since(bd_catalog *cat, int64_t since_ms)
     if (!from) return 0;
     /* Those that began then or later, or go on after it. Where the one asked about
      * encrypted, only others that did: many files edited later are the person's. So is
-     * what the person encrypted after it (event.mine). */
+     * what the person encrypted after it (event.mine). One that goes on after it is undone
+     * from its own beginning; or, where no change began then, from that date, which the
+     * person chose. */
 #define SINCE " FROM temp.change_ev o WHERE o.last>=%lld"
 #define FIRST_OF " ORDER BY o.first<%lld, o.first, o.mine LIMIT 1"
     const long long f = (long long)from;
-    snprintf(sql, sizeof(sql), "INSERT INTO temp.change_pick(ev, from_job) SELECT e.ev, %lld FROM temp.change_ev e WHERE e.last>=%lld"
+    snprintf(sql, sizeof(sql), "INSERT INTO temp.change_pick(ev, from_job) SELECT e.ev, CASE WHEN e.first<%lld AND NOT EXISTS(SELECT 1 FROM temp.change_ev b WHERE b.first=%lld) THEN %lld ELSE e.first END"
+                               " FROM temp.change_ev e WHERE e.last>=%lld"
                                " AND (e.encrypts OR NOT (SELECT o.encrypts" SINCE FIRST_OF "))"
                                " AND NOT (e.mine AND EXISTS(SELECT 1 FROM (SELECT o.first AS first, o.mine AS mine" SINCE " AND o.encrypts" FIRST_OF ") t WHERE NOT t.mine AND t.first<=e.first))",
-             f, f, f, f, f, f);
+             f, f, f, f, f, f, f, f);
 #undef SINCE
 #undef FIRST_OF
     return bd_exec(cat, sql) == 0 ? 1 : -1;
@@ -1508,7 +1518,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
                        " NOT kept AND NOT deleted AND first AS came, (NOT deleted AND kept) OR " BD_SQL_UNSURE_IN("n") " AS unsure,"
                        " deleted=0 OR how IS NOT NULL OR EXISTS(SELECT 1 FROM temp.change_went cw WHERE cw.node_id=n.id AND cw.paired) AS sure,"
                        " COALESCE(job, (SELECT MIN(cw.job) FROM temp.change_went cw WHERE cw.node_id=n.id)) AS job, own"
-                       " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, NOT " BD_SQL_NOT_FIRST("cv") " AS first, ch.how AS how, ch.job AS job, COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AS kept,"
+                       " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, NOT " BD_SQL_NOT_FIRST("cv") " AS first, ch.how AS how, ch.job AS job, (COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AND NOT n.deleted) AS kept,"
                        "   EXISTS(SELECT 1 FROM temp.change_ver oh WHERE oh.node_id=n.id AND oh.ev=?4) OR EXISTS(SELECT 1 FROM temp.change_went ow WHERE ow.node_id=n.id AND ow.ev=?4) AS own"
                        "  FROM " BD_CHANGE_FROM " JOIN versions cv ON cv.id=n.current_version_id LEFT JOIN temp.change_ver ch ON ch.id=cv.id WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE
                        "  AND (" BD_SQL_HIT_NOW("n") " OR ch.how=" BD_STR(CHANGE_KEPT) ")) n)", source_id, prefix, e[9], ev, x, 7) != 0 ||
@@ -1655,7 +1665,7 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
         sql = kind == BD_CHANGE_OWN
                   ? bd_sprintf("%snodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY 2, 3", cols, joins)
                   : bd_sprintf("%s" BD_CHANGE_FROM "%s AND %s%s ORDER BY 2, 3", cols, joins,
-                               kind == BD_CHANGE_HIT || kind == BD_CHANGE_ITS ? BD_SQL_HIT_NOW("n") " AND COALESCE(ch.how,0)<>" BD_STR(CHANGE_KEPT) " AND NOT " BD_SQL_UNSURE_IN("n") " AND gv.id IS NOT NULL"
+                               kind == BD_CHANGE_HIT || kind == BD_CHANGE_ITS ? BD_SQL_HIT_NOW("n") " AND (n.deleted OR COALESCE(ch.how,0)<>" BD_STR(CHANGE_KEPT) ") AND NOT " BD_SQL_UNSURE_IN("n") " AND gv.id IS NOT NULL"
                                : kind == BD_CHANGE_KEPT ? KEPT_NOW : "(" KEPT_NOW " OR (" BD_SQL_HIT_NOW("n") " AND " BD_SQL_UNSURE_IN("n") "))",
                                kind == BD_CHANGE_ITS ? its : "");
         if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) s = bd_fail_db(cat, what);

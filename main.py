@@ -51,43 +51,38 @@ def logtext(app):
 def unpack(me): me.mkdir(); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter=lambda m,p: None if m.name in(".","./") else m)
 def state(app,tag): app.shot(tag); print("LOG\n"+logtext(app)[-3000:])
 
-def twins():
-    for n,al in((1,True),(2,False)):
-        me=Path(f"C:/tw{n}"); unpack(me); r=random.Random(n); alb=me/"Pictures/Summer album"; best=me/"Pictures/Best of"; alb.mkdir(); best.mkdir()
-        from PIL import Image, ImageDraw
-        for i in range(8):
-            im=Image.effect_noise((300,200),40+i).convert("RGB"); ImageDraw.Draw(im).ellipse((20+i*9,30,120+i*9,140),fill=(i*30,90,200)); im.save(alb/f"IMG_{i}.jpg",quality=88)
-            if al or i<4: shutil.copy2(alb/f"IMG_{i}.jpg",best/f"IMG_{i}.jpg")
-        a=Drive(f"RedT{n}",mb=1600); db=W/f"tw{n}.brodalf"; cli("new",db,me/"Documents",me/"Pictures"); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root); good=tree(me)
-        for f in list(alb.iterdir()): f.with_name(f.name+".lockd").write_bytes(r.randbytes(f.stat().st_size+64)); f.unlink()
-        alb.rename(me/"Pictures/Summer album.lockd")
-        print("########## twins of all" if al else "########## twins of 4 of 8"); cli("scan",db); cli("backup",db,a.root,quiet=True); cli("status",db); cli("restore",db,W/f"tw{n}-cli"); compare("twins cli plain",good,W/f"tw{n}-cli"); cli("restore",db,W/f"tw{n}-bc","--before-change"); compare("twins cli --before-change",good,W/f"tw{n}-bc")
-        app=App(db,wait=8)
-        try:
-            app.shot(f"tw{n}-open"); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,f"tw{n}",W/f"tw{n}-gui"); compare("twins GUI default",good,W/f"tw{n}-gui")
-        finally: app.close()
-        a.unplug()
-def held2():
-    me=Path("C:/h2"); unpack(me); a=Drive("RedH",mb=1600); db=W/"h2.brodalf"; r=random.Random(8)
+def one(tag):
+    d=Drive(tag,mb=1600); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,members=None,filter=lambda m,p: None if m.name in(".","./") else m); want=json.loads((HERE/f"{tag}.json").read_text())
+    db=W/f"{tag}.brodalf"; cli("recover",d.root,db); cli("restore",db,W/f"{tag}-cli"); compare(tag+" cli plain",want,W/f"{tag}-cli")
+    app=App(db,wait=6)
+    try:
+        walk(app,tag+"-open",W/f"{tag}-x",maxstep=3); app.win.set_focus(); app.keys("^6"); time.sleep(1); app.shot(tag+"-tab"); app.button("Restore everything...")
+        walk(app,tag,W/f"{tag}-gui"); time.sleep(2); app.shot(tag+"-end"); print("WINDOW TEXT\n"+logtext(app))
+        dests=[p for p in W.iterdir() if p.name==f"{tag}-gui"]; compare(tag+" GUI default",want,dests[0])
+    finally: app.close(); d.unplug()
+
+def half(seed,ending):
+    me=Path(f"C:/f{seed}"); unpack(me); a=Drive(f"RedF{seed}",mb=1600); db=W/f"f{seed}.brodalf"; r=random.Random(seed)
     cli("new",db,me/"Documents",me/"Pictures",quiet=True); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root,quiet=True); good=tree(me)
     for f in sorted(good):
-        if r.random()<.5: (me/f).write_bytes(r.randbytes((me/f).stat().st_size+16))
+        if r.random()<.45:
+            b=r.randbytes((me/f).stat().st_size+16); (me/f).unlink(); (me/(f+ending)).write_bytes(b)
     app=App(db,wait=9)
     try:
-        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"g1",W/"h2-back",choose=["{ENTER}","{TAB}{ENTER}","{ENTER}","{ENTER}","{ENTER}"]); time.sleep(3); app.shot("g1-restored"); print("LOG\n"+logtext(app)); compare("held2: GUI default, PC is clean",good,W/"h2-back")
+        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,f"f{seed}",W/f"f{seed}-back",choose=["{ENTER}","{TAB}{ENTER}","{ENTER}","{ENTER}","{ENTER}"]); time.sleep(3); app.shot(f"f{seed}-restored"); print("LOG\n"+logtext(app)[-900:]); compare(f"half {ending!r}: Restore everything, default",good,W/f"f{seed}-back")
+    finally: app.close(); a.unplug()
+def away():
+    me=Path("C:/aw"); unpack(me); a=Drive("RedA",mb=1600); b=Drive("BlueA",mb=1600); db=W/"aw.brodalf"; r=random.Random(4)
+    cli("new",db,me/"Documents",me/"Pictures",quiet=True); cli("scan",db,quiet=True); cli("drive",db,a.root,"Red",quiet=True); cli("backup",db,a.root,quiet=True); cli("drive",db,b.root,"Blue",quiet=True); cli("backup",db,b.root,quiet=True); b.unplug()
+    (me/"Documents/Thesis").mkdir(); new=[]
+    for i in range(14): f=me/f"Documents/Thesis/chapter {i}.txt"; f.write_text(" ".join(r.choice("sun sea sand train hotel lunch walk boat museum rain".split()) for _ in range(400))); new.append(f)
+    cli("scan",db,quiet=True); cli("backup",db,"Red"); good=tree(me)
+    for f in new: f.with_name(f.name+".lockd").write_bytes(r.randbytes(f.stat().st_size+64)); f.unlink()
+    cli("scan",db); cli("backup",db,"Red",quiet=True); a.unplug(); b.plug(); app=App(db,wait=9)
+    try:
+        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.button("Restore everything..."); walk(app,"aw",W/"aw-gui"); time.sleep(2); app.shot("aw-end"); print("LOG\n"+logtext(app)[-4500:]); compare("away: GUI default",good,W/"aw-gui")
     finally: app.close()
-    cli("restore",db,W/"h2-bc","--before-change",quiet=True)
-    for f in good: shutil.copy2(W/"h2-bc"/f,me/f)
-    print("put right:",tree(me)==good); app=App(db,wait=9)
-    try: state(app,"g2-right")
-    finally: app.close()
-    for i in range(2):
-        t=[f for f in sorted(good) if f.endswith(".txt")][i]; (me/t).write_text((me/t).read_text()+"one more line"); app=App(db,wait=9)
-        try:
-            state(app,f"g3-edit{i}"); app.button("Review the changed files"); time.sleep(2); print(uitext(app)); app.shot(f"g3-review{i}"); app.keys("{ESC}")
-        except Exception as e: print(repr(e))
-        finally: app.close()
-for f in(twins,held2):
-    print("\n#################",f.__name__)
-    try: f()
+for f,a in((half,(21,"")),(half,(22,".lockd")),(away,()),(one,("aes",)),(one,("gpg",))):
+    print("\n#################",f.__name__,a)
+    try: f(*a)
     except Exception: traceback.print_exc(file=sys.stdout)

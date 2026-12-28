@@ -1,8 +1,7 @@
 /* Changes of many files at once, and which files they hit.
  *
- * alarms has the changes: one that waits for the person's word, those that were
- * accepted, and those found by looking back (bd_changes_look_back). A job says
- * when, but not what: the scan that finds what ransomware encrypted finds what
+ * alarms has the changes: one that waits for the person's word, and those that were
+ * accepted. A job says when, but not what: the scan that finds what ransomware encrypted finds what
  * the person wrote that day too, and the first and the last few files of an
  * attack are found by scans that raise no alarm. So what belongs to a change is
  * told file by file, here, and every view goes by it (temp.change_ver,
@@ -27,9 +26,16 @@
  *  - A change that did not encrypt (many files edited, or deleted) is all that its
  *    scans found, as nothing tells one file from another.
  *
+ *  - A file that came under quite another name counts as one that turned when it looks
+ *    encrypted, or is not what its ending says, a file went in the same scan for it, and
+ *    several such have something in common: the ending, the shape of the name, the folder
+ *    with the size (names_find).
+ *
  * And where no alarm says anything, FEW_MIN files or more that turned, weeks apart
- * at most, are a few (change_ev.few): no warning of their own, but said when a
- * restore brings them or a catch-up would put them over what is here. */
+ * at most, are a change that nobody was asked about: found each time anew from what the
+ * scans wrote, so a new PC sees what this one does. A few (change_ev.few), or as many in
+ * a week as BURST_MIN_FILES: both are said when a restore brings them or a catch-up
+ * would put them over what is here. */
 #include "internal.h"
 
 #include <stdlib.h>
@@ -1011,16 +1017,19 @@ static int names_find(bd_catalog *cat, hits *h)
     if (!rc && any) rc = in_vaults(cat, v, n);
     if (!rc && any) rc = name_marks(cat, h, f, nf, v, n, &m, &nm);
     for (size_t i = 0; i < n && !rc && any; i++) if (evident(h, &v[i])) folder_of(f, nf, v[i].r->job, v[i].r->src, v[i].dir)->came++;
-    /* In the place of as many, or nearly, each scan by itself: else some were deleted, and others came. In
+    /* In the place of as many, or nearly, each scan by itself: else some were deleted, and others came. A quarter
+     * of those looked like something: a program that keeps its files encrypted replaces them by others. In
      * one folder alone, as where downloads are kept, their names or sizes have to say so too. */
     for (size_t i = 0, j; i < nf && !rc && any; i = j) {
-        int64_t pairs = 0, came = 0, places = 0;
+        int64_t pairs = 0, things = 0, came = 0, places = 0;
         for (j = i; j < nf && f[j].job == f[i].job; j++) {
-            pairs += f[j].came < f[j].something ? f[j].came : f[j].something;
+            const int64_t went = f[j].dir == POOL ? f[j].something : f[j].went;
+            pairs += f[j].came < went ? f[j].came : went;
+            things += f[j].came < f[j].something ? f[j].came : f[j].something;
             came += f[j].came;
             places += !f[j].came ? 0 : f[j].dir == POOL ? 2 : 1;
         }
-        const int stands = pairs * 2 >= came && (places > 1 || fits(h, v, n, f[i].job) * 2 >= came);
+        const int stands = pairs * 2 >= came && things && things * 4 >= came && (places > 1 || fits(h, v, n, f[i].job) * 2 >= came);
         for (size_t k = i; k < j; k++) {
             f[k].stands = came && stands;
             f[k].sure = f[k].came && stands;

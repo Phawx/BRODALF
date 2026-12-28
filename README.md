@@ -1396,8 +1396,15 @@ encrypted files the day after.
 What the change hit is told file by file, by what the files hold. A file that was text
 or of a known type and is noise since was encrypted, in whichever scan that was found: also
 the first one or two, and the last. So was one that begins as it did and is noise where its type
-has none, as many attacks leave the first bytes of a file, or every other block; and one that got
+has none, as many attacks leave the first bytes of a file, or every other block, down to pieces of a few
+dozen bytes in texts, tables, office files and photos; and one that got
 an ending of its own behind its name while the original went, whatever is in it.
+
+So were files that came under quite other names (random ones, or with an ending in the place of the old one)
+as about as many went from the same folders in the same scan, when they look encrypted and have something in
+common that no file there had before: the ending, or names without one, or that they are not what their ending says. The originals
+come back then, and the new files are left out and named. Your own encryption, packing, converted
+photos, vaults, caches and downloads are not taken for that.
 
 A file that is whole as far as its type can be followed may still be of the change, or your own
 work: that goes by the scan that found it. What the scan (or the backup) that raised the warning found
@@ -1408,8 +1415,10 @@ that brings just these versions into another folder (`--before-change --before "
 together with encrypted ones comes in its newest version, and is named. Only what other scans found, in which
 nothing looked encrypted, is called your own work: it comes in its newest version, and is named.
 
-Files that went from their folder in a scan that also found new files that look encrypted may have been
-encrypted under other names, or deleted by you. They are not in the restore, and are named; `restore --deleted` has them.
+Files that went from their folder in a scan that also found new files that look encrypted, with none of these
+signs, may have been encrypted under other names, or deleted by you. They are not in the restore, and are named; `restore --deleted` has them.
+`deleted`, `changed` and the window never call the originals of such a change deleted by you: they say how many
+went as files came that look encrypted.
 
 Of some files it cannot be told by what they hold. Each of those is named too, with which version came, the drives keep the
 others, and the command line ends with 2:
@@ -1442,21 +1451,19 @@ there in the week before that date were gone by then, and offers the date before
 went: that may have been you, or the first few files of an attack. Files that were
 moved, or whose contents are there under another name, are not among them.
 
-A database recovered from a drive, or that brought in what a drive knows, looks
-once through the backups of the last five weeks for files that were rewritten or
-replaced a few at a time and look encrypted since: 10 or more in one scan, or in
-several scans of a week. They were never warned about, as each time they were too
-few. BRODALF says how many there were and since when before the first restore, and
-offers the files as they were before. A restore of what was backed up last that
+Fewer than a quarter of the files stop no backup. But BRODALF finds what was rewritten or
+replaced a few at a time and looks encrypted since, on this PC as on a new one that has the database from a drive:
+10 files or more in one scan, or in several scans of a week. The home page, `status`, `need` and `changed` say how many
+there were and since when, and Restore offers the files as they were before. A restore of what was backed up last that
 holds such files says so in its result, with **Restore them as they were...**, and
-ends with 2 on the command line. If it was you, say so there, and it is
-not asked again.
+ends with 2 on the command line.
 
-Fewer than 10 raise no warning, as you may have encrypted them yourself. But when three or
-more files that a restore brings look encrypted, though an earlier version of each does not, Restore
+Of fewer than 10 only Restore and `restore` speak, as you may have encrypted them yourself: when three or
+more files that a restore brings look encrypted, though an earlier version of each does not, or they came as others went, it
 says how many and which, and how to get them as they were; those of one week together, and those of up to
-five weeks while no scan in between found that it was over; the command line ends with 2. If it was you, `catch-up --accept-changes`, or **I made
-that change** in the window, ends that. One or two such files are not spoken of.
+five weeks while no scan in between found that it was over, or with the same ending of their own; the command line
+ends with 2. One or two such files are not spoken of. If it was you, `catch-up --accept-changes`, or **I made
+that change** in the window, ends all this, and it is not asked again.
 
 On the command line `restore --before` gives every file as the last scan or
 backup before a date found it: under the name it had then, with its contents

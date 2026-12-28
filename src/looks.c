@@ -1154,8 +1154,9 @@ int bd_ending_usual(const char *name)
 int bd_ending_typed(const char *name)
 {
     static const char *const PACKED[] = {"7z", "bz2", "gz", "rar", "xz", "zip"};
-    static const char *const ENDS[] = {"avi", "avif", "bmp", "csv", "doc", "docx", "epub", "flac", "gif", "heic", "htm", "html", "jpeg", "jpg", "json", "jxl", "m4a", "m4v", "md", "mkv", "mov", "mp3", "mp4",
-                                       "odp", "ods", "odt", "ogg", "opus", "pdf", "png", "ppt", "pptx", "psd", "rtf", "svg", "tif", "tiff", "txt", "wav", "webm", "webp", "wma", "wmv", "xls", "xlsx", "xml"};
+    static const char *const ENDS[] = {"avi", "avif", "bmp", "c", "cpp", "cs", "css", "csv", "doc", "docx", "epub", "flac", "gif", "go", "h", "heic", "htm", "html", "ini", "java", "jpeg", "jpg", "js",
+                                       "json", "jxl", "m4a", "m4v", "md", "mkv", "mov", "mp3", "mp4", "odp", "ods", "odt", "ogg", "opus", "pdf", "php", "png", "ppt", "pptx", "psd", "py", "rb", "rtf",
+                                       "svg", "tex", "tif", "tiff", "txt", "wav", "webm", "webp", "wma", "wmv", "xls", "xlsx", "xml"};
     return ENDING_IN(name, PACKED, 0) ? 2 : ENDING_IN(name, ENDS, 0);
 }
 

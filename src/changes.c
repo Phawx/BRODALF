@@ -124,6 +124,8 @@ static int week_before(bd_catalog *cat, int64_t to, int64_t ms, int64_t *from)
     return 0;
 }
 
+/* SQL: job j found files that a change encrypted: that one is told of on its own. */
+#define OF_ENCRYPTING(j) "EXISTS(SELECT 1 FROM temp.change_ver oh JOIN temp.change_ev oe ON oe.ev=oh.ev WHERE oh.job=" j " AND oe.encrypts AND oh.how=" BD_STR(CHANGE_HIT) ")"
 /* The scans in the week before span s that hit fewer files at once, as
  * bursts_of takes them: BURST_MIN_FILES rewritten of those the change hit
  * too, or as many files as that, and one in BURST_SHARE of all, rewritten
@@ -150,7 +152,7 @@ static int past_earlier(bd_catalog *cat, const past_span *s, bd_mass_past *out, 
                            "   FROM per LEFT JOIN came ON came.job=per.job AND came.src=per.src AND came.dir=per.dir"
                            "  UNION ALL SELECT v.first_job, 1, EXISTS(SELECT 1 FROM past p WHERE p.node_id=v.node_id AND p.to_job>=?3 AND p.to_job<?2), 0, 0"
                            "   FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?3 AND " BD_SQL_NOT_FIRST("v") " AND " BD_SQL_ACTIVE("n")
-                           " ) c JOIN jobs j ON j.id=c.job WHERE NOT " BD_SQL_YOURS_JOB("j.id") " GROUP BY j.id ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
+                           " ) c JOIN jobs j ON j.id=c.job WHERE j.id>=?3 OR NOT (" BD_SQL_YOURS_JOB("j.id") " OR " OF_ENCRYPTING("j.id") ") GROUP BY j.id ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, from);
     sqlite3_bind_int64(q, 2, s->last);
@@ -1555,7 +1557,7 @@ static int changes_fill(bd_catalog *cat)
     }
     int began = !rc && bd_exec(cat, "SAVEPOINT change_fill") == 0;
     if (!rc) rc = hits_write(cat, &h);
-    for (int i = 0; i < h.ne && !rc; i++) if (!h.e[i].encrypts && !h.e[i].yours) rc = earlier_write(cat, &h.e[i]);
+    for (int i = 0; i < h.ne && !rc; i++) if (!h.e[i].encrypts) rc = earlier_write(cat, &h.e[i]);
     if (began) bd_exec(cat, "RELEASE change_fill");
     int any = h.ne > 0;
     free(f);

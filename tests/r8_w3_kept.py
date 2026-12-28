@@ -253,7 +253,7 @@ def hit(name, first, ext, between=None):
     c.backup("Red", code=5)
     out = c.run("backup", c.db, "Red", "--accept-changes")
     c.clock += DAY
-    return c, good, dates(out)
+    return c, good, list(dict.fromkeys(dates(out)))
 
 
 def waves():
@@ -265,9 +265,10 @@ def waves():
             c.bad("dates: %r" % when)
             continue
         c.restore(good, "--before", when[0], hasnt=["not in it"])
-        c.restore(good, "--before-change", hasnt=["not in it"])
+        # Said to be right, and nothing in it encrypted: undone only by its date.
+        c.restore(good, "--before-change", *([] if ext else ["--before", when[0]]), hasnt=["not in it"])
         out = c.run("restore", c.db, c.p("now"), has=["which found 25 files changed or gone", *when])
-        if dates(out) != when:
+        if list(dict.fromkeys(dates(out))) != when:
             c.bad("restore gives other dates: %r, not %r" % (dates(out), when))
         if ext:
             continue

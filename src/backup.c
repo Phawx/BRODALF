@@ -6500,7 +6500,8 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
 #define JUST_BEFORE "(SELECT kp.version_id FROM past kp WHERE kp.node_id=n.id AND kp.to_job=ch.job)"
 #define IS_KEPT "(n.deleted=0 AND ch.how=" BD_STR(CHANGE_KEPT) ")"
     /* Hit now, and before that found with files that the same change turned: from before that too. */
-#define KEPT_ONCE "(SELECT MIN(ko.job) FROM temp.change_ver ko JOIN versions kw ON kw.id=ko.id WHERE ko.node_id=n.id AND ko.ev=0 AND ko.how=" BD_STR(CHANGE_KEPT) " AND ko.id IS NOT n.current_version_id AND " BD_SQL_NOT_FIRST("kw") ")"
+#define KEPT_ONCE "(SELECT MIN(ko.job) FROM temp.change_ver ko JOIN versions kw ON kw.id=ko.id WHERE ko.node_id=n.id AND ko.ev=0 AND ko.how=" BD_STR(CHANGE_KEPT) " AND ko.id IS NOT n.current_version_id AND " BD_SQL_NOT_FIRST("kw") \
+    " AND EXISTS(SELECT 1 FROM temp.change_ver kh WHERE kh.job=ko.job AND kh.ev=0 AND kh.how=" BD_STR(CHANGE_HIT) "))"
 #define BEFORE_ALL                                                                                          \
     "COALESCE((SELECT bv.id FROM versions bv WHERE bv.node_id=n.id AND NOT " BD_SQL_HIT("bv") " AND bv.first_job<" KEPT_ONCE " AND " BD_SQL_RESTORABLE_OWN("bv.id") \
     " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("bv") " LIMIT 1)," BD_SQL_BEFORE_CHANGE("n") ")"
@@ -10682,7 +10683,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
     }
 
     /* Files no scan could read yet: no version, so no copy anywhere. */
-    if (mode != 3 && !restore_before(opts)) {
+    if (mode != 3 && mode != 6 && mode != 7 && !restore_before(opts)) {
         sqlite3_stmt *nq;
         if (sqlite3_prepare_v2(cat->db, tables.who ? "SELECT COUNT(*) FROM temp.restore_pick rp CROSS JOIN nodes n ON n.id=rp.node_id"
                                                      " WHERE rp.who=?2 AND n.is_dir=0 AND n.current_version_id IS NULL"

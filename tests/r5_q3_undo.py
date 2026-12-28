@@ -139,7 +139,7 @@ between = tree(p("pc", "docs"))
 encrypt(range(14, 60))
 run("backup", "f.brodalf", p("A"), "--scan", code=5)
 out = run("backup", "f.brodalf", p("A"), "--accept-changes", code=0, has=["14 files changed or gone:"])
-d = dates(out)
+d = list(dict.fromkeys(dates(out)))  # the first is in two commands: an answered change is undone by its date alone
 if len(d) != 2:
     bad("the backup gives %r, not two dates" % d)
 else:
@@ -186,9 +186,9 @@ with open(p("pc", "docs", "new since.txt"), "w") as f:
 run("backup", "f.brodalf", p("A"), "--scan", code=0)
 back(d[0], clean, "renamed")
 got = past()
-# The new ending behind the names says that these were hit, whatever is in them: my own edit is told from that.
-if got != ["20 20 0 20", "planned 20", "restored 20"] or tree(p("past")) != {k: v for k, v in clean.items() if k not in
-                                                                          ["f%02d.txt" % i for i in range(40)]}:
+# My own edit was found by the scan that raised the alarm: whose it is cannot be told, so it goes back with them.
+if got != ["21 20 0 21", "planned 21", "restored 21"] or tree(p("past")) != {k: v for k, v in clean.items() if k not in
+                                                                          ["f%02d.txt" % i for i in range(1, 40)]}:
     bad("the files it hit, restored alone: %r" % got)
 
 # ---- weeks -----------------------------------------------------------------

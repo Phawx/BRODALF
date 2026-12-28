@@ -71,7 +71,7 @@ has(place, "relocate_source", "bd_root_replaced(sp->gone, sp->fresh)", "if (repl
 if place.find("if (replaced && !no_copy) { /* first") < 0 or place.find("if (replaced && !no_copy) { /* first") > place.find("PLACE_PICK;"):
     bad("the restore is not the first choice for a root that may have been hit by ransomware")
 has(func("table_changed"), "table_changed", "held_not_in_words(")
-has(func("restore_selection_as"), "restore_selection_as", "if (changed) held_not_in_words(held, 500);", "|| held[0]))")
+has(func("restore_selection_as"), "restore_selection_as", "if (changed == 1) held_not_in_words(held, 500);", "|| held[0]))")
 has(main, "main.c", "case NEXT_ROOT: cmd_relocate_one(g_next_id); break;", "j->kind == JOB_RESTORE && j->held_root && !j->n_problems")
 
 # ---- a copy's state, the check menu and a drive's name

@@ -22,8 +22,8 @@
  *    could tell (a film, a document with pictures). CHANGE_UNSURE where the scan also
  *    found files that turned, or is between such scans, and taken with the change, but
  *    named apart; CHANGE_KEPT elsewhere around it, and left as the newest, and named. So
- *    are those of a known type where the change left nothing of any file as it was: they
- *    would not be of it.
+ *    are those of a known type where the change took the mark of such a type from others,
+ *    and left nothing of any file as it was: they would not be of it.
  *  - A change that did not encrypt (many files edited, or deleted) is all that its
  *    scans found, as nothing tells one file from another.
  *
@@ -197,7 +197,7 @@ typedef struct {
     int64_t lo, lo_ms, hi, hi_ms;   /* the first and the last job with a file of it */
     int64_t noise, other, noisy;    /* files that turned into noise, into something else; that were noise before too */
     int64_t noise_asked;            /* of those that turned, those of a scan that somebody was asked about */
-    int ev, encrypts, by_other, by_noisy, by_parts, few, asked, brought; /* by_parts: it left some of what files held */
+    int ev, encrypts, by_other, by_noisy, by_parts, by_all, few, asked, brought; /* it left some of what files held; it left not even the mark of a type */
 } event;
 typedef struct { int64_t first, last, src; int ev, asked; } own_scan; /* alarms, each with the event it is part of */
 typedef struct {
@@ -347,6 +347,7 @@ static int rows_find(bd_catalog *cat, hits *h, int64_t from, int64_t news)
                            "   (SELECT x.id FROM versions x WHERE x.node_id=v.node_id AND x.version_no=v.version_no-1))"
                            " WHERE v.first_job>=?1 AND n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND (" OWN_JOB("v.first_job")
                            "  OR ((v.looks IN " LOOKS_NOT_TOLD " OR v.looks=" BD_STR(LOOKS_WEAK) ") AND (" BD_SQL_NOT_FIRST("v") " OR v.first_job>=?2 OR (n.source_id, COALESCE(n.parent_id,0)) IN (SELECT src, dir FROM dirs)))"
+                           "  OR (v.looks=" BD_STR(LOOKS_KNOWN) " AND " BD_SQL_NOT_FIRST("v") ")"
                            "  OR (NOT " BD_SQL_NOT_FIRST("v") " AND NOT bd_usual(n.name) AND (n.source_id, COALESCE(n.parent_id,0)) IN (SELECT src, dir FROM dirs))"
                            "  OR (v.looks IS NULL AND " BD_SQL_NOT_FIRST("v") " AND v.first_job>=?2))"
                            " ORDER BY v.node_id, v.first_job, v.version_no", -1, &q, NULL) != SQLITE_OK)
@@ -685,6 +686,13 @@ static void event_reaches(event *e, int64_t job, int64_t ms)
     }
 }
 
+/* What the change e, which turned r into noise, leaves of a file. */
+static void leaves(event *e, const hit_row *r)
+{
+    if (r->looks != BD_LOOKS_NOISE && r->looks != BD_LOOKS_WEAK) e->by_parts = 1;
+    if (r->looks == BD_LOOKS_NOISE && r->was != BD_LOOKS_TEXT && r->was != BD_LOOKS_OTHER) e->by_all = 1;
+}
+
 /* What each change is, by the files its own scans found. */
 static void events_judge(hits *h, const folder_pair *f, size_t nf)
 {
@@ -696,7 +704,7 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         if (as == TURN_OTHER) e->other++;
         if (as == TURN_NOISY) e->noisy++;
         if ((as == TURN_NOISE || as == TURN_OTHER || as == TURN_NAMED) && a->asked) e->noise_asked++;
-        if (as == TURN_NOISE && h->v[i].looks != BD_LOOKS_NOISE && h->v[i].looks != BD_LOOKS_WEAK) e->by_parts = 1;
+        if (as == TURN_NOISE) leaves(e, &h->v[i]);
     }
     for (size_t i = 0; i < nf; i++) {
         const own_scan *a = own_scan_of(h, f[i].job, f[i].src);
@@ -790,9 +798,28 @@ static const around *around_at(const around *v, size_t n, int64_t job)
     return n ? bsearch(&key, v, n, sizeof(*v), by_job) : NULL;
 }
 
-/* What row r is in event e, by its contents: 0 the person's own. in: it was found by a
- * scan that found files that turned, or between such scans. */
-static int judged(const hit_row *r, const event *e, int in)
+/* The jobs that found files that turned, in their order. */
+static int by_number(const void *a, const void *b)
+{
+    const int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+    return (x > y) - (x < y);
+}
+
+static int64_t *turned_jobs(const hits *h, size_t *n)
+{
+    int64_t *v = malloc((h->n + 1) * sizeof(*v));
+    *n = 0;
+    for (size_t i = 0; v && i < h->n; i++) {
+        const int as = turned_as(&h->v[i]);
+        if (as && as != TURN_UNTOLD) v[(*n)++] = h->v[i].job;
+    }
+    if (v && *n) qsort(v, *n, sizeof(*v), by_number);
+    return v;
+}
+
+/* What row r is in event e, by its contents: 0 the person's own. with: it was found by
+ * the same scan as files that turned. */
+static int judged(const hit_row *r, const event *e, int with)
 {
     int as = turned_as(r);
     if (r->pair == PAIR_NAME && !r->looks && !r->size) return 0;
@@ -804,7 +831,7 @@ static int judged(const hit_row *r, const event *e, int in)
     if (!r->looks && !r->size && !r->prev_size) return 0;
     if (r->looks == BD_LOOKS_OTHER && as != TURN_OTHER) return e->by_other ? CHANGE_UNSURE : 0; /* what encrypts leaves none with a structure */
     /* Something is left of it: as far as it can be told, as it was before or written so. */
-    if (as == TURN_UNTOLD && r->looks && r->looks != BD_LOOKS_WEAK && !(r->looks == BD_LOOKS_MIXED && e->by_other)) return !in ? 0 : e->by_parts ? CHANGE_UNSURE : CHANGE_KEPT;
+    if (as == TURN_UNTOLD && r->looks && r->looks != BD_LOOKS_WEAK && !(r->looks == BD_LOOKS_MIXED && e->by_other)) return !with ? 0 : e->by_all && !e->by_parts ? CHANGE_KEPT : CHANGE_UNSURE;
     return CHANGE_UNSURE;
 }
 
@@ -837,7 +864,7 @@ static int again(hit_row *r, const hit_row *was)
 }
 
 /* how and ev of every row, in the order the files had their contents. */
-static void rows_judge(hits *h, const around *v, size_t n)
+static void rows_judge(hits *h, const around *v, size_t n, const int64_t *jobs, size_t nj)
 {
     for (size_t i = 0; i < h->n; i++) {
         hit_row *r = &h->v[i];
@@ -858,7 +885,7 @@ static void rows_judge(hits *h, const around *v, size_t n)
         int in = e != NULL && r->job >= e->lo;
         if (!e && !(e = event_around(h, r->job, r->ms))) continue;
         if (!in && r->job > e->lo && r->job < e->hi) in = 1;
-        r->how = judged(r, e, in);
+        r->how = judged(r, e, nj && bsearch(&r->job, jobs, nj, sizeof(*jobs), by_number) != NULL);
         if (!in && r->how == CHANGE_UNSURE) r->how = CHANGE_KEPT;
         r->ev = e->ev;
     }
@@ -955,6 +982,16 @@ static int few_find(hits *h, around *v, size_t n)
         if (r->how == CHANGE_ALL ? !at || at->ev < 0 : r->how || again(r, row_before(h, i)) || !at || at->ev < 0) continue;
         r->how = as == TURN_NOISY ? CHANGE_UNSURE : CHANGE_HIT;
         r->ev = at->ev;
+        event *e = as == TURN_NOISE ? event_no(h, at->ev) : NULL;
+        if (e) leaves(e, r);
+    }
+    /* What else those scans found, of which it cannot be told. */
+    for (size_t i = 0; i < h->n; i++) {
+        hit_row *r = &h->v[i];
+        const around *at = r->how || r->first || turned_as(r) != TURN_UNTOLD ? NULL : around_at(v, n, r->job);
+        const event *e = at && at->ev >= 0 ? event_no(h, at->ev) : NULL;
+        if (!e || !e->few || !(r->how = judged(r, e, 1))) continue;
+        r->ev = e->ev;
     }
     for (size_t i = 0; i < h->nw; i++) {
         const event *of = h->w[i].ev >= 0 ? event_no(h, h->w[i].ev) : NULL;
@@ -1008,12 +1045,16 @@ static int earlier_write(bd_catalog *cat, const event *e)
     bd_mass_past p;
     sqlite3_stmt *note;
     char sql[1200];
-    if (e->ev == 0) return 0; /* bursts_of, by the files that changed since a backup */
     memset(&p, 0, sizeof(p));
-    if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_own(first, last, src) VALUES(?1, ?1+1, -1)", -1, &note, NULL) != SQLITE_OK) return -1;
-    int rc = past_earlier(cat, &s, &p, note);
-    sqlite3_finalize(note);
-    if (rc || !p.files_earlier) return rc;
+    if (e->ev == 0) { /* by the files that changed since a backup, as a restore of the changed files alone does */
+        if (bd_change_bursts(cat) != 0 || past_ask(cat, "SELECT COUNT(*) FROM versions v WHERE v.first_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &p.files_earlier, NULL) != 0) return -1;
+        if (!p.files_earlier) return 0;
+    } else {
+        if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.change_own(first, last, src) VALUES(?1, ?1+1, -1)", -1, &note, NULL) != SQLITE_OK) return -1;
+        int rc = past_earlier(cat, &s, &p, note);
+        sqlite3_finalize(note);
+        if (rc || !p.files_earlier) return rc;
+    }
     snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO temp.change_ver(id, node_id, job, ev, how) SELECT v.id, v.node_id, v.first_job, %d, " BD_STR(CHANGE_ALL) " FROM versions v JOIN nodes n ON n.id=v.node_id"
                                " WHERE n.is_dir=0 AND v.first_job IN (SELECT first FROM temp.change_own WHERE src=-1) AND (" BD_SQL_NOT_FIRST("v") " OR v.looks IN " LOOKS_NOT_TOLD ");"
                                " INSERT OR IGNORE INTO temp.change_went(node_id, job, ev) SELECT p.node_id, p.to_job, %d FROM past p JOIN nodes g ON g.id=p.node_id"
@@ -1030,8 +1071,8 @@ static int changes_fill(bd_catalog *cat)
     hits h;
     folder_pair *f = NULL;
     around *v = NULL;
-    size_t nf = 0, n = 0;
-    int64_t back = INT64_MAX;
+    size_t nf = 0, n = 0, nj = 0;
+    int64_t back = INT64_MAX, *jobs = NULL;
     memset(&h, 0, sizeof(h));
     if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_went(node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, paired INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(node_id, job)) WITHOUT ROWID;"
                      " CREATE TEMP TABLE IF NOT EXISTS change_ev(ev INTEGER PRIMARY KEY, own INTEGER, core INTEGER, core_end INTEGER, first INTEGER, last INTEGER, core_ms INTEGER, first_ms INTEGER, encrypts INTEGER, few INTEGER,"
@@ -1060,6 +1101,7 @@ static int changes_fill(bd_catalog *cat)
         for (size_t i = 0; i < h.n && !came; i++) came = h.v[i].first;
         if (!rc && (came || h.ne)) rc = went_find(cat, &h, 0);
         if (!rc) rc = pairs_find(&h, &f, &nf);
+        if (!rc && !(jobs = turned_jobs(&h, &nj))) rc = -1;
         if (!rc) {
             qsort(h.e, (size_t)h.ne, sizeof(*h.e), by_first);
             events_judge(&h, f, nf);
@@ -1067,7 +1109,7 @@ static int changes_fill(bd_catalog *cat)
         }
         if (!rc) {
             around_give(h.e, h.ne, v, n);
-            rows_judge(&h, v, n);
+            rows_judge(&h, v, n, jobs, nj);
             went_judge(&h, f, nf, v, n);
             events_join(&h);
         }
@@ -1085,6 +1127,7 @@ static int changes_fill(bd_catalog *cat)
     int any = h.ne > 0;
     free(f);
     free(v);
+    free(jobs);
     hits_free(&h);
     return rc ? -1 : any;
 }

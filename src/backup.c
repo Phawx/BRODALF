@@ -6067,7 +6067,7 @@ static int burst_kind(void *ctx, const bd_facts *t, const bd_held *h)
     return h->active && (h->f.deleted || !h->f.backed_up);
 }
 
-static int bursts_of(bd_catalog *cat, const char *kinds)
+static int bursts_of(bd_catalog *cat, const char *kinds, int of_change)
 {
     /* The files the change counts, and the job that found it: the first
      * that found contents they have now, or the last that found any gone.
@@ -6105,22 +6105,23 @@ static int bursts_of(bd_catalog *cat, const char *kinds)
      * take back a week's ordinary edits. */
     mass_count mc;
     if (mass_count_get(cat, 0, 0, &mc) != 0) return -1;
-    static const char *const bursts[] = {
-        "INSERT OR IGNORE INTO temp.restore_burst(job)"
-        " SELECT ov.first_job FROM temp.burst_file ch JOIN versions ov ON ov.node_id=ch.id JOIN nodes n ON n.id=ch.id"
-        " WHERE (ch.del OR ov.id IS NOT ch.cv) AND NOT " BD_SQL_HELD("ov", "n")
-        " AND ov.first_job IN (SELECT job FROM temp.burst_scan)"
-        " AND EXISTS(SELECT 1 FROM versions px WHERE px.node_id=ov.node_id AND px.first_job<ov.first_job)"
-        " GROUP BY ov.first_job HAVING COUNT(*)>=?1 AND ?2=?2",
-        "INSERT OR IGNORE INTO temp.restore_burst(job)"
-        " SELECT ov.first_job FROM versions ov JOIN nodes n ON n.id=ov.node_id"
-        " WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND ov.first_job IN (SELECT job FROM temp.burst_scan) AND NOT " BD_SQL_HELD("ov", "n")
-        " AND EXISTS(SELECT 1 FROM versions px WHERE px.node_id=ov.node_id AND px.first_job<ov.first_job)"
-        " GROUP BY ov.first_job HAVING COUNT(*)>=?1 AND COUNT(*)*?2>=MAX(MIN((SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0"
-        "  AND n.deleted=0 AND " BD_SQL_ACTIVE("n") ")),1)"};
+    /* of_change: into temp.change_own, for bd_change_jobs. */
+#define BURSTS_INTO(table, cols)                                                                               \
+        {"INSERT OR IGNORE INTO " table " SELECT " cols " FROM (SELECT ov.first_job AS job FROM temp.burst_file ch JOIN versions ov ON ov.node_id=ch.id JOIN nodes n ON n.id=ch.id" \
+        " WHERE (ch.del OR ov.id IS NOT ch.cv) AND NOT " BD_SQL_HELD("ov", "n")                                 \
+        " AND ov.first_job IN (SELECT job FROM temp.burst_scan)"                                                 \
+        " AND EXISTS(SELECT 1 FROM versions px WHERE px.node_id=ov.node_id AND px.first_job<ov.first_job)"       \
+        " GROUP BY ov.first_job HAVING COUNT(*)>=?1 AND ?2=?2)",                                                  \
+        "INSERT OR IGNORE INTO " table " SELECT " cols " FROM (SELECT ov.first_job AS job FROM versions ov JOIN nodes n ON n.id=ov.node_id" \
+        " WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND ov.first_job IN (SELECT job FROM temp.burst_scan) AND NOT " BD_SQL_HELD("ov", "n") \
+        " AND EXISTS(SELECT 1 FROM versions px WHERE px.node_id=ov.node_id AND px.first_job<ov.first_job)"       \
+        " GROUP BY ov.first_job HAVING COUNT(*)>=?1 AND COUNT(*)*?2>=MAX(MIN((SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0" \
+        "  AND n.deleted=0 AND " BD_SQL_ACTIVE("n") ")),1))"}
+    static const char *const bursts[2][2] = {BURSTS_INTO("temp.restore_burst(job)", "job"), BURSTS_INTO("temp.change_own(first, last, src)", "job, job+1, -1")};
+#undef BURSTS_INTO
     int n = mc.mass || mass_held_now(cat, 0) > 0 ? 2 : 1;
     for (int i = 0; i < n; i++) {
-        if (sqlite3_prepare_v2(cat->db, bursts[i], -1, &q, NULL) != SQLITE_OK) return -1;
+        if (sqlite3_prepare_v2(cat->db, bursts[of_change != 0][i], -1, &q, NULL) != SQLITE_OK) return -1;
         sqlite3_bind_int(q, 1, BURST_MIN_FILES);
         sqlite3_bind_int(q, 2, BURST_SHARE);
         rc = sqlite3_step(q);
@@ -6130,16 +6131,22 @@ static int bursts_of(bd_catalog *cat, const char *kinds)
     return 0;
 }
 
-static int restore_bursts_fill(bd_catalog *cat, const bd_restore_opts *opts, int by_scans)
+static int bursts_find(bd_catalog *cat, int of_change)
 {
-    if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
-    if (restore_mode(opts) != 3 || !by_scans) return 0;
     bd_facts *t = bd_facts_get(cat);
     char *kinds = t ? bd_kinds_json(t, burst_kind, NULL) : NULL;
     bd_facts_done(cat, t);
-    int rc = kinds ? bursts_of(cat, kinds) : -1;
+    int rc = kinds ? bursts_of(cat, kinds, of_change) : -1;
     free(kinds);
     return rc;
+}
+
+int bd_change_bursts(bd_catalog *cat) { return bursts_find(cat, 1); }
+
+static int restore_bursts_fill(bd_catalog *cat, const bd_restore_opts *opts, int by_scans)
+{
+    if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
+    return restore_mode(opts) != 3 || !by_scans ? 0 : bursts_find(cat, 0);
 }
 
 static int restore_mode(const bd_restore_opts *opts)

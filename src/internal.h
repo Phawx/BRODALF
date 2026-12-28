@@ -732,6 +732,10 @@ int bd_changes_look_back(bd_catalog *cat);
 #define CHANGE_KEPT 3   /* the same, but none that turned was found by that scan: no part of it, and named */
 #define CHANGE_ALL 4    /* of a change that did not encrypt, which is all that its scans found */
 int bd_change_jobs(bd_catalog *cat);
+/* The scans of the week before the change that waits which look like the beginning of
+ * it, by how many files they found rewritten (bursts_of in backup.c): each into
+ * temp.change_own, with src -1. 0, or -1. */
+int bd_change_bursts(bd_catalog *cat);
 /* Which of them a restore or a catch-up undoes, into temp.change_pick(ev, from_job):
  * those that go on at since_ms or later, what came with them from then on. 1 there
  * are any, 0, or -1. */

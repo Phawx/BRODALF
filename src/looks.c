@@ -211,9 +211,9 @@ static void jpeg_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int 
             scan(l, at + 1, 0xFF, 2, K_DATA);
         } else if (!l->faults && c == 0xD9) {
             l->over = 1; /* another picture may follow, a small one or one of more colours */
-            place(l, at + 2, 5, K_NEXT);
+            place(l, at + 2, 8, K_NEXT);
         } else if (!l->faults && (c == 0xC4 || (c >= 0xDA && c <= 0xDD) || c == 0xFE || (c >= 0xE0 && c <= 0xEF))) {
-            place(l, at, 5, K_NEXT);
+            place(l, at, 8, K_NEXT);
         } else if (++l->faults >= 4) {
             ends(l, BROKEN);
         } else {
@@ -221,7 +221,7 @@ static void jpeg_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int 
         }
         return;
     }
-    if (n < 5) return;
+    if (n < 8) return;
     if (l->over && (p[0] != 0xFF || p[1] != 0xD8)) {
         ends(l, WHOLE_TO_THE_END);
         return;
@@ -230,9 +230,9 @@ static void jpeg_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int 
     if (p[0] != 0xFF || (p[1] < 0xC0 && p[1] != 1)) {
         missing(l, at);
     } else if (p[1] == 0xFF) {
-        place(l, at + 1, 5, K_NEXT);
+        place(l, at + 1, 8, K_NEXT);
     } else if (p[1] == 1 || (p[1] >= 0xD0 && p[1] <= 0xD8)) {
-        place(l, at + 2, 5, K_NEXT);
+        place(l, at + 2, 8, K_NEXT);
     } else if (p[1] == 0xD9) {
         ends(l, WHOLE_TO_THE_END);
     } else if (be16(p + 2) < 2) {
@@ -241,10 +241,11 @@ static void jpeg_next(bd_follow *l, int64_t at, const uint8_t *p, size_t n, int 
         ends(l, ODD); /* JPEG-LS, which marks its data in another way */
     } else {
         const int64_t after = at + 2 + be16(p + 2);
-        l->steps++;
+        /* The first part says what it is; each other one is there where the one before ends. */
+        if (at > 2 || memcmp(p + 4, "JFIF", 4) == 0 || memcmp(p + 4, "Exif", 4) == 0 || memcmp(p + 4, "http", 4) == 0) l->steps++;
         if (p[1] == 0xDA) l->since = after;
         if (p[1] == 0xDA) scan(l, after, 0xFF, 2, K_DATA);
-        else place(l, after, 5, K_NEXT);
+        else place(l, after, 8, K_NEXT);
     }
 }
 
@@ -775,7 +776,7 @@ static void walk_begin(bd_follow *l)
 {
     switch (l->type) {
     case T_NONE: l->walk = ODD; return;
-    case T_JPEG: place(l, 2, 5, K_NEXT); return;
+    case T_JPEG: place(l, 2, 8, K_NEXT); return;
     case T_PNG: place(l, 8, 8, K_NEXT); return;
     case T_TIFF: place(l, 0, 8, K_SIG); return;
     case T_ZIP: place(l, 0, 30, K_NEXT); return;

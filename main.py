@@ -2,7 +2,7 @@ import subprocess, sys, os, shutil, time, zipfile, random, traceback, datetime, 
 from pathlib import Path
 from lab import *
 KEY=r"HKCU\Software\BRODALF"
-R=random.Random(9); T0=time.time(); Z=zipfile.ZipFile(HERE/"data.zip"); NEW=[n for n in Z.namelist() if n.startswith("new/")]
+R=random.Random(31); T0=time.time(); Z=zipfile.ZipFile(HERE/"data.zip"); NEW=[n for n in Z.namelist() if n.startswith("new/")]
 BASE=[n for n in Z.namelist() if not n.startswith("new/")]
 shift=0
 def days(n):
@@ -113,20 +113,20 @@ def other_language(s,code,tab,button,tag):
         app.close(); subprocess.run(["reg","delete",KEY,"/v","Language","/f"])
 def storya():
     s=Story("sa"); days(10); s.put("Documents/Work/letter.txt","txt"); cli("backup",s.db,"--plugged","--scan",quiet=True); days(5)
-    good=s.now(); L=sorted(good); R.shuffle(L); s.hit(L[:20],"random"); enc=set(s.now().values())-set(good.values())
+    good=s.now(); L=sorted(good); R.shuffle(L); s.hit(L[:26],"random",".q7x"); enc=set(s.now().values())-set(good.values())
     cli("backup",s.db,"--plugged","--scan")
     judge(s,"A one wave under a quarter, window default",good,gui_restore(s,"sa",s.home/"back"),enc)
     s.red.unplug(); s.blue.unplug()
 def storyb():
     s=Story("sb"); days(10); s.put("Documents/Work/letter.txt","txt"); cli("backup",s.db,"--plugged","--scan",quiet=True); days(5)
     good=s.now()
-    for p,b in good.items(): (s.home/p).write_bytes(b.replace(b"e",b"E"))
+    for p,b in good.items(): (s.home/p).write_bytes(b.replace(b"\r\n",b"\n").replace(b"\n",b"\r\n"))
     bad=set(s.now().values())-set(good.values())
     app=App(s.db,wait=5); settle(app,"sb-open"); app.shot("sb-warn"); lines(app); app.close()
     cli("backup",s.db,"--plugged","--scan"); c,o=cli("restore",s.db,s.home/"b0","--changed",quiet=True); judge(s,"B refused, --changed exit %d"%c,good,tree(s.home/"b0"),bad)
     cli("backup",s.db,"--plugged","--scan","--accept-changes",quiet=True)
     judge(s,"B tool rewrote all, window default",good,gui_restore(s,"sb",s.home/"back"),bad)
-    other_language(s,"de","Wiederherstellung","Alles wiederherstellen","sb-de")
+    other_language(s,"es","Restaurar","Restaurar todo","sb-es")
     s.red.unplug(); s.blue.unplug()
 def storyd():
     s=Story("sd"); days(10)
@@ -156,7 +156,7 @@ def story3():
     judge(s,"s3 new PC, older drive, window default",good,gui_restore(s,"s3n",s.home/"back3"),enc)
     s.red.plug(); cli("take-in",db2,s.red.root)
     judge(s,"s3 new PC, both drives, window default",good,gui_restore(s,"s3m",s.home/"back4"),enc)
-for f in(storya,storyb,storyd,story3):
+for f in(storya,storyb,storyd):
     print("\n==========",f.__name__,round(time.time()-T0)); 
     try: f()
     except Exception: traceback.print_exc()

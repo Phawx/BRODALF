@@ -1902,11 +1902,6 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done."
-msgstr ""
-
-#, c-format
-msgid ""
 "Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."
 msgstr ""
 

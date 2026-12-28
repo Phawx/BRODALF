@@ -61,7 +61,7 @@ has(func("cmd_risk"), "cmd_risk", "r == RISK_END_WIPED")
 has(func("detail_where"), "detail_where", "wiped_here(d)")
 if "is used. It is not one of your backup drives" in flat or "was plugged in. It is not one of your" in flat:
     bad("a disk that may be a wiped drive is still said not to be one of the backup drives")
-has(func("offer_new_disk"), "offer_new_disk", "bd_media_renamed_folder(", "offer_erased_drive(")
+has(func("offer_new_disk"), "offer_new_disk", "moved_ui(", "offer_erased_drive(")
 has(func("note_unread_ids"), "note_unread_ids", "g_unread_id")
 has(func("unread_id_warnings"), "unread_id_warnings", "WA_SET_UP_AT")
 

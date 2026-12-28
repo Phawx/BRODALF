@@ -3972,7 +3972,7 @@ static void connected_target(bd_catalog *cat, int64_t id, const char *root)
 }
 
 /* 1: the command gets files or knowledge from the drives it is given (restore,
- * check, take-in), so one set up again since is used with its old folder. */
+ * take-in), so one set up again since is used with its old folder. */
 static int g_from_older;
 
 /* The folder at target holds the copies of a drive from before it was set up
@@ -13373,7 +13373,7 @@ static int run(int argc, char **argv)
     }
     /* A change that cannot be kept is not begun (critique 0.23.0, U38). */
     int restores = strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0;
-    g_from_older = (restores || strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0 || strcmp(cmd, "take-in") == 0) && !bd_catalog_read_only(cat);
+    g_from_older = (restores || strcmp(cmd, "take-in") == 0) && !bd_catalog_read_only(cat);
     if (!reading && !restores) {
         int job = strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0;
         if ((job ? bd_catalog_can_save(cat) : bd_catalog_can_write(cat)) != BD_OK)

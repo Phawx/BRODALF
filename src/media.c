@@ -2404,8 +2404,8 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
 #endif
         return bd_fail(cat, BD_ERR_EXISTS,
                        "the disk at %s holds an older drive ID file of \"%s\", which was set up again since (%s), on another disk "
-                       "or this one: it is not taken for \"%s\", and its copies do not count; nothing was done. To have those copies "
-                       "count, set the folder up as a drive of its own (drive ... <another name> --new)",
+                       "or this one: it is not taken for \"%s\", and its copies do not count. To have those copies "
+                       "count, set the folder up as a drive of its own (drive ... <another name> --new); nothing was done",
                        root, mf.label, day, mf.label);
     }
 

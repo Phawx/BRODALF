@@ -5480,8 +5480,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" is on a different disk than last time (another disk ID), and the disk says no serial number to tell it by",
      N_(L"%ls is on a different disk than last time (another partition table ID), and the disk says no serial number to tell it by."), 0},
     {"the disk at %s holds an older drive ID file of \"%s\", which was set up again since (%s), on another disk or this one: it is not "
-     "taken for \"%s\", and its copies do not count; nothing was done. To have those copies count, set the folder up as a drive of its own "
-     "(drive ... <another name> --new)",
+     "taken for \"%s\", and its copies do not count. To have those copies count, set the folder up as a drive of its own "
+     "(drive ... <another name> --new); nothing was done",
      N_(L"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is "
         L"not taken for %ls, and its copies do not count. Nothing was done. To have those copies count, choose that folder with Set up "
         L"a drive."), 0},
@@ -5503,10 +5503,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
     {"%p is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
      N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
-    {"%p holds this database's BRODALF folder under another name, BRODALF/%s, and no folder BRODALF/%s: its copies are most likely "
-     "in it. Rename it back to BRODALF/%s and try again; nothing was done",
-     N_(L"%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are "
-        L"most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files (%s) that a drive test cut short left on the drive",
      N_(L"Test files that a drive test cut short had left on the drive were removed: %ls (%ls)."), 0},

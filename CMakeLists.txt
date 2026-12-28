@@ -190,7 +190,7 @@ if(BRODALF_TEST_DISK)
     endif()
     target_sources(brodalf_core PRIVATE tests/one_disk.c)
     set_source_files_properties(tests/one_disk.c PROPERTIES COMPILE_DEFINITIONS "BRODALF_TEST_DISK=\"${BRODALF_TEST_DISK}\"")
-    target_link_options(brodalf_core INTERFACE -Wl,--wrap=bd_drive_hw_read,--wrap=bd_drive_hw_identity)
+    target_link_options(brodalf_core INTERFACE -Wl,--wrap=bd_drive_hw_read,--wrap=bd_drive_hw_identity,--wrap=bd_volume_tops)
 endif()
 
 add_executable(brodalf-cli cli/main.c)

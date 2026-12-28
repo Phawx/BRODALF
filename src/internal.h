@@ -307,8 +307,9 @@ extern int64_t bd_test_drive_test_file_bytes;
 /* Tests: folders take no room on a drive (the made-up disks of tests/hw_hook.c
  * count files alone). */
 extern int bd_test_folders_free;
-/* Tests only: one more folder whose folders bd_media_find_any looks in,
- * as it looks in /mnt (POSIX). */
+/* Tests only: its folders are the volumes that are plugged in, and no real one
+ * is looked at (bd_volume_tops, bd_media_find_any); on Linux those of them that
+ * are the top of one, as bd_test_volume_top says. */
 extern const char *bd_test_mounts;
 /* Tests only: every drive's allocation unit is this many bytes (0: ask
  * the file system). */

@@ -2044,7 +2044,20 @@ static int mounts_add(char ***v, size_t *n, size_t *cap, const char *dir, int de
 
 const char *bd_test_mounts = NULL;
 
-#ifdef _WIN32
+#ifndef _WIN32
+/* Where removable disks are mounted; for tests in bd_test_mounts alone. */
+static void places_add(char ***v, size_t *n, size_t *cap)
+{
+    if (bd_test_mounts) {
+        mounts_add(v, n, cap, bd_test_mounts, 1);
+        return;
+    }
+    mounts_add(v, n, cap, "/media", 2);
+    mounts_add(v, n, cap, "/run/media", 2);
+    mounts_add(v, n, cap, "/mnt", 1);
+    mounts_add(v, n, cap, "/Volumes", 1);
+}
+#else
 typedef struct { char **v; size_t n; } made_up_tops;
 
 static int made_up_top(void *ctx, const char *name, int is_dir)
@@ -2075,11 +2088,7 @@ char **bd_volume_tops(void)
         if ((letters & (1u << i)) && (v[n] = bd_sprintf("%c:\\", 'A' + i)) != NULL) n++;
 #else
     size_t cap = 0, all;
-    mounts_add(&v, &n, &cap, "/media", 2);
-    mounts_add(&v, &n, &cap, "/run/media", 2);
-    mounts_add(&v, &n, &cap, "/mnt", 1);
-    mounts_add(&v, &n, &cap, "/Volumes", 1);
-    if (bd_test_mounts) mounts_add(&v, &n, &cap, bd_test_mounts, 1);
+    places_add(&v, &n, &cap);
     all = n;
     n = 0;
     for (size_t i = 0; i < all; i++) {
@@ -2145,8 +2154,9 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
         }
         free(cand);
 #ifdef _WIN32
+        char **made_up = bd_test_mounts ? bd_volume_tops() : NULL;
         for (int i = 2; i < 26; i++) {
-            if (!(letters & (1u << i))) continue;
+            if (!(letters & (1u << i)) || bd_test_mounts) continue;
             if (n + 2 > cap) {
                 size_t c = cap ? cap * 2 : 16;
                 char **g = realloc(v, c * sizeof(*g));
@@ -2157,12 +2167,13 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
             v[n] = bd_sprintf("%c:\\", 'A' + i);
             if (v[n]) n++;
         }
+        for (size_t i = 0; made_up && made_up[i]; i++) {
+            if (!found && !(except_root && bd_same_root(made_up[i], except_root)) && bd_holds_media_id(cat, made_up[i], uuid)) found = made_up[i];
+            else free(made_up[i]);
+        }
+        free(made_up);
 #else
-        mounts_add(&v, &n, &cap, "/media", 2);
-        mounts_add(&v, &n, &cap, "/run/media", 2);
-        mounts_add(&v, &n, &cap, "/mnt", 1);
-        mounts_add(&v, &n, &cap, "/Volumes", 1);
-        if (bd_test_mounts) mounts_add(&v, &n, &cap, bd_test_mounts, 1);
+        places_add(&v, &n, &cap);
 #endif
     }
     for (size_t i = 0; i < n; i++) {

@@ -5,11 +5,13 @@
  * plugged in, for instance. With it every folder on a real disk reads what
  * the disk under it says, and in place of what that leaves out:
  *     <model>|<serial>|<volume serial>|<disk id, with no size>|<partitions>
- * bd_drive_hw_read and bd_drive_hw_identity are taken by the linker
+ * The disk is a volume that is plugged in, as the drive a test runs on is on
+ * Windows; on Linux only what is mounted in a few places is looked at.
+ * bd_drive_hw_read, bd_drive_hw_identity and bd_volume_tops are taken by the linker
  * (--wrap), so all programs and tests of that build see it, and nothing in
  * src/ knows of it. What a test makes up itself (bd_test_hw_read,
  * tests/hw_hook.c) goes first, as always. */
-#include "brodalf.h"
+#include "internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +21,9 @@ int __real_bd_drive_hw_read(const char *root, bd_drive_hw *hw);
 int __real_bd_drive_hw_identity(const char *root, bd_drive_hw *hw);
 int __wrap_bd_drive_hw_read(const char *root, bd_drive_hw *hw);
 int __wrap_bd_drive_hw_identity(const char *root, bd_drive_hw *hw);
+
+char **__real_bd_volume_tops(void);
+char **__wrap_bd_volume_tops(void);
 
 static void part(int n, char *out, size_t cap)
 {
@@ -51,4 +56,17 @@ int __wrap_bd_drive_hw_read(const char *root, bd_drive_hw *hw)
 int __wrap_bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
 {
     return fill(__real_bd_drive_hw_identity(root, hw), hw);
+}
+
+char **__wrap_bd_volume_tops(void)
+{
+    char **v = __real_bd_volume_tops();
+    size_t n = 0;
+    if (bd_test_mounts) return v; /* made up, all of them */
+    while (v && v[n]) n++;
+    char **more = realloc(v, (n + 2) * sizeof(*more));
+    if (!more) return v;
+    more[n] = bd_strdup("/");
+    more[n + 1] = NULL;
+    return more;
 }

@@ -69,6 +69,18 @@ static void field(const char **p, char *out, size_t cap)
     if (**p == '|') (*p)++;
 }
 
+/* path is in the folder, or is it: with either slash, and in other letter
+ * cases on the drive letter, as Windows gives it. */
+static int in_folder(const char *path, const char *folder)
+{
+    size_t n = strlen(folder);
+    for (size_t k = 0; k < n; k++) {
+        char a = path[k], b = folder[k];
+        if (!(a == b || ((a == '\\' || a == '/') && (b == '\\' || b == '/')) || (a && b && (a | 32) == (b | 32) && (a | 32) >= 'a'))) return 0;
+    }
+    return !path[n] || path[n] == '/' || path[n] == '\\';
+}
+
 static int reads(const char *root, bd_drive_hw *hw)
 {
     memset(hw, 0, sizeof(*hw));
@@ -78,12 +90,7 @@ static int reads(const char *root, bd_drive_hw *hw)
     size_t best = 0;
     for (int i = 0; i < g_disks; i++) {
         size_t n = strlen(g_disk[i].folder);
-        int same = 1;
-        for (size_t k = 0; same && k < n; k++) {
-            char a = path[k], b = g_disk[i].folder[k];
-            same = a == b || ((a == '\\' || a == '/') && (b == '\\' || b == '/')) || (a && b && (a | 32) == (b | 32) && (a | 32) >= 'a');
-        }
-        if (same && n > best && (!path[n] || path[n] == '/' || path[n] == '\\')) {
+        if (n > best && in_folder(path, g_disk[i].folder)) {
             best = n;
             says = g_disk[i].says;
         }
@@ -125,7 +132,7 @@ static int volume_top(const char *path, char **top, int *detachable)
     for (int i = 0; i < g_disks; i++) {
         size_t n = strlen(g_disk[i].folder);
         bd_stat_t st;
-        if (n <= best || strncmp(p, g_disk[i].folder, n) != 0 || (p[n] && p[n] != '/' && p[n] != '\\') || bd_stat(g_disk[i].folder, &st) != 0) continue;
+        if (n <= best || !in_folder(p, g_disk[i].folder) || bd_stat(g_disk[i].folder, &st) != 0) continue;
         best = n;
         free(*top);
         *top = bd_strdup(g_disk[i].folder);
@@ -138,7 +145,7 @@ static int volume_top(const char *path, char **top, int *detachable)
 static int is_locked(const char *root)
 {
     for (int i = 0; i < g_disks; i++)
-        if (strcmp(g_disk[i].folder, root) == 0) return strstr(g_disk[i].says, "locked") != NULL;
+        if (in_folder(root, g_disk[i].folder) && in_folder(g_disk[i].folder, root)) return strstr(g_disk[i].says, "locked") != NULL;
     return 0;
 }
 

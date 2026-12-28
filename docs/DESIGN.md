@@ -486,8 +486,9 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 - `CHANGE_HIT`: it turned. `CHANGE_UNSURE`: noise before too, or not looked at, or of a type of which some
   could be encrypted unseen (`TURN_UNTOLD`), in a scan in which others turned: taken with the change, and
   named. `CHANGE_KEPT`: a new file that is noise in the place of none, or one untold by a change that leaves
-  nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named. All else is the person's own
-  work (`BD_CHANGE_OWN`): what is whole, and what a scan found in which nothing turned. A restore with
+  nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named;
+  and an untold one that a scan found in which nothing turned, between the first and the last such scan or within a week of
+  them. All else is the person's own work (`BD_CHANGE_OWN`). A restore with
   untold ones ends with 2. `--changed` picks from the same table.
 - A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that

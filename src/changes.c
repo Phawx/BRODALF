@@ -835,6 +835,15 @@ static int judged(const hit_row *r, const event *e, int with)
     return CHANGE_UNSURE;
 }
 
+/* judged; and of what another scan found while e went on, or within a week of it,
+ * nobody says that it is the person's where it cannot be told. */
+static int judged_in(const hit_row *r, const event *e, int with)
+{
+    const int how = judged(r, e, with);
+    if (how || with || (r->job < e->lo ? e->lo_ms - r->ms : r->job > e->hi ? r->ms - e->hi_ms : 0) > BURST_WINDOW_MS) return how;
+    return judged(r, e, 1) ? CHANGE_KEPT : 0;
+}
+
 static const event *event_around(const hits *h, int64_t job, int64_t ms)
 {
     const event *of = NULL;
@@ -885,7 +894,7 @@ static void rows_judge(hits *h, const around *v, size_t n, const int64_t *jobs, 
         int in = e != NULL && r->job >= e->lo;
         if (!e && !(e = event_around(h, r->job, r->ms))) continue;
         if (!in && r->job > e->lo && r->job < e->hi) in = 1;
-        r->how = judged(r, e, nj && bsearch(&r->job, jobs, nj, sizeof(*jobs), by_number) != NULL);
+        r->how = judged_in(r, e, nj && bsearch(&r->job, jobs, nj, sizeof(*jobs), by_number) != NULL);
         if (!in && r->how == CHANGE_UNSURE) r->how = CHANGE_KEPT;
         r->ev = e->ev;
     }
@@ -989,9 +998,11 @@ static int few_find(hits *h, around *v, size_t n)
     for (size_t i = 0; i < h->n; i++) {
         hit_row *r = &h->v[i];
         const int as = r->how || r->first ? 0 : turned_as(r);
-        const around *at = as != TURN_UNTOLD && as != TURN_OTHER ? NULL : around_at(v, n, r->job);
+        if (as != TURN_UNTOLD && as != TURN_OTHER) continue;
+        const around *at = around_at(v, n, r->job);
         const event *e = at && at->ev >= 0 ? event_no(h, at->ev) : NULL;
-        if (!e || !e->few || !(r->how = judged(r, e, 1))) continue;
+        for (int k = 0; k < h->ne && !e; k++) if (h->e[k].few && as == TURN_UNTOLD && judged_in(r, &h->e[k], 0)) e = &h->e[k];
+        if (!e || !e->few || !(r->how = judged_in(r, e, at && at->ev >= 0))) continue;
         r->ev = e->ev;
     }
     for (size_t i = 0; i < h->nw; i++) {

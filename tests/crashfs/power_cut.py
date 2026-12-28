@@ -1547,9 +1547,10 @@ class RestoreBefore(Scenario):
         first_backup_setup(self.cli, run, extra=pictures)
         src = os.path.join(run, "src")
         must(self.cli, run, ["backup", CAT, "drive"])
-        # The person's own edit, as its contents say. Of one that cannot be told the first run says so
-        # and ends with 2; run again after a cut it is what is there.
+        # The person's own edit, found by a scan of its own. Of one that the scan of the change found the first
+        # run says that it cannot be told, and ends with 2; run again after a cut it is what is there.
         write_file(os.path.join(src, "pics", "names.txt"), b"who is on which picture, and where\n" * 60, 1_700_000_090_000_000_000)
+        must(self.cli, run, ["scan", CAT])
         self.good = tree(src)
         for f in range(12):
             write_file(os.path.join(src, "pics", "p%02d.jpg" % f), rnd.randbytes(1700), 1_700_000_100_000_000_000 + f)

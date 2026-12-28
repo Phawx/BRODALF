@@ -34966,6 +34966,9 @@ static void header_refresh(void)
                 swprintf(g_verdict_sub + len, 600 - len,
                          TN(none, L" %ls of them has no copy of its current version.", L" %ls of them have no copy of their current version."),
                          count_str(none, cn));
+            else if (f->risk.files_uncounted_only > 0) /* some are on a drive, or another disk of one, that does not count */
+                swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy that counts.", L" %ls of them have no copy that counts."),
+                         count_str(none, cn));
             else
                 swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
                          count_str(none, cn));

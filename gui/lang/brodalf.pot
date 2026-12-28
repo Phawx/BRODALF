@@ -15440,6 +15440,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid " %ls of them has no copy that counts."
+msgid_plural " %ls of them have no copy that counts."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
 msgid " %ls of them has no copy at all."
 msgid_plural " %ls of them have no copy at all."
 msgstr[0] ""

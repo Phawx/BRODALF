@@ -18077,6 +18077,12 @@ msgstr[0] " %ls davon hat keine Kopie ihrer aktuellen Version."
 msgstr[1] " %ls davon haben keine Kopie ihrer aktuellen Version."
 
 #, c-format
+msgid " %ls of them has no copy that counts."
+msgid_plural " %ls of them have no copy that counts."
+msgstr[0] " %ls davon hat keine Kopie, die zählt."
+msgstr[1] " %ls davon haben keine Kopie, die zählt."
+
+#, c-format
 msgid " %ls of them has no copy at all."
 msgid_plural " %ls of them have no copy at all."
 msgstr[0] " %ls davon hat überhaupt keine Kopie."

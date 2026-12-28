@@ -119,11 +119,11 @@ int64_t bd_oldest_scan_ms(bd_catalog *cat)
  * lost, or wiped, only when no other holds any of it. */
 static const char *drive_to_plug_in(const bd_pass *w, const bd_folder_sum *f)
 {
-    for (int named = 1; f && named >= 0; named--) {
+    for (int named = 2; f && named >= 0; named--) { /* 2: no other disk of a drive either */
         const bd_pass_drive *first = NULL;
         for (int i = 0; i < bd_pass_drives(w); i++) {
             const bd_pass_drive *d = bd_pass_drive_at(w, i);
-            if (!d->secondary && (!named || drive_named(d)) && bd_sum_holds(f, i, 0) && (!first || d->id < first->id)) first = d;
+            if (!d->secondary && (!named || drive_named(d)) && (named < 2 || !d->other) && bd_sum_holds(f, i, 0) && (!first || d->id < first->id)) first = d;
         }
         if (first) return first->label;
     }
@@ -484,14 +484,14 @@ static char *drives_of(const bd_pass *w, const bd_pass_file *f, int which)
  * holds any of it. */
 static const char *drive_for_file(const bd_pass *w, const bd_pass_file *f)
 {
-    for (int named = 1; named >= 0; named--) {
+    for (int named = 2; named >= 0; named--) {
         const bd_pass_copy *best = NULL;
         for (int cur = 1; cur >= 0 && !best; cur--)
             for (int k = 0; k < f->n_copies; k++) {
                 const bd_pass_copy *c = &f->copies[k];
                 if (!c->ok || c->drive < 0 || (cur && (!f->current || c->version_id != f->current))) continue;
                 const bd_pass_drive *d = bd_pass_drive_at(w, c->drive);
-                if (d->secondary || (named && !drive_named(d))) continue;
+                if (d->secondary || (named && !drive_named(d)) || (named == 2 && d->other)) continue;
                 if (!best || c->seq > best->seq || (c->seq == best->seq && c->version_no > best->version_no)) best = c;
             }
         if (best) return bd_pass_drive_at(w, best->drive)->label;
@@ -994,7 +994,12 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            " COALESCE((SELECT CASE WHEN uc.secondary=" BD_STR(BD_OTHER_DISK) " AND NOT drive_wiped(uc.standing) THEN 9 ELSE drive_uncounted(uc.standing) END FROM media uc WHERE uc.id=c.media_id),0),"
                            " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n") ", COALESCE(m.secondary,0)=1"
                            " FROM versions v JOIN nodes n ON n.id=v.node_id"
-                           " LEFT JOIN copies c ON c.version_id=v.id LEFT JOIN media m ON m.id=c.media_id"
+                           " LEFT JOIN copies c ON c.version_id=v.id"
+                           /* Another disk of a drive: where no drive has a good copy. */
+                           "  AND NOT EXISTS(SELECT 1 FROM media od WHERE od.id=c.media_id AND od.secondary=" BD_STR(BD_OTHER_DISK) " AND (c.state<>'ok' OR EXISTS("
+                           "   SELECT 1 FROM copies oc JOIN media om ON om.id=oc.media_id WHERE oc.version_id=v.id AND oc.state='ok' AND om.secondary<>" BD_STR(BD_OTHER_DISK)
+                           "   AND NOT drive_gone(om.standing))))"
+                           " LEFT JOIN media m ON m.id=c.media_id"
                            " LEFT JOIN temp.connected k ON k.media_id=c.media_id"
                            " WHERE v.node_id=? ORDER BY v.version_no DESC, m.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1846,15 +1851,17 @@ static int deleted_want(void *ctx, const bd_facts *t, const bd_held *h)
  * (which 0), of those the plugged-in ones (1), or with an older version (2),
  * none of them marked lost or broken or wiped; or those marked lost or broken with
  * any version (3). When no scan could read what the file held last, all
- * its versions are older ones. */
+ * its versions are older ones. Another disk of a drive (otherdisk.c) is named
+ * where no drive has it. */
 static char *deleted_on(const bd_pass *w, const bd_pass_file *f, int which)
 {
     name_list a = {NULL, 0, 0};
     const char *was = NULL;
     int64_t last = f->unread || f->online == 2 ? 0 : f->current;
-    for (int i = 0; i < bd_pass_drives(w); i++) {
+    for (int n = bd_pass_drives(w), at = 0; at < 2 * n && !(at >= n && a.p); at++) {
+        int i = at % n, holds = 0;
         const bd_pass_drive *d = bd_pass_drive_at(w, i);
-        int holds = 0;
+        if (d->other != (at >= n)) continue;
         if (which == 3 ? !d->retired : d->gone || (which == 1 && !d->connected)) continue;
         for (int k = 0; k < f->n_copies && !holds; k++) {
             const bd_pass_copy *c = &f->copies[k];
@@ -1918,6 +1925,12 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         /* An older version where the last one has no copy (U163). */
         info.older_drives = info.drives[0] || !names[2] ? "" : names[2];
         info.left_out = f->left_out;
+        info.other_disk_only = info.drives[0] || info.older_drives[0];
+        for (int i = 0; info.other_disk_only && i < f->n_copies; i++) {
+            const bd_pass_copy *c = &f->copies[i];
+            const bd_pass_drive *d = c->ok && c->drive >= 0 ? bd_pass_drive_at(w, c->drive) : NULL;
+            if (d && !d->other && !d->gone && (!info.drives[0] || c->version_id == f->current)) info.other_disk_only = 0;
+        }
         info.copies_bad = f->n_copies > 0 && !f->cur_ok && !f->older_ok;
         info.last_unread = f->unread || f->online == 2;
         info.lost_drives = info.drives[0] || info.older_drives[0] || !names[3] ? "" : names[3];

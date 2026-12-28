@@ -325,7 +325,7 @@ static int disk_has(const bd_pass *w, const bd_pass_drive *d, const bd_held *h, 
  * yet. A file no copy can be of as it is now (oo) no drive helps. */
 static int helps(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)
 {
-    return !d->retired && !d->secondary && !d->uncounted && !d->test && h->f.oo == 0 &&
+    return !d->retired && !d->secondary && !d->other && !d->uncounted && !d->test && h->f.oo == 0 &&
            !bd_pass_same_disk(w, d->id, h->source_id) && !disk_has(w, d, h, 1);
 }
 
@@ -335,7 +335,7 @@ static int helps(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)
  * it. */
 static int held_back(const bd_pass_drive *d)
 {
-    return !d->retired && !d->secondary && (!d->uncounted || d->uncounted == 3) && d->test != 1 && (d->uncounted || d->test);
+    return !d->retired && !d->secondary && !d->other && (!d->uncounted || d->uncounted == 3) && d->test != 1 && (d->uncounted || d->test);
 }
 
 static int would_help(const bd_pass *w, const bd_pass_drive *d, const bd_held *h)

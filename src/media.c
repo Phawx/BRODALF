@@ -2646,6 +2646,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     }
     char *at = older ? NULL : bd_media_find_any(cat, from, root);
     bd_status s = BD_OK;
+    if (!older && !at) bd_media_connect(cat, root, NULL, NULL, NULL); /* which of the disks it is */
     if (mf.secondary) s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" is an extra place, not a drive", mf.label);
     else if (!older && !at && !bd_media_suspect(cat, from, NULL, NULL))
         s = bd_fail(cat, BD_ERR_INVALID, "%s is the drive \"%s\", and no other disk holds its drive ID; nothing was changed", root, mf.label);
@@ -2664,7 +2665,6 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
      * not: what the other holds is known, now that this one is told from
      * it. */
     int original = 0;
-    if (!older && !at) bd_media_connect(cat, root, NULL, NULL, NULL);
     if (at) {
         bd_media_connect(cat, at, NULL, NULL, NULL);
         bd_media_connect(cat, root, NULL, NULL, NULL);

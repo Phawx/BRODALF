@@ -3529,6 +3529,10 @@ typedef struct {
      * found): one of drives, older_drives, same_drives and lost_drives is
      * not "". */
     int restorable;
+    /* 1: what drives (or older_drives) names is another disk with a drive's ID
+     * (bd_list_other_disks), and no drive has it: that disk is to be kept, and
+     * the file not to be forgotten. */
+    int other_disk_only;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

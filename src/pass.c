@@ -203,7 +203,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
     if (!w) return NULL;
     w->cat = cat;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, m.label, m.secondary<>0, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
+                           "SELECT m.id, m.label, m.secondary, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
                            " drive_gone(m.standing), COALESCE(m.disk_id,-m.id),"
                            " drive_uncounted(m.standing), m.retired_ms IS NOT NULL,"
                            " MAX(COALESCE(m.through_job,0)," BD_SQL_ACCEPTED_JOB "),"
@@ -231,11 +231,12 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->id = d->by_id = sqlite3_column_int64(q, 0);
         d->slot = w->n_drives;
         d->label = bd_strdup((const char *)sqlite3_column_text(q, 1));
-        d->secondary = sqlite3_column_int(q, 2);
+        d->other = sqlite3_column_int(q, 2) == BD_OTHER_DISK;
+        d->secondary = sqlite3_column_int(q, 2) == 1;
         d->connected = sqlite3_column_int(q, 3);
         d->off = !bd_drive_counts(cat, d->id);
         d->gone = sqlite3_column_int(q, 4);
-        d->uncounted = sqlite3_column_int(q, 6);
+        d->uncounted = d->other && !d->gone ? 9 : sqlite3_column_int(q, 6);
         d->retired = sqlite3_column_int(q, 7);
         d->through_job = sqlite3_column_int64(q, 8);
         d->test = sqlite3_column_int(q, 9);
@@ -393,7 +394,7 @@ int bd_gone_counts(const bd_pass *w, const bd_pass_file *f, int64_t since, int i
     int before = 0, after = 0; /* a drive that holds it had its last backup go through before, or after */
     for (int i = 0; i < f->n_copies; i++) {
         const bd_pass_copy *c = &f->copies[i];
-        if (!c->ok || c->drive < 0 || w->drives[c->drive].secondary) continue;
+        if (!c->ok || c->drive < 0 || w->drives[c->drive].secondary || w->drives[c->drive].other) continue;
         if (w->drives[c->drive].through_job < since) before = 1;
         else after = 1;
     }

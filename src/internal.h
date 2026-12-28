@@ -866,7 +866,8 @@ void bd_own_end(bd_catalog *cat, int64_t began);
 typedef struct {
     int64_t id;
     char *label, *location, *lost_why; /* "" when there is none */
-    int secondary, connected;
+    int secondary, connected; /* secondary: an extra place */
+    int other; /* another disk with a drive's ID (otherdisk.c) */
     int off;  /* none of its copies count (not bd_drive_counts) */
     int uncounted; /* bd_media_info.uncounted, but for 1 */
     int test;      /* the drive test: 1 failed, 2 its data waits to be read back */

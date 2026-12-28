@@ -477,7 +477,9 @@ static int64_t copies_there(bd_catalog *cat, const char *dir, const char *sql, i
 static void partly_add(bd_catalog *cat, int64_t other, int64_t *ids, int64_t n)
 {
     for (int64_t i = 0; i < n; i++) {
-        run(cat, "DELETE FROM copies WHERE media_id=?2 AND state<>'ok' AND version_id=(SELECT version_id FROM copies WHERE id=?1)", ids[i], other, 0, NULL);
+        /* Nor is another version there, where this one is. */
+        run(cat, "DELETE FROM copies WHERE media_id=?2 AND state<>'ok' AND id IN (SELECT y.id FROM copies c JOIN copies y ON y.media_id=?2"
+                 " AND (y.version_id=c.version_id OR y.path_on_media=c.path_on_media) WHERE c.id=?1)", ids[i], other, 0, NULL);
         run(cat, "INSERT OR IGNORE INTO copies(media_id,version_id,path_on_media,encrypted,stored_size,stored_mtime_ns,written_ms,job)"
                  " SELECT ?2,version_id,path_on_media,encrypted,stored_size,stored_mtime_ns,written_ms,job FROM copies WHERE id=?1", ids[i], other, 0, NULL);
     }

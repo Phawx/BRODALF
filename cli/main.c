@@ -2091,6 +2091,7 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
  * waits for the person's word too; else -1. How many there are;
  * *unasked, when given: 1 where nobody was ever asked about one of them, or has answered. */
 #define MASS_PAST_SHOWN 3
+static const bd_restore_opts *g_rs_opts; /* of the restore that is being said */
 static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel, int64_t since, int *unasked)
 {
     bd_mass_past p[4 * MASS_PAST_SHOWN + 1];
@@ -2103,6 +2104,16 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
         /* Files deleted, or edited: nothing in it is encrypted. Said only where nothing at all was
          * undone, as the person had said that the change was theirs. */
         const int theirs = !since && p[i].yours;
+        if (since > 0 && p[i].yours && !g_json && g_rs_opts && g_rs_opts->before_change && bd_change_undoes(cat, since, p[i].before_ms) == 0) {
+            char day[48], said_on[64];
+            format_day(p[i].changed_ms, day, sizeof(day));
+            answered_day(&p[i], said_on, sizeof(said_on));
+            printf("%s changed or gone at once by the scan of %s too, and %s as that left %s: you said\n%s that this change was yours, and nothing in it looks encrypted",
+                   count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "is" : "are", p[i].files == 1 ? "it" : "them", said_on);
+            say_change_names(stdout, cat, p[i].before_ms, source_id, rel, BD_CHANGE_ITS, 1);
+            before_words(p[i].before_ms, day, sizeof(day));
+            printf("should it not have been yours, this undoes it as well:\n  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n", CATT("<database>"), day);
+        }
         if (since >= 0 && !theirs && (p[i].by_scans || bd_change_undoes(cat, since, p[i].before_ms) != 0)) continue;
         if (unasked) *unasked |= p[i].unasked || i < waits || theirs;
         files += p[i].files_its ? p[i].files_its : p[i].files_back;
@@ -2203,8 +2214,12 @@ static void say_newer_ones(bd_catalog *cat, int64_t source_id, const char *rel, 
                                                                                                : "This brings the newer version of each, into another folder:\n", (long long)c.files);
         printf("  brodalf-cli restore %s <another folder> --before-change --before \"%s\" --not-sure\n", CATT("<database>"), when);
     }
-    if (c.files < n)
-        printf("No drive has the newer version of %s: it is only where the file is, on this PC, if it is still there\n", c.files ? count_of(n - c.files, "one", "others") : n == 1 ? "it" : "them");
+    if (c.files < n) {
+        char which[64];
+        if (c.files) snprintf(which, sizeof(which), n - c.files == 1 ? "the other one" : "the other %lld", (long long)(n - c.files));
+        else snprintf(which, sizeof(which), n == 1 ? "it" : "them");
+        printf("No drive has the newer version of %s: it is only where the file is, on this PC, if it is still there\n", which);
+    }
 }
 
 /* Of a restore to a date from before a change of many files: what the person
@@ -9529,7 +9544,6 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
 }
 
 /* What the restore was of: said with its result (print_restore_stats). */
-static const bd_restore_opts *g_rs_opts;
 static int64_t g_rs_since; /* which change it undoes, as it was before it ran (bd_change_since) */
 static int g_rs_untold; /* files are in it, or left out, of which nobody can tell whether that change hit them */
 static int g_rs_others; /* what a change that was not undone left is in it, and nobody was asked about that one */
@@ -9592,7 +9606,7 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
     if (!waits) bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
     if (!waits) bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
     bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_GONE, NULL, NULL, &gone);
-    g_rs_untold = kept || gone || (rs->files_unsure && !waits) || rs->files_came_unsure || (own && ro->changed_only) || rs->files_burst_unsure;
+    g_rs_untold = kept || gone || rs->files_unsure || rs->files_came_unsure || (own && ro->changed_only) || rs->files_burst_unsure;
     if (g_json) {
         j_int("files_of_yours_newest", ro->before_change ? own : 0);
         j_int("files_of_yours_left_out", ro->before_change ? 0 : own);

@@ -5722,6 +5722,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls files that were new with that change are left out. They are listed with the deleted files.")},
     {"%n file was not restored: it came with the change of many files at once, so it was never backed up",
      N_(L"%ls file was not restored: it came with the change of many files at once, so it was never backed up.")},
+    {"%n files were not restored: they came with the change of many files at once, so they were never backed up; only the first %n are named here, the others in the log file",
+     N_(L"%ls files were not restored: they came with the change of many files at once, so they were never backed up. Only the first %ls are named here, the others in the log file.")},
+    {"%p came with the change of many files at once and was never backed up, so it was not restored",
+     N_(L"%ls came with the change of many files at once and was never backed up, so it was not restored."), 0},
     {"%n files were not restored: they came with the change of many files at once, so they were never backed up",
      N_(L"%ls files were not restored: they came with the change of many files at once, so they were never backed up.")},
     {"%p: every copy of what it held then was found damaged, missing or unreadable, so it was not restored",
@@ -5779,8 +5783,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p was never backed up, so it was not restored", N_(L"%ls was never backed up, so it was not restored."), 0},
     {"%p: every copy of it was found damaged, missing or unreadable, so it was not restored",
      N_(L"%ls was not restored: every copy of it was found damaged, missing or unreadable."), 0},
-    {"%n more were not restored for the same reason: only the first %n are named here",
-     N_(L"%ls more were not restored for the same reason. Only the first %ls are named here."), 0},
+    {"%n more were not restored for the same reason: only the first %n are named here, the others in the log file",
+     N_(L"%ls more were not restored for the same reason. Only the first %ls are named here, the others in the log file."), 0},
     {"no copy of its own of %p could be read back right: it is restored from the copy of %p, which has the same contents",
      N_(L"No copy of its own of %ls could be read back right. It is restored from the copy of %ls, which has the same contents."), 0},
     {"%p is on a drive or share that is not there; nothing was restored",
@@ -9131,7 +9135,7 @@ static DWORD WINAPI worker(LPVOID arg)
                                   L" No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."),
                             (long long)(rs.files_unsure - j->newer));
                 }
-                j->look = kept + gone + (waiting ? 0 : rs.files_unsure) + rs.files_came_unsure + (j->undo_changes ? own : 0) + rs.files_burst_unsure;
+                j->look = kept + gone + rs.files_unsure + rs.files_came_unsure + (j->undo_changes ? own : 0) + rs.files_burst_unsure;
                 if (gone)
                     say(j, TN(gone, L" %lld file is gone since, found by a scan that also found new files that look encrypted: who deleted it cannot be told, and it is not in this (the log names it). Restore deleted files... on the Tools menu brings it back.",
                               L" %lld files are gone since, found by a scan that also found new files that look encrypted: who deleted them cannot be told, and they are not in this (the log names them). Restore deleted files... on the Tools menu brings them back."),

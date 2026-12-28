@@ -684,11 +684,13 @@ unplug the backup drives at once, and plug one in only once the PC is clean.
 Then **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
 the command line), also files deleted before it that you have not marked as
-seen; nothing is overwritten. Files that look encrypted now and did not before belong to the
+seen; nothing is overwritten. It is every file that BRODALF asked about, whatever it looks like now: a
+tool that changed the line ends in a whole folder breaks the pictures and leaves the texts readable, and
+all of them come back. Files that look encrypted now and did not before belong to the
 change however few a scan found, also the first ones, which were backed up before it was
-noticed. What you edited in between still looks like what it was: it is left out, as your own
-work, and named (`restore --before-change` brings everything, with only what the change hit as
-it was before). What you encrypted yourself weeks before stays encrypted: undoing a change gives
+noticed. A file that comes in an older version than the last scan before saw, as no backup had copied that yet, is named, and
+the command line ends with 2. (`restore --before-change` brings everything, with what the change
+hit as it was before.) What you encrypted yourself weeks before stays encrypted: undoing a change gives
 each file as it was just before that. A backup root whose files are all gone, with
 other files in their place, is not among them: the list and the restore
 name it, before and after, and it is restored on its own. When some of them are on a
@@ -1386,15 +1388,29 @@ once, and offers everything with the files that this hit as they were before it,
 other file as it was last (`restore --before-change`); **Restore the changed files
 as they were...** brings back only those that the change hit.
 
+If you said that such a change was yours, and nothing in it looks encrypted, it stays: every
+restore, `catch-up`, and a recovery bring the files as you left them, and say when you said so. Only
+its own date undoes it (`--before-change --before "DATE"`, or that choice in the question).
+
 What the change hit is told file by file, by what the files hold. A file that was text
 or of a known type and is noise since was encrypted, in whichever scan that was found: also
 the first one or two, and the last. So was one that begins as it did and is noise where its type
 has none, as many attacks leave the first bytes of a file, or every other block; and one that got
-an ending of its own behind its name while the original went, whatever is in it. A file that is
-whole as far as its type can be followed is your own work, also when the same scan found it: it
-comes in its newest version, and is named.
+an ending of its own behind its name while the original went, whatever is in it.
 
-Of some files it cannot be told. Each of those is named, with which version came, the drives keep the
+A file that is whole as far as its type can be followed may still be of the change, or your own
+work: that goes by the scan that found it. What the scan (or the backup) that raised the warning found
+comes as before the change too, and so does what a scan found that saw files get encrypted and a quarter
+of all files changed. Your drives keep the newer versions: the restore names those files, and gives the command
+that brings just these versions into another folder (`--before-change --before "DATE" --not-sure`), or
+**Restore their newer versions...** in the window. A readable file that a smaller scan found
+together with encrypted ones comes in its newest version, and is named. Only what other scans found, in which
+nothing looked encrypted, is called your own work: it comes in its newest version, and is named.
+
+Files that went from their folder in a scan that also found new files that look encrypted may have been
+encrypted under other names, or deleted by you. They are not in the restore, and are named; `restore --deleted` has them.
+
+Of some files it cannot be told by what they hold. Each of those is named too, with which version came, the drives keep the
 others, and the command line ends with 2:
 
 - files in which nothing says what they are: an encrypted vault, a file of a kind that BRODALF does not know;
@@ -1510,8 +1526,9 @@ When many files changed at once on the other PC, or before the PC was lost, brin
 what the drive knows brings that in too, whichever drive came first. Then nothing of that
 change is brought by itself: the files here stay, and BRODALF first says how many changed
 and when. **Take the files as they were before...** (`catch-up --before-change`) is the first choice:
-good files stay, those that the change hit come as they were last before
-it, and your own work in its newest version. What was new with it and looks like no known file is left out, and listed with the
+good files stay, those that the change hit, or that were found with it, come as they were last before
+it, and your own work in its newest version. If you had said that the change was yours and nothing in it looks
+encrypted, none of this is asked: it is brought like any other work, and that is said. What was new with it and looks like no known file is left out, and listed with the
 deleted files. Only if the change was yours, **I made that change: bring the files as it
 left them** (`catch-up --accept-changes`) brings them. A plain `catch-up` brings only the
 files that the change did not touch, never one that looks encrypted since, and ends with 2 while others wait. A restore `--before`
@@ -1734,6 +1751,7 @@ brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one fo
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
 brodalf-cli restore family.brodalf D:\restored --changed  # only the files changed at once, as they were before
 brodalf-cli restore family.brodalf D:\restored --before-change   # everything: what that change hit as before it, all else newest
+brodalf-cli restore family.brodalf D:\newer --before-change --before "2026-12-01 14:30" --not-sure   # ... the newer versions of those of which it cannot be told
 brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as the last scan before then found it, under the name it had
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it

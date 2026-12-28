@@ -2679,7 +2679,8 @@ typedef struct {
                                    the change encrypted nothing */
     int64_t files_as_before;  /* bd_restore_opts.before_change, or changed_only with before_ms: given as they were before the
                                  change that hit them; the log names each one */
-    int64_t files_unsure;     /* ... of which it cannot be told whether it did (BD_CHANGE_UNSURE), given as before too */
+    int64_t files_unsure;     /* ... of which it cannot be told whether it did (BD_CHANGE_UNSURE), given as before too; of a change that waits only those
+                                 that a scan before its warning found, of which a drive may have the newer version */
     int64_t files_came_left_out; /* bd_restore_opts.before_change: not in it, as they were new with that change; the log names each */
     int64_t files_came_unsure; /* ... of which some may be the person's own: no program that encrypts gave them such a name for certain */
     int64_t files_unaccounted; /* files that were to come back of which nothing else here says what became of them: a fault of BRODALF's,

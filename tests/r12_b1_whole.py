@@ -242,6 +242,24 @@ def theirs_on_a_new_pc(name, how, way):
     same("what is there is as the person left it", good, tree(pc.docs))
 
 
+@story("inplace", "sed")
+def theirs_the_day_before(name, what):
+    """A big job of their own, said to be theirs, and the next day something hits the files: only that is undone."""
+    pc = begun(name)
+    yield pc
+    good = big_edit(pc, "edited")
+    if what == "inplace":
+        pc.hit(sorted(good)[:70], "inplace")
+    else:
+        tool(pc, what, sorted(good))
+    backup(pc, ok=5)
+    got, said = pc.restored("--before-change")
+    same("--before-change: as they had left it", good, got)
+    expect("says what stays, and when it was answered", re.search(r"you said\s+on \S+ .*was yours", said))
+    got, said = pc.restored("--changed")
+    same("--changed too", {p: good[p] for p in got}, got)
+
+
 @story()
 def theirs_but_encrypted(name):
     """Said to be theirs, and it encrypted: the way back is offered all the same."""

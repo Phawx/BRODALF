@@ -150,7 +150,7 @@ static int past_earlier(bd_catalog *cat, const past_span *s, bd_mass_past *out, 
                            "   FROM per LEFT JOIN came ON came.job=per.job AND came.src=per.src AND came.dir=per.dir"
                            "  UNION ALL SELECT v.first_job, 1, EXISTS(SELECT 1 FROM past p WHERE p.node_id=v.node_id AND p.to_job>=?3 AND p.to_job<?2), 0, 0"
                            "   FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.first_job>=?1 AND v.first_job<?3 AND " BD_SQL_NOT_FIRST("v") " AND " BD_SQL_ACTIVE("n")
-                           " ) c JOIN jobs j ON j.id=c.job GROUP BY j.id ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
+                           " ) c JOIN jobs j ON j.id=c.job WHERE NOT " BD_SQL_YOURS_JOB("j.id") " GROUP BY j.id ORDER BY j.id DESC", -1, &q, NULL) != SQLITE_OK)
         return -1;
     sqlite3_bind_int64(q, 1, from);
     sqlite3_bind_int64(q, 2, s->last);
@@ -210,8 +210,8 @@ typedef struct {
     int yours;                      /* somebody said so, and nothing in it or that came with it looks encrypted: undone only by its date */
 } event;
 /* The alarms, each with the event it is part of. scan: the job whose files raised it; turned:
- * files turned in its scans. */
-typedef struct { int64_t first, last, src, scan; int ev, asked, turned; } own_scan;
+ * files turned in its scans; ms: when first began; answered: when somebody said that it was right. */
+typedef struct { int64_t first, last, src, scan; int ev, asked, turned; int64_t ms, answered; } own_scan;
 /* What one job found: files changed in place, gone, and of those gone the ones that looked like
  * something and whose place no <name>.<more> took; new ones that look like noise in the place
  * of none that can be named (came); files that turned, by the hand (event.mine). */
@@ -283,13 +283,13 @@ static int events_find(bd_catalog *cat, hits *h)
         e->answered = v[i].asked ? v[i].answered : 0;
         e->brought = v[i].brought;
     }
-    if (sqlite3_prepare_v2(cat->db, "SELECT a.first_job, COALESCE(a.accepted_job,0), COALESCE(a.source_id,0), a.how<>" BD_STR(BD_ALARM_LOOKED_BACK) ", COALESCE(" BD_SQL_JOB_MS("a.first_job") ",0), a.found_job"
+    if (sqlite3_prepare_v2(cat->db, "SELECT a.first_job, COALESCE(a.accepted_job,0), COALESCE(a.source_id,0), a.how<>" BD_STR(BD_ALARM_LOOKED_BACK) ", COALESCE(" BD_SQL_JOB_MS("a.first_job") ",0), a.found_job, COALESCE(a.answered_ms,0)"
                                     " FROM alarms a WHERE (a.accepted_job IS NULL OR a.accepted_job>a.first_job)"
                                     " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=a.source_id AND s.active=0) ORDER BY a.accepted_job IS NULL, a.first_job DESC", -1, &q, NULL) != SQLITE_OK)
         return -1;
     event *waits = NULL;
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
-        own_scan a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int64(q, 5), -1, sqlite3_column_int(q, 3), 0};
+        own_scan a = {sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1), sqlite3_column_int64(q, 2), sqlite3_column_int64(q, 5), -1, sqlite3_column_int(q, 3), 0, sqlite3_column_int64(q, 4), sqlite3_column_int64(q, 6)};
         if (!a.last) {
             a.last = INT64_MAX;
             a.ev = 0;
@@ -952,18 +952,66 @@ static event *whole_event(const hits *h, int64_t job, int64_t src)
 }
 
 /* Whether files went in a scan of e as several came that look encrypted, or are so from some place on. */
+static int scan_broken(const hits *h, const own_scan *a)
+{
+    for (size_t k = 0; k < h->nj; k++)
+        if (h->j[k].job >= a->first && h->j[k].job < a->last && h->j[k].came >= ENCRYPTS_MIN && h->j[k].gone) return 1;
+    return 0;
+}
+
 static int came_broken(const hits *h, const event *e)
 {
+    for (int i = 0; i < h->na; i++)
+        if (h->a[i].ev == e->ev && scan_broken(h, &h->a[i])) return 1;
+    return 0;
+}
+
+/* An alarm that somebody answered, in none of whose scans anything looks encrypted, within a week of
+ * a change that encrypted: a change of its own, the person's. */
+static int answered_apart(hits *h)
+{
+    int next = 1;
+    for (int i = 0; i < h->ne; i++) if (h->e[i].ev >= next) next = h->e[i].ev + 1;
     for (int i = 0; i < h->na; i++) {
-        if (h->a[i].ev != e->ev) continue;
-        for (size_t k = 0; k < h->nj; k++)
-            if (h->j[k].job >= h->a[i].first && h->j[k].job < h->a[i].last && h->j[k].came >= ENCRYPTS_MIN && h->j[k].gone) return 1;
+        own_scan *a = &h->a[i];
+        const event *of = event_no(h, a->ev);
+        int64_t first = 0, last = 0, ms = 0;
+        int alone = 1;
+        if (!of || !of->ev || !of->encrypts || !a->asked || !a->answered || a->turned || scan_broken(h, a)) continue;
+        for (int k = 0; k < h->na; k++) {
+            const own_scan *b = &h->a[k];
+            if (b == a || b->ev != a->ev) continue;
+            if (b->first < a->last && a->first < b->last) alone = 0;
+            if (!first || b->first < first) {
+                first = b->first;
+                ms = b->ms;
+            }
+            if (b->last > last) last = b->last;
+        }
+        if (!alone || !first) continue;
+        event *p = realloc(h->e, ((size_t)h->ne + 1) * sizeof(*p));
+        if (!p) return -1;
+        h->e = p;
+        event *e = event_no(h, a->ev), *own = &h->e[h->ne++];
+        memset(own, 0, sizeof(*own));
+        own->first = own->core = own->hi = a->first;
+        own->last = a->last;
+        own->ms = own->core_ms = own->hi_ms = a->ms;
+        own->asked = own->yours = 1;
+        own->answered = a->answered;
+        own->brought = e->brought;
+        own->ev = a->ev = next++;
+        e->first = first;
+        e->last = last;
+        e->ms = ms;
+        e->answered = 0;
+        for (int k = 0; k < h->na; k++) if (h->a[k].ev == e->ev && h->a[k].asked && h->a[k].answered > e->answered) e->answered = h->a[k].answered;
     }
     return 0;
 }
 
 /* What each change is, by the files its own scans found. */
-static void events_judge(hits *h, const folder_pair *f, size_t nf)
+static int events_judge(hits *h, const folder_pair *f, size_t nf)
 {
     /* Whose hand, by most of the files that turned in its scans. */
     for (size_t i = 0; i < h->n; i++) {
@@ -1001,6 +1049,11 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         event *e = &h->e[i];
         e->by_noisy = e->noisy >= BURST_MIN_FILES && e->noisy > e->noise + e->other;
         e->encrypts = e->noise + e->other >= ENCRYPTS_MIN || e->by_noisy;
+    }
+    if (answered_apart(h) != 0) return -1;
+    qsort(h->e, (size_t)h->ne, sizeof(*h->e), by_first);
+    for (int i = 0; i < h->ne; i++) {
+        event *e = &h->e[i];
         e->by_other = e->other > e->noise;
         if (e->encrypts && !e->noise_asked && !e->by_noisy) e->asked = 0, e->answered = 0; /* what was asked about was something else */
         e->core = e->first;
@@ -1058,6 +1111,7 @@ static void events_judge(hits *h, const folder_pair *f, size_t nf)
         event *e = its_event(h, h->w[i].job, h->w[i].src, h->w[i].mine);
         if (e && h->w[i].job >= e->core) event_reaches(e, h->w[i].job, h->w[i].ms);
     }
+    return 0;
 }
 
 /* Whose the scans around are in which files turned, of the same hand and as far as it
@@ -1478,7 +1532,9 @@ static int changes_fill(bd_catalog *cat)
         if (!rc) rc = larges_find(cat, &h);
         if (!rc) {
             qsort(h.e, (size_t)h.ne, sizeof(*h.e), by_first);
-            events_judge(&h, f, nf);
+            rc = events_judge(&h, f, nf);
+        }
+        if (!rc) {
             rc = around_find(&h, 0, f, nf, &v, &n);
         }
         if (!rc) {

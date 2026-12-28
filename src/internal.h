@@ -788,6 +788,8 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
 /* SQL: the changes that nothing undoes or holds back unless the person gives their date: they
  * said that they made them, and nothing in them looks encrypted. */
 #define BD_SQL_YOURS "(SELECT ev FROM temp.change_ev WHERE yours)"
+/* SQL: job j is of one of those: no burst before another change, and nothing to go back behind. */
+#define BD_SQL_YOURS_JOB(j) "EXISTS(SELECT 1 FROM temp.change_ev ye WHERE ye.yours AND " j ">=ye.own AND " j "<ye.core_end)"
 /* SQL: version v came with a change that the person has not said was theirs; with one that is undone (temp.change_pick). Every
  * question about what a change left is asked by the second: undoing one skips what came
  * with it, and nothing that an older one left, or one that is not undone. What a file held

@@ -2639,6 +2639,18 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls files were not restored: they came with the change of many files at once, so they were never backed up. Only the first %ls are named here, the others in the log file."
+msgstr ""
+"%ls archivos no se restauraron: llegaron con el cambio de muchos archivos a la vez, así que nunca se copiaron. Aquí solo se nombran los primeros %ls; los demás, en el archivo de registro."
+
+#, c-format
+msgid ""
+"%ls came with the change of many files at once and was never backed up, so it was not restored."
+msgstr ""
+"%ls llegó con el cambio de muchos archivos a la vez y nunca se copió, así que no se restauró."
+
+#, c-format
+msgid ""
 "%ls files were not restored: they came with the change of many files at once, so they were never backed up."
 msgstr ""
 "No se restauraron %ls archivos: llegaron con el cambio de muchos archivos a la vez, así que nunca se copiaron."
@@ -2813,9 +2825,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls more were not restored for the same reason. Only the first %ls are named here."
+"%ls more were not restored for the same reason. Only the first %ls are named here, the others in the log file."
 msgstr ""
-"Otros %ls no se restauraron por el mismo motivo. Aquí solo se nombran los primeros %ls."
+"Otros %ls no se restauraron por el mismo motivo. Aquí solo se nombran los primeros %ls; los demás, en el archivo de registro."
 
 #, c-format
 msgid ""

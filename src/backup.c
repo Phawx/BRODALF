@@ -6307,7 +6307,7 @@ static int bursts_of(bd_catalog *cat, const char *kinds, int of_change)
         "INSERT INTO temp.burst_scan SELECT j.id, a.at FROM (SELECT COALESCE((SELECT MIN(v.first_job) FROM temp.burst_file ch"
         "  JOIN versions v ON v.id=ch.cv WHERE NOT ch.del), (SELECT MAX(since) FROM temp.burst_file)) AS at) a JOIN jobs f ON f.id=a.at"
         "  JOIN jobs j ON j.id<a.at AND (j.started_ms>=f.started_ms-?2 OR j.started_ms>?1)"
-        "  WHERE (SELECT SUM(r.changed) FROM root_scans r WHERE r.job_id=j.id)>=?3",
+        "  WHERE (SELECT SUM(r.changed) FROM root_scans r WHERE r.job_id=j.id)>=?3 AND NOT " BD_SQL_YOURS_JOB("j.id"),
     };
     sqlite3_stmt *q;
     int rc = SQLITE_DONE;
@@ -6499,10 +6499,15 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
     "  ORDER BY " BD_SQL_RECENT_FIRST("kv") " LIMIT 1))"
 #define JUST_BEFORE "(SELECT kp.version_id FROM past kp WHERE kp.node_id=n.id AND kp.to_job=ch.job)"
 #define IS_KEPT "(n.deleted=0 AND ch.how=" BD_STR(CHANGE_KEPT) ")"
+    /* Hit now, and before that found with files that the same change turned: from before that too. */
+#define KEPT_ONCE "(SELECT MIN(ko.job) FROM temp.change_ver ko JOIN versions kw ON kw.id=ko.id WHERE ko.node_id=n.id AND ko.ev=0 AND ko.how=" BD_STR(CHANGE_KEPT) " AND ko.id IS NOT n.current_version_id AND " BD_SQL_NOT_FIRST("kw") ")"
+#define BEFORE_ALL                                                                                          \
+    "COALESCE((SELECT bv.id FROM versions bv WHERE bv.node_id=n.id AND NOT " BD_SQL_HIT("bv") " AND bv.first_job<" KEPT_ONCE " AND " BD_SQL_RESTORABLE_OWN("bv.id") \
+    " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("bv") " LIMIT 1)," BD_SQL_BEFORE_CHANGE("n") ")"
     static const char WAITS[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "(deleted=0 AND ev IS 0 OR went) AND v IS NOT NULL FROM ("
-        "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, w.node_id IS NOT NULL AS went, CASE WHEN " IS_KEPT " OR " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN " IS_KEPT " THEN " BEFORE_KEPT " WHEN ch.id IS NULL AND w.node_id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BD_SQL_BEFORE_CHANGE("n") " END AS v,"
-        "  CASE WHEN " IS_KEPT " THEN " JUST_BEFORE " ELSE " BACK_LAST " END AS last, CASE WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " IS_KEPT " OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " WHEN w.job<e.core THEN " BD_SQL_JOB_MS("w.job") " END AS at_ms"
+        "SELECT n.id AS id, n.deleted AS deleted, ch.ev AS ev, w.node_id IS NOT NULL AS went, CASE WHEN " IS_KEPT " OR " KEPT_ONCE " OR " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, CASE WHEN " IS_KEPT " THEN " BEFORE_KEPT " WHEN ch.id IS NULL AND w.node_id IS NULL THEN " LAST_GOOD_BEFORE("AND NOT " BD_SQL_HIT("ov")) " ELSE " BEFORE_ALL " END AS v,"
+        "  CASE WHEN " IS_KEPT " THEN " JUST_BEFORE " WHEN " KEPT_ONCE " THEN (SELECT lv.id FROM versions lv WHERE lv.node_id=n.id AND NOT " BD_SQL_HIT("lv") " AND lv.first_job<" KEPT_ONCE " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("lv") " LIMIT 1) ELSE " BACK_LAST " END AS last, CASE WHEN " KEPT_ONCE " AND (ch.ev=0 OR w.node_id IS NOT NULL) THEN " BD_SQL_JOB_MS(KEPT_ONCE) " WHEN ch.ev=0 AND n.deleted=0 AND (ch.job<e.core OR " IS_KEPT " OR " BD_SQL_UNSURE_IN("n") ") THEN " BD_SQL_JOB_MS("ch.job") " WHEN n.deleted AND ch.how<>" BD_STR(CHANGE_KEPT) " THEN " BD_SQL_JOB_MS("ch.job") " WHEN w.job<e.core THEN " BD_SQL_JOB_MS("w.job") " END AS at_ms"
         " FROM (SELECT node_id FROM temp.change_ver WHERE how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")"
         "   UNION SELECT kv.node_id FROM temp.change_ver kv JOIN versions v ON v.id=kv.id WHERE kv.how=" BD_STR(CHANGE_KEPT) " AND kv.ev=0 AND " BD_SQL_NOT_FIRST("v")
         "   UNION SELECT node_id FROM temp.change_went WHERE ev=0 AND paired AND (SELECT encrypts FROM temp.change_ev WHERE ev=0)) c CROSS JOIN nodes n ON n.id=c.node_id"
@@ -6521,8 +6526,8 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
         " FROM " BD_CHANGE_FROM " LEFT JOIN temp.change_ver ch ON ch.id=n.current_version_id WHERE n.is_dir=0 AND " BD_SQL_HIT_NOW("n") ")";
     static const char NOT_SURE[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT id, v, 0, 0, NULL, 1 FROM (SELECT n.id AS id, (SELECT v.id FROM temp.change_ver uv JOIN temp.change_pick up ON up.ev=uv.ev"
-        "   JOIN versions v ON v.id=uv.id WHERE uv.node_id=n.id AND uv.job>=up.from_job AND uv.how=" BD_STR(CHANGE_UNSURE) " AND " BD_SQL_RESTORABLE_OWN("v.id")
-        "   ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1) AS v FROM " BD_CHANGE_FROM " WHERE n.is_dir=0 AND n.left_out=0 AND n.deleted=0 AND " BD_SQL_BEFORE_CHANGE("n") " IS NOT NULL) WHERE v IS NOT NULL";
+        "   JOIN versions v ON v.id=uv.id WHERE uv.node_id=n.id AND uv.job>=up.from_job AND (uv.how=" BD_STR(CHANGE_UNSURE) " OR (uv.how=" BD_STR(CHANGE_KEPT) " AND uv.ev=0 AND " BD_SQL_NOT_FIRST("v") ")) AND " BD_SQL_RESTORABLE_OWN("v.id")
+        "   ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1) AS v FROM " BD_CHANGE_FROM " WHERE n.is_dir=0 AND n.left_out=0 AND (n.deleted=0 OR EXISTS(SELECT 1 FROM temp.change_went nw JOIN temp.change_pick np ON np.ev=nw.ev WHERE nw.node_id=n.id AND nw.job>=np.from_job)) AND " BD_SQL_BEFORE_CHANGE("n") " IS NOT NULL) WHERE v IS NOT NULL";
     int mode = restore_mode(opts), rc = 0;
     if (bd_exec(cat, "DELETE FROM temp.restore_back; DELETE FROM temp.restore_held") != 0) return -1;
     if (mode != 3 && mode < 5) return bd_change_jobs(cat) < 0 ? -1 : 0; /* BD_SQL_RESTORE_VERSION */
@@ -6558,6 +6563,8 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
 #undef BEFORE_KEPT
 #undef JUST_BEFORE
 #undef IS_KEPT
+#undef KEPT_ONCE
+#undef BEFORE_ALL
     return rc ? -1 : 0;
 }
 
@@ -7773,7 +7780,7 @@ typedef struct {
  * restore stops. */
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r);
 
-/* A file no drive holds a good copy of: named, the first NO_COPY_NAMED. */
+/* A file no drive holds a good copy of: named, the first NO_COPY_NAMED, and the others in the log file. */
 #define NO_COPY_NAMED 20
 /* SQL: node n, there now, was first found in a mass change not accepted yet. */
 #define CAME_IN_CHANGE(n) BD_SQL_IN_ALARM(n, "(SELECT MIN(fv.first_job) FROM versions fv WHERE fv.node_id=" n ".id)")
@@ -8253,7 +8260,10 @@ int bd_marked_version(bd_catalog *cat, int64_t version_id)
 
 static void restore_say_no_copy(restore_run *r, const char *target, int was, bd_log_fn log, void *log_ctx)
 {
-    if (++r->no_copy > NO_COPY_NAMED) return; /* counted at the end */
+    if (++r->no_copy > NO_COPY_NAMED) { /* counted at the end */
+        bd_applog("not restored, as no drive has a good copy: %s", target);
+        return;
+    }
     bd_logf(log, log_ctx, was && r->then ? "%s: every copy of what it held then was found damaged, missing or unreadable, so it was not restored"
                           : was      ? "%s: every copy of it was found damaged, missing or unreadable, so it was not restored"
                           : r->then  ? "%s was not backed up while it was as it was then, so it was not restored"
@@ -8288,9 +8298,10 @@ static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_
         bd_logf(log, log_ctx, was ? "%s: v%lld has no good copy left on any drive, so it cannot be restored"
                                   : "%s: v%lld was never backed up to any drive, so it cannot be restored",
                 target, (long long)it->version_no);
-    else if (!was && !r->then && !it->version_alone && came_in_change(cat, it->node_id))
-        stats->files_came_since++;
-    else
+    else if (!was && !r->then && !it->version_alone && came_in_change(cat, it->node_id)) {
+        if (++stats->files_came_since <= NO_COPY_NAMED) bd_logf(log, log_ctx, "%s came with the change of many files at once and was never backed up, so it was not restored", target);
+        else bd_applog("not restored, as it came with the change of many files at once and was never backed up: %s", target);
+    } else
         restore_say_no_copy(r, target, was, log, log_ctx);
     return 1;
 }
@@ -9671,7 +9682,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                                 " (SELECT b.how FROM temp.restore_back b WHERE b.node_id=n.id AND b.take AND b.at_ms IS NOT NULL),"
                                 " (SELECT strftime('%Y-%m-%d %H:%M', b.at_ms/1000, 'unixepoch', 'localtime') FROM temp.restore_back b WHERE b.node_id=n.id AND b.take),"
                                 /* It comes as an earlier burst left it. */
-                                " (SELECT " BD_SQL_JOB_MS("rl.job") " FROM temp.restore_late rl WHERE ?4=3 AND rl.job=v.first_job) FROM ";
+                                " (SELECT " BD_SQL_JOB_MS("rl.job") " FROM temp.restore_late rl WHERE ?4=3 AND rl.job=v.first_job),"
+                                /* Of the change that waits: of which it cannot be told, from a scan before its warning, so that a drive may have the newer. */
+                                " ?4=3 AND EXISTS(SELECT 1 FROM temp.restore_back b JOIN temp.change_ev e ON e.ev=0 WHERE b.node_id=n.id AND b.take AND b.how=" BD_STR(CHANGE_UNSURE) " AND b.at_ms<e.core_ms) FROM ";
     static const char where[] =
                                 " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                                 " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT ?8";
@@ -9707,7 +9720,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
 
     typedef struct {
         int64_t id, version_id, size, mtime, btime, attrs;
-        int is_dir, older, newer_had_copies, left_out, hit, late;
+        int is_dir, older, newer_had_copies, left_out, hit, late, early;
         char *rel, *source_name, *hash, *when, *burst;
         restore_small *small; /* read ahead */
     } item;
@@ -9748,6 +9761,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             it->left_out = sqlite3_column_int(q, 15);
             it->hit = sqlite3_column_int(q, 16);
             it->late = sqlite3_column_type(q, 18) != SQLITE_NULL;
+            it->early = sqlite3_column_int(q, 19);
             if (it->hit && !it->burst) it->burst = sqlite3_column_type(q, 17) == SQLITE_NULL ? bd_strdup("?") : bd_strdup((const char *)sqlite3_column_text(q, 17));
             it->small = NULL;
         }
@@ -9820,6 +9834,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             if (it->hit && mode != 3) {
                 if (it->hit == CHANGE_UNSURE) stats->files_unsure++;
                 else stats->files_as_before++;
+            } else if (it->early) {
+                stats->files_unsure++;
             }
             if (it->hit == CHANGE_UNSURE) {
                 bd_logf(log, log_ctx, "%s/%s: whether the change of many files hit it cannot be told from its contents: brought back as it was before %s; what it held "
@@ -9897,9 +9913,12 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     bd_report(cat, files_seen, NULL, 1);
     bd_progress_end(cat);
     if (run.no_copy > NO_COPY_NAMED)
-        bd_logf(log, log_ctx, "%lld more were not restored for the same reason: only the first %d are named here",
+        bd_logf(log, log_ctx, "%lld more were not restored for the same reason: only the first %d are named here, the others in the log file",
                 (long long)(run.no_copy - NO_COPY_NAMED), NO_COPY_NAMED);
-    if (stats->files_came_since)
+    if (stats->files_came_since > NO_COPY_NAMED)
+        bd_logf(log, log_ctx, "%lld files were not restored: they came with the change of many files at once, so they were never backed up; only the first %d are named here, the others in the log file",
+                (long long)stats->files_came_since, NO_COPY_NAMED);
+    else if (stats->files_came_since)
         bd_logf(log, log_ctx, stats->files_came_since == 1 ? "%lld file was not restored: it came with the change of many files at once, so it was never backed up"
                                                            : "%lld files were not restored: they came with the change of many files at once, so they were never backed up",
                 (long long)stats->files_came_since);

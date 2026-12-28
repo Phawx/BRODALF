@@ -47,6 +47,10 @@ def logtext(app):
             if c.is_visible() and len(t)>40: r.append(c.class_name()+": "+t[-3500:])
         except Exception: pass
     return "\n".join(r)
+
+def unpack(me): me.mkdir(); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter=lambda m,p: None if m.name in(".","./") else m)
+def state(app,tag): app.shot(tag); print("LOG\n"+logtext(app)[-3000:])
+
 def one(tag):
     d=Drive(tag,mb=1600); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,members=None,filter=lambda m,p: None if m.name in(".","./") else m); want=json.loads((HERE/f"{tag}.json").read_text())
     db=W/f"{tag}.brodalf"; cli("recover",d.root,db); cli("restore",db,W/f"{tag}-cli"); compare(tag+" cli plain",want,W/f"{tag}-cli")
@@ -56,21 +60,8 @@ def one(tag):
         walk(app,tag,W/f"{tag}-gui"); time.sleep(2); app.shot(tag+"-end"); print("WINDOW TEXT\n"+logtext(app))
         dests=[p for p in W.iterdir() if p.name==f"{tag}-gui"]; compare(tag+" GUI default",want,dests[0])
     finally: app.close(); d.unplug()
-def native():
-    me=Path("C:/me"); me.mkdir(); tarfile.open(HERE/"pc.tar.gz").extractall(me,filter=lambda m,p: None if m.name in(".","./") else m); a=Drive("RedN",mb=1600); b=Drive("BlueN",mb=1600); db=W/"n.brodalf"
-    cli("new",db,me/"Documents",me/"Pictures"); cli("scan",db)
-    for n,x in(("Red",a),("Blue",b)): cli("drive",db,x.root,n); cli("backup",db,x.root)
-    r=random.Random(3); good=tree(me); b.unplug(); fs=sorted(good); hit=[f for f in fs if r.random()<.5]; bak={f:(me/f).read_bytes() for f in hit}
-    for f in hit: (me/f).with_name((me/f).name+".lockd").write_bytes(r.randbytes(len(bak[f])+64)); (me/f).unlink()
-    (me/"Documents/my own new letter.txt").write_text("written after "*40)
-    app=App(db,wait=8)
-    try:
-        app.shot("n-open"); print(uitext(app)); print(logtext(app)); walk(app,"n-open",W/"n-x",maxstep=2)
-        app.win.set_focus(); app.keys("^6"); time.sleep(1); app.shot("n-tab"); app.button("Restore everything..."); walk(app,"n",W/"n-gui"); time.sleep(2); app.shot("n-end"); print("WINDOW TEXT\n"+logtext(app))
-        compare("native GUI default (hit files only expected)",{f:good[f] for f in hit},W/"n-gui"); compare("native GUI default vs all",good,W/"n-gui")
-    finally: app.close()
-    cli("restore",db,W/"n-bc","--before-change",quiet=False); compare("native bc",good,W/"n-bc")
-for f,a in((native,()),(one,("aes",)),(one,("gpg",)),(one,("few",)),(one,("part",)),(one,("acc",))):
+
+for f,a in((one,("tagaes",)),(one,("webpaes",))):
     print("\n#################",f.__name__,a)
     try: f(*a)
     except Exception: traceback.print_exc(file=sys.stdout)

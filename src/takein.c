@@ -2100,14 +2100,14 @@ static int alarms_take(taking *k)
     int64_t first = one(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM main.alarms WHERE accepted_job IS NULL),0)");
     if (bd_exec(cat, "DROP TABLE IF EXISTS temp.take_alarms;"
                      " CREATE TEMP TABLE take_alarms AS SELECT r.m AS src, " JOB("first_job") " AS first, " JOB("found_job") " AS found,"
-                     "  CASE WHEN x.accepted_job IS NOT NULL THEN MAX(" JOB("accepted_job") ", " JOB("first_job") "+(x.accepted_job>x.first_job)) END AS accepted, x.how AS how, x.deletions AS deletions"
+                     "  CASE WHEN x.accepted_job IS NOT NULL THEN MAX(" JOB("accepted_job") ", " JOB("first_job") "+(x.accepted_job>x.first_job)) END AS accepted, x.how AS how, x.deletions AS deletions, x.answered_ms AS answered"
                      "  FROM theirs.alarms x LEFT JOIN temp.take_roots r ON r.t=x.source_id WHERE x.source_id IS NULL OR r.m IS NOT NULL;"
-                     " UPDATE main.alarms SET accepted_job=(SELECT MAX(a.accepted) FROM temp.take_alarms a WHERE a.src IS alarms.source_id AND a.found=alarms.found_job) WHERE accepted_job IS NULL"
+                     " UPDATE main.alarms SET (accepted_job, answered_ms)=(SELECT MAX(a.accepted), MAX(a.answered) FROM temp.take_alarms a WHERE a.src IS alarms.source_id AND a.found=alarms.found_job) WHERE accepted_job IS NULL"
                      "  AND EXISTS(SELECT 1 FROM temp.take_alarms a WHERE a.src IS alarms.source_id AND a.found=alarms.found_job AND a.accepted IS NOT NULL)"
                      "  AND NOT EXISTS(SELECT 1 FROM main.versions v WHERE v.first_job>=alarms.first_job AND v.version_no>1 AND " OURS("v.first_job") ") AND NOT " GONE_HERE("n.since>=alarms.first_job") ";"
-                     " INSERT INTO main.alarms(source_id, first_job, found_job, accepted_job, how, deletions)"
+                     " INSERT INTO main.alarms(source_id, first_job, found_job, accepted_job, how, deletions, answered_ms)"
                      "  SELECT a.src, a.first, a.found, a.accepted, MAX(a.how, " BD_STR(BD_ALARM_BROUGHT) "),"
-                     "   a.deletions AND NOT (a.accepted IS NOT NULL AND " GONE_HERE("n.since<=a.accepted") ") FROM temp.take_alarms a"
+                     "   a.deletions AND NOT (a.accepted IS NOT NULL AND " GONE_HERE("n.since<=a.accepted") "), a.answered FROM temp.take_alarms a"
                      "  WHERE NOT EXISTS(SELECT 1 FROM main.alarms o WHERE o.source_id IS a.src AND o.found_job=a.found AND (o.accepted_job IS NOT NULL OR a.accepted IS NULL));"
                      " DROP TABLE temp.take_alarms") != 0)
         return -1;

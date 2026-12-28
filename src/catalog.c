@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 109
+#define BD_SCHEMA_VERSION 110
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -245,11 +245,13 @@ static const char *SCHEMA_SQL =
      * first job that found any of it, found_job the one after which it was
      * seen to be many. One the user accepted before any was seen has
      * the job of that in all three. how: BD_ALARM_*. deletions: accepting it
-     * settled what was gone from its folder by then, too. */
+     * settled what was gone from its folder by then, too. answered_ms: when
+     * somebody said that it was theirs; NULL: nobody did, also where a restore
+     * undid it. */
     "CREATE TABLE alarms("
     "  id INTEGER PRIMARY KEY, source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,"
     "  first_job INTEGER NOT NULL, found_job INTEGER NOT NULL, accepted_job INTEGER,"
-    "  how INTEGER NOT NULL DEFAULT 0, deletions INTEGER NOT NULL DEFAULT 1);"
+    "  how INTEGER NOT NULL DEFAULT 0, deletions INTEGER NOT NULL DEFAULT 1, answered_ms INTEGER);"
     /* Files and folders the user starred: they also go to the extra
      * places. rel_path '' is the whole backup root; a folder covers
      * everything under it. */
@@ -989,6 +991,8 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      /* A restore of the files a mass change counts: the jobs that were
                       * an earlier burst of it (restore_bursts_fill). */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_burst(job INTEGER PRIMARY KEY);"
+                     /* ... the same, where the change itself is told file by file. */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_late(job INTEGER PRIMARY KEY);"
                      /* How the files and folders that are not now as they were after
                       * the job in then_job were then (bd_state_at). */
                      "CREATE TEMP TABLE IF NOT EXISTS then_job(job INTEGER PRIMARY KEY);"
@@ -1001,10 +1005,10 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE INDEX IF NOT EXISTS temp.change_ver_of ON change_ver(node_id);"
                      /* A restore that undoes a change of many files: the files it
                       * hit, with the version from before it (NULL: there is none, and
-                      * the file does not come), and those left out as the person's
-                      * own (restore_back_fill). temp.change_pick: which changes. */
+                      * the file does not come), and what others held last before the one
+                      * that waits (restore_back_fill). temp.change_pick: which changes. */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_back(node_id INTEGER PRIMARY KEY, version_id INTEGER, how INTEGER NOT NULL, older INTEGER NOT NULL, at_ms INTEGER, take INTEGER NOT NULL, came INTEGER NOT NULL DEFAULT 0);"
-                     "CREATE TEMP TABLE IF NOT EXISTS restore_own(node_id INTEGER PRIMARY KEY);"
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_held(node_id INTEGER PRIMARY KEY, version_id INTEGER);"
                      /* A restore: the versions with a good copy by their contents, and
                       * those without one of their own whose contents have one
                       * (same_now_fill). */

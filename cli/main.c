@@ -325,12 +325,13 @@ static const char g_usage_text[] =
          "                                             Résumé)\n"
          "  versions <database> <root> <path> [--drive DRIVE]...\n"
          "                                             every version of a file and its copies\n"
-         "  restore  <database> <dest> [--root NAME] [--path PATH] [--deleted | --changed | --before-change | --before WHEN] [--keep-both] [--without-left-out] [--drive DRIVE]...\n"
+         "  restore  <database> <dest> [--root NAME] [--path PATH] [--deleted | --changed | --before-change [--not-sure] | --before WHEN] [--keep-both] [--without-left-out] [--drive DRIVE]...\n"
          "                                             restore files as they are now (or, with --deleted, the deleted\n"
          "                                             ones as last seen; with --changed, only the files a mass change\n"
          "                                             changed or deleted, as they were before it; with\n"
          "                                             --before-change, every file as it is now, but those a change of\n"
-         "                                             many files hit as they were before it; with --before WHEN,\n"
+         "                                             many files hit as they were before it (--not-sure: only those\n"
+         "                                             of which that cannot be told, in their newer version); with --before WHEN,\n"
          "                                             every file as it was then, like 2026-12-01 or \"2026-12-01 14:30\");\n"
          "                                             a file whose newest contents were never\n"
          "                                             backed up comes back as the newest version that was; nothing is\n"
@@ -345,7 +346,7 @@ static const char g_usage_text[] =
          "                                             need it\n"
          "  restore-version <database> <root> <path> <version> <dest folder> [--keep-both] [--drive DRIVE]...\n"
          "                                             restore one version of one file\n"
-         "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted | --changed | --before-change | --before WHEN] [--keep-both] [--without-left-out] [--drive DRIVE]...\n"
+         "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted | --changed | --before-change [--not-sure] | --before WHEN] [--keep-both] [--without-left-out] [--drive DRIVE]...\n"
          "                                             which drives a restore needs, in order\n"
          "  export   <database> <file.csv> [--replace] [--yes]\n"
          "                                             every file and the drives holding it, for a spreadsheet; a file\n"
@@ -524,6 +525,8 @@ static const struct { const char *opt, *what; } g_option_words[] = {
     {"--recovery-key", "--recovery-key    unlock the database with the recovery key instead of the passphrase"},
     {"--before-change", "--before-change   every file as it was last, but those that a change of many files at once hit as\n"
                         "                      they were before it; with --before WHEN, one that began then or later"},
+    {"--not-sure", "--not-sure        with --before-change: only the files that it gives as before though it cannot be told\n"
+                   "                      whether the change hit them, in their newer version"},
     {"--before", "--before WHEN     every file as it was at that time (like 2026-12-01 or \"2026-12-01 14:30\")"},
 };
 
@@ -637,9 +640,9 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"tree", "--drive"},
     {"search", "--drive"},
     {"versions", "--drive"},
-    {"restore", "--root --source --path --deleted --keep-both --without-left-out --drive --yes --changed --before-change --before"},
+    {"restore", "--root --source --path --deleted --keep-both --without-left-out --drive --yes --changed --before-change --not-sure --before"},
     {"restore-version", "--keep-both --drive --yes"},
-    {"restore-plan", "--root --source --path --dest --deleted --keep-both --without-left-out --drive --changed --before-change --before"},
+    {"restore-plan", "--root --source --path --dest --deleted --keep-both --without-left-out --drive --changed --before-change --not-sure --before"},
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes --key-in-backups"},
     {"sheet", "--key-in-backups"},
@@ -1991,33 +1994,52 @@ static void before_words(int64_t ms, char *out, size_t cap)
     if (!tm || !strftime(out, cap, "%Y-%m-%d %H:%M:%S", tm)) snprintf(out, cap, "?");
 }
 
-/* Files of a change (bd_list_change_files) by name: the first few in a line, or a
- * line for each. */
-enum { CHANGE_NAMED = 5, CHANGE_LISTED = 20 };
-typedef struct { FILE *to; int n, lines, all, own; } change_names;
+/* Files of a change (bd_list_change_files) by name, in one line: the first few of what a
+ * command offers; of what a restore did or left out, as many as a screen holds, and all
+ * of them in the log. */
+enum { CHANGE_NAMED = 5, CHANGE_NAMED_ALL = 50 };
+typedef struct { FILE *to; int n, most, own; } change_names;
 static int change_name_cb(void *ctx, const bd_changed_info *c)
 {
     change_names *k = ctx;
-    if (!k->lines) {
-        fprintf(k->to, "%s%s/%s%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path), !k->own ? "" : c->deleted ? " (deleted)" : c->turned ? " (looks encrypted)" : "");
-        return ++k->n >= CHANGE_NAMED && !k->all;
-    }
-    char day[48];
-    format_day(c->changed_ms, day, sizeof(day));
-    if (c->deleted) fprintf(k->to, "  %s/%s: gone from its folder, found %s; v%lld is as before\n", c->source_name, shown_name(c->rel_path), day, (long long)c->version_on_drive);
-    else fprintf(k->to, "  %s/%s: v%lld is as before, v%lld is of that change, found %s\n", c->source_name, shown_name(c->rel_path), (long long)c->version_on_drive, (long long)c->version_now, day);
-    return ++k->n >= CHANGE_LISTED;
+    const char *what = !k->own ? "" : c->deleted ? " (deleted)" : c->turned ? " (looks encrypted)" : "";
+    if (k->most == CHANGE_NAMED_ALL) bd_applog("  %s/%s%s", c->source_name, c->rel_path, what);
+    if (k->n++ < k->most) fprintf(k->to, "%s%s/%s%s", k->n > 1 ? ", " : "", c->source_name, shown_name(c->rel_path), what);
+    return k->n >= k->most && k->most != CHANGE_NAMED_ALL;
 }
 
-/* ": a, b and 3 more"; or all, where nothing else names them. */
-static void say_change_names(FILE *to, bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel, bd_change_file kind, int all)
+/* ": a, b and 3 more"; all: as many as a screen holds, and where the others are named. How many. */
+static int64_t say_change_names(FILE *to, bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel, bd_change_file kind, int all)
 {
-    change_names k = {to, 0, 0, all, kind == BD_CHANGE_OWN};
+    change_names k = {to, 0, all ? CHANGE_NAMED_ALL : CHANGE_NAMED, kind == BD_CHANGE_OWN};
     int64_t n = 0;
+    if (all) bd_applog(kind == BD_CHANGE_OWN ? "changed or deleted since, not by the change of many files:" : kind == BD_CHANGE_GONE ? "gone from their folders as files came that look like noise:"
+                       : kind == BD_CHANGE_KEPT ? "in their newest version, though it cannot be told whether the change of many files left them so:" : "files of the change of many files:");
     fputs(": ", to);
     bd_list_change_files(cat, since_ms, source_id, rel, kind, change_name_cb, &k, &n);
-    if (n > k.n) fprintf(to, " and %lld more", (long long)(n - k.n));
+    if (n > k.most && all) fprintf(to, " and %lld more (the log names all %lld: %s)", (long long)(n - k.most), (long long)n, bd_applog_path());
+    else if (n > k.most) fprintf(to, " and %lld more", (long long)(n - k.most));
     fputc('\n', to);
+    return n;
+}
+
+/* Files that went as others came that look like noise, and how to have them. */
+static void say_gone_as_came(FILE *to, bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel, int64_t n, int all)
+{
+    if (!n) return;
+    fprintf(to, "%s gone from %s since, found by a scan that also found new files that look encrypted: an attack that gives\n"
+                "files new names leaves it so. Who deleted %s cannot be told, and %s not in it", count_of(n, "file is", "files are"), n == 1 ? "its folder" : "their folders", n == 1 ? "it" : "them",
+            n == 1 ? "it is" : "they are");
+    say_change_names(to, cat, since_ms, source_id, rel, BD_CHANGE_GONE, all);
+    fprintf(to, "your drives still hold %s: this restores every deleted file\n  brodalf-cli restore %s <folder to restore to> --deleted\n", n == 1 ? "it" : "them", CATT("<database>"));
+}
+
+/* When the person said that a change was theirs. */
+static void answered_day(const bd_mass_past *p, char *out, size_t cap)
+{
+    char day[48];
+    if (p->answered_ms) format_day(p->answered_ms, day, sizeof(day));
+    snprintf(out, cap, p->answered_ms ? "on %s" : "%s", p->answered_ms ? day : "before");
 }
 
 /* The command that brings the files that a change of many hit back as they were
@@ -2027,22 +2049,33 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
 {
     char when[32];
     const int newest = bd_change_since(cat) == p->before_ms;
+    int64_t taken = 0;
     before_words(p->before_ms, when, sizeof(when));
     if (newest) fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before-change\n", CATT("<database>"));
     else fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n", CATT("<database>"), when);
     if (p->files_its && p->files_back > p->files_its)
         fprintf(to, "a later change that encrypted files is undone with it: %s in all come as before\n", count_of(p->files_back, "file", "files"));
-    if (p->files_later) {
-        fprintf(to, p->files_later == 1 ? "%s changed since then too, but not by that: it is your own work, and comes in its newest version"
-                                        : "%s changed since then too, but not by that: they are your own work, and come in their newest version",
-                count_of(p->files_later, "file was", "files were"));
-        say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_OWN, 0);
+    bd_list_change_files(cat, p->before_ms, source_id, rel, BD_CHANGE_TAKEN, NULL, NULL, &taken);
+    if (taken) {
+        fprintf(to, "whether that change hit %s cannot be told: found with it, %s can still be read, or %s like a vault or a film. So\n"
+                    "%s before it too; the restore names %s, and says how to get the newer %s", count_of(taken, "file", "files"), taken == 1 ? "it" : "they",
+                taken == 1 ? "is" : "are", taken == 1 ? "it comes as" : "they come as", taken == 1 ? "it" : "each", taken == 1 ? "version" : "versions");
+        say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_TAKEN, all);
     }
-    if (p->files_unsure) {
-        fprintf(to, "whether that change hit %s cannot be told from what is in %s (an encrypted vault and a film are like\n"
-                    "that); the restore names %s, and your drives keep every version", count_of(p->files_unsure, "file", "files"), p->files_unsure == 1 ? "it" : "them",
-                p->files_unsure == 1 ? "it" : "each");
-        say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_UNSURE, all);
+    if (p->files_kept) {
+        fprintf(to, "nor can it be told of %s that %s found around it, too few there to be of it for certain: %s in the newest version", count_of(p->files_kept, "file", "files"),
+                p->files_kept == 1 ? "was" : "were", p->files_kept == 1 ? "it comes" : "they come");
+        say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_KEPT, all);
+    }
+    if (p->files_unsure > taken + p->files_kept)
+        fprintf(to, "%s with it and is left out, though it may be yours: the restore names %s\n", count_of(p->files_unsure - taken - p->files_kept, "file came", "files came"),
+                p->files_unsure - taken - p->files_kept == 1 ? "it" : "each");
+    say_gone_as_came(to, cat, p->before_ms, source_id, rel, p->files_gone, all);
+    if (p->files_later) {
+        fprintf(to, p->files_later == 1 ? "%s changed since then too, but found by another scan, and is as a program leaves it: your own work, in its newest version"
+                                        : "%s changed since then too, but found by other scans, and are as a program leaves them: your own work, in the newest version",
+                count_of(p->files_later, "file was", "files were"));
+        say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_OWN, all);
     }
     if (!p->few) fprintf(to, "or every file as it was at that time, with nothing newer:\n  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n", CATT("<database>"), when);
     if (!p->earlier_ms) return;
@@ -2067,8 +2100,11 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
     if (bd_list_mass_past(cat, source_id, rel, p + waits, since >= 0 ? 4 * MASS_PAST_SHOWN : MASS_PAST_SHOWN, &n) != BD_OK) return 0;
     n += waits;
     for (int i = 0; i < n; i++) {
-        if (since >= 0 && (p[i].by_scans || bd_change_undoes(cat, since, p[i].before_ms) != 0)) continue; /* files deleted, or edited: nothing in it is encrypted */
-        if (unasked) *unasked |= p[i].unasked || i < waits;
+        /* Files deleted, or edited: nothing in it is encrypted. Said only where nothing at all was
+         * undone, as the person had said that the change was theirs. */
+        const int theirs = !since && p[i].yours;
+        if (since >= 0 && !theirs && (p[i].by_scans || bd_change_undoes(cat, since, p[i].before_ms) != 0)) continue;
+        if (unasked) *unasked |= p[i].unasked || i < waits || theirs;
         files += p[i].files_its ? p[i].files_its : p[i].files_back;
         said++;
         if (g_json) continue;
@@ -2084,12 +2120,23 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
         else printf("%s changed or gone by the scan of %s, more than usual, and %s backed up like that. Your\n"
                "drives still hold %s as before. ",
                count_of(p[i].files, "file was", "files were"), day, p[i].files == 1 ? "was" : "were", it);
+        if (!p[i].unasked && p[i].files_readable && p[i].files_readable < p[i].files)
+            printf("%lld of them %s encrypted since, the others can still be read or nothing is told of them. ", (long long)(p[i].files - p[i].files_readable),
+                   p[i].files - p[i].files_readable == 1 ? "looks" : "look");
         if (since >= 0) {
             printf("They are");
             say_change_names(stdout, cat, p[i].before_ms, source_id, rel, BD_CHANGE_ITS, 1);
         }
-        printf("If you did not make that change, this brings those files back as they\n"
-               "were before it, and every other file as it was last; nothing is overwritten:\n");
+        char said_on[64];
+        answered_day(&p[i], said_on, sizeof(said_on));
+        if (p[i].yours)
+            printf("You said %s that this change was yours, and nothing in it looks encrypted: so it is\n"
+                   "undone only when you ask for its date. This does that, and brings every other file as it was last:\n", said_on);
+        else {
+            if (p[i].answered_ms) printf("You said %s that this change was yours. ", said_on);
+            printf("If you did not make that change, this brings those files back as they\n"
+                   "were before it, and every other file as it was last; nothing is overwritten:\n");
+        }
         say_way_back(stdout, cat, source_id, rel, &p[i], since >= 0);
     }
     if (g_json && since >= 0 && said) j_int("files_of_a_change_of_many_not_undone", files);
@@ -2137,29 +2184,57 @@ static int64_t say_few(bd_catalog *cat, int64_t source_id, const char *rel, int 
     return all;
 }
 
+/* n files came as they were before the change of since_ms, though it cannot be told whether that
+ * hit them (n 0: not known how many): how to have the newer version of those of which a drive has it. */
+static void say_newer_ones(bd_catalog *cat, int64_t source_id, const char *rel, int64_t since_ms, int64_t n)
+{
+    bd_restore_opts newer;
+    bd_restore_counts c;
+    char when[32];
+    memset(&newer, 0, sizeof(newer));
+    memset(&c, 0, sizeof(c));
+    newer.before_change = newer.not_sure = 1;
+    newer.before_ms = since_ms;
+    if (since_ms <= 0 || bd_restore_plan_counts(cat, source_id, rel, NULL, &newer, NULL, NULL, &c) != BD_OK) c.files = 0;
+    if (c.files) {
+        before_words(since_ms, when, sizeof(when));
+        if (!n) printf("Of %s it cannot be told whether that change hit %s. ", count_of(c.files, "file", "files"), c.files == 1 ? "it" : "them");
+        printf(n && c.files < n ? "This brings the newer version of %lld of them, into another folder:\n" : c.files == 1 ? "This brings its newer version, into another folder:\n"
+                                                                                               : "This brings the newer version of each, into another folder:\n", (long long)c.files);
+        printf("  brodalf-cli restore %s <another folder> --before-change --before \"%s\" --not-sure\n", CATT("<database>"), when);
+    }
+    if (c.files < n)
+        printf("No drive has the newer version of %s: it is only where the file is, on this PC, if it is still there\n", c.files ? count_of(n - c.files, "one", "others") : n == 1 ? "it" : "them");
+}
+
 /* Of a restore to a date from before a change of many files: what the person
  * changed since, and that change did not, is in it as it was then too. */
 static void say_own_as_then(bd_catalog *cat, int64_t source_id, const char *rel, int64_t before_ms)
 {
-    int64_t own = 0, unsure = 0;
-    bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_UNSURE, NULL, NULL, &unsure);
-    if (unsure && !g_json) {
-        printf("%s changed around a change of many files, and it cannot be told whether that hit %s: look at %s", count_of(unsure, "file was", "files were"), unsure == 1 ? "it" : "them",
-               unsure == 1 ? "it" : "them");
-        say_change_names(stdout, cat, before_ms, source_id, rel, BD_CHANGE_UNSURE, 0);
-    }
-    if (bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_OWN, NULL, NULL, &own) != BD_OK || !own) return;
-    if (g_json) {
-        j_int("files_of_yours_newer", own);
-        return;
-    }
+    int64_t own = 0, unsure = 0, kept = 0;
     char when[32];
     before_words(before_ms, when, sizeof(when));
-    printf("%s changed since then, but not by the change of many files: your own work, and older in this. Your\ndrives hold the newer %s",
-           count_of(own, "file was", "files were"), own == 1 ? "version" : "versions");
-    say_change_names(stdout, cat, before_ms, source_id, rel, BD_CHANGE_OWN, 0);
-    printf("to have %s newest, and only what that change hit as it was before:\n  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n", own == 1 ? "it" : "them",
-           CATT("<database>"), when);
+    bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_UNSURE, NULL, NULL, &unsure);
+    bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
+    if (unsure && !g_json) {
+        printf("%s changed with or around a change of many files, and it cannot be told whether that hit %s: look at %s", count_of(unsure, "file was", "files were"), unsure == 1 ? "it" : "them",
+               unsure == 1 ? "it" : "them");
+        say_change_names(stdout, cat, before_ms, source_id, rel, BD_CHANGE_UNSURE, 1);
+    }
+    if (bd_list_change_files(cat, before_ms, source_id, rel, BD_CHANGE_OWN, NULL, NULL, &own) != BD_OK) own = 0;
+    if (g_json) {
+        if (own) j_int("files_of_yours_newer", own);
+        return;
+    }
+    if (own) {
+        printf("%s changed since then, but not by the change of many files: your own work, and older in this. Your\ndrives hold the newer %s",
+               count_of(own, "file was", "files were"), own == 1 ? "version" : "versions");
+        say_change_names(stdout, cat, before_ms, source_id, rel, BD_CHANGE_OWN, 1);
+    }
+    if (own + kept)
+        printf("to have %s newest, and only what that change hit as it was before:\n  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n", own + kept == 1 ? "it" : "them",
+               CATT("<database>"), when);
+    say_newer_ones(cat, source_id, rel, before_ms, 0);
 }
 
 /* Whether one of them was never asked about, found by looking back. */
@@ -2194,10 +2269,15 @@ static int restore_choices(bd_catalog *cat, int argc, char **argv, bd_restore_op
 {
     ro->changed_only = has_flag(argc, argv, "--changed");
     ro->before_change = has_flag(argc, argv, "--before-change");
+    ro->not_sure = has_flag(argc, argv, "--not-sure");
     ro->without_left_out = has_flag(argc, argv, "--without-left-out");
     const char *before = opt(argc, argv, "--before");
     if ((ro->changed_only != 0) + (before != NULL || ro->before_change) + (ro->deleted_only != 0) > 1) {
         refuse(cat, "give one of --changed, --before-change, --before and --deleted; nothing was restored");
+        return 1;
+    }
+    if (ro->not_sure && !ro->before_change) {
+        refuse(cat, "--not-sure goes with --before-change; nothing was restored");
         return 1;
     }
     g_before_text = before;
@@ -9430,6 +9510,24 @@ static int g_rs_untold; /* files are in it, or left out, of which nobody can tel
 static int g_rs_others; /* what a change that was not undone left is in it, and nobody was asked about that one */
 static int g_rs_few; /* 1: look for files that look encrypted, though no change of many is known; 2: there were */
 
+static int change_json_cb(void *ctx, const bd_changed_info *c)
+{
+    char path[8192];
+    (void)ctx;
+    snprintf(path, sizeof(path), "%s/%s", c->source_name, c->rel_path);
+    j_key(NULL);
+    j_text(path);
+    return 0;
+}
+
+static void change_names_json(bd_catalog *cat, const char *key, bd_change_file kind, int64_t n)
+{
+    if (!n) return;
+    J_ARR(key);
+    bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, kind, change_json_cb, NULL, NULL);
+    J_END_ARR();
+}
+
 /* Of a restore that undid a change of many files, or gave a date: how many files
  * it gave as before, and what it did with the others that changed since. */
 static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
@@ -9448,35 +9546,37 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
                rs->files_unaccounted == 1 ? "it" : "them", rs->files_unaccounted == 1 ? "it" : "them", rs->files_unaccounted == 1 ? "it" : "them");
     if (g_rs_before) say_own_as_then(cat, g_rs_source, g_rs_rel, g_rs_before);
     if (!ro->before_change && !ro->changed_only) return;
+    if (ro->not_sure) return;
     if (!g_json && rs->files_as_before)
         printf("%s as %s before the change of many files hit %s (each is named above); what that left is kept (versions lists it)\n",
                count_of(rs->files_as_before, "file is", "files are"), rs->files_as_before == 1 ? "it was" : "they were", rs->files_as_before == 1 ? "it" : "them");
-    if (!g_json && rs->files_unsure)
-        printf("%s as before it too, though it cannot be told whether it hit %s (each is named above): look at %s, and get the newest\n"
-               "version with restore-version if that is the good one\n",
-               count_of(rs->files_unsure, "file is", "files are"), rs->files_unsure == 1 ? "it" : "them", rs->files_unsure == 1 ? "it" : "them");
+    if (!g_json && rs->files_unsure) {
+        const char *it = rs->files_unsure == 1 ? "it" : "them";
+        printf("%s as before it too, though it cannot be told whether it hit %s (each is named above): found with the others,\n%s can still be read, or %s like a vault or a film. Look at %s. ",
+               count_of(rs->files_unsure, "file is", "files are"), it, rs->files_unsure == 1 ? "it" : "they", rs->files_unsure == 1 ? "is" : "are", it);
+        say_newer_ones(cat, g_rs_source, g_rs_rel, g_rs_since, rs->files_unsure);
+    }
     if (!g_json && rs->files_came_left_out)
         printf("%s new with that change, and so left out (each is named above)%s\n", count_of(rs->files_came_left_out, "file was", "files were"),
                !rs->files_came_unsure ? "" : rs->files_came_unsure == rs->files_came_left_out ? rs->files_came_left_out == 1 ? ": look whether it is yours" : ": look whether they are yours"
                                                                                                 : ": look whether some are yours");
-    int64_t own = 0, kept = 0;
-    bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
-    bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
-    g_rs_untold = kept || rs->files_unsure || rs->files_came_unsure;
+    int64_t own = 0, kept = 0, gone = 0;
+    /* Of a change that waits, --changed brings all that raised the alarm, and what cannot be told: only what
+     * was new with it, or went, can be left out. */
+    const int waits = ro->changed_only && ro->before_ms <= 0;
+    if (!waits) bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
+    if (!waits) bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
+    bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_GONE, NULL, NULL, &gone);
+    g_rs_untold = kept || gone || (rs->files_unsure && !waits) || rs->files_came_unsure || (own && ro->changed_only) || rs->files_burst_unsure;
     if (g_json) {
         j_int("files_of_yours_newest", ro->before_change ? own : 0);
         j_int("files_of_yours_left_out", ro->before_change ? 0 : own);
         j_int("files_newest_not_sure", kept);
+        j_int("files_gone_as_others_came", gone);
+        change_names_json(cat, "of_yours_named", BD_CHANGE_OWN, own);
+        change_names_json(cat, "newest_not_sure_named", BD_CHANGE_KEPT, kept);
+        change_names_json(cat, "gone_as_others_came_named", BD_CHANGE_GONE, gone);
         return;
-    }
-    if (own) {
-        if (ro->before_change)
-            printf(own == 1 ? "%s changed since then too, but not by that change: your own work, in its newest version" : "%s changed since then too, but not by that change: your own work, in the newest version",
-                   count_of(own, "file was", "files were"));
-        else
-            printf(own == 1 ? "not in it: %s changed since then too, but not by that change: your own work, which is newer where it is" : "not in it: %s changed since then too, but not by that change: your own work, which is newer where it is",
-                   count_of(own, "file that was", "files that were"));
-        say_change_names(stdout, cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, 0);
     }
     if (kept) {
         if (ro->before_change)
@@ -9485,6 +9585,20 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
             printf("not in it: %s, as it cannot be told whether that change left %s so: look at %s where %s", count_of(kept, "file", "files"), kept == 1 ? "it" : "them", kept == 1 ? "it" : "them",
                    kept == 1 ? "it is" : "they are");
         say_change_names(stdout, cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, 1);
+        char when[32];
+        before_words(g_rs_since, when, sizeof(when));
+        printf("look at %s; every file as it was before that change, %s too:\n  brodalf-cli restore %s <another folder> --before \"%s\"\n", kept == 1 ? "it" : "them", kept == 1 ? "it" : "they",
+               CATT("<database>"), when);
+    }
+    say_gone_as_came(stdout, cat, g_rs_since, g_rs_source, g_rs_rel, gone, 1);
+    if (own) {
+        if (ro->before_change)
+            printf(own == 1 ? "%s changed since then too, but found by another scan, and is as a program leaves it: your own work, in its newest version" : "%s changed since then too, but found by other scans, and are as a program leaves them: your own work, in the newest version",
+                   count_of(own, "file was", "files were"));
+        else
+            printf(own == 1 ? "not in it: %s changed since then too, but not by that change: your own work, which is newer where it is" : "not in it: %s changed since then too, but not by that change: your own work, which is newer where it is",
+                   count_of(own, "file that was", "files that were"));
+        say_change_names(stdout, cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, 1);
     }
 }
 
@@ -9522,6 +9636,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
         j_int("files_before_burst", rs->files_before_burst);
+        j_int("files_after_burst", rs->files_after_burst);
         if (g_rs_before) say_then(cat, g_rs_source, 0, 0, 0);
         if (g_rs_nothing) j_str("nothing_to_restore", g_rs_nothing);
         j_int("files_left_out_other_there", rs->files_left_out_there);
@@ -9583,6 +9698,12 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                "files rewritten at once (each is named above); what that scan found is kept (versions lists it)\n",
                (long long)rs->files_before_burst, rs->files_before_burst == 1 ? " goes back" : "s go back",
                rs->files_before_burst == 1 ? "it was" : "they were");
+    if (rs->files_burst_unsure > rs->files_after_burst)
+        printf("that scan may have found your own work: then look for the newer %s where %s (your drives keep %s too)\n", rs->files_before_burst == 1 ? "version" : "versions",
+               rs->files_before_burst == 1 ? "the file is" : "the files are", rs->files_before_burst == 1 ? "it" : "them");
+    if (rs->files_after_burst)
+        printf("%s as such an earlier scan found %s, just before this change (each is named above): if that was not you, look at %s, and\nget an older version (versions lists them)\n",
+               count_of(rs->files_after_burst, "file comes", "files come"), rs->files_after_burst == 1 ? "it" : "them", rs->files_after_burst == 1 ? "it" : "them");
     if (g_rs_before)
         say_then(cat, g_rs_source, 0, rs->files_restored + rs->files_already_there - rs->files_older_version,
                  restore_left(rs) + rs->files_older_version);
@@ -13664,6 +13785,8 @@ static int run(int argc, char **argv)
         connect_plugged_as(cat, plugged, 64, 1);
         bd_behind b;
         if (bd_behind_get(cat, source_id, &b) != BD_OK) return die(cat, "cannot list the files");
+        char undone_when[32] = ""; /* what --before-change undoes, by its date */
+        before_words(b.change_ms, undone_when, sizeof(undone_when));
         int keep = has_flag(argc, argv, "--keep"), both = has_flag(argc, argv, "--both");
         int undo = has_flag(argc, argv, "--before-change"), take = has_flag(argc, argv, "--accept-changes");
         if (keep && both) return refuse(cat, "give --both or --keep, not both");
@@ -13752,9 +13875,10 @@ static int run(int argc, char **argv)
             if (both) printf("the other version was put beside %s\n", count_of(bs.files_done, "file", "files"));
             else if (cs.files_done || (n && !cs.files_older && !cs.files_in_change)) printf("%s up to date now\n", count_of(cs.files_done, "file is", "files are"));
             if (cs.files_unsure)
-                printf("%s as before that change, though it cannot be told whether it hit %s (each is named above): look at %s; the drives\n"
-                       "keep the newer versions too (restore-version brings one)\n",
-                       count_of(cs.files_unsure, "file is taken", "files are taken"), cs.files_unsure == 1 ? "it" : "them", cs.files_unsure == 1 ? "it" : "them");
+                printf("%s as before that change, though it cannot be told whether it hit %s (each is named above): look at %s. The drives\n"
+                       "keep the newer %s; this brings %s, into another folder:\n  brodalf-cli restore %s <another folder> --before-change --before \"%s\" --not-sure\n",
+                       count_of(cs.files_unsure, "file is taken", "files are taken"), cs.files_unsure == 1 ? "it" : "them", cs.files_unsure == 1 ? "it" : "them",
+                       cs.files_unsure == 1 ? "version" : "versions", cs.files_unsure == 1 ? "it" : "them", CATT("<database>"), undone_when);
             if (cs.files_older)
                 printf("%s here now as an older version: no drive %s the newest contents (each is named above)\n", count_of(cs.files_older, "file is", "files are"), b.unlisted ? "is known to have" : "has");
             if (cs.files_renamed) printf("%s the last name again\n", count_of(cs.files_renamed, "file has", "files have"));

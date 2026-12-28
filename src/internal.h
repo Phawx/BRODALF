@@ -760,13 +760,16 @@ int bd_changes_look_back(bd_catalog *cat);
  *    certainly of it: <name>.<an ending of its own>);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
  *    paired: others came in their place;
+ *  temp.change_gone: files gone, of no change, in a job in which new ones came (came) that look like noise;
  *  temp.change_ev: each change: first and last, the first and the last job of it;
- *    own to core_end the scans that were asked about, core the first of them that hit files;
+ *    own to core_end the scans that were asked about, scan the one that raised the alarm, core the
+ *    first of them that hit files; answered, yours: event.answered and event.yours in changes.c;
  *    mine: with an ending that a person's programs give (event.mine in changes.c).
  * 1 when there are any, 0, or -1. */
 #define CHANGE_HIT 1    /* it turned from text or a known type to noise */
-#define CHANGE_UNSURE 2 /* noise before too, or unknown: whether the change left it so cannot be told; taken with it */
-#define CHANGE_KEPT 3   /* the same, but none that turned was found by that scan: no part of it, and named */
+#define CHANGE_UNSURE 2 /* whether the change left it so cannot be told: noise before too, or unknown, or found by the scan
+                         * that raised the alarm, whatever it looks like. Taken with it, and named */
+#define CHANGE_KEPT 3   /* the same, found by a scan that raised none: no part of it, and named */
 #define CHANGE_ALL 4    /* of a change that did not encrypt, which is all that its scans found */
 int bd_change_jobs(bd_catalog *cat);
 /* The scans of the week before the change that waits which look like the beginning of

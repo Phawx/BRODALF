@@ -8956,6 +8956,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_older_retired += one.files_older_retired;
             rs.files_older_unread += one.files_older_unread;
             rs.files_before_burst += one.files_before_burst;
+            rs.files_after_burst += one.files_after_burst;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
             rs.files_not_confirmed += one.files_not_confirmed;

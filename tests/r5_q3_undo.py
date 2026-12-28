@@ -186,8 +186,9 @@ with open(p("pc", "docs", "new since.txt"), "w") as f:
 run("backup", "f.brodalf", p("A"), "--scan", code=0)
 back(d[0], clean, "renamed")
 got = past()
-if got != ["21 20 0 21", "planned 21", "restored 21"] or tree(p("past")) != {k: v for k, v in clean.items() if k not in
-                                                                          ["f%02d.txt" % i for i in range(1, 40)]}:
+# The new ending behind the names says that these were hit, whatever is in them: my own edit is told from that.
+if got != ["20 20 0 20", "planned 20", "restored 20"] or tree(p("past")) != {k: v for k, v in clean.items() if k not in
+                                                                          ["f%02d.txt" % i for i in range(40)]}:
     bad("the files it hit, restored alone: %r" % got)
 
 # ---- weeks -----------------------------------------------------------------

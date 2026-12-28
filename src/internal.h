@@ -187,18 +187,57 @@ const char *bd_rel_basename(const char *rel);
 void bd_text_key(const char *text, char out[33]);
 int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
 
-/* What contents look like by their first BD_LOOKS_HEAD bytes (looks.c), as
- * versions.looks has it. NULL there, UNKNOWN here: empty, or not looked at.
- * Every function here that reads a file for its hash leaves what it looked like
- * in bd_looks_last, for the thread it ran on. */
-#define LOOKS_TEXT 1
-#define LOOKS_KNOWN 2 /* a type known by its mark */
+/* What contents look like (looks.c), as versions.looks has it. NULL there,
+ * UNKNOWN here: empty, or not looked at. Every function here that reads a file for
+ * its hash leaves what it looked like in bd_looks_last, for the thread it ran on. */
+#define LOOKS_TEXT 1  /* text, and nowhere noise where it was looked at */
+#define LOOKS_KNOWN 2 /* a type known by its mark; whether all that follows is as it was written cannot be told */
 #define LOOKS_OTHER 3 /* neither, with some structure */
 #define LOOKS_NOISE 4 /* neither, and none: encrypted, or compressed with no mark of it */
 #define LOOKS_WEAK 5  /* noise that begins with the two bytes of a type: one in some ten thousand encrypted files does so by chance */
-enum { BD_LOOKS_UNKNOWN = 0, BD_LOOKS_TEXT = LOOKS_TEXT, BD_LOOKS_KNOWN = LOOKS_KNOWN, BD_LOOKS_OTHER = LOOKS_OTHER, BD_LOOKS_NOISE = LOOKS_NOISE, BD_LOOKS_WEAK = LOOKS_WEAK };
+#define LOOKS_WHOLE 6 /* a type known by its mark, and followed to its end */
+#define LOOKS_MARK 7  /* the mark of a type, and noise where the type goes on */
+#define LOOKS_PART 8  /* it begins as a type or as text does, and further on noise is where it cannot be */
+#define LOOKS_MIXED 9 /* neither, with some structure at the start and noise further on */
+enum { BD_LOOKS_UNKNOWN = 0, BD_LOOKS_TEXT = LOOKS_TEXT, BD_LOOKS_KNOWN = LOOKS_KNOWN, BD_LOOKS_OTHER = LOOKS_OTHER, BD_LOOKS_NOISE = LOOKS_NOISE, BD_LOOKS_WEAK = LOOKS_WEAK,
+       BD_LOOKS_WHOLE = LOOKS_WHOLE, BD_LOOKS_MARK = LOOKS_MARK, BD_LOOKS_PART = LOOKS_PART, BD_LOOKS_MIXED = LOOKS_MIXED };
 #define BD_LOOKS_HEAD 4096
-int bd_looks_of(const void *data, size_t n);
+enum { BD_FOLLOW_PLACES = 8 };
+/* One file, as it goes by: begun, fed all its bytes in their order, ended. */
+typedef struct {
+    int64_t pos;                   /* bytes that went by */
+    int first, type;               /* by the first block: BD_LOOKS_*, and how it is followed */
+    int told;                      /* by the first block alone */
+    int walk, steps, faults;       /* how far that came; certain things found, and missing */
+    int little, over, wave, pictures;
+    int plain;                     /* sound or a picture that is not packed: never noise */
+    struct { int64_t at; uint16_t need; uint8_t kind, scan; } place[BD_FOLLOW_PLACES]; /* to be looked at next */
+    int n_places;
+    uint8_t scan_for;
+    int64_t done, since, far, broken_at; /* far: the longest stretch that nothing was told of */
+    int64_t crc_at, crc_end;
+    uint32_t crc;
+    int64_t block_at;
+    int blocks, noisy, doubts; /* doubts: of which a part is noise */
+    const uint8_t *now;
+    size_t n_now, n_head, n_piece, n_block, n_tail;
+    uint8_t head[BD_LOOKS_HEAD], piece[BD_LOOKS_HEAD], block[BD_LOOKS_HEAD], tail[BD_LOOKS_HEAD]; /* not cleared */
+} bd_follow;
+void bd_follow_begin(bd_follow *l);
+void bd_follow_feed(bd_follow *l, const void *data, size_t n);
+int bd_follow_end(bd_follow *l); /* BD_LOOKS_* */
+void bd_follow_wipe(bd_follow *l); /* what it holds of the file */
+int bd_looks_of(const void *data, size_t n); /* all of it at once */
+/* What became of a file that looked like was, by what it looks like now. */
+#define TURN_NOISE 1  /* it was text, of a known type or had a structure, and is noise, whole or from some place on: as encryption leaves it */
+#define TURN_OTHER 2  /* it was text or of a known type, and is something else that is neither */
+#define TURN_NOISY 3  /* noise before and now */
+#define TURN_NAMED 4  /* noise before and now, and its name has got an ending (changes.c) */
+#define TURN_UNTOLD 5 /* it cannot be told whether it is as its program wrote it; 0: it is */
+enum { BD_TURN_NOISE = TURN_NOISE, BD_TURN_OTHER = TURN_OTHER, BD_TURN_NOISY = TURN_NOISY, BD_TURN_UNTOLD = TURN_UNTOLD };
+int bd_looks_turned(int was, int64_t was_size, int now, int64_t size); /* in SQL: bd_turned(looks, size, looks, size) */
+int bd_looks_register(bd_catalog *cat); /* those two, for SQL */
+int bd_ending_usual(const char *name); /* of an archiver, a converter, a person's own copy; in SQL: bd_usual(name) */
 void bd_looks_set(int looks);
 int bd_looks_last(void);
 
@@ -681,13 +720,13 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " n ".data_bytes IS NOT NULL AND " n ".data_size=" size " AND " n ".data_size-" n ".data_bytes>=" BD_HOLES_MIN_SQL \
     " THEN " n ".data_size-" n ".data_bytes ELSE 0 END)"
 
-/* SQL: contents that looked like o look like n now as encryption leaves them:
- * what was text or of a known type is neither, or what had a structure has none
- * any more. NOISY: neither had one, so that it cannot be told. */
-#define TURNED(o, n)                                                                                     \
-    "((" n ".looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) ") AND " o ".looks IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_KNOWN) "))" \
-    " OR (" n ".looks=" BD_STR(LOOKS_NOISE) " AND " o ".looks=" BD_STR(LOOKS_OTHER) "))"
-#define NOISY(o, n) "(" o ".looks=" BD_STR(LOOKS_NOISE) " AND " n ".looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) "))"
+/* SQL: contents that looked like o look like n now as encryption leaves them
+ * (bd_looks_turned). NOISY: both do, so that it cannot be told. */
+#define TURNED(o, n) "(bd_turned(" o ".looks," o ".size," n ".looks," n ".size) IN (" BD_STR(TURN_NOISE) "," BD_STR(TURN_OTHER) "))"
+#define NOISY(o, n) "(bd_turned(" o ".looks," o ".size," n ".looks," n ".size)=" BD_STR(TURN_NOISY) ")"
+/* SQL: looks of contents that are, or may be, what encryption leaves. */
+#define LOOKS_NOT_TOLD "(" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) "," BD_STR(LOOKS_MARK) "," BD_STR(LOOKS_PART) "," BD_STR(LOOKS_MIXED) ")"
+#define BD_LOOKS_BROKEN(looks) ((looks) == BD_LOOKS_NOISE || (looks) == BD_LOOKS_MARK || (looks) == BD_LOOKS_PART)
 
 /* An earlier burst of a mass change: a scan, in the week before the change, that
  * rewrote at least this many of the files the change counts (U111); or that many
@@ -698,6 +737,9 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* 1 when so many files changed that bd_mass_change_hold has something to
  * mark (or that could not be told). */
 int bd_mass_change_large(bd_catalog *cat);
+/* At the end of the scan scan_job: an alarm where many files changed (bd_mass_change_hold),
+ * or did with those that backups since the scan before it read again and copied. */
+bd_status bd_mass_change_hold_scan(bd_catalog *cat, int64_t scan_job);
 int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no longer does, from job first on: files are weighed again */
 /* For a database just recovered, or that took in another copy: the jobs of its
  * last weeks in which many files turned into what encryption leaves, and no
@@ -719,6 +761,10 @@ int bd_changes_look_back(bd_catalog *cat);
 #define CHANGE_KEPT 3   /* the same, but none that turned was found by that scan: no part of it, and named */
 #define CHANGE_ALL 4    /* of a change that did not encrypt, which is all that its scans found */
 int bd_change_jobs(bd_catalog *cat);
+/* The scans of the week before the change that waits which look like the beginning of
+ * it, by how many files they found rewritten (bursts_of in backup.c): each into
+ * temp.change_own, with src -1. 0, or -1. */
+int bd_change_bursts(bd_catalog *cat);
 /* Which of them a restore or a catch-up undoes, into temp.change_pick(ev, from_job):
  * those that go on at since_ms or later, what came with them from then on. 1 there
  * are any, 0, or -1. */

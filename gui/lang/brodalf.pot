@@ -10818,14 +10818,6 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#, c-format
-msgid ""
-"Whether that hit %lld file cannot be told, as nothing in it says what it is (an encrypted vault is like that). Your drives keep every version of it, and the log says which comes: "
-msgid_plural ""
-"Whether that hit %lld files cannot be told, as nothing in them says what they are (an encrypted vault is like that). Your drives keep every version of them, and the log says which comes: "
-msgstr[0] ""
-msgstr[1] ""
-
 msgid ""
 "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
 msgstr ""
@@ -12547,18 +12539,6 @@ msgid_plural ""
 "\n"
 "\n"
 "%lld files on this PC are as they were before that, or older. Nothing was changed here."
-msgstr[0] ""
-msgstr[1] ""
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"Whether that change hit %lld of them cannot be told, as nothing in it says what it is (an encrypted vault is like that). The log names it, and your drives keep every version."
-msgid_plural ""
-"\n"
-"\n"
-"Whether that change hit %lld of them cannot be told, as nothing in them says what they are (an encrypted vault is like that). The log names them, and your drives keep every version."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -16814,4 +16794,50 @@ msgid "Also hide the names of the files and folders there"
 msgstr ""
 
 msgid "Add it"
+msgstr ""
+
+msgid ""
+"Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them."
+msgstr ""
+
+#, c-format
+msgid " %lld file that changed while it ran was not copied."
+msgid_plural " %lld files that changed while it ran were not copied."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"The files changed while a backup ran, and no drive has them as they were before. Open some of them in their folder."
+msgstr ""
+
+msgid "Many files changed while the backup ran"
+msgstr ""
+
+#, c-format
+msgid ""
+"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: "
+msgid_plural ""
+"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told from its contents (an encrypted vault and a film are like that). The log names it, and your drives keep every version."
+msgid_plural ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told from their contents (an encrypted vault and a film are like that). The log names them, and your drives keep every version."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls files changed while a backup ran, and no drive has them as they were before. Open some of them: if they are not as you know them, it can be ransomware. Then unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr ""
+
+msgid ""
+"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean."
 msgstr ""

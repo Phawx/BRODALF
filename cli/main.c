@@ -1994,13 +1994,13 @@ static void before_words(int64_t ms, char *out, size_t cap)
 /* Files of a change (bd_list_change_files) by name: the first few in a line, or a
  * line for each. */
 enum { CHANGE_NAMED = 5, CHANGE_LISTED = 20 };
-typedef struct { FILE *to; int n, lines; } change_names;
+typedef struct { FILE *to; int n, lines, all; } change_names;
 static int change_name_cb(void *ctx, const bd_changed_info *c)
 {
     change_names *k = ctx;
     if (!k->lines) {
         fprintf(k->to, "%s%s/%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path));
-        return ++k->n >= CHANGE_NAMED;
+        return ++k->n >= CHANGE_NAMED && !k->all;
     }
     char day[48];
     format_day(c->changed_ms, day, sizeof(day));
@@ -2009,10 +2009,11 @@ static int change_name_cb(void *ctx, const bd_changed_info *c)
     return ++k->n >= CHANGE_LISTED;
 }
 
-/* ": a, b and 3 more" */
+/* ": a, b and 3 more"; of those left as they are though nobody can tell: all, as
+ * nothing else names them. */
 static void say_change_names(FILE *to, bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel, bd_change_file kind)
 {
-    change_names k = {to, 0, 0};
+    change_names k = {to, 0, 0, kind == BD_CHANGE_KEPT};
     int64_t n = 0;
     fputs(": ", to);
     bd_list_change_files(cat, since_ms, source_id, rel, kind, change_name_cb, &k, &n);
@@ -2037,7 +2038,7 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
         say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_OWN);
     }
     if (p->files_unsure) {
-        fprintf(to, "whether that change hit %s cannot be told, as nothing in %s says what it is (an encrypted vault is like\n"
+        fprintf(to, "whether that change hit %s cannot be told from what is in %s (an encrypted vault and a film are like\n"
                     "that); the restore names %s, and your drives keep every version", count_of(p->files_unsure, "file", "files"), p->files_unsure == 1 ? "it" : "them",
                 p->files_unsure == 1 ? "it" : "each");
         say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_UNSURE);
@@ -7416,6 +7417,21 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
                CATT("<database>"));
 }
 
+/* A backup met the change, and no drive has any of its files as it was: there is
+ * nothing to put back or to compare with. 1 when that was said. */
+static int mass_met(int64_t n, const char *begin)
+{
+    int64_t held = 0, changed = 0;
+    int mass = 0;
+    if (!g_cat || !bd_mass_change_met((bd_catalog *)g_cat) || bd_mass_change((bd_catalog *)g_cat, &held, &changed, NULL, &mass) != BD_OK) return 0;
+    if (n < changed) n = changed;
+    printf("%s%s changed at once while a backup ran, and no drive has %s as %s before. That is what\n"
+           "ransomware encrypting your files looks like: open some of them. If they are not as you know them,\n"
+           "unplug your backup drives now, and plug one in only once this PC is clean. Do not back up\n",
+           begin, count_of(n, "file", "files"), n == 1 ? "it" : "them", n == 1 ? "it was" : "they were");
+    return 1;
+}
+
 /* Many files changed at once, as a scan finds it: the warning, naming no
  * drive (the one with the most copies may hold an earlier, smaller burst,
  * U111), and how to look and put them back. 1 when it was said. */
@@ -7426,12 +7442,17 @@ static int mass_warning(bd_catalog *cat)
     bd_mass_change(cat, &held, &held_changed, &held_deleted, &mass);
     if (!mass) return 0;
     g_mass_said = 1;
-    printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
-           "their folder, all since their last backup. That is what ransomware encrypting your files looks\n"
-           "like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is\n"
-           "clean. Do not back up; look at them with\n"
-           "  brodalf-cli changed %s\n",
-           (long long)held_changed, (long long)held, CATT("<database>"));
+    if (mass_met(held_changed, "WARNING: ")) return 1;
+    if (held_changed > held)
+        printf("WARNING: %lld files changed at once, and not all of them are on a drive as they were before. That is\n"
+               "what ransomware encrypting your files looks like. If you did not do this, unplug your backup drives\n"
+               "now, and plug one in only once this PC is clean. Do not back up; look at them with\n", (long long)held_changed);
+    else
+        printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
+               "their folder, all since their last backup. That is what ransomware encrypting your files looks\n"
+               "like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is\n"
+               "clean. Do not back up; look at them with\n", (long long)held_changed, (long long)held);
+    printf("  brodalf-cli changed %s\n", CATT("<database>"));
     mass_change_hint(held_changed, held_deleted);
     return 1;
 }
@@ -7603,21 +7624,22 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
                p->files_need_passphrase == 1 ? "s" : "");
     if (p->mass_change) {
         const char *name = label && label[0] ? label : "<drive name>";
-        if (p->held_everywhere)
+        const int met = mass_met(p->held_changed, "WARNING: ");
+        if (!met && p->held_everywhere)
             printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
                    "their folder, and this drive holds too few of them to tell. That is what ransomware encrypting\n"
                    "your files looks like. If you did not do this, unplug your backup drives now, and plug one in\n"
                    "only once this PC is clean. Do not back up; look at them with\n"
                    "  brodalf-cli changed %s\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"));
-        else
+        else if (!met)
             printf("WARNING: %lld of the %lld files this drive holds have different contents now or are gone from\n"
                    "their folder. That is what ransomware encrypting your files looks like. If you did not do this,\n"
                    "unplug your backup drives now, and plug one in only once this PC is clean. Do not back up; look\n"
                    "at them with\n"
                    "  brodalf-cli changed %s \"%s\"\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name);
-        mass_change_hint(p->held_changed, p->held_deleted);
+        if (!met) mass_change_hint(p->held_changed, p->held_deleted);
     }
 }
 
@@ -8692,10 +8714,28 @@ static void say_mass(int64_t held, int64_t changed, const char *on)
         printf("%lld of the %lld files \"%s\" holds changed or were deleted since its last backup, so a backup to it stops for them\n"
                "until you look: see them with\n"
                "  brodalf-cli changed %s %s\n", (long long)changed, (long long)held, on, CATT("<database>"), sh_word(on));
+    else if (changed > held) /* a backup met them before a drive had each as it was */
+        printf("%lld files changed at once while a backup ran, and not all of them are on a drive as they were\n"
+               "before, so a backup stops for them until you look: see them with\n"
+               "  brodalf-cli changed %s\n", (long long)changed, CATT("<database>"));
     else
         printf("%lld of the %lld files your drives hold changed or were deleted since their last backup, so a\n"
                "backup stops for them until you look: see them with\n"
                "  brodalf-cli changed %s\n", (long long)changed, (long long)held, CATT("<database>"));
+}
+
+/* That, and the only two ways on: as long as nobody said which it is, no drive is
+ * named to be plugged in. drive: one that is plugged in, or NULL. */
+static void say_mass_open(int64_t held, int64_t changed, const char *on, const char *drive)
+{
+    if (!mass_met(changed, "")) {
+        say_mass(held, changed, on);
+        printf("If you did not make the change, it can be ransomware: unplug your backup drives now; once this\n"
+               "PC is clean, put them back with\n"
+               "  brodalf-cli restore %s <folder to restore to> --changed\n", CATT("<database>"));
+    }
+    printf("If you did, the next backup needs your word for it:\n"
+           "  brodalf-cli backup %s %s --accept-changes\n", CATT("<database>"), drive ? sh_word(drive) : "<drive name>");
 }
 
 /* The drives count, but have no room for these files: a bigger one is what
@@ -8835,15 +8875,19 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
             if (!away) puts("no drive can take them until then");
             return short_of;
         }
+        /* A mass change held: a backup to any drive stops until it is accepted, as
+         * need says (critique 0.25.0, 23), and none is to be plugged in. */
+        int64_t m_held = 0, m_changed = 0;
+        char on[256];
+        if (suggested_mass(cat, NULL, &m_held, &m_changed, on, sizeof(on))) {
+            say_mass_open(m_held, m_changed, on, NULL);
+            return short_of;
+        }
         help_print hp;
         memset(&hp, 0, sizeof(hp));
         hp.heading = "back up to these next:";
         bd_list_risk_help_root(cat, source_id, print_help_best, &hp);
         int helps = hp.n;
-        /* A mass change held: a backup to them stops until it is accepted,
-         * as need says (critique 0.25.0, 23). */
-        int64_t m_held = 0, m_changed = 0;
-        char on[256];
         if (helps && suggested_mass(cat, hp.have ? &hp.best : NULL, &m_held, &m_changed, on, sizeof(on))) {
             char drv[300] = "<drive name>";
             if (hp.have) snprintf(drv, sizeof(drv), "\"%s\"", hp.label);
@@ -9344,6 +9388,7 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
 /* What the restore was of: said with its result (print_restore_stats). */
 static const bd_restore_opts *g_rs_opts;
 static int64_t g_rs_since; /* which change it undoes, as it was before it ran (bd_change_since) */
+static int g_rs_untold; /* files are in it, or left out, of which nobody can tell whether that change hit them */
 static int g_rs_few; /* 1: look for files that look encrypted, though no change of many is known; 2: there were */
 
 /* Of a restore that undid a change of many files, or gave a date: how many files
@@ -9368,6 +9413,7 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
     int64_t own = 0, kept = 0;
     bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
     bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
+    g_rs_untold = kept || rs->files_unsure;
     if (g_json) {
         j_int("files_of_yours_newest", ro->before_change ? own : 0);
         j_int("files_of_yours_left_out", ro->before_change ? 0 : own);
@@ -10789,6 +10835,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         j_int("copies_alongside", bs->copies_alongside);
         j_int("copies_repaired", bs->copies_repaired);
         j_int("files_rehashed", bs->files_rehashed);
+        j_bool("mass_change", bs->mass_change);
+        j_int("files_held_back", bs->files_held_back);
         j_int("files_online_only", bs->files_online_only);
         j_int("files_too_big", bs->files_too_big);
         j_int("bytes_too_big", bs->bytes_too_big);
@@ -10870,6 +10918,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         printf("%lld damaged cop%s repaired: the good cop%s back at %s place, the damaged file%s moved aside under .versions\n",
                (long long)bs->copies_repaired, bs->copies_repaired == 1 ? "y" : "ies", bs->copies_repaired == 1 ? "y is" : "ies are",
                bs->copies_repaired == 1 ? "its" : "their", bs->copies_repaired == 1 ? "" : "s");
+    if (bs->files_held_back)
+        printf("%s while this backup ran, together with many others, so %s not copied: see the warning below\n",
+               count_of(bs->files_held_back, "file changed", "files changed"), bs->files_held_back == 1 ? "it was" : "they were");
     if (bs->files_rehashed)
         printf("%s changed since the scan, so %s read again and backed up as %s now\n",
                count_of(bs->files_rehashed, "file had", "files had"), bs->files_rehashed == 1 ? "it was" : "they were",
@@ -11030,8 +11081,25 @@ static int every_file_at_goal(bd_catalog *cat)
  * (no_room_problem). */
 static int backup_problems(const bd_backup_stats *bs)
 {
-    return bs->files_failed > 0 || bs->files_need_passphrase > 0 || bs->catalog_copy_failed || bs->newest_list_failed ||
+    return bs->files_failed > 0 || bs->mass_change || bs->files_need_passphrase > 0 || bs->catalog_copy_failed || bs->newest_list_failed ||
            bs->files_unread > 0 || bs->files_behind > 0 || bs->folders_unread > 0 || bs->roots_not_scanned > 0 || bs->stars_lost > 0;
+}
+
+/* Many files changed while a backup ran, which stopped copying them: the warning, as
+ * after a scan that finds them, and exit 5. Everything is closed. */
+static int changed_meanwhile(bd_catalog *cat)
+{
+    if (!g_json) {
+        printf("\n");
+        mass_warning(cat);
+        fprintf(stderr, "brodalf: many files changed while the backup ran, so it copied no more of them. If you expected the\n"
+                        "change, run the backup again with --accept-changes to back them up\n");
+    }
+    fail_kind("many_files_changed");
+    bd_catalog_save(cat);
+    set_cat(NULL);
+    close_cat(cat);
+    return 5;
 }
 
 /* Files that did not fit on one of the n drives (left_out: or a drive was
@@ -11620,6 +11688,8 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->copies_alongside += first->copies_alongside;
     bs->copies_repaired += first->copies_repaired;
     bs->files_rehashed += first->files_rehashed;
+    bs->mass_change |= first->mass_change;
+    bs->files_held_back += first->files_held_back;
     bs->files_online_only = first->files_online_only;
     bs->files_need_passphrase = first->files_need_passphrase;
     bs->folders_made += first->folders_made;
@@ -11631,7 +11701,7 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
 static bd_status backup_one(bd_catalog *cat, int64_t media_id, shadow_state *sh, bd_backup_stats *bs)
 {
     bd_status s = bd_backup(cat, media_id, 0, bs, log_line, NULL);
-    if (s != BD_OK || !sh->wanted || sh->tried || !bs->files_in_use) return s;
+    if (s != BD_OK || !sh->wanted || sh->tried || !bs->files_in_use || bs->mass_change) return s;
     sh->tried = 1;
     if (!shadow_stage(cat, bs->files_in_use, &sh->dir)) return s;
     bd_scan_stats sst;
@@ -12779,7 +12849,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             J_END_ARR();
         }
         if (backup_problems(&bs[0]) || no_room_problem(cat, bs, 1, left_full)) *problems = 1;
-        return -1;
+        return bs[0].mass_change ? changed_meanwhile(cat) : -1;
     }
     /* Several drives: all at once, or one after another. */
     if (has_flag(argc, argv, "--parallel") || bd_option_get(cat, "parallel_copies") == 1) {
@@ -12798,6 +12868,12 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             if (s == BD_ERR_DRIVE_GONE) {
                 any_gone = 1;
                 s = BD_OK;
+            }
+            int held = 0;
+            for (int i = at; i < started; i++) held |= bs[i].mass_change;
+            if (held && s == BD_OK) { /* no other drive while that is open */
+                for (int i = started; i < n; i++) left_out_of_backup(label_of(cat, ids[i]), "many files changed while the backup ran", NULL);
+                n = started;
             }
             if (s == BD_OK && at + m < n && bd_catalog_save(cat) != BD_OK) {
                 shadow_done(cat, &sh);
@@ -12862,9 +12938,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             left_out_json();
             J_END_ARR();
         }
+        for (int i = 0; i < n; i++) if (bs[i].mass_change) return changed_meanwhile(cat);
         return -1;
     }
-    int gone = 0;
+    int gone = 0, held = 0;
     if (g_json) J_ARR(NULL);
     for (int i = 0; i < n; i++) {
         snprintf(g_progress_drive, sizeof(g_progress_drive), "\"%s\" (%d of %d)", label_of(cat, ids[i]), i + 1, n);
@@ -12918,6 +12995,13 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         print_backup_result(cat, label_of(cat, ids[i]), ids[i], &bs[i]);
         g_drives_to_come = 0;
         if (backup_problems(&bs[i])) *problems = 1;
+        if (!bs[i].mass_change) continue;
+        held = 1; /* no other drive while that is open */
+        for (int k = i + 1; k < n; k++) {
+            if (!g_json) printf("%s: not backed up, as many files changed while the backup ran\n", label_of(cat, ids[k]));
+            left_out_of_backup(label_of(cat, ids[k]), "many files changed while the backup ran", NULL);
+        }
+        break;
     }
     if (no_room_problem(cat, bs, n, left_full)) *problems = 1;
     shadow_done(cat, &sh);
@@ -12939,7 +13023,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         close_cat(cat);
         return 4;
     }
-    return -1;
+    return held ? changed_meanwhile(cat) : -1;
 }
 
 /* A command that only looks: the database is opened to read, beside others
@@ -16552,7 +16636,7 @@ static int run(int argc, char **argv)
                    "them as they were before it, into another folder\n");
         else if (!past && !g_json && !one && !ro.before_ms && !ro.before_change && !ro.deleted_only && (nothing || !ro.changed_only)) say_mass_past(cat, source_id, rel);
         if (plain && mass_past_unasked(cat, source_id, rel)) problems = 1;
-        if (few) problems = 1;
+        if (few || g_rs_untold) problems = 1;
         if (nothing && before_any_scan(cat, source_id, &ro)) problems = 1;
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
@@ -16854,23 +16938,18 @@ static int run(int argc, char **argv)
                     printf("%lld of them %s set to be encrypted and wait%s for the passphrase: a backup copies %s\n"
                            "only with it (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts)\n",
                            (long long)pw, pw == 1 ? "is in a folder" : "are in folders", pw == 1 ? "s" : "", pw == 1 ? "it" : "them");
-                if (mass) {
-                    say_mass(m_held, m_changed, mass_on);
-                    printf("If you did not make the change, unplug your backup drives now; once this PC is clean,\n"
-                           "put them back with\n"
-                           "  brodalf-cli restore %s <folder to restore to> --changed\n"
-                           "If you did, back up with --accept-changes as below\n", CATT("<database>"));
-                }
+                if (mass) say_mass_open(m_held, m_changed, mass_on, have && h.connected ? h.label : NULL);
                 risk_held_ctx rh = {NULL, 0, 0, 0};
                 bd_list_risk_held(cat, print_risk_held, &rh);
                 /* What to do next (UX review 0.19.0, 32). */
-                if (have) {
+                if (mass) {
+                    /* Said above. */
+                } else if (have) {
                     /* One plugged in already is not to be plugged in
                      * (critique 0.25.0, 31). */
                     printf(h.connected ? "back up to it next:\n" : "plug in next, and back up to it:\n");
                     print_risk_help(NULL, &h);
-                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s%s\n"), h.label, mass ? " --accept-changes" : "",
-                           plug_note);
+                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, plug_note);
                     /* What that backup leaves short, and why (U110). */
                     int64_t left = helpable - (h.files_fit < h.files ? h.files_fit : h.files);
                     if (left > 0)
@@ -17020,6 +17099,9 @@ static int run(int argc, char **argv)
             bd_list_source_rows(cat, status_left_out, NULL);
         }
         if (!only) say_lacks(cat, -1);
+        int64_t m_held = 0, m_changed = 0;
+        char mass_on[256];
+        if (!g_json && !only && suggested_mass(cat, NULL, &m_held, &m_changed, mass_on, sizeof(mass_on))) say_mass_open(m_held, m_changed, mass_on, NULL);
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;

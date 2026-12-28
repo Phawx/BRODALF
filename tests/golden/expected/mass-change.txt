@@ -233,6 +233,14 @@ backup 1: [....................]   3%  6 of 58 files, 899 bytes of 27 KB, on "Re
 backup 2: [....................]   3%  6 of 58 files, 899 bytes of 27 KB, on "Blue"; 6 written, not read back yet
   # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
     reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+60 of the 66 files your drives hold changed or were deleted since their last backup, so a
+backup stops for them until you look: see them with
+  brodalf-cli changed <W>/my.brodalf
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
+  brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
+If you did, the next backup needs your word for it:
+  brodalf-cli backup <W>/my.brodalf <drive name> --accept-changes
 
 $ status --json
 [exit 0]
@@ -581,13 +589,11 @@ $ need
 60 of the 66 files your drives hold changed or were deleted since their last backup, so a
 backup stops for them until you look: see them with
   brodalf-cli changed <W>/my.brodalf
-If you did not make the change, unplug your backup drives now; once this PC is clean,
-put them back with
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
   brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
-If you did, back up with --accept-changes as below
-back up to it next:
-  Blue: would help 52 files (26 KB), <size> free, room for all of it  [connected]
-  brodalf-cli backup <W>/my.brodalf "Blue" --accept-changes
+If you did, the next backup needs your word for it:
+  brodalf-cli backup <W>/my.brodalf Blue --accept-changes
 which files: brodalf-cli at-risk <W>/my.brodalf
 
 $ need --json
@@ -699,14 +705,14 @@ goal: 2 copies in 2 places
   no copy: Photos/2014/p044.jpg (520 bytes), changed since its last backup
   no copy: Photos/2014/p049.jpg (520 bytes), changed since its last backup
   ... and 2 more (--all lists them all)
-back up to these next:
-  Blue: would help 52 files (26 KB), <size> free, room for all of it  [connected]
-  Red: would help 52 files (26 KB), <size> free, room for all of it  [connected]
-but 60 of the 66 files your drives hold changed or were deleted since their last backup, so a
+60 of the 66 files your drives hold changed or were deleted since their last backup, so a
 backup stops for them until you look: see them with
   brodalf-cli changed <W>/my.brodalf
-If you made the change, back up with --accept-changes, as in
-  brodalf-cli backup <W>/my.brodalf "Blue" --accept-changes
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
+  brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
+If you did, the next backup needs your word for it:
+  brodalf-cli backup <W>/my.brodalf <drive name> --accept-changes
 
 $ at-risk --json
 [exit 2]
@@ -1434,14 +1440,14 @@ goal: 2 copies in 2 places
   no copy: Photos/2014/p049.jpg (520 bytes), changed since its last backup
   no copy: Photos/2014/p054.jpg (520 bytes), changed since its last backup
   no copy: Photos/2014/p059.jpg (520 bytes), changed since its last backup
-back up to these next:
-  Blue: would help 52 files (26 KB), <size> free, room for all of it  [connected]
-  Red: would help 52 files (26 KB), <size> free, room for all of it  [connected]
-but 60 of the 66 files your drives hold changed or were deleted since their last backup, so a
+60 of the 66 files your drives hold changed or were deleted since their last backup, so a
 backup stops for them until you look: see them with
   brodalf-cli changed <W>/my.brodalf
-If you made the change, back up with --accept-changes, as in
-  brodalf-cli backup <W>/my.brodalf "Blue" --accept-changes
+If you did not make the change, it can be ransomware: unplug your backup drives now; once this
+PC is clean, put them back with
+  brodalf-cli restore <W>/my.brodalf <folder to restore to> --changed
+If you did, the next backup needs your word for it:
+  brodalf-cli backup <W>/my.brodalf <drive name> --accept-changes
 
 $ at-risk --all --json
 [exit 2]

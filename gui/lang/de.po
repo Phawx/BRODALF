@@ -12599,16 +12599,6 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld Dateien wurden seitdem ebenfalls geändert, aber nicht dadurch: Sie sind Ihre eigene Arbeit und kommen in der neuesten Version: "
 
-#, c-format
-msgid ""
-"Whether that hit %lld file cannot be told, as nothing in it says what it is (an encrypted vault is like that). Your drives keep every version of it, and the log says which comes: "
-msgid_plural ""
-"Whether that hit %lld files cannot be told, as nothing in them says what they are (an encrypted vault is like that). Your drives keep every version of them, and the log says which comes: "
-msgstr[0] ""
-"Ob %lld Datei davon getroffen wurde, ist nicht zu erkennen, da nichts darin sagt, was sie ist (wie bei einem verschlüsselten Tresor). Ihre Laufwerke behalten jede Version davon, und das Protokoll sagt, welche kommt: "
-msgstr[1] ""
-"Ob %lld Dateien davon getroffen wurden, ist nicht zu erkennen, da nichts darin sagt, was sie sind (wie bei einem verschlüsselten Tresor). Ihre Laufwerke behalten jede Version davon, und das Protokoll sagt, welche kommt: "
-
 msgid ""
 "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
 msgstr ""
@@ -13060,7 +13050,8 @@ msgstr "Nur auf %ls, als verloren oder defekt gemeldet"
 
 #, c-format
 msgid "On %ls, in a folder renamed to %ls: give it its old name back"
-msgstr "Auf %ls, in einem Ordner, der jetzt %ls heißt: Geben Sie ihm den alten Namen zurück"
+msgstr ""
+"Auf %ls, in einem Ordner, der jetzt %ls heißt: Geben Sie ihm den alten Namen zurück"
 
 msgid "No good copy left"
 msgstr "Keine intakte Kopie mehr"
@@ -14682,24 +14673,6 @@ msgstr[1] ""
 "\n"
 "\n"
 "%lld Dateien auf diesem PC sind so, wie sie davor waren, oder älter. Hier wurde nichts geändert."
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"Whether that change hit %lld of them cannot be told, as nothing in it says what it is (an encrypted vault is like that). The log names it, and your drives keep every version."
-msgid_plural ""
-"\n"
-"\n"
-"Whether that change hit %lld of them cannot be told, as nothing in them says what they are (an encrypted vault is like that). The log names them, and your drives keep every version."
-msgstr[0] ""
-"\n"
-"\n"
-"Ob diese Änderung %lld davon getroffen hat, ist nicht zu erkennen, da nichts darin sagt, was sie ist (wie bei einem verschlüsselten Tresor). Das Protokoll nennt sie, und Ihre Laufwerke behalten jede Version."
-msgstr[1] ""
-"\n"
-"\n"
-"Ob diese Änderung %lld davon getroffen hat, ist nicht zu erkennen, da nichts darin sagt, was sie sind (wie bei einem verschlüsselten Tresor). Das Protokoll nennt sie, und Ihre Laufwerke behalten jede Version."
 
 #, c-format
 msgid "%lld file is an older version than its last backup.\n"
@@ -19610,3 +19583,63 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
+
+msgid ""
+"Many files changed while the backup ran, which is what ransomware looks like: no more changed files are copied, only those that are as the scan found them."
+msgstr ""
+"Während der Sicherung haben sich viele Dateien geändert, und so sieht Ransomware aus: Es werden keine geänderten Dateien mehr kopiert, nur noch solche, die so sind, wie der Scan sie gefunden hat."
+
+#, c-format
+msgid " %lld file that changed while it ran was not copied."
+msgid_plural " %lld files that changed while it ran were not copied."
+msgstr[0] ""
+" %lld Datei, die sich währenddessen geändert hat, wurde nicht kopiert."
+msgstr[1] ""
+" %lld Dateien, die sich währenddessen geändert haben, wurden nicht kopiert."
+
+msgid ""
+"The files changed while a backup ran, and no drive has them as they were before. Open some of them in their folder."
+msgstr ""
+"Die Dateien haben sich während einer Sicherung geändert, und kein Laufwerk hat sie so, wie sie vorher waren. Öffnen Sie einige davon in ihrem Ordner."
+
+msgid "Many files changed while the backup ran"
+msgstr "Viele Dateien haben sich während der Sicherung geändert"
+
+#, c-format
+msgid ""
+"Whether that hit %lld file cannot be told from its contents (an encrypted vault and a film are like that). Your drives keep every version of it, and the log says which comes: "
+msgid_plural ""
+"Whether that hit %lld files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: "
+msgstr[0] ""
+"Ob %lld Datei davon getroffen wurde, ist am Inhalt nicht zu erkennen (wie bei einem verschlüsselten Tresor oder einem Film). Ihre Laufwerke behalten jede Version davon, und das Protokoll sagt, welche kommt: "
+msgstr[1] ""
+"Ob %lld Dateien davon getroffen wurden, ist am Inhalt nicht zu erkennen (wie bei einem verschlüsselten Tresor oder einem Film). Ihre Laufwerke behalten jede Version davon, und das Protokoll sagt, welche kommt: "
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told from its contents (an encrypted vault and a film are like that). The log names it, and your drives keep every version."
+msgid_plural ""
+"\n"
+"\n"
+"Whether that change hit %lld of them cannot be told from their contents (an encrypted vault and a film are like that). The log names them, and your drives keep every version."
+msgstr[0] ""
+"\n"
+"\n"
+"Ob diese Änderung %lld davon getroffen hat, ist am Inhalt nicht zu erkennen (wie bei einem verschlüsselten Tresor oder einem Film). Das Protokoll nennt sie, und Ihre Laufwerke behalten jede Version."
+msgstr[1] ""
+"\n"
+"\n"
+"Ob diese Änderung %lld davon getroffen hat, ist am Inhalt nicht zu erkennen (wie bei einem verschlüsselten Tresor oder einem Film). Das Protokoll nennt sie, und Ihre Laufwerke behalten jede Version."
+
+#, c-format
+msgid ""
+"%ls files changed while a backup ran, and no drive has them as they were before. Open some of them: if they are not as you know them, it can be ransomware. Then unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr ""
+"%ls Dateien haben sich während einer Sicherung geändert, und kein Laufwerk hat sie so, wie sie vorher waren. Öffnen Sie einige davon: Wenn sie nicht so sind, wie Sie sie kennen, kann es Ransomware sein. Trennen Sie dann jetzt Ihre Sicherungslaufwerke, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist."
+
+msgid ""
+"If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean."
+msgstr ""
+"Wenn Sie das nicht waren, kann es Ransomware sein: Trennen Sie jetzt Ihre Sicherungslaufwerke, und schließen Sie erst wieder eines an, wenn dieser PC sauber ist."

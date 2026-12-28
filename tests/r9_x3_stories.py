@@ -17,9 +17,11 @@ files are brought up to date, by what BRODALF says at each step.
 
 With --files each story has an attack, with the first and the last few files too
 few for a warning and the person's own work in the same scans; and in the end
-every file is in its newest good state, or named.
+every file is in its newest good state, or named. With --parts too the attack leaves
+the first 5 to 5000 bytes of the files, or every other block, and some of its waves
+hit after the scan, so that the backup meets them.
 
-Run as  r9_x3_stories.py <brodalf-cli-hw> <empty work folder> [seed | first-last]... [--files] [--keep]
+Run as  r9_x3_stories.py <brodalf-cli-hw> <empty work folder> [seed | first-last]... [--files] [--parts] [--keep]
 """
 import os
 import random
@@ -28,14 +30,17 @@ import shutil
 import sys
 import time
 
-from r9_x3_world import BEFORE, PC, SAYS, Wrong, contents, expect, same, tree
+from r9_x3_world import BEFORE, OPAQUE, PC, SAYS, Wrong, expect, same, tree
+from r9_x3_world import contents as make
 
 CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 KEEP = "--keep" in sys.argv
+PARTS = "--parts" in sys.argv
 
 
 def ordinary(pc, r):
     """Something a person does; new names and contents only."""
+    contents = pc.contents
     docs = pc.docs
     files = sorted(tree(docs))
     folders = sorted({os.path.dirname(p) for p in files})
@@ -104,7 +109,7 @@ def story(seed):
     kinds = [r.choice(("plain", "plain", "plain", "enc", "hide")) for _ in range(2)]
     pc = PC(CLI, WORK, "s%d" % seed, red=kinds[0], blue=kinds[1], seed=seed)
     yield pc
-    pc.attack, pc.yes, pc.past, pc.held = seed % 2 == 1, 0, {}, set()  # held: what a drive has
+    pc.attack, pc.yes, pc.past, pc.held, pc.contents = seed % 2 == 1, 0, {}, set(), make  # held: what a drive has
     pc.fill(r.randint(24, 200), folders=r.randint(3, 9))
     pc.begin()
     pc.run("backup", pc.db, "--plugged", "--scan")
@@ -228,6 +233,7 @@ def story(seed):
 
 
 NOISY = (".bin", ".sav")  # what they were cannot be told from what they are
+MAYBE = OPAQUE + (".docx", ".xlsx", ".doc", ".pdf", ".mp3") if PARTS else ()  # nor always of these, where some of them is left
 
 
 def newest(what, pc, good, got, said, bad):
@@ -236,13 +242,16 @@ def newest(what, pc, good, got, said, bad):
         have, named = got.get(p), "Docs/%s" % p in said
         if have == good[p] or (good[p] not in pc.held and have not in bad):
             continue  # what no drive has, its database need not know either
-        if p.endswith(NOISY) and named:
+        if (p.endswith(NOISY + MAYBE) and named) or p in pc.alone:
             pc.unsure += 1
             continue
         raise Wrong("%s: %s is %s, not in its newest good state%s%s" % (
             what, p, "missing" if have is None else "encrypted" if have in bad else "older" if have in pc.past.get(p, ()) else "something else",
             "" if good[p] in pc.held else " (which no drive has)", "" if named else ", and not named"))
-    left = [p for p, b in got.items() if b in bad and "Docs/%s" % p not in said]
+    left = [p for p, b in got.items() if b in bad and "Docs/%s" % p not in said and p.replace(".locked", "") not in pc.alone]
+    mine = set(re.findall(r"Docs/([^,\s]+)", " ".join(re.findall("own work.*", said))))
+    wrong = [p for p in mine if got.get(p) in bad]
+    expect("%s: no encrypted file is called the person's own work: %s" % (what, wrong[:5]), not wrong)
     expect("%s: no encrypted file: %s" % (what, left[:5]), not left)
 
 
@@ -269,8 +278,19 @@ def files_story(seed):
     pc = PC(CLI, WORK, "f%d" % seed, red=kinds[0], blue=kinds[1], seed=seed)
     yield pc
     pc.attack, pc.yes, pc.past, pc.held, pc.unsure, pc.told, pc.bad = True, 0, {}, set(), 0, False, 0
+    pc.alone = set()  # alone: hit where the same scan found none that can be told
     types = ("txt", "jpg", "docx", "pdf", "mp3", "c", "png", "csv") + r.choice(((), (), ("bin",), ("bin", "sav")))
-    pc.fill(r.randint(30, 160), folders=r.randint(2, 8), types=types)
+    r2 = random.Random(seed * 1000003 + 7)  # for --parts alone: the rest of the story is as without
+    keep = every = 0
+    if PARTS:
+        types += r2.choice(((), ("heic", "mp4"), ("doc", "gz")))
+        pc.size = lambda e: r2.choice((1500, 4000, 14000, 14000, 40000)) if e != "bin" else 1500
+        if r2.random() < .4:
+            every = r2.choice((512, 4096))
+        else:
+            keep = r2.choice((0, 5, 16, 100, 5000))
+    contents = pc.contents = lambda r, e: make(r, e, pc.size(e)) if PARTS else make(r, e)
+    pc.fill(r.randint(30, 160), folders=r.randint(2, 8), types=types, make=contents)
     pc.begin()
     pc.run("backup", pc.db, "--plugged", "--scan")
 
@@ -303,8 +323,12 @@ def files_story(seed):
         now = [p for p in now if p in good]
         if not now:
             continue
-        pc.hit(now, way)
-        hits += len([p for p in now if not p.endswith(NOISY)])  # of which that they are encrypted can be told
+        meanwhile = PARTS and r2.random() < .3
+        if meanwhile:
+            pc.run("scan", pc.db, ok=(0, 2))
+        pc.hit(now, way, keep, every)
+        hits += len([p for p in now if not p.endswith(NOISY + MAYBE)])  # of which that they are encrypted can be told
+        pc.alone |= set() if [p for p in now if not p.endswith(NOISY + MAYBE)] else {p for p in now if p.endswith(MAYBE)}
         after = tree(pc.docs)
         fresh = {after[p if way == "inplace" else p + ".locked"] for p in now}
         bad |= fresh
@@ -318,11 +342,21 @@ def files_story(seed):
                 good[p] = contents(r, e)
                 pc.write(p, good[p])
         know()
-        pc.run("scan", pc.db, ok=(0, 2))
-        pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
+        if not meanwhile:
+            pc.run("scan", pc.db, ok=(0, 2))
+            pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
         to = ["Red", "Blue"] if first else [r.choice(("Red", "Blue"))] if r.random() < .4 else ["Red", "Blue"]
         first = False
         pc.run("backup", pc.db, *(pc.at[d] for d in to), ok=(0, 2, 5))
+        if meanwhile:  # what it did not meet, the next scan finds
+            asked = pc.code == 5
+            pc.run("scan", pc.db, ok=(0, 2))
+            pc.run("scan", pc.db, "--gone", "Docs", ok=(0, 2))
+            if not asked and r2.random() < .5:
+                pc.days(.1)
+                continue  # nothing of it is on a drive but what the backup met
+            pc.run("backup", pc.db, *(pc.at[d] for d in to), ok=(0, 2, 5))
+            expect("once a backup met many files that changed, the next asks", pc.code == 5 or not asked)
         if pc.code == 5:
             if r.random() < .5:
                 refused = True
@@ -336,7 +370,7 @@ def files_story(seed):
         pc.past.pop(p)
 
     def seen(files):  # encrypted ones there of which that can be told
-        return len([p for p, b in files.items() if b in bad and not p.replace(".locked", "").endswith(NOISY)])
+        return len([p for p, b in files.items() if b in bad and not p.replace(".locked", "").endswith(NOISY + MAYBE)])
 
     here = refused and r.random() < .6
     if here:

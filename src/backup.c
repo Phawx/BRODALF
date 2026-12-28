@@ -4749,13 +4749,13 @@ static int small_hit(bd_catalog *cat, int64_t source_id, int64_t held, int64_t c
     sqlite3_stmt *q;
     int64_t hit = 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "WITH f AS MATERIALIZED (SELECT n.deleted AS gone, cv.id AS cv, cv.looks AS looks,"
+                           "WITH f AS MATERIALIZED (SELECT n.deleted AS gone, cv.id AS cv, cv.looks AS looks, cv.size AS size,"
                            "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.id<>cv.id AND EXISTS(SELECT 1 FROM copies oc WHERE oc.version_id=ov.id AND oc.state='ok')"
                            "   ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1) AS ov"
                            "  FROM nodes n JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n")
                            "  AND (?1=0 OR n.source_id=?1) AND CASE WHEN n.deleted THEN n.deleted_ack=0 ELSE NOT " CURRENT_BACKED_UP("n") " END)"
                            " SELECT COALESCE(SUM(NOT gone AND EXISTS(SELECT 1 FROM versions o WHERE o.id=f.ov AND (" TURNED("o", "f") " OR " NOISY("o", "f") "))),0)"
-                           "  +MIN(COALESCE(SUM(gone AND looks<>" BD_STR(LOOKS_OTHER) "),0), COALESCE(SUM(NOT gone AND ov IS NULL AND looks IN (" BD_STR(LOOKS_OTHER) "," BD_STR(LOOKS_NOISE) ")),0)) FROM f",
+                           "  +MIN(COALESCE(SUM(gone AND looks<>" BD_STR(LOOKS_OTHER) "),0), COALESCE(SUM(NOT gone AND ov IS NULL AND looks IN " LOOKS_NOT_TOLD "),0)) FROM f",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, source_id);
@@ -6247,7 +6247,7 @@ static void then_path_take(const char *then, char **root_name, char **rel)
  * to be named; older: that version is not the last one from before it, as no drive
  * has that (2: there were copies). Mode 3: of the change that waits, and of files
  * that no backup took in as they are, none is given as another change left it;
- * temp.restore_own: what changed with it and is the person's own. *by_scans: the
+ * temp.restore_own: what changed with it and is the person's own, or may be (CHANGE_KEPT). *by_scans: the
  * change that waits did not encrypt, or there is none: earlier bursts are found by
  * their scans (bursts_of). */
 #define BACK_COLS                                                                                           \
@@ -6266,7 +6266,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts, int *
         "  WHERE n.is_dir=0)";
     static const char OWN[] =
         "INSERT INTO temp.restore_own SELECT n.id FROM temp.change_ev e CROSS JOIN versions cv ON cv.first_job>=e.own AND " BD_SQL_NOT_FIRST("cv") " JOIN nodes n ON n.current_version_id=cv.id AND n.id=cv.node_id"
-        " WHERE e.ev=0 AND e.encrypts AND n.is_dir=0 AND n.deleted=0 AND cv.id NOT IN (SELECT id FROM temp.change_ver)";
+        " WHERE e.ev=0 AND e.encrypts AND n.is_dir=0 AND n.deleted=0 AND cv.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) ")";
     static const char UNDO[] =
         "INSERT INTO temp.restore_back(node_id, version_id, how, older, at_ms, take) SELECT " BACK_COLS "v IS NOT NULL FROM ("
         "SELECT n.id AS id, CASE WHEN " BD_SQL_UNSURE_IN("n") " THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END AS how, " BD_SQL_BEFORE_CHANGE("n") " AS v, " BACK_LAST " AS last, " BD_SQL_JOB_MS("COALESCE(ch.job, n.since)") " AS at_ms"

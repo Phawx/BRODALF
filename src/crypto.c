@@ -516,7 +516,7 @@ static void stream_end(stream *p)
  * gets those that fail now; *werr why the first did). 1: no thread or no
  * memory for it, nothing was read: go on without. 0 done; -1 it could not
  * be read, -3 a sealed source is damaged, -4 stopped; -2 no copy is left. */
-static int stream_rest(bd_source *src, bd_sink *dst, int n, int *failed, blake3_hasher *h, int64_t size, int64_t *total, int *werr)
+static int stream_rest(bd_source *src, bd_sink *dst, int n, int *failed, blake3_hasher *h, bd_follow *look, int64_t size, int64_t *total, int *werr)
 {
     stream p;
     memset(&p, 0, sizeof(p));
@@ -554,6 +554,7 @@ static int stream_rest(bd_source *src, bd_sink *dst, int n, int *failed, blake3_
         int slot = (int)(p.hashed % STREAM_RING);
         bd_mutex_unlock(p.m);
         bd_hash_pool_update(p.pool, h, p.buf[slot], p.len[slot]);
+        bd_follow_feed(look, p.buf[slot], p.len[slot]);
         *total += (int64_t)p.len[slot];
         bd_io_tick((int64_t)p.len[slot]);
         bd_mutex_lock(p.m);
@@ -594,6 +595,8 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
 
     blake3_hasher h;
     blake3_hasher_init(&h);
+    bd_follow look;
+    bd_follow_begin(&look);
     int64_t total = 0;
     size_t high = 0; /* most of buf that was used: wiping all 1 MiB per small file was most of a backup's time */
     int blocks = 0;
@@ -603,7 +606,7 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
         if (n < 0) { rc = (int)n; break; }
         if (n == 0) break;
         if ((size_t)n > high) high = (size_t)n;
-        if (!total) bd_looks_set(bd_looks_of(buf, (size_t)n));
+        bd_follow_feed(&look, buf, (size_t)n);
         blake3_hasher_update(&h, buf, (size_t)n);
         total += n;
         bd_io_tick(n);
@@ -613,7 +616,7 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
             continue;
         }
         if (++blocks == COPY_THREAD_AFTER && n == COPY_BUF) {
-            int gone = 0, r = stream_rest(&src, &dst, copy_to ? 1 : 0, &gone, &h, file_size_of(f), &total, &werr);
+            int gone = 0, r = stream_rest(&src, &dst, copy_to ? 1 : 0, &gone, &h, &look, file_size_of(f), &total, &werr);
             if (r == 1) continue; /* no threads: on as before */
             rc = r;
             break;
@@ -624,6 +627,8 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
     bd_open_end(src.opener);
     if (buf) { crypto_wipe(buf, high); free(buf); }
     fclose(f);
+    if (rc == 0) bd_looks_set(bd_follow_end(&look));
+    bd_follow_wipe(&look);
     if (rc == -2) errno = werr ? werr : EIO;
     if (rc != 0) return rc;
 
@@ -695,6 +700,8 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
     }
     blake3_hasher h;
     blake3_hasher_init(&h);
+    bd_follow look;
+    bd_follow_begin(&look);
     int64_t total = 0;
     size_t high = 0;
     int blocks = 0;
@@ -704,7 +711,7 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
         if (got < 0) { rc = (int)got; break; }
         if (got == 0) break;
         if ((size_t)got > high) high = (size_t)got;
-        if (!total) bd_looks_set(bd_looks_of(buf, (size_t)got));
+        bd_follow_feed(&look, buf, (size_t)got);
         blake3_hasher_update(&h, buf, (size_t)got);
         total += got;
         bd_io_tick(got);
@@ -720,7 +727,7 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
             continue;
         }
         if (++blocks == COPY_THREAD_AFTER && got == COPY_BUF) {
-            int r = stream_rest(&src, dst, n, failed, &h, file_size_of(f), &total, NULL);
+            int r = stream_rest(&src, dst, n, failed, &h, &look, file_size_of(f), &total, NULL);
             if (r == 1) continue; /* no threads: on as before */
             if (r != -2) rc = r; /* -2: every copy failed: failed[] says so */
             break;
@@ -734,6 +741,8 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
     }
     if (buf) { crypto_wipe(buf, high); free(buf); }
     fclose(f);
+    if (rc == 0 && left) bd_looks_set(bd_follow_end(&look));
+    bd_follow_wipe(&look);
     if (rc != 0) return rc;
     if (!left) return -2;
 

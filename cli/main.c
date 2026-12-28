@@ -1994,13 +1994,13 @@ static void before_words(int64_t ms, char *out, size_t cap)
 /* Files of a change (bd_list_change_files) by name: the first few in a line, or a
  * line for each. */
 enum { CHANGE_NAMED = 5, CHANGE_LISTED = 20 };
-typedef struct { FILE *to; int n, lines; } change_names;
+typedef struct { FILE *to; int n, lines, all; } change_names;
 static int change_name_cb(void *ctx, const bd_changed_info *c)
 {
     change_names *k = ctx;
     if (!k->lines) {
         fprintf(k->to, "%s%s/%s", k->n ? ", " : "", c->source_name, shown_name(c->rel_path));
-        return ++k->n >= CHANGE_NAMED;
+        return ++k->n >= CHANGE_NAMED && !k->all;
     }
     char day[48];
     format_day(c->changed_ms, day, sizeof(day));
@@ -2009,10 +2009,11 @@ static int change_name_cb(void *ctx, const bd_changed_info *c)
     return ++k->n >= CHANGE_LISTED;
 }
 
-/* ": a, b and 3 more" */
+/* ": a, b and 3 more"; of those left as they are though nobody can tell: all, as
+ * nothing else names them. */
 static void say_change_names(FILE *to, bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel, bd_change_file kind)
 {
-    change_names k = {to, 0, 0};
+    change_names k = {to, 0, 0, kind == BD_CHANGE_KEPT};
     int64_t n = 0;
     fputs(": ", to);
     bd_list_change_files(cat, since_ms, source_id, rel, kind, change_name_cb, &k, &n);
@@ -2037,7 +2038,7 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
         say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_OWN);
     }
     if (p->files_unsure) {
-        fprintf(to, "whether that change hit %s cannot be told, as nothing in %s says what it is (an encrypted vault is like\n"
+        fprintf(to, "whether that change hit %s cannot be told from what is in %s (an encrypted vault and a film are like\n"
                     "that); the restore names %s, and your drives keep every version", count_of(p->files_unsure, "file", "files"), p->files_unsure == 1 ? "it" : "them",
                 p->files_unsure == 1 ? "it" : "each");
         say_change_names(to, cat, p->before_ms, source_id, rel, BD_CHANGE_UNSURE);
@@ -9157,6 +9158,7 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
 /* What the restore was of: said with its result (print_restore_stats). */
 static const bd_restore_opts *g_rs_opts;
 static int64_t g_rs_since; /* which change it undoes, as it was before it ran (bd_change_since) */
+static int g_rs_untold; /* files are in it, or left out, of which nobody can tell whether that change hit them */
 static int g_rs_few; /* 1: look for files that look encrypted, though no change of many is known; 2: there were */
 
 /* Of a restore that undid a change of many files, or gave a date: how many files
@@ -9181,6 +9183,7 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
     int64_t own = 0, kept = 0;
     bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_OWN, NULL, NULL, &own);
     bd_list_change_files(cat, g_rs_since, g_rs_source, g_rs_rel, BD_CHANGE_KEPT, NULL, NULL, &kept);
+    g_rs_untold = kept || rs->files_unsure;
     if (g_json) {
         j_int("files_of_yours_newest", ro->before_change ? own : 0);
         j_int("files_of_yours_left_out", ro->before_change ? 0 : own);
@@ -16302,7 +16305,7 @@ static int run(int argc, char **argv)
                    "them as they were before it, into another folder\n");
         else if (!past && !g_json && !one && !ro.before_ms && !ro.before_change && !ro.deleted_only && (nothing || !ro.changed_only)) say_mass_past(cat, source_id, rel);
         if (plain && mass_past_unasked(cat, source_id, rel)) problems = 1;
-        if (few) problems = 1;
+        if (few || g_rs_untold) problems = 1;
         if (nothing && before_any_scan(cat, source_id, &ro)) problems = 1;
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */

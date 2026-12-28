@@ -21,6 +21,7 @@ everything they have comes back.
 Run as  r13_c1_stories.py <brodalf-cli-hw> <empty work folder> [first seed, end] [--keep]"""
 import os
 import random
+import re
 import shutil
 import sys
 import traceback
@@ -47,7 +48,7 @@ class Story:
         self.away = set()  # disks changed while the program could not see it
         self.lost = set()  # disks marked lost
         self.images = []
-        self.mixed = set() # disks with the BRODALF folder of two drives in one
+        self.mixed = {}  # disks with the BRODALF folder of two drives in one: what the ID that is left had
         self.n = 0
 
     # ---- the PC and the disks
@@ -202,7 +203,7 @@ class Story:
             for cmd in ("status", "deleted", "drives"):
                 w.cli(cmd, w.db)
                 for x in ("no good copy", "deleted-forget", "--accept-old"):
-                    if x in w.out and not (forget and x == "deleted-forget") and not (x == "--accept-old" and "have a good copy on another drive" in " ".join(w.out.split())):
+                    if x in w.out and not (forget and x == "deleted-forget") and not (x == "--accept-old" and re.search("ha(ve|s) a good copy on another drive", " ".join(w.out.split()))):
                         raise Wrong("%s says \"%s\", and nothing is gone" % (cmd, x))
         # Disks that have what no drive has.
         only = {}
@@ -224,7 +225,7 @@ class Story:
             if d.name not in self.lost:
                 for u, has in self.on(d.name).items():
                     if u in self.label:
-                        for t in has:
+                        for t in has & self.mixed.get(d.name, has):
                             up.setdefault(t, d.name)
         got = w.restored()
         got.update(w.restored("--deleted"))
@@ -239,7 +240,7 @@ class Story:
             self.version(w.db, p, t, up[t])
         if self.r.random() < 0.5 and w.plugged():
             d = self.r.choice(w.plugged())
-            mine = {t for u, has in self.on(d.name).items() if u in self.label for t in has}
+            mine = {t for u, has in self.on(d.name).items() if u in self.label for t in has & self.mixed.get(d.name, has)}
             got = w.restored("--drive", w.top(d.name))
             got.update(w.restored("--deleted", "--drive", w.top(d.name)))
             for p, h in self.hist.items():
@@ -325,7 +326,7 @@ class Story:
         dst = self.add_disk()
         w.copy_disk(src, dst, image=r.random() < 0.4)
         if src in self.mixed:
-            self.mixed.add(dst)
+            self.mixed[dst] = self.mixed[src]
         self.away.add(dst)
         if r.random() < 0.5 and w.disks[src].at:
             at = w.disks[src].at
@@ -357,7 +358,7 @@ class Story:
         w.say("# the BRODALF folder of", a, "is copied to", b)
         shutil.copytree(os.path.join(w.top(a), "BRODALF"), os.path.join(w.top(b), "BRODALF"), dirs_exist_ok=True)
         self.away.add(b)
-        self.mixed.add(b)
+        self.mixed[b] = set(w.contents(a))
 
     def wipe(self):
         w, r = self.w, self.r
@@ -435,7 +436,7 @@ class Story:
             for x in do:
                 w.cli("take-in", db, w.p(x[1]) if "/" in x[1] else x[1])
             w.cli("status", db)
-        mine = set(w.contents(first))
+        mine = set(w.contents(first)) & self.mixed.get(first, set(w.contents(first)))
         todo = [(p, t, first) for p, h in self.hist.items() for t in h if t in mine]
         for p, t, d in r.sample(todo, min(len(todo), 5)):
             self.version(db, p, t, d)

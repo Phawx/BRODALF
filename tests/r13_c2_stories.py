@@ -149,6 +149,9 @@ class Life:
                 self.good = {move(p): b for p, b in self.good.items()}
                 self.hit = {move(p): b for p, b in self.hit.items()}
                 before = {move(p): b for p, b in before.items()}
+                self.unseen |= {move(p) for p in self.unseen}
+                self.few |= {move(p) for p in self.few}
+                self.unsaved = {move(p): b for p, b in self.unsaved.items()}
         elif what == "app":
             for i in range(few):
                 pc.write("Docs/App/res%d_%d.pak" % (self.n, i), bytes(120) + pc.r.randbytes(3000))
@@ -255,7 +258,8 @@ class Life:
 
     @staticmethod
     def named(path, words):
-        return re.search(re.escape(path) + r"(?![\w.])", words) is not None
+        # Or by the name its folder had then.
+        return any(re.search(re.escape(p) + r"(?![\w.])", words) for p in (path, re.sub(r"_m\d+(?=/)", "", path)))
 
     def backup(self, yes, scan=True):
         pc = self.pc

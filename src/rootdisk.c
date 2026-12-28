@@ -114,7 +114,10 @@ void bd_scan_forget_disks(bd_catalog *cat)
 static int disk_of(bd_catalog *cat, const char *path, int now, bd_drive_hw *hw)
 {
     char key[1024];
-    int keyed = (bd_test_volume_key ? bd_test_volume_key(path, key, sizeof(key)) : bd_drive_volume_key(path, key, sizeof(key))) == 0;
+    /* Made-up disks (tests) are all on one real volume, whose key tells none
+     * of them from another. */
+    int keyed = bd_test_volume_key ? bd_test_volume_key(path, key, sizeof(key)) == 0
+                                   : !bd_test_hw_read && bd_drive_volume_key(path, key, sizeof(key)) == 0;
     struct disk_seen *d = NULL;
     for (size_t k = 0; keyed && k < cat->n_disks_seen; k++)
         if (strcmp(cat->disks_seen[k].key, key) == 0) d = &cat->disks_seen[k];

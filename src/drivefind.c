@@ -897,14 +897,23 @@ void bd_media_copy_was_at(bd_catalog *cat, const char *copy)
     if (place && same_nocase(name_of(dir), cat->uuid) && strcmp(name_of(up), BD_MEDIA_DIR) == 0) {
         last_root_set(cat, media, place);
     } else if (media) {
+        /* Renamed in BRODALF's folder, that is where the drive was set up. Moved,
+         * it was at the top of the volume, or in the folder of it that this
+         * copy of the database knows. */
         bd_moved_folder m;
-        char *top = top_of(dir), *root = top ? top : place ? place : up;
+        int in_brodalf = place && strcmp(name_of(up), BD_MEDIA_DIR) == 0;
+        char *top = in_brodalf ? NULL : top_of(dir), *last = top ? bd_media_last_root(cat, media) : NULL;
+        const char *rel = last ? place_on_its_volume(last) : "";
+        char *in_top = top && *rel ? path_in(top, rel) : NULL;
+        const char *root = in_top ? in_top : top ? top : place ? place : up;
         if (root) {
             moved_words(cat->uuid, root, dir, &m);
             last_root_set(cat, media, root);
             bd_drive_stand(cat, media, BD_STAND_MOVED, FOUND_BITS & ~BD_STAND_MOVED);
             places_set(cat, media, m.from, m.to);
         }
+        free(in_top);
+        free(last);
         free(top);
     }
     free(place);

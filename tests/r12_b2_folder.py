@@ -127,6 +127,34 @@ def folder_emptied(w):
     maybe(w, False, "set up again")
 
 
+@case
+def folder_recovered(w):
+    """A folder in the drive's folder renamed, or that moved, and the PC lost: the
+    database is recovered, and it is said to put it back where it was."""
+    for at in ("Backups/BRODALF/%s.old", "Old/My copies"):
+        w.disk("blue%d" % len(w.disks), "B", serial="")
+        name = [n for n, d in w.disks.items() if d.at == "B"][0]
+        w.write("Photos/p.jpg", "a photo\n")
+        db = w.p("db", name + ".brodalf")
+        w.cli("new", db, w.p("PC/Home"))
+        os.makedirs(w.p("mnt/B/Backups"))
+        w.cli("drive", db, w.p("mnt/B/Backups"), "Blue", code=0)
+        w.cli("backup", db, "Blue", "--scan", code=0)
+        own = [n for n in os.listdir(w.p("mnt/B/Backups/BRODALF")) if "-" in n][0]
+        to = at.replace("%s", own)
+        was = "Backups/BRODALF/" + own if "%s" in at else "Backups/BRODALF"
+        w.unplug(name)
+        w.move(name, was, to)
+        w.plug(name, "E")
+        new = w.p("db", name + "-new.brodalf")
+        out = w.cli("recover", w.p("mnt/E"), new)
+        want("mnt/E/%s\nnow. Put it back to\n  mnt/E/%s\n" % (to, was) in out, "it is not said where the folder goes", w)
+        w.move(name, to, was)
+        w.cli("status", new)
+        want("was moved" not in w.out and "plugged in at mnt/E/Backups" in w.out, "put back, it is still said to be moved", w)
+        w.unplug(name)
+
+
 def main():
     names = sys.argv[3:] or list(CASES)
     bad = 0

@@ -1,0 +1,273 @@
+
+========== setup
+$ brodalf-cli backup C:\me\db.brodalf Z:\
+backup: 16 copied (7.9 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  16 of 16 files, 7.9 KB of 7.9 KB, on "Red"; 16 written, not read back yet
+backup 2: [....................]   0%  0 of 16 files, 0 bytes of 7.9 KB
+  # read back from the drive, + written but not read back yet: verify C:\me\db.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+== everything on Red is copied to a bigger, new drive
+$ brodalf-cli backup C:\me\db.brodalf Z:\ --scan
+  scanning C:\me\docs
+  scanning C:\me\photos
+scanned 17 files in 3 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (31 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  17 of 17 files, 7.8 KB of 7.8 KB, on "Red"; 17 written, not read back yet
+backup 2: [....................]   0%  0 of 17 files, 0 bytes of 7.8 KB
+  # read back from the drive, + written but not read back yet: verify C:\me\db.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\me\db.brodalf Z:\ --scan
+  scanning C:\me\docs
+  scanning C:\me\photos
+scanned 16 files in 3 folders: 0 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+backup: 1 copied (24 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  16 of 16 files, 7.8 KB of 7.8 KB, on "Red"; 16 written, not read back yet
+backup 2: [....................]   0%  0 of 16 files, 0 bytes of 7.8 KB
+  # read back from the drive, + written but not read back yet: verify C:\me\db.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+========== spare_check
+== the new drive alone, at the letter Red had; in the window: Check it now, then Back up to Red now
+windows: [('BRODALF', '#32770'), ('db.brodalf - BRODALF', 'BrodalfMain')]
+shot f1
+--- dialog 'BRODALF' #32770
+    Text 'Is Red a copy of another disk?'
+    Text 'It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it.'
+    Button 'Check it now'
+    Button 'Make the disk at Z:\\ a drive of its own'
+    Button 'Not now'
+    Button 'Close'
+pressed Check it now
+shot f2-checked
+--- dialog 'BRODALF' #32770
+    Text 'Check finished with 3 problems.'
+    Text 'Check done: 19 copies checked, 16 good, 0 damaged, 3 missing. The next backup to this drive writes 1 of them again, of a file as it is now. 2 are of older versions (or of deleted files): only files as they are now are backed up, so no backup writes them again. 0 of their versions have a good copy on another drive. The newest copy of the database on it reads fine.'
+    Button 'Show what went wrong'
+    Button 'Back up to Red now to repair it'
+    Button 'Stop listing the older ones'
+    Button 'Close'
+    Button 'Close'
+pressed Back up to Red now
+shot f3-backed-up
+[BrodalfMain] 'db.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (16)...'
+  id=125 Button enabled=True 'Set up another drive...'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tgone:1\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\me\\docs'
+  id=131 Static enabled=True '2 items   ·   1 faded: no drive that is plugged in has it'
+  id=121 Button enabled=True 'Check what was just &written'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '5:11:40 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:11:40 AM   Red is on a different disk than last time (another size), and the disk says no serial number to tell it by.\r\n5:11:40 AM   Red may be a copy of the drive made by cloning it, so its copies do not count until eve
+  id=103 msctls_statusbar32 enabled=True 'Database: db.brodalf'
+$ brodalf-cli status C:\me\db.brodalf
+Red  [plugged in at Z:\]
+  up to date:    16 files (7.8 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 1 older version (93 bytes)
+  last backup:   2026-12-28 05:12: 1 copied
+  last check:    2026-12-28 05:11 (every copy: found damaged or missing copies)
+  looked at:     every copy looked for by name and size 2026-12-28 05:12
+  database copy: revision 15, written 2026-12-28 05:12
+  database:      3 copies of the database (41 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  older:         2 copies of older versions (or of deleted files) missing or damaged when last looked at:
+                 no backup writes them again; 0 of them have a good copy on another drive. To stop
+                 listing them: brodalf-cli check C:\me\db.brodalf "Red" --accept-old
+  not read back: 1 copy written, not read back from the drive yet
+
+Full copies
+backup 1: [###################+] 100%  16 of 16 files, 7.8 KB of 7.8 KB, on "Red"; 1 written, not read back yet
+backup 2: [....................]   0%  0 of 16 files, 0 bytes of 7.8 KB
+  # read back from the drive, + written but not read back yet: verify C:\me\db.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+========== both
+== both drives plugged in
+the old drive is at E
+
+========== window
+windows: [('BRODALF', '#32770'), ('db.brodalf - BRODALF', 'BrodalfMain')]
+shot g1
+--- dialog 'BRODALF' #32770
+    Text 'Is Red a copy of another disk?'
+    Text 'It is plugged in twice, at Z:\\ and at E:\\. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n\nTo keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own.'
+    Button 'Make the disk at E:\\ a drive of its own'
+    Button 'Not now'
+    Button 'Close'
+pressed Not now
+shot g2
+[BrodalfMain] 'db.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (16)...'
+  id=125 Button enabled=True 'Check every copy'
+  id=707 Button enabled=True 'Change...'
+  id=705 Button enabled=True 'Add another drive...'
+  id=123 BrodalfWarnings enabled=True '-\tgone:1\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\me\\docs'
+  id=131 Static enabled=True '2 items   ·   1 faded: no drive that is plugged in has it'
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '5:12:17 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n5:12:17 AM   Red is on a different disk than last time (another size), and the disk says no serial number to tell it by.\r\n5:12:17 AM   Red may be a copy of the drive made by cloning it, so its copies do not count until eve
+  id=103 msctls_statusbar32 enabled=True 'Database: db.brodalf'
+shot g3-deleted
+--- dialog 'Deleted files' #32770
+    Text '1 file deleted from your backup roots. 1 is new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).'
+    List '1 file deleted from your backup roots. 1 is new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).'
+    Header 'Header Control'
+    HeaderItem 'File'
+    HeaderItem 'Last seen'
+    HeaderItem 'Size'
+    HeaderItem 'On drives'
+    ListItem 'New'
+    Text 'New'
+    Text 'docs\\letter.txt'
+    Text '12/28/2026 5:11 AM'
+    Text '10 bytes'
+    Text 'No good copy left'
+    Button 'Restore all...'
+    Button 'Restore their folders...'
+    Button 'Mark all new as seen'
+    Button 'Forget selected...'
+    Button 'Close'
+    Button 'Close'
+pressed Restore
+shot g4
+--- dialog 'BRODALF' #32770
+    Text 'Where should the 1 deleted file go?'
+    Button 'Put it back where it was'
+    Button 'Choose another folder...'
+    Button 'Cancel'
+    Button 'Close'
+pressed(uia) Close
+shot g5
+
+========== commands
+$ brodalf-cli restore C:\me\db.brodalf C:/back1 --deleted
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\me\db.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+restoring into C:/back1: each backup root's files go into a folder of its name there (C:/back1/docs, C:/back1/photos); --root NAME restores one root straight into it
+  C:\back1\docs\letter.txt: every copy of it was found damaged, missing or unreadable, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 1 with no good copy left, 0 failed
+[exit 2]
+
+$ brodalf-cli deleted C:\me\db.brodalf
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\me\db.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf E:\ <another name> --new
+* docs/letter.txt (10 bytes), last seen 2026-12-28 05:11: no good copy left (each was found damaged, missing or unreadable)
+(* not marked as seen yet)
+no good copy of it is left (each was found damaged, missing or unreadable), so BRODALF cannot bring it back: keep it listed with deleted-ack,
+or stop tracking it with deleted-forget
+[exit 0]
+
+$ brodalf-cli versions C:\me\db.brodalf docs letter.txt
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\me\db.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+v1   current           10 bytes  1e175e9b5f8f0ca7...  modified 2026-12-28 05:11:27, found 2026-12-28 05:11  on Red (missing, connected, does not count (drives says why)) docs/letter.txt
+[exit 0]
+
+$ brodalf-cli restore-version C:\me\db.brodalf docs work/d1.txt 2 C:/back2
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\me\db.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf E:\ <another name> --new
+"Red" is plugged in at Z:\
+  C:\back2\d1.txt: v2 has no good copy left on any drive, so it cannot be restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 1 with no good copy left, 0 failed
+[exit 2]
+
+$ brodalf-cli restore C:\me\db.brodalf C:/back3 --deleted --drive E:\
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and E:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\me\db.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf E:\ <another name> --new
+connected E:\ as "Red"
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+restoring into C:/back3: each backup root's files go into a folder of its name there (C:/back3/docs, C:/back3/photos); --root NAME restores one root straight into it
+  C:\back3\docs\letter.txt: every copy of it was found damaged, missing or unreadable, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 1 with no good copy left, 0 failed
+[exit 2]
+
+E:\BRODALF\0cf7cb6f-a65e-4c10-a1e4-0b9167be5a89\.versions\docs\work\d1.v2.txt  CD541317565F2EF0  doc 1, second version
+E:\BRODALF\0cf7cb6f-a65e-4c10-a1e4-0b9167be5a89\.versions\docs\work\d1.v3.txt  B9F8BBBA5F5DCFEA  doc 1, the third version
+E:\BRODALF\0cf7cb6f-a65e-4c10-a1e4-0b9167be5a89\docs\work\d1.txt  B41FE67CED0F8B62  doc 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+E:\BRODALF\0cf7cb6f-a65e-4c10-a1e4-0b9167be5a89\docs\letter.txt  64E588FA98E1C4CF  the letter
+Z:\BRODALF\0cf7cb6f-a65e-4c10-a1e4-0b9167be5a89\.versions\docs\work\d1.v3-2.txt  B9F8BBBA5F5DCFEA  doc 1, the third version
+Z:\BRODALF\0cf7cb6f-a65e-4c10-a1e4-0b9167be5a89\docs\work\d1.txt  B41FE67CED0F8B62  doc 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+== the old drive alone
+$ brodalf-cli restore C:\me\db.brodalf C:/back4 --deleted
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+note: drive "Red" was plugged in at two places at once, Z:\ and E:\: one of the two disks is
+most likely a copy of the other, made by cloning it. Its copies do not count until a check reads every
+copy on the one you keep as "Red". If that is the one at E:\:
+  brodalf-cli check C:\me\db.brodalf E:\
+If this one is the copy, make it a drive of its own:
+  brodalf-cli drive C:\me\db.brodalf E:\ <another name> --new
+"Red" is plugged in at E:\
+restoring into C:/back4: each backup root's files go into a folder of its name there (C:/back4/docs, C:/back4/photos); --root NAME restores one root straight into it
+restore: 1 restored (10 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+

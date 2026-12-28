@@ -19,7 +19,10 @@ def H(b): return hashlib.sha256(b).hexdigest()[:16]
 def tree(d):
     o = {}
     for a, ds, fs in os.walk(d):
-        for f in fs: p = os.path.join(a, f); o[os.path.relpath(p, d)] = open(p, "rb").read()
+        for f in fs:
+            p = os.path.join(a, f)
+            try: o[os.path.relpath(p, d)] = open(p, "rb").read()
+            except OSError: pass
     return o
 def put(p, b): p = Path(p); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
 def step(f):
@@ -82,7 +85,7 @@ def h1_kept_and_new_pc():
     cli("restore", db, W / "k1", "--changed"); cmp({f: good[f] for f in good}, W / "k1", "--changed")
     cli("restore", db, W / "k2", "--before-change"); cmp(good, W / "k2", "--before-change")
     os.unlink(db); shutil.rmtree(R); R.mkdir(); d.plug(); db2 = W / "photos-rec.brodalf"; cli("recover", c.root, d.root, db2)
-    app = App(db2, wait=6); idle(app); ds = dlg(app, "h4-new-pc"); press(app, ds[0], "Restore it from my"); ds = dlg(app, "h5"); press(app, ds[0], "Back where it was"); time.sleep(5); idle(app)
+    app = App(db2, wait=6); idle(app); ds = dlg(app, "h4-new-pc"); press(app, ds[0], "Restore it from my"); ds = dlg(app, "h5"); press(app, ds[0], "Restore it, with the files"); ds = dlg(app, "h5b"); [press(app, x, "Back where it was") for x in ds[:1]]; time.sleep(5); idle(app)
     ds = dlg(app, "h6"); [app.keys("{ESC}") for x in ds]; time.sleep(4); idle(app); dlg(app, "h7-end"); head(app); log(app); cmp(good, R, "restored in the window"); app.close(); app.p.kill(); c.unplug(); d.unplug()
 def during():
     R = W / "Family"; db = W / "family.brodalf"
@@ -129,6 +132,6 @@ def first_drive():
         for k in range(50):
             try: put(R / f, r.randbytes(6000)); break
             except OSError: time.sleep(.01)
-    time.sleep(3); idle(app, 120); dlg(app, "o1-backup-done"); head(app); log(app); cli("need", db); app.close(); app.p.kill(); c.unplug()
+    time.sleep(3); idle(app, 120); dlg(app, "o1-backup-done"); head(app); log(app); app.close(); app.p.kill(); time.sleep(1); cli("need", db); c.unplug()
 r.seed(99)
 for f in (during, h1_kept_and_new_pc, undone, first_drive): step(f)

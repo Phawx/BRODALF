@@ -49,55 +49,44 @@ def cmp(good, d, what):
     g = tree(d); s = {H(b) for b in g.values()}
     m = [f for f in good if H(good[f]) not in s]; print(f"== {what}: {len(good)-len(m)} of {len(good)} files back in their good state; not: {m[:8]}")
 S = {}
-def pulled():
-    R = W / "Work"; db = W / "work.brodalf"
-    for i in range(300): put(R / f"f{i%6}/a{i}.jpg", jpg(400000))
-    cli("new", db, R); a = Drive("Red", mb=3000); b = Drive("Blue", mb=3000); S["a"], S["b"] = a, b
-    cli("drive", db, a.root, "Red"); cli("drive", db, b.root, "Blue"); cli("backup", db, "Blue", "--scan")
-    for i in range(0, 300, 7): put(R / f"f{i%6}/a{i}.jpg", jpg(400000))
-    app = App(db, wait=6); idle(app); dlg(app, "p1-open"); statics(app)
-    app.win.set_focus(); app.button("Back up"); time.sleep(.6); app.shot("p2-menu"); app.keys("{DOWN}"); app.keys("{ENTER}")
-    t = time.time()
-    while time.time() - t < 25:
-        n = sum(len(f) for _, _, f in os.walk(a.root + "BRODALF")); 
-        if n > 60: break
-        time.sleep(.05)
-    print("files on Red when pulled:", n); a.unplug(); app.shot("p3-pulled")
-    for i in range(1, 300, 9): put(R / f"f{i%6}/a{i}.jpg", jpg(300000))
-    os.rename(R / "f0", R / "f0 renamed"); put(R / "f1/a1.jpg", b"my new notes under an old name")
-    time.sleep(4); [press(app, d, "OK") or press(app, d, "Close") for d in dlg(app, "p4-after-pull")]; statics(app)
-    a.plug(); time.sleep(4); [press(app, d, "OK") or press(app, d, "Close") for d in dlg(app, "p5-replug")]; statics(app)
-    S["cur"] = tree(R); app.close()
-    c, o = cli("status", db); cli("backup", db, "Red", "--scan"); cli("check", db, "Red"); cli("need", db)
-    b.unplug(); cli("restore", db, W / "o1"); b.plug()
-    g, cur = tree(W / "o1"), S["cur"]; print("== restore from Red alone equals the PC:", g == cur, [p for p in set(g) | set(cur) if g.get(p) != cur.get(p)][:5])
-def wave():
-    R = W / "Docs"; db = W / "docs.brodalf"; K = 2
-    for i in range(80): k = ["txt", "jpg", "docx"][i % 3]; put(R / f"f{i%5}/d{i}.{k}", mk(k))
-    good = tree(R); fs = sorted(good); r.shuffle(fs); S["good"], S["fs"], S["db"] = good, fs, db
-    c, d = Drive("Gold", mb=1500), Drive("Grey", mb=1500); S["c"], S["d"] = c, d
-    cli("new", db, R); cli("drive", db, c.root, "Gold"); cli("drive", db, d.root, "Grey"); cli("backup", db, "--plugged", "--scan"); d.unplug()
-    time.sleep(2)
-    for f in fs[:K]: put(R / f, r.randbytes(len(good[f])))
-    app = App(db, wait=5); idle(app); dlg(app, "w1-open-2-hit"); statics(app)
-    app.win.set_focus(); app.button("Back up"); time.sleep(.5); app.keys("{DOWN}"); app.keys("{ENTER}"); time.sleep(5); idle(app); dlg(app, "w2-backed-up"); statics(app)
-    for f in fs[K:]: put(R / f, r.randbytes(len(good[f])))
-    app.button("Back up"); time.sleep(.5); app.keys("{DOWN}"); app.keys("{ENTER}"); time.sleep(5); idle(app); dlg(app, "w3-asked"); app.keys("{ESC}"); time.sleep(1); statics(app); app.shot("w4-after-esc"); 
-    for x in app.dialogs(): app.keys("{ESC}")
-    app.close()
-    # the PC is set up anew: no files, no database
-    shutil.copy(db, W / "old.keep"); os.unlink(db); shutil.rmtree(R); R.mkdir(); d.plug()
-def recover_win():
-    app = App(None, wait=4); dlg(app, "r1-start"); statics(app)
-    try: print(app.menus()[:3000])
-    except Exception as e: print(e)
-def recover_cli():
-    db2 = W / "rec.brodalf"; cli("recover", S["c"].root, S["d"].root, db2)
-    app = App(db2, wait=6); idle(app); dlg(app, "r2-open-recovered"); statics(app)
-    app.keys("^6"); time.sleep(2); app.shot("r3-restore-tab"); statics(app); S["app"] = app
-    app.button("Restore everything"); time.sleep(3); dlg(app, "r4-restore-all")
-def after():
-    app = S.get("app"); 
-    if app: app.shot("r5"); app.p.kill()
-    db2 = W / "rec.brodalf"; cli("restore", db2, W / "o2"); cmp(S["good"], W / "o2", "restore"); cli("restore", db2, W / "o3", "--before-change"); cmp(S["good"], W / "o3", "restore --before-change")
-for f in (pulled, wave, recover_win, recover_cli, after): step(f)
+def log(app): 
+    for c in app.win.descendants(class_name="Edit"):
+        if c.control_id() == 102: print("LOG", c.window_text()[-3500:])
+def head(app):
+    try:
+        for c in app.uia().descendants():
+            t = c.window_text().strip()
+            if c.element_info.control_type in ("Text", "Hyperlink", "Custom", "Pane", "Group") and len(t) > 25: print("   HEAD", c.element_info.control_type, repr(t[:900]))
+    except Exception as e: print("head", e)
+def setup(name, ks, n=80, mb=1500):
+    R = W / name; db = W / (name + ".brodalf")
+    for i in range(n): k = ks[i % len(ks)]; put(R / f"f{i%5}/d{i}.{k}", mk(k))
+    good = tree(R); c, d = Drive(name + "1", mb=mb), Drive(name + "2", mb=mb)
+    cli("new", db, R, quiet=True); cli("drive", db, c.root, name + "1", quiet=True); cli("drive", db, d.root, name + "2", quiet=True); cli("backup", db, "--plugged", "--scan", quiet=True)
+    return R, db, good, c, d
+def hit(R, f, b): put(R / f, b[:5] + r.randbytes(len(b) - 5))
+def h1_kept_and_new_pc():
+    R, db, good, c, d = setup("Photos", ["jpg"]); d.unplug(); fs = sorted(good); r.shuffle(fs)
+    for f in fs[:16]: hit(R, f, good[f])
+    print("first 16 of 80 hit, first 5 bytes left"); app = App(db, wait=6); idle(app); app.button("Back up to Photos1"); time.sleep(5); idle(app); dlg(app, "h1-backed-up"); head(app); log(app); app.close(); app.p.kill()
+    for f in fs[16:]: hit(R, f, good[f])
+    app = App(db, wait=6); idle(app); dlg(app, "h2-rest-hit"); head(app); log(app)
+    app.button("Review the changed files"); time.sleep(2); dlg(app, "h3-review"); app.keys("{ESC}"); app.close(); app.p.kill()
+    cli("restore", db, W / "k1", "--changed"); cmp({f: good[f] for f in good}, W / "k1", "--changed")
+    cli("restore", db, W / "k2", "--before-change"); cmp(good, W / "k2", "--before-change")
+    os.unlink(db); shutil.rmtree(R); R.mkdir(); d.plug(); db2 = W / "photos-rec.brodalf"; cli("recover", c.root, d.root, db2)
+    app = App(db2, wait=6); idle(app); ds = dlg(app, "h4-new-pc"); press(app, ds[0], "Restore it from my"); ds = dlg(app, "h5"); press(app, ds[0], "Back where it was"); time.sleep(5); idle(app)
+    ds = dlg(app, "h6"); [app.keys("{ESC}") for x in ds]; time.sleep(4); idle(app); dlg(app, "h7-end"); head(app); log(app); cmp(good, R, "restored in the window"); app.close(); app.p.kill(); c.unplug(); d.unplug()
+def undone():
+    R, db, good, c, d = setup("Work", ["txt", "jpg", "docx"]); d.unplug(); fs = sorted(good)
+    app = App(db, wait=5); idle(app)
+    for f in fs[:50]: put(R / f, mk(f.rsplit(".", 1)[1]))
+    app.button("Scan now"); time.sleep(3); idle(app); dlg(app, "u1-batch"); app.shot("u1")
+    for f in fs[:50]: put(R / f, good[f])
+    app.button("Scan now"); time.sleep(3); idle(app); dlg(app, "u2-undone"); app.shot("u2"); head(app); app.close(); app.p.kill(); cli("need", db); cli("backup", db, "Work1", "--scan")
+    put(R / fs[70], mk(fs[70].rsplit(".", 1)[1])); print("one ordinary edit:", fs[70])
+    app = App(db, wait=6); idle(app); dlg(app, "u3-one-edit"); app.shot("u3b"); head(app); log(app)
+    try: app.button("Back up to Work1")
+    except Exception: app.button("Back up"); time.sleep(.6); app.keys("{DOWN}{ENTER}")
+    time.sleep(4); idle(app); dlg(app, "u4-asked"); app.p.kill()
+for f in (h1_kept_and_new_pc, undone): step(f)

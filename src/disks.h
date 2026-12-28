@@ -14,6 +14,9 @@ typedef struct {
 } bd_disk_ident;
 
 void bd_disk_ident_of(const bd_drive_hw *hw, bd_disk_ident *out);
+/* From five columns of media_hardware: model, serial, volume_serial, table_id, disk_bytes. */
+struct sqlite3_stmt;
+void bd_disk_ident_col(struct sqlite3_stmt *q, int col, bd_disk_ident *out);
 /* A serial number that tells one disk from another: 4 characters or more,
  * and not only zeros. */
 int bd_serial_tells(const char *s);
@@ -79,6 +82,12 @@ enum {
     BD_STAND_READ_ERRORS = 1024 /* it gave read errors, and no check read every copy on it since; its other copies count */
 };
 #define BD_STAND_TEST_FAILED_NO 128 /* for SQL */
+#define BD_STAND_UNSURE_WIPED_NO 4352 /* BD_STAND_MAYBE_WIPED or BD_STAND_LIKELY_WIPED */
+/* Of another disk of a drive (otherdisk.c) alone: */
+#define BD_STAND_PARTLY_NO 8192       /* it was only seen beside the drive: its copies are those that the drive has no good one of */
+#define BD_STAND_MAYBE_OTHER_NO 16384 /* the drive was found to be an older copy of itself: the disk with what it had may be the same one,
+                                         that lost it */
+enum { BD_STAND_PARTLY = BD_STAND_PARTLY_NO, BD_STAND_MAYBE_OTHER = BD_STAND_MAYBE_OTHER_NO };
 #define BD_STAND_DOUBT (BD_STAND_TWICE | BD_STAND_OTHER_DISK | BD_STAND_OLDER)
 /* Set and clear bits: 1 when that changed anything. */
 int bd_drive_stand(bd_catalog *cat, int64_t media_id, int set, int clear);
@@ -90,6 +99,60 @@ int bd_drive_stands(bd_catalog *cat, int64_t media_id, int bits);
 int bd_drive_doubt(bd_catalog *cat, int64_t media_id, int bit, const char *root, const char *other_root);
 /* A check read every copy, or it was set up again: nothing is in doubt. */
 void bd_drive_doubt_over(bd_catalog *cat, int64_t media_id);
+
+/* ---- The other disks of a drive (otherdisk.c) ----------------------------- */
+
+/* Before a drive is noted as plugged in: how its row is now. */
+void bd_other_disk_before(bd_catalog *cat, int64_t media_id);
+/* The drive is plugged in at root, on a disk that says now of itself, (NULL: as it was read last), and it is
+ * not the one it was on: what is recorded of that one is kept as another disk's,
+ * and what was once recorded of the one at root is the drive's again. maybe: only
+ * its files say so (BD_STAND_OLDER). 0, or -1. */
+int bd_other_disk_keep(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *now, int maybe);
+/* The drive is plugged in at root, and is where it was before as well: two disks,
+ * whatever they say of themselves (a copy made sector by sector). */
+int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root);
+/* now is one of the drive's other disks, by its serial number. */
+int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now);
+/* The drive is at root, and no serial number says on which disk: it has copies there that
+ * only another of its disks is on record for, or, back 1, that were gone from it when
+ * it was looked at last. So it is another disk than the last one. They are on its
+ * record now, for a check to read. */
+int bd_other_disk_tells(bd_catalog *cat, int64_t drive, const char *root, const bd_disk_ident *now, int back);
+/* The drive is plugged in, and its ID is at root too: that disk is connected as
+ * the other one. Its row, or 0. */
+int64_t bd_other_disk_beside(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+/* The same for a disk at root whose ID file is from before the drive was set up
+ * again: only one that is known for a disk the drive was on before. */
+int64_t bd_other_disk_old(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+/* Copies of the drive were found not to be good: whether the disk plugged in
+ * beside it, that was never the drive, has them. */
+void bd_other_disks_look_again(bd_catalog *cat, int64_t media_id);
+/* The drive at root, in doubt, was looked at and lacks copies: what its other
+ * disks have at another place is looked for there. */
+void bd_other_disks_look_drive(bd_catalog *cat, int64_t media_id, const char *root);
+/* Every copy on the drive was checked. */
+void bd_other_disks_settle(bd_catalog *cat, int64_t media_id);
+/* The disk at root is to be a drive of its own: if the drive's row is that disk,
+ * the drive goes on as the one it was on before. 0, or -1. */
+int bd_other_disk_split(bd_catalog *cat, int64_t media_id, const char *root);
+/* The row of the drive's other disk that is connected at root, or 0; and that
+ * row, no longer another disk of the drive. */
+int64_t bd_other_disk_at(bd_catalog *cat, int64_t media_id, const char *root);
+/* The same by the database's folder on it (bd_media_catalog_dir). */
+int64_t bd_other_disk_of_folder(bd_catalog *cat, int64_t media_id, const char *dir);
+void bd_other_disk_drop(bd_catalog *cat, int64_t other);
+/* Taking in what another copy of the database knows ("theirs", takein.c): which
+ * of its rows of a drive and its other disks are which here, by the disk, in
+ * temp.take_media(t, m, added). here: the row here of the disk the copy is on, or
+ * 0. Those that no row here is for are left out, for bd_other_disk_as: the uuid
+ * and the name of a row for the disk that row t there is, if the drive is known
+ * here; 1 if so, 0 if it is not. */
+int bd_other_disks_join(bd_catalog *cat, int64_t here);
+int bd_other_disk_as(bd_catalog *cat, int64_t t, char uuid[80], char *name, size_t cap);
+int bd_has_other_disks(bd_catalog *cat, int64_t media_id);
+/* What the disk says of itself is kept with the row. */
+void bd_hw_keep(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);
 
 /* media.c's, for disks.c. */
 int bd_same_root(const char *a, const char *b);

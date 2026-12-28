@@ -104,6 +104,7 @@ $ drives --json
   "database_copies_old_passphrase": 0,
   "brodalf_other_bytes": <size>,
   "counted_ms": <now>,
+  "other_disks": [],
   "opens_with_earlier_passphrase": false,
   "newest_recovery_key_does_not_open_it": false,
   "disk": {
@@ -173,6 +174,7 @@ $ drives --json
   "database_copies_old_passphrase": 0,
   "brodalf_other_bytes": <size>,
   "counted_ms": <now>,
+  "other_disks": [],
   "opens_with_earlier_passphrase": false,
   "newest_recovery_key_does_not_open_it": false,
   "disk": {
@@ -1299,6 +1301,7 @@ $ deleted --json
   "backed_up": true,
   "restorable": true,
   "no_good_copy_left": false,
+  "only_on_another_disk_of_a_drive": false,
   "seen": false,
   "left_out": false,
   "failed_drive_test": []
@@ -1329,6 +1332,7 @@ $ deleted --new --json
   "backed_up": true,
   "restorable": true,
   "no_good_copy_left": false,
+  "only_on_another_disk_of_a_drive": false,
   "seen": false,
   "left_out": false,
   "failed_drive_test": []

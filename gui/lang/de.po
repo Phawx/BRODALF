@@ -4210,6 +4210,12 @@ msgstr[0] ""
 msgstr[1] ""
 " %lld gehören zu älteren Versionen (oder zu gelöschten Dateien): Gesichert werden nur Dateien im aktuellen Stand, daher schreibt keine Sicherung sie neu."
 
+#, c-format
+msgid ""
+" No drive of yours has a good copy of every one, but %ls has: keep that disk."
+msgstr ""
+" Keines Ihrer Laufwerke hat von allen eine intakte Kopie, aber %ls: Behalten Sie diesen Datenträger."
+
 msgid "Another drive has a good copy of its version."
 msgstr "Ein anderes Laufwerk hat eine intakte Kopie ihrer Version."
 
@@ -4333,6 +4339,18 @@ msgstr[0] ""
 " Hinweis: %lld Datei mit Stern (%ls) liegt über dem Limit von %ls, das Sie für %ls festgelegt haben, und wurde daher nicht dorthin kopiert. Erhöhen Sie das Limit oder markieren Sie weniger mit Stern."
 msgstr[1] ""
 " Hinweis: %lld Dateien mit Stern (%ls) liegen über dem Limit von %ls, das Sie für %ls festgelegt haben, und wurden daher nicht dorthin kopiert. Erhöhen Sie das Limit oder markieren Sie weniger mit Stern."
+
+#, c-format
+msgid ""
+" The copies on %ls do not count yet: files copied to it last are not on it. Check every copy on it (Check drive...), and they count again."
+msgstr ""
+" Die Kopien auf %ls zählen noch nicht: Zuletzt darauf kopierte Dateien fehlen. Prüfen Sie jede Kopie darauf („Laufwerk prüfen...“), dann zählen sie wieder."
+
+#, c-format
+msgid ""
+" The copies on %ls do not count yet: its drive ID turned up on another disk too. Check every copy on it (Check drive...), and they count again."
+msgstr ""
+" Die Kopien auf %ls zählen noch nicht: Seine Laufwerkskennung ist auch auf einem anderen Datenträger aufgetaucht. Prüfen Sie jede Kopie darauf („Laufwerk prüfen...“), dann zählen sie wieder."
 
 msgid ""
 "These copies do not count as a backup: this drive is on the same disk as your files, so one disk failure would lose both. Use a drive on another disk."
@@ -6785,6 +6803,13 @@ msgstr "Laufwerk als verloren oder defekt gemeldet: zählt nicht"
 msgid "Drive looks wiped: this copy is gone"
 msgstr "Laufwerk sieht geleert aus: Diese Kopie ist weg"
 
+msgid "Good, plugged in, on the drive's other disk: does not count"
+msgstr ""
+"Intakt, angeschlossen, auf dem anderen Datenträger des Laufwerks: zählt nicht"
+
+msgid "Good, on the drive's other disk: does not count"
+msgstr "Intakt, auf dem anderen Datenträger des Laufwerks: zählt nicht"
+
 msgid ""
 "BRODALF's folder on the drive was moved: does not count until it is back"
 msgstr ""
@@ -6847,6 +6872,97 @@ msgstr " (verschlüsselt)"
 
 msgid "For example: desk drawer at home"
 msgstr "Zum Beispiel: Schreibtischschublade zu Hause"
+
+msgid "serial number"
+msgstr "Seriennummer"
+
+msgid "volume"
+msgstr "Volume"
+
+msgid "a disk that says nothing about itself"
+msgstr "ein Datenträger, der nichts über sich sagt"
+
+#, c-format
+msgid "%ls; plugged in now at %ls"
+msgstr "%ls; jetzt angeschlossen unter %ls"
+
+#, c-format
+msgid "%ls; last plugged in %ls"
+msgstr "%ls; zuletzt angeschlossen: %ls"
+
+#, c-format
+msgid ""
+"%lld version of a file is on another disk than your drives: keep that disk"
+msgid_plural ""
+"%lld versions of files are on another disk than your drives: keep that disk"
+msgstr[0] ""
+"%lld Version einer Datei liegt auf einem anderen Datenträger als Ihren Laufwerken: Behalten Sie ihn"
+msgstr[1] ""
+"%lld Versionen von Dateien liegen auf einem anderen Datenträger als Ihren Laufwerken: Behalten Sie ihn"
+
+#, c-format
+msgid "%ls (%ls) has the same drive ID as %ls."
+msgstr "%ls (%ls) hat dieselbe Laufwerkskennung wie %ls."
+
+#, c-format
+msgid ""
+"%ls (%ls) is the disk that %ls was on before, if they are two and not one."
+msgstr ""
+"%ls (%ls) ist der Datenträger, auf dem %ls vorher war, falls es zwei sind und nicht einer."
+
+#, c-format
+msgid "%ls (%ls) is the disk that %ls was on before."
+msgstr "%ls (%ls) ist der Datenträger, auf dem %ls vorher war."
+
+msgid "No drive of yours has that: do not erase the disk or give it away."
+msgstr ""
+"Keines Ihrer Laufwerke hat das: Löschen Sie den Datenträger nicht und geben Sie ihn nicht weg."
+
+msgid "A restore reads from it too."
+msgstr "Eine Wiederherstellung liest auch von ihm."
+
+msgid "To get it back, plug the disk in and restore again."
+msgstr ""
+"Um es zurückzuholen, schließen Sie den Datenträger an und starten Sie die Wiederherstellung noch einmal."
+
+msgid ""
+"To have what is on it count, make it a drive of its own: BRODALF asks when it is plugged in."
+msgstr ""
+"Damit zählt, was darauf ist, machen Sie ihn zu einem eigenen Laufwerk: BRODALF fragt, wenn er angeschlossen ist."
+
+msgid "I no longer have that disk..."
+msgstr "Diesen Datenträger habe ich nicht mehr..."
+
+#, c-format
+msgid ""
+"Is the disk %ls lost, broken or erased?\n"
+"\n"
+"%lld version of a file is on it and on no drive of yours: BRODALF then says that it cannot be brought back. If the disk turns up after all, plug it in and restore again."
+msgid_plural ""
+"Is the disk %ls lost, broken or erased?\n"
+"\n"
+"%lld versions of files are on it and on no drive of yours: BRODALF then says that they cannot be brought back. If the disk turns up after all, plug it in and restore again."
+msgstr[0] ""
+"Ist der Datenträger %ls verloren, defekt oder gelöscht?\n"
+"\n"
+"%lld Version einer Datei liegt nur darauf und auf keinem Ihrer Laufwerke: BRODALF sagt dann, dass sie nicht zurückgeholt werden kann. Taucht der Datenträger doch noch auf, schließen Sie ihn an und stellen Sie sie wieder her."
+msgstr[1] ""
+"Ist der Datenträger %ls verloren, defekt oder gelöscht?\n"
+"\n"
+"%lld Versionen von Dateien liegen nur darauf und auf keinem Ihrer Laufwerke: BRODALF sagt dann, dass sie nicht zurückgeholt werden können. Taucht der Datenträger doch noch auf, schließen Sie ihn an und stellen Sie sie wieder her."
+
+msgid "I no longer have it"
+msgstr "Ich habe ihn nicht mehr"
+
+msgid "I still have it"
+msgstr "Ich habe ihn noch"
+
+msgid "The disk could not be marked."
+msgstr "Der Datenträger konnte nicht gekennzeichnet werden."
+
+#, c-format
+msgid "%ls is marked lost."
+msgstr "%ls ist als verloren gemeldet."
 
 msgid ""
 "The drive gives read errors: do not rely on it. Set up another drive and back up to that one. A loose cable or a bad port can cause them too: try others, then check it."
@@ -7001,14 +7117,14 @@ msgstr ""
 "Seine Kopien Ihrer Dateien in %ls zählen nicht: Es liegt auf demselben Datenträger wie sie, sodass ein einziger Datenträgerausfall beides vernichten würde. Seine Kopien anderer Dateien zählen."
 
 msgid ""
-"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. Check every copy on it, and they count again."
+"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. Check every copy on it, and they count again. Do not erase the other disk before that: it may have files that this one lacks."
 msgstr ""
-"Seine Kopien zählen nicht: Zuletzt darauf kopierte Dateien fehlen, etwa weil ein älteres Abbild zurückgespielt wurde. Prüfen Sie jede Kopie darauf, dann zählen sie wieder."
+"Seine Kopien zählen nicht: Zuletzt darauf kopierte Dateien fehlen, etwa weil ein älteres Abbild zurückgespielt wurde. Prüfen Sie jede Kopie darauf, dann zählen sie wieder. Löschen Sie den anderen Datenträger nicht vorher: Er kann Dateien haben, die hier fehlen."
 
 msgid ""
-"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again."
+"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every copy on it, and they count again. Do not erase the other disk before that: it may have files that this one lacks."
 msgstr ""
-"Seine Kopien zählen nicht: Seine Laufwerkskennung ist auch auf einem anderen Datenträger aufgetaucht, wie nach dem Klonen eines Laufwerks. Prüfen Sie jede Kopie darauf, dann zählen sie wieder."
+"Seine Kopien zählen nicht: Seine Laufwerkskennung ist auch auf einem anderen Datenträger aufgetaucht, wie nach dem Klonen eines Laufwerks. Prüfen Sie jede Kopie darauf, dann zählen sie wieder. Löschen Sie den anderen Datenträger nicht vorher: Er kann Dateien haben, die hier fehlen."
 
 #, c-format
 msgid ""
@@ -7628,6 +7744,14 @@ msgstr[1] ""
 "%ls    %lld Kopien fehlten beim letzten Nachsehen oder waren beschädigt: Die nächste Sicherung darauf schreibt sie neu\r\n"
 
 #, c-format
+msgid "%lld copy is not on this disk, but %ls has it: keep that disk"
+msgid_plural "%lld copies are not on this disk, but %ls has them: keep that disk"
+msgstr[0] ""
+"%lld Kopie ist nicht auf diesem Datenträger, aber auf %ls: Behalten Sie jenen Datenträger"
+msgstr[1] ""
+"%lld Kopien sind nicht auf diesem Datenträger, aber auf %ls: Behalten Sie jenen Datenträger"
+
+#, c-format
 msgid ""
 "%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: no backup writes it again\r\n"
 msgid_plural ""
@@ -7852,6 +7976,30 @@ msgstr ""
 
 msgid "Copies count"
 msgstr "Zählung der Kopien"
+
+msgid "Its other disk"
+msgstr "Sein anderer Datenträger"
+
+msgid "It was wiped since: nothing comes back from it."
+msgstr "Er wurde seitdem gelöscht: Von ihm kommt nichts zurück."
+
+msgid ""
+"Marked lost. If it turns up after all, plug it in: a restore reads from it then."
+msgstr ""
+"Als verloren gemeldet. Taucht er doch noch auf, schließen Sie ihn an: Dann liest eine Wiederherstellung auch von ihm."
+
+#, c-format
+msgid ""
+"%lld version of a file is on it alone: do not erase it or give it away."
+msgid_plural ""
+"%lld versions of files are on it alone: do not erase it or give it away."
+msgstr[0] ""
+"%lld Version einer Datei liegt nur darauf: Löschen Sie ihn nicht und geben Sie ihn nicht weg."
+msgstr[1] ""
+"%lld Versionen von Dateien liegen nur darauf: Löschen Sie ihn nicht und geben Sie ihn nicht weg."
+
+msgid "What was recorded on it is on your drives too."
+msgstr "Was darauf verzeichnet war, ist auch auf Ihren Laufwerken."
 
 msgid "Drive test"
 msgstr "Laufwerkstest"
@@ -9061,6 +9209,16 @@ msgid ""
 "its ID turned up on another disk too: its copies do not count until every copy on it is checked"
 msgstr ""
 "seine Kennung ist auch auf einem anderen Datenträger aufgetaucht: Seine Kopien zählen nicht, bis jede Kopie darauf geprüft ist"
+
+#, c-format
+msgid ""
+"%lld version of a file is only on the disk it was on before (%ls): keep that disk"
+msgid_plural ""
+"%lld versions of files are only on the disk it was on before (%ls): keep that disk"
+msgstr[0] ""
+"%lld Version einer Datei liegt nur auf dem Datenträger, auf dem es vorher war (%ls): Behalten Sie ihn"
+msgstr[1] ""
+"%lld Versionen von Dateien liegen nur auf dem Datenträger, auf dem es vorher war (%ls): Behalten Sie ihn"
 
 msgid "on a RAM disk: nothing on it outlasts a restart"
 msgstr "auf einer RAM-Disk: Nichts darauf übersteht einen Neustart"
@@ -10882,6 +11040,11 @@ msgid ""
 "It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it."
 msgstr ""
 "Es ist auf einem anderen Datenträger als beim letzten Mal. Das passiert, wenn ein Laufwerk auf einen neuen Datenträger geklont wird, und auch, wenn ein Datenträger in ein anderes Gehäuse oder einen anderen Adapter kommt. Ein Klon enthält nicht, was BRODALF seitdem auf den anderen Datenträger kopiert hat, daher zählen seine Kopien nicht, bis eine Prüfung jede Kopie darauf liest."
+
+msgid ""
+"Do not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, when both are plugged in."
+msgstr ""
+"Löschen Sie den anderen Datenträger nicht vorher: Er kann Dateien haben, die hier fehlen. Bis dahin liest eine Wiederherstellung von beiden, wenn beide angeschlossen sind."
 
 #, c-format
 msgid ""
@@ -13307,6 +13470,10 @@ msgid "left out by a skip rule"
 msgstr "durch eine Ausschlussregel ausgelassen"
 
 #, c-format
+msgid "Only on %ls: keep that disk"
+msgstr "Nur auf %ls: Behalten Sie diesen Datenträger"
+
+#, c-format
 msgid "An older version on %ls"
 msgstr "Eine ältere Version auf %ls"
 
@@ -13458,6 +13625,24 @@ msgstr "Das konnte nicht erfasst werden."
 
 msgid "Select the files to forget first."
 msgstr "Wählen Sie zuerst die Dateien aus, die vergessen werden sollen."
+
+#, c-format
+msgid ""
+"Forget %d deleted file?\n"
+"\n"
+"Its only good copy is on the disk that a drive of yours was on before: plug that disk in, and the file can be restored. Forgotten, BRODALF can no longer restore it. This cannot be undone."
+msgid_plural ""
+"Forget %d deleted files?\n"
+"\n"
+"Some have their only good copy on the disk that a drive of yours was on before: plug that disk in, and they can be restored. Forgotten, BRODALF can no longer restore them. This cannot be undone."
+msgstr[0] ""
+"%d gelöschte Datei vergessen?\n"
+"\n"
+"Ihre einzige intakte Kopie liegt auf dem Datenträger, auf dem eines Ihrer Laufwerke vorher war: Schließen Sie ihn an, dann lässt sich die Datei wiederherstellen. Ist sie vergessen, kann BRODALF sie nicht mehr wiederherstellen. Das lässt sich nicht rückgängig machen."
+msgstr[1] ""
+"%d gelöschte Dateien vergessen?\n"
+"\n"
+"Von einigen liegt die einzige intakte Kopie auf dem Datenträger, auf dem eines Ihrer Laufwerke vorher war: Schließen Sie ihn an, dann lassen sie sich wiederherstellen. Sind sie vergessen, kann BRODALF sie nicht mehr wiederherstellen. Das lässt sich nicht rückgängig machen."
 
 #, c-format
 msgid ""
@@ -17892,6 +18077,12 @@ msgstr[0] " %ls davon hat keine Kopie ihrer aktuellen Version."
 msgstr[1] " %ls davon haben keine Kopie ihrer aktuellen Version."
 
 #, c-format
+msgid " %ls of them has no copy that counts."
+msgid_plural " %ls of them have no copy that counts."
+msgstr[0] " %ls davon hat keine Kopie, die zählt."
+msgstr[1] " %ls davon haben keine Kopie, die zählt."
+
+#, c-format
 msgid " %ls of them has no copy at all."
 msgid_plural " %ls of them have no copy at all."
 msgstr[0] " %ls davon hat überhaupt keine Kopie."
@@ -19726,6 +19917,10 @@ msgstr ""
 
 msgid "No copy of a BRODALF database was found there."
 msgstr "Dort wurde keine Kopie einer BRODALF-Datenbank gefunden."
+
+#, c-format
+msgid "%ls (other disk)"
+msgstr "%ls (anderer Datenträger)"
 
 msgid "Name this drive"
 msgstr "Laufwerk benennen"

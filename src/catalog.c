@@ -155,7 +155,8 @@ static const char *SCHEMA_SQL =
      * moved, and where it belongs; or the disk that may be it, wiped
      * (BD_STAND_LIKELY_WIPED), in seen_at alone. */
     "  seen_at TEXT, belongs_at TEXT,"
-    "  secondary INTEGER NOT NULL DEFAULT 0," /* an extra place for starred files (Dropbox folder, share): not one of the N copies */
+    "  secondary INTEGER NOT NULL DEFAULT 0," /* 1: an extra place for starred files (Dropbox folder, share): not one of the N copies; 2: another disk
+                                               * with the ID of a drive, its uuid that one's, '~' and what tells the disk (otherdisk.c) */
     "  limit_bytes INTEGER,"             /* an extra place: at most this much of starred files; NULL no limit */
     "  hide_names INTEGER NOT NULL DEFAULT 0," /* encrypted drive whose file and folder names are hidden (names.c) */
     "  write_refused INTEGER,"           /* the errno with which the last backup to it was refused (full, read-only); NULL: none */
@@ -1032,6 +1033,8 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS same_shown(version_id INTEGER PRIMARY KEY);"
                      "CREATE TEMP TABLE IF NOT EXISTS same_told(hash TEXT, size INTEGER, path TEXT, drives TEXT,"
                      " PRIMARY KEY(hash, size)) WITHOUT ROWID;"
+                     /* The rows of drives as they were before they were plugged in (otherdisk.c). */
+                     "CREATE TEMP TABLE IF NOT EXISTS media_was AS SELECT * FROM main.media WHERE 0;"
                      /* During a backup: the drives it writes to. */
                      "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
         bd_drives_sql(cat) != 0)

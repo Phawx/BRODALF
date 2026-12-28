@@ -612,7 +612,7 @@ static const char *place_on_its_volume(const char *last)
 typedef struct {
     int64_t id;
     char *last, *seen_at, *belongs_at;
-    int standing;
+    int standing, other;
 } away_drive;
 
 /* What was found of a drive. */
@@ -745,7 +745,7 @@ static void disk_look(bd_catalog *cat, const away_drive *a, volumes *l, disk_fou
 
 int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id, const char *root)
 {
-    away_drive a = {media_id, bd_media_last_root(cat, media_id), NULL, NULL, 0};
+    away_drive a = {media_id, bd_media_last_root(cat, media_id), NULL, NULL, 0, 0};
     volumes l;
     disk_found f;
     if (!a.last) return 0;
@@ -994,6 +994,24 @@ static void seen_together(bd_catalog *cat, volumes *l)
     sqlite3_finalize(q);
 }
 
+/* A disk that a drive was on before (otherdisk.c) was formatted or emptied since:
+ * only where the disk is surely that one. It is connected with its drive, so one
+ * that is there with the drive's ID file is just not connected yet. */
+static int other_disk_look(bd_catalog *cat, const away_drive *a, volumes *l)
+{
+    disk_found f;
+    bd_moved_folder m;
+    int64_t whose = 0;
+    if (a->standing & BD_STAND_WIPED) return 0;
+    disk_look(cat, a, l, &f);
+    int gone = f.is == 2 && !f.hold && !(bd_media_at(cat, f.root, &whose) == 1 && whose == bd_other_disk_of(cat, a->id)) && !bd_media_id_old(cat, f.root) &&
+               !moved_folder(cat, f.root, 0, MOVED_MS, &m);
+    if (gone) gone = bd_drive_stand(cat, a->id, BD_STAND_WIPED, 0);
+    free(f.itself);
+    free(f.root);
+    return gone;
+}
+
 static void note_wiped(bd_catalog *cat)
 {
     /* A look, as at what is plugged in: no change that needs a save of its
@@ -1007,8 +1025,8 @@ static void note_wiped(bd_catalog *cat)
     int n = 0, cap = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, COALESCE(m.last_root,''), m.standing, COALESCE(m.seen_at,''), COALESCE(m.belongs_at,'') FROM media m"
-                           " WHERE m.secondary=0 AND m.retired_ms IS NULL AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) ORDER BY m.id",
+                           "SELECT m.id, COALESCE(m.last_root,''), m.standing, COALESCE(m.seen_at,''), COALESCE(m.belongs_at,''), m.secondary FROM media m"
+                           " WHERE m.secondary<>1 AND m.retired_ms IS NULL AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     while (bd_row(cat, q)) {
@@ -1022,6 +1040,7 @@ static void note_wiped(bd_catalog *cat)
         a[n].standing = sqlite3_column_int(q, 2);
         a[n].seen_at = bd_strdup((const char *)sqlite3_column_text(q, 3));
         a[n].belongs_at = bd_strdup((const char *)sqlite3_column_text(q, 4));
+        a[n].other = sqlite3_column_int(q, 5) == BD_OTHER_DISK;
         if (a[n].last && a[n].seen_at && a[n].belongs_at) n++;
     }
     sqlite3_finalize(q);
@@ -1029,6 +1048,10 @@ static void note_wiped(bd_catalog *cat)
     if (n) volumes_load(&l);
     seen_together(cat, &l);
     for (int i = 0; i < n; i++) {
+        if (a[i].other) {
+            found |= other_disk_look(cat, &a[i], &l);
+            continue;
+        }
         /* Its folder with no ID file: what is in it tells (once for all the
          * drives last seen here). */
         char *dir = a[i].last[0] ? bd_media_catalog_dir(cat, a[i].last) : NULL;

@@ -344,7 +344,9 @@ gone, or one met missing by a check, a restore or a backup since
 (`look_due:<drive>`), makes it look for every good copy and mark those gone
 `missing` and those of another size `bad`, never when the drive itself
 went. One it could not read is marked `unreadable`, never `bad`. A drive in
-doubt (`bd_media_suspect`) is left to its check. A check (`bd_media_check`) reads every
+doubt (`bd_media_suspect`) is looked through too, once what was recorded of the
+disk it was on before is kept apart (The other disks of a drive); its copies
+count after a check. A check (`bd_media_check`) reads every
 copy and compares its size, time and checksum; there is no quick check any
 more. A read back (`bd_media_verify`) does the same for the copies not read
 back in "verify_days" days (default 30; 0 every copy), so a full check can
@@ -1222,8 +1224,8 @@ As a drive is connected the listing may take `LOOK_LIST_MS`; past that, or when
 it took longer the last time, a sample is looked for instead: up to 64 copies,
 one from each of up to 40 folders and the others spread. When one of the sample
 is not right, or a copy was found missing elsewhere (`bd_look_due`), every one
-is looked for, however long that takes. A drive whose copies are in doubt and a
-disk without an ID file get the sample too: they need a check anyway. The
+is looked for, however long that takes. A disk without an ID file gets the
+sample too: it needs a check anyway. The
 command line's `backup` connects drives with the sample alone
 (`bd_catalog_backup_follows`), so that their folders are not gone through twice.
 
@@ -2704,7 +2706,8 @@ nothing is kept twice. `bd_media_split` makes the copy a drive of its own: its I
 file is renamed to `BRODALF.media.copied`, a new one written, and the
 records of the other drive's copies that are on it too (name and size) are
 given to it as `missing`, so a check or the next backup counts each once it
-read back right. The other drive counts again at once when only its disk is
+read back right. The disk the drive was on before, or is on as well, goes on as
+the drive, with what was recorded on that disk. It counts again at once when only its disk is
 the one read last time, else after a check. The ID file of each connected
 drive is read again (`bd_media_look_all`) before and after every job, at
 the end of a scan, when the window is activated and once a minute while it
@@ -2747,6 +2750,72 @@ none (tmpfs, overlay) has no identity, as before.
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
 changes under the same UUID is logged.
 
+### The other disks of a drive
+
+A drive that was copied whole to another disk (cloned, put back from an image,
+its folder copied by hand) has its ID on both. Only one of them is the drive:
+the one it is plugged in as, with the row of `media` that has its name and
+settings. What was recorded on the other is kept in a row of its own
+(`src/otherdisk.c`): `secondary` 2 (`BD_OTHER_DISK`), as `uuid` the drive's ID, a
+`~` and a number made of what the disk says of itself, as name the drive's with
+"(other disk)", and its own `copies`, hardware reading, notes and settings.
+`BD_SQL_OTHER_DISK` joins the two.
+
+- **It turns up on another disk** (`note_disk`): what is recorded of the drive
+  goes to such a row before anything is looked for on the new disk
+  (`bd_other_disk_keep`). If the disk that turned up has a row already, the two
+  rows change places in what they record, only the copies that differ being
+  written. So the drive's row always describes the disk it is on now.
+- **It is an older copy of itself**, or in another USB case than before
+  (`BD_DISK_CASE`: a sector copy reads the same): kept too, marked
+  `BD_STAND_MAYBE_OTHER`, as it may be one disk. The end of a check of every copy
+  drops the row if it has nothing that the drive lacks
+  (`bd_other_disks_settle`), and the lists leave it out until then. When a look
+  finds that the disk is another one it knows (alike disks, told apart by the
+  newest copy of the database on them), it starts again: what it had missed by then
+  was the other's (`look_at`).
+- **The ID is on two disks plugged in at once**: the one that is not taken for the
+  drive is connected as the other disk (`bd_other_disk_beside`). Which one is the
+  drive goes by the last time, unless the command names a folder: then it is that
+  one (`bd_media_stay`); with both folders named it is told as ever. A disk that was never the drive (`BD_STAND_PARTLY`) gets
+  only the copies that the drive has no good one of, looked for by name and size
+  where the drive, or another of its disks, had them. The same is looked for when
+  the drive itself is on a disk not seen before; and where that disk was another
+  drive's, whose folder this one's was copied over, so are that one's copies.
+- **No serial number says which disk it is**, or another one than last time while all
+  else is the same: it is taken for the same disk, unless it has copies that only
+  another of its disks is on record for, or, with the other serial number, that were
+  gone from it before (`bd_other_disk_tells`). A serial number that one of its other
+  disks has is that disk's (`bd_other_disk_known`).
+- **Every copy on the drive was checked**: what it lacks and another of its disks
+  has was that one's, no copy that this one lost: it leaves the drive's list
+  (`bd_other_disks_settle`).
+- **Another copy of the database is taken in**: its rows are matched with those here
+  by disk, not by ID (`bd_other_disks_join`).
+
+For all that asks where a copy is, such a row is a drive like any other: plugged in
+or not, with a place, a state, a name to plug in. It never counts
+(`uncounted` 9), nothing is written to it, and the lists of drives leave it out;
+`bd_list_other_disks` gives them, with how many versions no drive has. A restore
+reads from it after the drives that count, each copy against its checksum. On a
+disk that was only seen beside, it also tries the places of copies that are
+recorded elsewhere (`FIND_COPY_SQL`). Two disks with one ID are two copies only
+once one of them was made a drive of its own (`bd_media_split`). That one's copies
+count once each was read back; until then one of a deleted file or an older version
+that no other drive has is on record as being there, not as gone
+(`bd_given_copies_told`, asked for at each scan too).
+
+A file whose only good copy is on such a disk is not called gone:
+`bd_deleted_info.other_disk_only`, `only_on_another_disk_of_a_drive` in JSON. The
+lists name the disk, say to keep it, and do not suggest to forget the file. A
+person who no longer has the disk marks it lost (`drive-lost "NAME (other disk)"`,
+or the button in the window's warning); plugged in, it is found. One found wiped
+gives nothing back any more. A backup to a drive in doubt ends with 2 and does not
+say that a copy of every file is on record there.
+
+`tests/r13_c1_clones.py` has each case, `tests/r13_c1_stories.py` random ones, with
+what is said held against the bytes on all disks.
+
 ### Which disk a drive is on
 
 A physical disk is a row of `disks`; `media.disk_id` and `sources.disk_id`
@@ -2785,7 +2854,7 @@ alone and together, in either order):
 A drive whose own reading changed: with another serial number but the same
 table ID or volume number, size and nothing against it, it is in another USB
 case (or is a sector copy, which holds the same) and counts, unless the
-files copied last are missing on it (`note_older_disk`). Any other number
+files copied last are missing on it (`bd_note_older_disk`). Any other number
 that changed (size, volume, table ID with no serial number to go by) is
 another disk: it stops counting until a check.
 

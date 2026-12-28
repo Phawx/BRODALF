@@ -1342,9 +1342,11 @@ static int64_t copies_listed(bd_catalog *cat, int64_t media_id)
  * (bd_media_note_unnamed). */
 typedef enum { LOOK_PLUGGED, LOOK_BACKUP, LOOK_UNNAMED, LOOK_ONCE_MORE } look_when;
 
-/* 1 when what counts changed. */
-static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when when, bd_log_fn log, void *log_ctx)
+/* 1 when what counts changed. kept: what is recorded of another disk of the
+ * drive was put apart by the look before this one. */
+static int look_at(bd_catalog *cat, int64_t media_id, const char *root, look_when when, int kept, bd_log_fn log, void *log_ctx)
 {
+    int64_t swaps = cat->other_swaps;
     if (bd_drive_stands(cat, media_id, BD_STAND_HIT)) return 0;
     looker k;
     if (looker_begin(&k, cat, media_id, root) != 0) {
@@ -1353,8 +1355,8 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     }
     char *label = bd_media_label_of(cat, media_id), *dir = bd_sprintf("%.*s", (int)strlen(k.dir) - 1, k.dir);
     int unnamed = when == LOOK_UNNAMED;
-    /* What a suspect drive holds is told by a check of every copy; whether
-     * something replaced its files is told all the same. */
+    /* A suspect drive's copies do not count until a check of every copy; what is
+     * not on it is found all the same. */
     int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0, other_hit = 0, whole = 0;
     bd_copies_found other;
     bd_drive_list files;
@@ -1378,7 +1380,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     int64_t took = 0, last = looked_through(cat, media_id, &took), began = bd_now_ms();
     int quick = when == LOOK_PLUGGED && !due; /* for no longer than nobody notices */
     int64_t most = bd_test_look_ms > 0 ? bd_test_look_ms : LOOK_LIST_MS;
-    if (dir && !doubt && !unnamed && !(quick && (cat->look_at_backup || took > most))) {
+    if (dir && !unnamed && !(quick && (cat->look_at_backup || took > most))) {
         bd_drive_list_make(cat, dir, quick ? most : 0, quick ? 0 : copies_listed(cat, media_id), k.heed, &files);
         /* It is that slow: not again before a backup listed all of it. */
         if (quick && !files.done && !files.stopped) looked_through_set(cat, media_id, last, most + 1);
@@ -1404,8 +1406,10 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
         bd_note_older_disk(cat, media_id, root, log, log_ctx);
         doubt = bd_media_suspect(cat, media_id, NULL, NULL);
     }
+    /* It is another disk that is known: what was looked for is that of the one before. */
+    if (cat->other_swaps != swaps) goto done;
     int off = hit || k.f.gone || k.f.longer || k.f.shorter || k.f.wrong || k.f.unreadable || k.f.replaced || k.f.untold || due;
-    if ((!hit && doubt) || !off) {
+    if (!off) {
         if (!doubt && whole && !k.unseen) looked_now(cat, media_id, began, files.took_ms);
         if (!doubt && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
         goto say_unseen;
@@ -1421,7 +1425,12 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
         if (k.heed && bd_cancelled(cat)) goto done;
         hit |= bd_looks_replaced(&k.f);
     }
-    if (doubt) bd_copy_marks_free(&marks); /* which disk's they are is not known */
+    /* In doubt which disk it is, and its serial number does not tell: what it had
+     * may be on the other one (otherdisk.c). */
+    bd_disk_ident on;
+    int sure = bd_disk_last(cat, media_id, &on) && bd_serial_tells(on.serial) && !bd_other_disk_known(cat, media_id, &on);
+    if (doubt && !kept && !sure && bd_other_disk_keep(cat, media_id, root, NULL, 1) != 0) bd_copy_marks_free(&marks);
+    if (cat->other_swaps != swaps) goto done;
     size_t n_ids = 0;
     int64_t *ids = marks.n ? malloc(marks.n * sizeof(*ids)) : NULL;
     for (size_t i = 0; ids && i < marks.n; i++)
@@ -1431,6 +1440,7 @@ static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when w
     int any = marks.n > 0;
     int erred = bd_drive_stands(cat, media_id, BD_STAND_READ_ERRORS); /* said before */
     int64_t dropped = bd_copy_marks_apply(cat, &marks);
+    if (dropped == 0 && any && doubt && !unnamed && !hit) bd_other_disks_look_drive(cat, media_id, root);
     if (dropped == 0 && whole && !unnamed) bd_look_due_set(cat, media_id, 0);
     if (dropped == 0 && whole && !unnamed && !doubt && !hit && files.done && !k.unseen) looked_now(cat, media_id, began, files.took_ms);
     if (dropped == 0 && hit && (unnamed || bd_media_present(cat, media_id))) bd_drive_stand(cat, media_id, BD_STAND_HIT, 0);
@@ -1458,7 +1468,13 @@ done:
     free(label);
     free(dir);
     looker_end(&k);
+    if (cat->other_swaps != swaps && !kept) return look_at(cat, media_id, root, when, 1, log, log_ctx) | 1;
     return changed;
+}
+
+static int look(bd_catalog *cat, int64_t media_id, const char *root, look_when when, bd_log_fn log, void *log_ctx)
+{
+    return look_at(cat, media_id, root, when, 0, log, log_ctx);
 }
 
 void bd_media_look_copies(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)

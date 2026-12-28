@@ -4542,7 +4542,8 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
-       WA_TAKE_IN, WA_BEHIND, WA_UNDO_PAST, WA_PAST_MINE, WA_LACKS_DONE, WA_UNLISTED_DONE, WA_UNLISTED_SHOW, WA_UNPLUG, WA_CLEAN };
+       WA_TAKE_IN, WA_BEHIND, WA_UNDO_PAST, WA_PAST_MINE, WA_LACKS_DONE, WA_UNLISTED_DONE, WA_UNLISTED_SHOW, WA_UNPLUG, WA_CLEAN,
+       WA_OTHER_GONE };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
@@ -6794,8 +6795,34 @@ static int64_t bad_now(const bd_media_status *ms)
  * the words after its summary (U30). */
 static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary);
 
-static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out, size_t cap)
+/* The other disk of a drive with the most that no drive has: how many versions,
+ * and its name (may be NULL). 0 none. */
+typedef struct { int64_t n; wchar_t *label; } other_most;
+
+static int other_most_cb(void *ctx, const bd_other_disk *o)
 {
+    other_most *m = ctx;
+    if (o->only_there <= m->n) return 0;
+    m->n = o->only_there;
+    if (m->label) {
+        wchar_t *w = widen(o->label);
+        swprintf(m->label, 300, L"%.299ls", w ? w : L"");
+        free(w);
+    }
+    return 0;
+}
+
+static int64_t other_disk_has(int64_t media_id, wchar_t label[300])
+{
+    other_most m = {0, label};
+    if (label) label[0] = 0;
+    if (g_cat && media_id) bd_list_other_disks(g_cat, media_id, other_most_cb, &m);
+    return m.n;
+}
+
+static const wchar_t *rewrite_note(int64_t media_id, const bd_check_stats *cs, wchar_t *out, size_t cap)
+{
+    int64_t found = cs->read_errors ? 0 : cs->bad + cs->missing;
     out[0] = 0;
     if (found <= 0 || !g_cat) return out;
     bd_ransom_info rs;
@@ -6815,7 +6842,7 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     bd_media_status_light(g_cat, media_id, &ms);
-    int64_t old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
+    int64_t all_old = ms.copies_bad_old + cs->other_disk_old, old = all_old < found ? all_old : found, cur = found - old;
     if (old <= 0) {
         swprintf(out, cap, L"%ls", TN(found, L" The next backup to this drive writes it again.", L" The next backup to this drive writes them again."));
         return out;
@@ -6825,7 +6852,7 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
                               L" The next backup to this drive writes %lld of them again, of files as they are now."),
                  (long long)cur);
     size_t len = wcslen(out);
-    int64_t else_ = ms.copies_bad_old_elsewhere < old ? ms.copies_bad_old_elsewhere : old;
+    int64_t all_else = ms.copies_bad_old_elsewhere + cs->other_disk_old_elsewhere, else_ = all_else < old ? all_else : old;
     swprintf(out + len, cap - len,
              TN(old, L" %lld is of an older version (or of a deleted file): only files as they are now are backed up, so no backup "
                      L"writes it again.",
@@ -6833,7 +6860,9 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
                 L"writes them again."),
              (long long)old);
     len = wcslen(out);
-    if (old == 1)
+    if (else_ < old && other_disk_has(media_id, label)) /* the disk it was on before */
+        swprintf(out + len, cap - len, T(L" No drive of yours has a good copy of every one, but %ls has: keep that disk."), label);
+    else if (old == 1)
         swprintf(out + len, cap - len, L" %ls", else_ ? T(L"Another drive has a good copy of its version.")
                                                        : T(L"No other drive has a good copy of its version."));
     else
@@ -7237,7 +7266,7 @@ static void over_limit_note(int64_t media_id, int64_t files, int64_t bytes, int6
 /* A backup to a drive whose copies do not count, because it is on the
  * same disk as the files or as another drive (UX review 5): it looks like
  * any other backup, so the summary says so. */
-typedef struct { int uncounted, all_roots; char same[256], roots[256]; } count_find;
+typedef struct { int uncounted, all_roots, suspect; char same[256], roots[256]; } count_find;
 
 static int count_find_cb(void *ctx, const bd_media_info *m)
 {
@@ -7248,6 +7277,7 @@ static int count_find_cb(void *ctx, const bd_media_info *m)
     if (m->lost_ms || m->secondary) return 0;
     c->uncounted = m->uncounted;
     c->all_roots = m->same_disk_all_roots;
+    c->suspect = m->suspect;
     snprintf(c->same, sizeof(c->same), "%s", m->same_disk_as ? m->same_disk_as : "");
     snprintf(c->roots, sizeof(c->roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
     return 0;
@@ -7258,7 +7288,15 @@ static void say_not_counted(job *j, int64_t id)
     count_find c;
     memset(&c, 0, sizeof(c));
     if (bd_media_get(g_cat, id, 0, count_find_cb, &c) != BD_OK) return;
-    if (c.uncounted == 1 && c.all_roots) j->not_counted = 1;
+    if ((c.uncounted == 1 && c.all_roots) || c.uncounted == 3) j->not_counted = 1;
+    if (c.uncounted == 3) {
+        wchar_t name[600];
+        media_name(id, name, 600);
+        say(j, c.suspect == 3 ? T(L" The copies on %ls do not count yet: files copied to it last are not on it. Check every copy on it (Check drive...), and they count again.")
+                              : T(L" The copies on %ls do not count yet: its drive ID turned up on another disk too. Check every copy on it (Check drive...), and they count again."),
+            name);
+        return;
+    }
     if (c.uncounted == 1 && c.all_roots)
         say(j, L" %ls", T(L"These copies do not count as a backup: this drive is on the same disk as your files, so one disk "
                           L"failure would lose both. Use a drive on another disk."));
@@ -7385,6 +7423,7 @@ static const wchar_t *backup_counts(long long there, long long failed)
  * (critique 0.25.0, W22, for every drive and place). */
 static int was_up_to_date(int64_t id, const bd_backup_stats *b)
 {
+    if (bd_media_suspect(g_cat, id, NULL, NULL)) return 0; /* what is on record there may be on another disk */
     if (b->files_copied || b->files_already_there || b->files_failed || b->files_no_room || b->files_need_passphrase ||
         b->roots_left_out || b->files_unread || b->folders_unread || b->roots_not_scanned || b->files_online_only || b->files_over_limit)
         return 0;
@@ -7759,6 +7798,8 @@ static bd_status run_backup_many(job *j)
     j->n_problems += stars_lost; /* U164 */
     j->room_problems = room_problems;
     say_room_problems(j);
+    for (int i = 0; i < done; i++)
+        if (bs[i].went == BD_DRIVE_THERE && bd_media_suspect(g_cat, j->many[i], NULL, NULL)) say_not_counted(j, j->many[i]);
     if (damaged)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
@@ -8669,7 +8710,7 @@ static DWORD WINAPI worker(LPVOID arg)
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %ls.%ls",
                                            L"Read back the copies on %ls: %lld copies, %ls.%ls"),
                      name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
-                     rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                     rewrite_note(j->media_id, &cs, note, 600));
         } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
             wchar_t name[600];
@@ -8680,14 +8721,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %ls.%ls",
                                                L"Checked what was just written to %ls: %lld copies, %ls.%ls"),
                          name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
-                         rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                         rewrite_note(j->media_id, &cs, note, 600));
         } else if (cs.rehashed + cs.unreadable == 0 && s == BD_OK)
             swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy there was checked within the last %d days."), days);
         else
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %ls.%ls",
                                            L"Check done: %lld copies checked, %ls.%ls"),
                      (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable),
-                     rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                     rewrite_note(j->media_id, &cs, note, 600));
         int64_t found = !j->just_written && cs.rehashed + cs.unreadable == 0 && s == BD_OK ? cs.bad + cs.missing : 0;
         if (found) /* told by their size or date, without reading one: not only "every copy was checked" */
             say(j, TN(found, L" %lld copy is damaged or missing.", L" %lld copies are damaged or missing."), (long long)found);
@@ -8734,7 +8775,7 @@ static DWORD WINAPI worker(LPVOID arg)
         g_job_dest[0] = 0;
         swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %ls.%ls",
                                      L"Check done: %lld copies checked, %ls.%ls"),
-                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable), rewrite_note(j->media_id, cs.read_errors ? 0 : cs.bad + cs.missing, note, 600));
+                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing, cs.unreadable), rewrite_note(j->media_id, &cs, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -11669,6 +11710,7 @@ static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size
     else if (strcmp(c->copy_state, "ok") != 0) w = T(L"Damaged");
     else if (c->media_lost) w = T(L"Drive marked lost or broken: does not count");
     else if (c->uncounted == 5) w = T(L"Drive looks wiped: this copy is gone");
+    else if (c->uncounted == 9) w = c->connected ? T(L"Good, plugged in, on the drive's other disk: does not count") : T(L"Good, on the drive's other disk: does not count");
     else if (c->uncounted == 7) w = T(L"BRODALF's folder on the drive was moved: does not count until it is back");
     else if (c->uncounted == 8) w = T(L"Drive may be wiped: does not count until it is plugged in");
     else if (c->uncounted == 6) w = T(L"Drive looks hit by ransomware: does not count until every copy on it is checked");
@@ -11974,8 +12016,17 @@ typedef struct {
     bd_place_status ps;        /* an extra place: its starred files */
 } drive_fig;
 
+/* A disk that a drive was on before, or that has its ID too (bd_other_disk). */
+typedef struct {
+    int64_t id, drive, only_there, last_seen_ms;
+    int connected, maybe, partly, wiped, lost, hide_names;
+    wchar_t label[300], at[400], disk[400];
+} other_snap;
+
 typedef struct figures {
     drive_list dl; /* the drives as they were then */
+    other_snap others[8];
+    int n_others;
     drive_fig *d;  /* d[i] is for dl.items[i] */
     int has_risk, has_sets, n_sets;
     bd_risk_stats risk;
@@ -12311,11 +12362,122 @@ static int on_windows_disk(const char *root)
     return disk >= 0 && disk == disk_number_of(win);
 }
 
+/* "WD Elements, serial number WX61A, 1.8 TB", as far as it says. */
+static void disk_said(const bd_other_disk *o, wchar_t *out, size_t cap)
+{
+    wchar_t size[64] = L"", *model = widen(o->model), *serial = widen(o->serial);
+    size_t n = 0;
+    if (o->disk_bytes > 0) format_bytes(o->disk_bytes, size, 64);
+    out[0] = 0;
+    if (model && *model) n = (size_t)swprintf(out, cap, L"%.127ls", model);
+    if (serial && *serial) n += (size_t)swprintf(out + n, cap - n, n ? L", %ls %.127ls" : L"%ls %.127ls", T(L"serial number"), serial);
+    if (size[0]) n += (size_t)swprintf(out + n, cap - n, n ? L", %ls" : L"%ls", size);
+    wchar_t *volume = widen(o->volume_name);
+    if (volume && *volume) swprintf(out + n, cap - n, n ? L", %ls %.60ls" : L"%ls %.60ls", T(L"volume"), volume);
+    if (!out[0]) swprintf(out, cap, L"%ls", T(L"a disk that says nothing about itself"));
+    free(volume);
+    free(model);
+    free(serial);
+}
+
+static int fig_other_cb(void *ctx, const bd_other_disk *o)
+{
+    figures *f = ctx;
+    if (o->maybe && o->only_there <= 0) return 0; /* most likely the same one in another USB case */
+    if (f->n_others == COUNT_OF(f->others)) return 1;
+    other_snap *s = &f->others[f->n_others++];
+    s->id = o->media_id;
+    s->drive = o->drive_id;
+    s->only_there = o->only_there;
+    s->last_seen_ms = o->last_seen_ms;
+    s->connected = o->connected;
+    s->maybe = o->maybe;
+    s->partly = o->partly;
+    s->wiped = o->wiped;
+    s->lost = o->lost;
+    s->hide_names = o->hide_names;
+    wchar_t *l = widen(o->label), *at = widen(o->last_root);
+    swprintf(s->label, COUNT_OF(s->label), L"%.299ls", l ? l : L"");
+    swprintf(s->at, COUNT_OF(s->at), L"%.399ls", at ? at : L"");
+    disk_said(o, s->disk, COUNT_OF(s->disk));
+    free(l);
+    free(at);
+    return 0;
+}
+
+/* Where such a disk is, and what it is: "WD Elements, ...; last plugged in 3 May". */
+static void other_disk_where(const other_snap *o, wchar_t *out, size_t cap)
+{
+    wchar_t when[64];
+    format_time_ms(o->last_seen_ms, when, 64);
+    if (o->connected) swprintf(out, cap, T(L"%ls; plugged in now at %ls"), o->disk, o->at);
+    else swprintf(out, cap, T(L"%ls; last plugged in %ls"), o->disk, when);
+}
+
+/* What the other disks of a drive alone have: nothing else gives it back, so the
+ * disk must not be given away. As the command line says it. */
+static void other_disk_warnings(void)
+{
+    for (int i = 0; g_figs && i < g_figs->n_others; i++) {
+        const other_snap *o = &g_figs->others[i];
+        const drive_snap *d = find_drive(&g_figs->dl, o->drive);
+        if (o->only_there <= 0 || !d) continue;
+        wchar_t key[80], where[600], *name = widen(d->label);
+        raw_swprintf(key, 80, L"otherdisk:%lld:%lld:%d", (long long)o->id, (long long)o->only_there, o->connected);
+        warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+        if (w) {
+            other_disk_where(o, where, COUNT_OF(where));
+            swprintf(w->title, 200, TN(o->only_there, L"%lld version of a file is on another disk than your drives: keep that disk",
+                                       L"%lld versions of files are on another disk than your drives: keep that disk"), (long long)o->only_there);
+            swprintf(w->text, 900, o->partly ? T(L"%ls (%ls) has the same drive ID as %ls.")
+                                   : o->maybe ? T(L"%ls (%ls) is the disk that %ls was on before, if they are two and not one.")
+                                              : T(L"%ls (%ls) is the disk that %ls was on before."),
+                     o->label, where, name ? name : L"");
+            size_t n = wcslen(w->text);
+            n += (size_t)swprintf(w->text + n, 900 - n, L" %ls", T(L"No drive of yours has that: do not erase the disk or give it away."));
+            n += (size_t)swprintf(w->text + n, 900 - n, L" %ls", o->connected ? T(L"A restore reads from it too.")
+                                                                              : T(L"To get it back, plug the disk in and restore again."));
+            if (!o->hide_names) swprintf(w->text + n, 900 - n, L" %ls", T(L"To have what is on it count, make it a drive of its own: BRODALF asks when it is plugged in."));
+            if (!o->connected) warn_button(w, 0, WA_OTHER_GONE, o->id, L"%ls", T(L"I no longer have that disk..."));
+        }
+        free(name);
+    }
+}
+
+static void update_drives_label(void);
+
+/* The person no longer has it. */
+static void other_disk_gone(int64_t id)
+{
+    const other_snap *o = NULL;
+    for (int i = 0; g_figs && i < g_figs->n_others; i++)
+        if (g_figs->others[i].id == id) o = &g_figs->others[i];
+    if (!o || g_busy) return;
+    wchar_t q[900], line[600], label[300];
+    swprintf(label, 300, L"%ls", o->label);
+    swprintf(q, 900, TN(o->only_there, L"Is the disk %ls lost, broken or erased?\n\n%lld version of a file is on it and on no drive of yours: BRODALF then says that it "
+                                       L"cannot be brought back. If the disk turns up after all, plug it in and restore again.",
+                        L"Is the disk %ls lost, broken or erased?\n\n%lld versions of files are on it and on no drive of yours: BRODALF then says that they "
+                        L"cannot be brought back. If the disk turns up after all, plug it in and restore again."),
+             label, (long long)o->only_there);
+    if (ask_verbs(g_main, q, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2, T(L"I no longer have it"), T(L"I still have it")) != IDYES) return;
+    if (bd_media_mark_lost(g_cat, id, "lost") != BD_OK) {
+        wchar_t *e = engine_words(g_cat);
+        MessageBoxW(g_main, e ? e : T(L"The disk could not be marked."), APP_NAME, MB_ICONWARNING);
+        free(e);
+        return;
+    }
+    swprintf(line, 600, T(L"%ls is marked lost."), label);
+    save_decision(line);
+    update_drives_label();
+}
+
 static figures *read_figures(int64_t next_media, int next_rows)
 {
     figures *f = calloc(1, sizeof(*f));
     if (!f) return NULL;
     f->dl = load_drives();
+    bd_list_other_disks(g_cat, 0, fig_other_cb, f);
     if (f->dl.n) {
         f->d = calloc((size_t)f->dl.n, sizeof(drive_fig));
         if (!f->d) {
@@ -12737,9 +12899,9 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     if (d->uncounted == 3)
         return d->suspect == 3
                    ? T(L"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. "
-                       L"Check every copy on it, and they count again.")
+                       L"Check every copy on it, and they count again. Do not erase the other disk before that: it may have files that this one lacks.")
                    : T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every "
-                       L"copy on it, and they count again.");
+                       L"copy on it, and they count again. Do not erase the other disk before that: it may have files that this one lacks.");
     if (d->uncounted == 5 && d->wiped_new) {
         wchar_t *other = widen(d->wiped_place);
         swprintf(buf, n, T(L"Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have "
@@ -13936,7 +14098,13 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
                       L"%ls    %lld copies were missing or damaged when last looked at: the next backup to it writes them again\r\n"),
              indent,
              (long long)bad_now(&ms));
-    if (ms.copies_bad_old)
+    wchar_t its_other[300], had[700];
+    if (ms.copies_bad_old > ms.copies_bad_old_elsewhere && other_disk_has(id, its_other)) {
+        swprintf(had, 700, TN(ms.copies_bad_old, L"%lld copy is not on this disk, but %ls has it: keep that disk",
+                              L"%lld copies are not on this disk, but %ls has them: keep that disk"),
+                 (long long)ms.copies_bad_old, its_other);
+        wadd(t, L"%ls    %ls\r\n", indent, had);
+    } else if (ms.copies_bad_old)
         wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last looked at: "
                                       L"no backup writes it again\r\n",
                       L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last looked at: "
@@ -14099,6 +14267,20 @@ static void drive_form(HWND lv, const drive_snap *d)
         if (!counts && d->uncounted == 2 && !d->lost_ms) counts = T(L"Its copies do not count: its health data says the disk is failing.");
         if (counts) kv_row(lv, KV_FACT, T(L"Copies count"), L"%ls", counts);
     }
+    /* The disk it was on before, and what that one alone has. */
+    for (int i = 0; g_figs && i < g_figs->n_others; i++) {
+        const other_snap *o = &g_figs->others[i];
+        wchar_t where[600];
+        if (o->drive != d->id) continue;
+        other_disk_where(o, where, COUNT_OF(where));
+        kv_row(lv, KV_FACT, T(L"Its other disk"), L"%ls", where);
+        if (o->wiped) kv_row(lv, KV_FACT, L"", L"%ls", T(L"It was wiped since: nothing comes back from it."));
+        else if (o->lost) kv_row(lv, KV_FACT, L"", L"%ls", T(L"Marked lost. If it turns up after all, plug it in: a restore reads from it then."));
+        else if (o->only_there > 0)
+            kv_row(lv, KV_FACT, L"", TN(o->only_there, L"%lld version of a file is on it alone: do not erase it or give it away.",
+                                        L"%lld versions of files are on it alone: do not erase it or give it away."), (long long)o->only_there);
+        else kv_row(lv, KV_FACT, L"", L"%ls", T(L"What was recorded on it is on your drives too."));
+    }
     if (!d->secondary && d->drive_test != BD_DRIVE_TEST_NONE && g_cat && !g_busy) {
         bd_drive_test_info ti;
         memset(&ti, 0, sizeof(ti));
@@ -14254,7 +14436,14 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last looked at: the next backup to it writes it again",
                                                                   L"%lld copies when last looked at: the next backup to it writes them again"),
                        (long long)bad_now(&ms));
-            if (ms.copies_bad_old)
+            wchar_t its_other[300];
+            int kept = ms.copies_bad_old > ms.copies_bad_old_elsewhere && other_disk_has(d->id, its_other);
+            if (kept)
+                kv_row(lv, KV_FACT, T(L"Older versions"),
+                       TN(ms.copies_bad_old, L"%lld copy is not on this disk, but %ls has it: keep that disk",
+                          L"%lld copies are not on this disk, but %ls has them: keep that disk"),
+                       (long long)ms.copies_bad_old, its_other);
+            else if (ms.copies_bad_old)
                 kv_row(lv, KV_FACT, T(L"Older versions"),
                        TN(ms.copies_bad_old, L"%lld copy damaged or missing when last looked at: no backup writes it again (Check drive... "
                                              L"offers to stop listing it)",
@@ -15110,6 +15299,7 @@ static void update_drives_label(void)
             }
         }
         unread_id_warnings();
+        other_disk_warnings();
         /* Changed with their size and date as they were, on a disk that keeps
          * no change times: by a program, or because the disk fails. */
         if (g_same_date > 0) {
@@ -16055,6 +16245,15 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
                                                   L"count until every copy on it is checked")
                                               : T(L"its ID turned up on another disk too: its copies do not count until every copy on "
                                                   L"it is checked"));
+    for (int i = 0; g_figs && i < g_figs->n_others; i++) {
+        const other_snap *o = &g_figs->others[i];
+        if (o->drive != d->id || o->only_there <= 0) continue;
+        wchar_t buf[900];
+        swprintf(buf, 900, TN(o->only_there, L"%lld version of a file is only on the disk it was on before (%ls): keep that disk",
+                              L"%lld versions of files are only on the disk it was on before (%ls): keep that disk"),
+                 (long long)o->only_there, o->disk);
+        problem_add(out, cap, buf);
+    }
     if (d->ram_disk) problem_add(out, cap, T(L"on a RAM disk: nothing on it outlasts a restart"));
     /* As the drive's row and card say them (critique 0.26.0, 88). */
     const drive_fig *g = fig_of(d->id);
@@ -17015,7 +17214,8 @@ static int64_t old_bad_on(int64_t media_id)
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     if (!g_cat || !media_id || bd_media_status_light(g_cat, media_id, &ms) != BD_OK) return 0;
-    return ms.copies_bad_old;
+    /* Not while the disk it was on before has them: they are not to be given up. */
+    return ms.copies_bad_old > ms.copies_bad_old_elsewhere && other_disk_has(media_id, NULL) ? 0 : ms.copies_bad_old;
 }
 
 static void accept_old_ui(int64_t media_id)
@@ -20224,6 +20424,16 @@ static int offer_drive_database(int64_t id)
     return SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && take_in_from(id, NULL, 0);
 }
 
+/* The other disks of the drives that are plugged in. */
+typedef struct { int64_t id[16]; int n; } other_ids;
+
+static int other_ids_cb(void *ctx, const bd_other_disk *o)
+{
+    other_ids *l = ctx;
+    if (o->connected && l->n < (int)COUNT_OF(l->id)) l->id[l->n++] = o->media_id;
+    return 0;
+}
+
 /* Each plugged-in drive's copy of the database: see offer_drive_database.
  * One at a time: what it brings in may be all that the next one knows, which
  * is asked about once it is in (after_scan). 1 if one is brought in now. */
@@ -20233,6 +20443,10 @@ static int offer_drive_databases(void)
     bd_list_media(g_cat, connected_drive_cb, &l);
     for (int i = 0; i < l.n; i++)
         if (offer_drive_database(l.ids[i])) return 1;
+    other_ids o = {{0}, 0};
+    bd_list_other_disks(g_cat, 0, other_ids_cb, &o);
+    for (int i = 0; i < o.n; i++)
+        if (offer_drive_database(o.id[i])) return 1;
     return 0;
 }
 
@@ -20302,6 +20516,11 @@ static void offer_suspect_check(int64_t id)
                  T(L"It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a "
                    L"disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, "
                    L"so its copies do not count until a check reads every copy on it."));
+    {
+        size_t len = wcslen(content);
+        swprintf(content + len, 2400 - len, L"\n\n%ls", T(L"Do not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, "
+                                                         L"when both are plugged in."));
+    }
     swprintf(own, 1200, T(L"Make the disk at %ls a drive of its own\nFor when you keep both disks. It is called %ls until you rename it, "
                           L"and every copy on it is read now, so that they count too."), c ? c : L"", f ? f : L"");
     free(r);
@@ -24909,7 +25128,7 @@ static void cmd_restore(void)
 static int confirm_checked(HWND owner, const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check);
 
 /* The list's rows, by row; and what the user chose to restore. */
-typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out, backed_up, copies_bad, only_lost; } del_row; /* only_lost: its copies are on drives marked lost or broken */
+typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out, backed_up, copies_bad, only_lost, only_other; } del_row; /* only_lost: its copies are on drives marked lost or broken */
 static int64_t g_del_left_out; /* rows left out by a skip rule, not deleted (U142) */
 static del_row *g_del, *g_del_pick;
 static int g_del_n, g_del_npick;
@@ -25032,6 +25251,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].only_lost = d->lost_drives[0] && !d->same_as[0];
     int older = !d->drives[0] && d->older_drives[0] != 0;
     g_del[g_del_n].backed_up = d->restorable && !g_del[g_del_n].only_lost; /* W16 */
+    g_del[g_del_n].only_other = d->other_disk_only;
     if (d->left_out) g_del_left_out++;
     g_del_n++;
     wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path);
@@ -25045,7 +25265,13 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     }
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
-    if (d->drives[0]) deleted_on_text(d->drives, d->drives_plugged, on, 600);
+    if (d->other_disk_only && d->drives[0]) {
+        /* On the disk that a drive was on before: it is not gone. */
+        wchar_t *w = widen(d->drives);
+        swprintf(on, 600, T(L"Only on %ls: keep that disk"), w ? w : L"");
+        free(w);
+    }
+    else if (d->drives[0]) deleted_on_text(d->drives, d->drives_plugged, on, 600);
     else if (d->same_as[0]) {
         wchar_t *w = widen(d->same_drives), *as = widen(d->same_as);
         int len = swprintf(on, 600, L"%ls: ", T(L"The same contents"));
@@ -25379,15 +25605,22 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             /* None of them was ever backed up, or no good copy is left: no
              * copies to promise (critique 0.25.0, W16; 0.26.0, 60; U101). */
-            int with_copies = 0, bad = 0, only_lost = 0;
+            int with_copies = 0, bad = 0, only_lost = 0, only_other = 0;
             for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
                 int row = lv_index(lv, pos);
+                if (row >= 0 && row < g_del_n && g_del[row].only_other) only_other++;
                 if (row >= 0 && row < g_del_n && g_del[row].backed_up) with_copies++;
                 else if (row >= 0 && row < g_del_n && g_del[row].only_lost) only_lost++;
                 else if (row >= 0 && row < g_del_n && g_del[row].copies_bad) bad++;
             }
             wchar_t q[700];
-            if (only_lost) {
+            if (only_other)
+                swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nIts only good copy is on the disk that a drive of yours was on before: plug that disk in, "
+                                         L"and the file can be restored. Forgotten, BRODALF can no longer restore it. This cannot be undone.",
+                                    L"Forget %d deleted files?\n\nSome have their only good copy on the disk that a drive of yours was on before: plug that "
+                                    L"disk in, and they can be restored. Forgotten, BRODALF can no longer restore them. This cannot be undone."),
+                         sel);
+            else if (only_lost) {
                 /* Marking the drive found brings them back, until they are
                  * forgotten. */
                 swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nIts only copies are on drives marked lost or broken: if one is back and working, "
@@ -34733,6 +34966,9 @@ static void header_refresh(void)
                 swprintf(g_verdict_sub + len, 600 - len,
                          TN(none, L" %ls of them has no copy of its current version.", L" %ls of them have no copy of their current version."),
                          count_str(none, cn));
+            else if (f->risk.files_uncounted_only > 0) /* some are on a drive, or another disk of one, that does not count */
+                swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy that counts.", L" %ls of them have no copy that counts."),
+                         count_str(none, cn));
             else
                 swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
                          count_str(none, cn));
@@ -36484,6 +36720,7 @@ static void warn_action(int row, int k)
         break;
     case WA_CHECK: check_drive(arg); break;
     case WA_RELOCATE: cmd_relocate_one(arg); break;
+    case WA_OTHER_GONE: other_disk_gone(arg); break;
     case WA_RISK: cmd_risk(); break;
     case WA_LOCAL: select_media_row(arg, 0); break;
     case WA_SCAN: enqueue(new_job(JOB_SCAN)); break;
@@ -42330,6 +42567,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         free(code);
     }
     bd_set_count_words(drive_count_words);
+    {
+        /* How the disk that a drive was on before is called (otherdisk.c). */
+        static char other[200];
+        const wchar_t *words = T(L"%ls (other disk)"), *at = wcsstr(words, L"%ls");
+        char *before = at ? narrow(words) : NULL, *after = at ? narrow(at + 3) : NULL, *cut = before ? strstr(before, "%ls") : NULL;
+        if (cut && after) {
+            *cut = 0;
+            snprintf(other, sizeof(other), "%.80s%%s%.80s", before, after);
+            bd_other_disk_name = other;
+        }
+        free(before);
+        free(after);
+    }
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES |
                                                  ICC_PROGRESS_CLASS | ICC_DATE_CLASSES | ICC_TAB_CLASSES};

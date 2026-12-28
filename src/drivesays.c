@@ -105,6 +105,8 @@ bd_drive_says *bd_drive_says_open(bd_catalog *cat, int64_t media_id, const char 
         free(d);
         return NULL;
     }
+    /* Another disk of a drive has that one's ID on it: so the lists there know it. */
+    if (strlen(uuid) > 36) uuid[36] = '\0';
     d->n = 1;
     bd_copy_head heads[BD_COPY_HEADS];
     int n = bd_drive_copies_not_held(cat, dir, heads, &d->unread);

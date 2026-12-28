@@ -106,6 +106,8 @@ struct bd_catalog {
      * file made. */
     int reading;
     int64_t look_unlisted; /* then: a drive to go through for files no list names, with nothing to write when it has none (unlisted.c) */
+    int64_t stays;         /* the drive whose folder the person named: found at another place too, that one is the other disk (bd_media_stay) */
+    int64_t other_swaps;   /* how often a drive's record and that of one of its other disks changed places (otherdisk.c) */
     /* What bd_catalog_log_aside says; "" nothing. */
     char log_aside[32];
     /* While it is: what looks at the drives have learnt (looked.c), to be put
@@ -326,6 +328,10 @@ extern int64_t bd_test_fat_limit;
  * for no known limit; root is where it is plugged in, or NULL. */
 int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root);
 
+/* media.secondary: 1 an extra place, BD_OTHER_DISK another disk with the ID of a
+ * drive (otherdisk.c): not one of the N copies either. SQL: o is one of drive m. */
+#define BD_OTHER_DISK 2
+#define BD_SQL_OTHER_DISK(o, m) "(" o ".uuid>" m ".uuid||'~' AND " o ".uuid<" m ".uuid||'~~')"
 /* SQL: a copy counts toward the copies you want, unless its drive is
  * marked lost or broken (bd_media_mark_lost) or is an extra place for
  * starred files (a Dropbox folder, a share): those are a second line, not
@@ -646,7 +652,7 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_READ_RANK(m)                                                                              \
     "(SELECT CASE WHEN " BD_SQL_TEST_FAILED("rm.id") " OR drive_lost_why(rm.standing)='broken'"            \
     " OR drive_uncounted(rm.standing) IN (2,4) THEN 2"                                                    \
-    " WHEN rm.secondary=0 AND NOT drive_counts(rm.standing) THEN 1 ELSE 0 END FROM media rm WHERE rm.id=" m ")"
+    " WHEN rm.secondary=" BD_STR(BD_OTHER_DISK) " OR (rm.secondary=0 AND NOT drive_counts(rm.standing)) THEN 1 ELSE 0 END FROM media rm WHERE rm.id=" m ")"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
 #define BD_SQL_RESTORABLE_OWN(vid)                                                                     \
@@ -862,7 +868,8 @@ void bd_own_end(bd_catalog *cat, int64_t began);
 typedef struct {
     int64_t id;
     char *label, *location, *lost_why; /* "" when there is none */
-    int secondary, connected;
+    int secondary, connected; /* secondary: an extra place */
+    int other; /* another disk with a drive's ID (otherdisk.c) */
     int off;  /* none of its copies count (not bd_drive_counts) */
     int uncounted; /* bd_media_info.uncounted, but for 1 */
     int test;      /* the drive test: 1 failed, 2 its data waits to be read back */
@@ -1602,6 +1609,12 @@ int bd_media_copy_headless(bd_catalog *cat, int64_t media_id, int64_t after_ms, 
 #define BD_SEALED_SUFFIX ".bdenc"
 
 void bd_uuid_v4(char out[37]);
+
+/* Copies that a drive made of another disk of one was given (bd_media_split) are
+ * not good ones until they are read back. An older version, or a deleted file,
+ * that no other drive has is on record there all the same, and not gone: it counts
+ * for no file as it is now. Asked for wherever a file becomes that. */
+int bd_given_copies_told(bd_catalog *cat);
 
 /* Hidden names (names.c): the key for one drive, and a path on it as it
  * is written there. NULL when out of memory. */

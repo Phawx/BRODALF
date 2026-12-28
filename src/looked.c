@@ -252,74 +252,113 @@ static int put_copies(bd_catalog *cat, const struct bd_looked *l)
     return rc;
 }
 
-/* A row that is not there yet is added, one that went is taken away. */
-static int put_row_new(bd_catalog *cat, const row_was *r)
+/* No other table's rows hang on those of this one: they can go and be put in
+ * again. (A drive's row would take its copies along.) */
+static int is_leaf(const char *table)
 {
-    sqlite3_str *s = sqlite3_str_new(cat->db);
-    if (!r->v)
-        sqlite3_str_appendf(s, "DELETE FROM main.\"%w\" WHERE rowid=?1", r->table);
-    else {
-        sqlite3_str_appendf(s, "INSERT OR REPLACE INTO main.\"%w\"(rowid,%s) VALUES(?1", r->table, r->cols);
-        for (int c = 0; c < r->n; c++) sqlite3_str_appendf(s, ",?%d", c + 2);
-        sqlite3_str_appendf(s, ")");
+    static const char *const held[] = {"media", "disks", "nodes", "versions", "sources", "jobs"};
+    for (size_t i = 0; i < sizeof(held) / sizeof(held[0]); i++)
+        if (strcmp(held[i], table) == 0) return 0;
+    return 1;
+}
+
+/* The statements for the rows of one table, kept from row to row: preparing
+ * them for each of thousands takes longer than all the rest. */
+typedef struct {
+    const row_was *was;       /* a row they were made for */
+    sqlite3_stmt *set, *add;
+} row_stmts;
+
+static void stmts_free(row_stmts *p)
+{
+    sqlite3_finalize(p->set);
+    sqlite3_finalize(p->add);
+    memset(p, 0, sizeof(*p));
+}
+
+/* One statement with a row's values. *changed: how many rows it changed. */
+static int row_step(bd_catalog *cat, sqlite3_stmt *u, const row_was *r, int *changed)
+{
+    sqlite3_bind_int64(u, 1, r->row);
+    for (int c = 0; c < r->n; c++) sqlite3_bind_value(u, c + 2, r->v[c]);
+    int rc = sqlite3_step(u) == SQLITE_DONE ? 0 : -1;
+    *changed = sqlite3_changes(cat->db);
+    sqlite3_reset(u);
+    return rc;
+}
+
+/* One row as it was read: changed where it is, or added; or taken away. */
+static int put_row(bd_catalog *cat, const row_was *r, row_stmts *p)
+{
+    int n;
+    if (!r->v) {
+        char *sql = sqlite3_mprintf("DELETE FROM main.\"%w\" WHERE rowid=%lld", r->table, r->row);
+        int rc = sql ? sqlite3_exec(cat->db, sql, NULL, NULL, NULL) : SQLITE_NOMEM;
+        sqlite3_free(sql);
+        return rc == SQLITE_OK ? 0 : -1;
     }
-    char *sql = sqlite3_str_finish(s);
-    sqlite3_stmt *u = NULL;
-    int rc = -1;
-    if (sql && sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) == SQLITE_OK) {
-        sqlite3_bind_int64(u, 1, r->row);
-        for (int c = 0; r->v && c < r->n; c++) sqlite3_bind_value(u, c + 2, r->v[c]);
-        rc = sqlite3_step(u) == SQLITE_DONE ? 0 : -1;
+    if (!p->was || p->was->n != r->n || strcmp(p->was->table, r->table) != 0) {
+        stmts_free(p);
+        sqlite3_str *s = sqlite3_str_new(cat->db);
+        sqlite3_str_appendf(s, "?2");
+        for (int c = 1; c < r->n; c++) sqlite3_str_appendf(s, ",?%d", c + 2);
+        char *values = sqlite3_str_finish(s);
+        char *set = values ? sqlite3_mprintf("UPDATE main.\"%w\" SET (%s)=(%s) WHERE rowid=?1", r->table, r->cols, values) : NULL;
+        /* OR REPLACE: a row that such a statement of the look replaced went without
+         * the hook telling of it. */
+        char *add = values ? sqlite3_mprintf("INSERT %sINTO main.\"%w\"(rowid,%s) VALUES(?1,%s)", is_leaf(r->table) ? "OR REPLACE " : "", r->table, r->cols, values) : NULL;
+        if (!set || !add || sqlite3_prepare_v2(cat->db, set, -1, &p->set, NULL) != SQLITE_OK || sqlite3_prepare_v2(cat->db, add, -1, &p->add, NULL) != SQLITE_OK) stmts_free(p);
+        sqlite3_free(values);
+        sqlite3_free(set);
+        sqlite3_free(add);
+        if (!p->add) return -1;
+        p->was = r;
     }
-    sqlite3_finalize(u);
+    /* A leaf's rows are all gone by now (rows_go). */
+    if (!is_leaf(r->table) && (row_step(cat, p->set, r, &n) != 0 || n > 0)) return n > 0 ? 0 : -1;
+    return row_step(cat, p->add, r, &n);
+}
+
+static int delete_rows(bd_catalog *cat, const struct bd_looked *l, const char *table, size_t from, size_t to)
+{
+    char *sql = sqlite3_mprintf("DELETE FROM main.\"%w\" WHERE rowid=?1", table);
+    sqlite3_stmt *d = NULL;
+    int rc = sql && sqlite3_prepare_v2(cat->db, sql, -1, &d, NULL) == SQLITE_OK ? 0 : -1;
+    for (size_t i = from; i < to && !rc; i++) {
+        sqlite3_reset(d);
+        sqlite3_bind_int64(d, 1, l->rows[i].row);
+        rc = sqlite3_step(d) == SQLITE_DONE ? 0 : -1;
+    }
+    sqlite3_finalize(d);
     sqlite3_free(sql);
     return rc;
 }
 
-/* One row as it was read: changed where it is, or added. (Not replaced: on
- * a drive's row that would take its copies along.) u: the statement of the
- * last row (*was), used again for the same table: preparing it for each of
- * thousands takes longer than all the rest. */
-static int put_row(bd_catalog *cat, const row_was *r, sqlite3_stmt **u, const row_was **was)
-{
-    if (!r->v) return put_row_new(cat, r);
-    if (!*was || (*was)->n != r->n || strcmp((*was)->table, r->table) != 0) {
-        sqlite3_finalize(*u);
-        *u = NULL;
-        *was = NULL;
-        sqlite3_str *s = sqlite3_str_new(cat->db);
-        sqlite3_str_appendf(s, "UPDATE main.\"%w\" SET (%s)=(?2", r->table, r->cols);
-        for (int c = 1; c < r->n; c++) sqlite3_str_appendf(s, ",?%d", c + 2);
-        sqlite3_str_appendf(s, ") WHERE rowid=?1");
-        char *sql = sqlite3_str_finish(s);
-        if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, u, NULL) != SQLITE_OK) *u = NULL;
-        sqlite3_free(sql);
-        if (!*u) return -1;
-        *was = r;
-    }
-    sqlite3_bind_int64(*u, 1, r->row);
-    for (int c = 0; c < r->n; c++) sqlite3_bind_value(*u, c + 2, r->v[c]);
-    int rc = sqlite3_step(*u) == SQLITE_DONE ? 0 : -1, there = sqlite3_changes(cat->db) > 0;
-    sqlite3_reset(*u);
-    return rc || there ? rc : put_row_new(cat, r);
-}
-
-/* The copies the look took away, and what was under the numbers of those it
- * added: they go before any row is put in, as a file has one copy on a drive,
- * and a number that got free is given again. */
-static int copies_go(bd_catalog *cat, const struct bd_looked *l)
+/* What the look took away or put under another number goes before any row is put
+ * in: a file has one copy on a drive, a setting one row, and a number that got
+ * free is given again. Of the drives' rows, their IDs alone, as two that changed
+ * places have each other's (otherdisk.c). */
+static int rows_go(bd_catalog *cat, const struct bd_looked *l)
 {
     sqlite3_stmt *d;
     if (sqlite3_prepare_v2(cat->db, "DELETE FROM copies WHERE id=?1", -1, &d, NULL) != SQLITE_OK) return -1;
     int rc = 0;
-    for (size_t i = 0; i < l->n_copies + l->n_rows && !rc; i++) {
-        const row_was *r = i < l->n_copies ? NULL : &l->rows[i - l->n_copies];
-        if (r ? strcmp(r->table, "copies") != 0 : l->copies[i].state != 0) continue;
+    for (size_t i = 0; i < l->n_copies && !rc; i++) {
+        if (l->copies[i].state != 0) continue;
         sqlite3_reset(d);
-        sqlite3_bind_int64(d, 1, r ? r->row : l->copies[i].row);
+        sqlite3_bind_int64(d, 1, l->copies[i].row);
         rc = sqlite3_step(d) == SQLITE_DONE ? 0 : -1;
     }
     sqlite3_finalize(d);
+    for (size_t i = 0, to; i < l->n_rows && !rc; i = to) {
+        for (to = i; to < l->n_rows && strcmp(l->rows[to].table, l->rows[i].table) == 0;) to++;
+        if (is_leaf(l->rows[i].table)) rc = delete_rows(cat, l, l->rows[i].table, i, to);
+        for (size_t k = i; k < to && !rc && strcmp(l->rows[i].table, "media") == 0; k++) {
+            char *sql = sqlite3_mprintf("UPDATE main.media SET uuid='~'||id WHERE id=%lld", l->rows[k].row);
+            rc = sql && sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK ? 0 : -1;
+            sqlite3_free(sql);
+        }
+    }
     return rc;
 }
 
@@ -336,11 +375,11 @@ int bd_looked_put(bd_catalog *cat, struct bd_looked *l)
     if (own < 0) rc = -1;
     if (!rc) {
         if (sqlite3_exec(cat->db, "PRAGMA defer_foreign_keys=ON", NULL, NULL, NULL) != SQLITE_OK) rc = -1;
-        sqlite3_stmt *u = NULL;
-        const row_was *was = NULL;
-        if (!rc) rc = copies_go(cat, l);
-        for (size_t i = 0; i < l->n_rows && !rc; i++) rc = put_row(cat, &l->rows[i], &u, &was);
-        sqlite3_finalize(u);
+        row_stmts p;
+        memset(&p, 0, sizeof(p));
+        if (!rc) rc = rows_go(cat, l);
+        for (size_t i = 0; i < l->n_rows && !rc; i++) rc = put_row(cat, &l->rows[i], &p);
+        stmts_free(&p);
         if (!rc) rc = put_copies(cat, l);
         rc = bd_txn_end(cat, own, rc == 0) != 0 || rc ? -1 : 0;
     }

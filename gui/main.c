@@ -9049,11 +9049,11 @@ static DWORD WINAPI worker(LPVOID arg)
                     if (j->before_change && (p[k].by_scans || bd_change_undoes(g_cat, since, p[k].before_ms) != 0)) continue;
                     left++;
                     /* One that nobody was asked about first. */
-                    if (!mp || (!(mp->brought || mp->few) && (p[k].brought || p[k].few))) mp = &p[k];
+                    if (!mp || (!(mp->brought || mp->unasked) && (p[k].brought || p[k].unasked))) mp = &p[k];
                 }
                 if (!mp) continue;
                 j->as_change = mp->few && mp->files_its ? mp->files_its : mp->files_back > mp->files_came ? mp->files_back : mp->files_came;
-                j->as_change_new = mp->brought || mp->few;
+                j->as_change_new = mp->brought || mp->unasked;
                 j->as_change_few = mp->few;
                 j->as_change_ms = mp->before_ms;
                 j->as_change_alone = left == 1 && !j->before_change;
@@ -12014,6 +12014,7 @@ typedef struct figures {
     bd_behind parted; /* files changed, renamed or deleted in two places */
     bd_mass_past past; /* many files changed at once lately, as the database says that came from a drive (n_past 1) */
     int n_past;
+    int64_t gone_with; /* files gone as new ones came that look encrypted (bd_gone_with_change) */
     wchar_t unlisted[1200]; /* files on drives that are no version the database knows (unlisted_words); "" none */
     int64_t n_unlisted;
     wchar_t lacks[900]; /* newer files a drive may have and the database recovered does not list (later_files_words); "" none */
@@ -12345,7 +12346,18 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->risk = safety.risk;
     f->us = safety.unseen;
     if (bd_behind_get(g_cat, 0, &f->parted) != BD_OK) memset(&f->parted, 0, sizeof(f->parted));
-    if (bd_list_mass_past(g_cat, 0, NULL, &f->past, 1, &f->n_past) != BD_OK || !f->past.brought || f->past.yours || bd_is_old(f->past.changed_ms, 90 * 86400000LL)) f->n_past = 0;
+    {
+        bd_mass_past p[4];
+        int n = 0;
+        f->n_past = 0;
+        if (bd_list_mass_past(g_cat, 0, NULL, p, 4, &n) != BD_OK) n = 0;
+        for (int i = 0; i < n && !f->n_past; i++) {
+            if (!(p[i].brought || p[i].unasked) || p[i].yours || bd_is_old(p[i].changed_ms, 90 * 86400000LL)) continue;
+            f->past = p[i];
+            f->n_past = 1;
+        }
+    }
+    if (bd_gone_with_change(g_cat, 0, NULL, 0, &f->gone_with) != BD_OK) f->gone_with = 0;
     later_files_words(f->lacks, COUNT_OF(f->lacks));
     f->n_unlisted = unlisted_words(f->unlisted, COUNT_OF(f->unlisted));
     if (f->us.roots_held) bd_list_roots_left_out(g_cat, 0, fig_skip_cb, f, NULL);
@@ -15089,6 +15101,15 @@ static void update_drives_label(void)
                                 L"%lld of them have no copy on any of your drives and cannot be brought back. The copies of the others are still on "
                                 L"your drives: you can restore them, keep tracking them, or forget them."),
                              none);
+                /* The person need not have deleted those. */
+                const long long with = g_figs && g_figs->gone_with > 0 ? g_figs->gone_with < n ? (long long)g_figs->gone_with : n : 0;
+                if (with) {
+                    const size_t len = wcslen(w->text);
+                    if (with == n) swprintf(w->title, 200, TN(n, L"%lld file is gone from your backup roots", L"%lld files are gone from your backup roots"), n);
+                    swprintf(w->text + len, 900 - len,
+                             TN(with, L" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before.",
+                                L" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."), with);
+                }
                 warn_button(w, 0, WA_DELETED, 0, L"%ls", TN(n, L"Review it...", L"Review them..."));
             }
         }
@@ -24403,6 +24424,12 @@ static int ask_left_out(int64_t source_id, const char *rel, const bd_restore_opt
  * deleted from it offers them too. The files on plain copies come first;
  * the passphrase is asked for after, only if some files are only on
  * encrypted ones. */
+static int less_deleted_cb(void *ctx, const bd_changed_info *c)
+{
+    *(int64_t *)ctx -= c->deleted != 0;
+    return 0;
+}
+
 static int ask_put_back(const int64_t *roots, int n, int64_t files, int folder);
 static char *root_path_of(int64_t source_id);
 static char *pick_dest(const char *dest, const char *root, int several);
@@ -24580,21 +24607,32 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
         bd_status gs = restore_plan_wait(r->source_id, rel, NULL, &gone_only, NULL, NULL, &dc);
         if (gs == BD_ERR_CANCELLED) return 0;
         if (gs == BD_OK) gone = dc.files - dc.files_no_copy;
+        /* Those that the choice before brings are not asked about again. */
+        int64_t with_change = 0;
+        if (ro.before_change) bd_list_change_files(g_cat, before, r->source_id, rel, BD_CHANGE_HIT, less_deleted_cb, &gone, NULL);
+        else if (bd_gone_with_change(g_cat, r->source_id, rel, 0, &with_change) != BD_OK) with_change = 0;
         if (gone > 0) {
-            wchar_t q[700];
+            wchar_t q[1200];
             /* Everything: "from it" has nothing to mean (full pass 0.23.0, U234). */
             if (whole)
-                swprintf(q, 700, TN(gone, L"Also restore %lld file that was deleted from your backup roots?\n\nIt was deleted from its "
+                swprintf(q, 1200, TN(gone, L"Also restore %lld file that was deleted from your backup roots?\n\nIt was deleted from its "
                                           L"folder after it was backed up. It comes back as it was last seen.",
                                     L"Also restore %lld files that were deleted from your backup roots?\n\nThey were deleted from "
                                     L"their folders after they were backed up. They come back as they were last seen."),
                          (long long)gone);
             else
-                swprintf(q, 700, TN(gone, L"Also restore %lld file that was deleted from it?\n\nIt was deleted from its folder after it was "
+                swprintf(q, 1200, TN(gone, L"Also restore %lld file that was deleted from it?\n\nIt was deleted from its folder after it was "
                                           L"backed up. It comes back as it was last seen.",
                                     L"Also restore %lld files that were deleted from it?\n\nThey were deleted from their folders after they "
                                     L"were backed up. They come back as they were last seen."),
                          (long long)gone);
+            if (with_change > 0) {
+                size_t len = wcslen(q);
+                swprintf(q + len, 1200 - len,
+                         TN(with_change, L"\n\n%lld of them went as new files came that look encrypted, so it need not have been you who deleted it.",
+                            L"\n\n%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."),
+                         (long long)with_change);
+            }
             if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, TN(gone, L"Restore it too", L"Restore them too"), T(L"Only the files there now")) == IDYES)
                 ro.with_deleted = 1;
         }
@@ -28030,8 +28068,8 @@ static void parted_warning(void)
     warn_button(w, 0, WA_BEHIND, 0, L"%ls", T(L"Look at them..."));
 }
 
-/* Many files changed at once, as the database says that came from a drive, and
- * nobody here was asked: said before the first restore, and until it is old,
+/* Many files changed at once, as the database says that came from a drive, or were encrypted a few at a
+ * time, and nobody here was asked: said before the first restore, and until it is old,
  * undone, or the person says that it was them. */
 static void brought_warning(void)
 {
@@ -32023,7 +32061,7 @@ static void page_buttons_state(void)
             format_time_ms(g_mass_past.before_ms, was, 160);
             swprintf(rt + len, 1600 - len, L"\r\n");
             len += 2;
-            if (g_mass_past.few)
+            if (g_mass_past.few || g_mass_past.unasked)
                 swprintf(rt + len, 1600 - len,
                          TN(g_mass_past.files_back, L"%lld file looks encrypted since %ls, and an earlier version of it does not. If that was not you: Restore the changed "
                             L"files as they were... brings it back as it was before.",

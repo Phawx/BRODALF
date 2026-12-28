@@ -17380,6 +17380,7 @@ static int run(int argc, char **argv)
             bd_list_source_rows(cat, status_left_out, NULL);
         }
         if (!only) say_lacks(cat, -1);
+        if (!g_json && !only) say_change_brought(cat);
         int64_t m_held = 0, m_changed = 0;
         char mass_on[256];
         if (!g_json && !only && suggested_mass(cat, NULL, &m_held, &m_changed, mass_on, sizeof(mass_on))) say_mass_open(m_held, m_changed, mass_on, NULL);

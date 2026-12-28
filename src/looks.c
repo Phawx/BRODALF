@@ -111,14 +111,14 @@ static int is_noise(const uint8_t *p, size_t n)
 }
 
 /* Text, with noise written over pieces of it from 16 bytes on, which is too little of each for
- * is_noise. In cells of 16 bytes: a quarter of them or more are text throughout; and of the
+ * is_noise. In cells of 16 bytes: a quarter of them or more are text throughout, or the first 128 bytes; and of the
  * others the bytes that no text has come each as often as any other. What a program writes among
  * text (lengths, zeros, short codes) has a few of them again and again. */
 static int is_pieced(const uint8_t *p, size_t n)
 {
     enum { CELL = 16, MOST = 256 - 98 }; /* bytes that no ASCII text has */
     uint16_t count[256] = {0};
-    size_t text = 0, cells = 0, odd = 0;
+    size_t text = 0, cells = 0, odd = 0, begins = 0;
     int bins = 0;
     for (size_t i = 0; i + CELL <= n; i += CELL, cells++) {
         int in = 0, high = 0;
@@ -128,6 +128,7 @@ static int is_pieced(const uint8_t *p, size_t n)
             else if ((c < 0x20 && c != 9 && c != 10 && c != 13) || c == 0x7F) in++;
         }
         if (!in && (!high || is_text(p + i, CELL))) {
+            begins += text == cells;
             text++;
             continue;
         }
@@ -139,7 +140,7 @@ static int is_pieced(const uint8_t *p, size_t n)
             }
         }
     }
-    if (odd < 40 || text * 4 < cells) return 0;
+    if (odd < 40 || (text * 4 < cells && begins < 8)) return 0;
     const double expect = (double)odd / MOST;
     double off = 0;
     for (int b = 0; b < 256; b++) {
@@ -993,6 +994,8 @@ static int first_look(bd_follow *l, const uint8_t *p, size_t n)
     if (frame && frame + 2 > n) weak = 1;
     if (is_text(p, n) || (wide && n < 32)) return BD_LOOKS_TEXT;
     if (n < 32) return weak ? BD_LOOKS_WEAK : BD_LOOKS_OTHER;
+    /* What a program writes says at its start what it is; what follows here has a structure, so something took its place. */
+    if (n >= 1024 && !weak && !wide && is_noise(p, 256) && is_noise(p + 256, 256) && !is_noise(p, n)) l->pieced = 1;
     if (!is_noise(p, n)) return wide ? BD_LOOKS_TEXT : weak ? BD_LOOKS_KNOWN : BD_LOOKS_OTHER;
     l->type = T_NONE;
     return wide || weak ? BD_LOOKS_WEAK : BD_LOOKS_NOISE;

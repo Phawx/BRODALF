@@ -7502,6 +7502,20 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#, c-format
+msgid "%lld file is gone from your backup roots"
+msgid_plural "%lld files are gone from your backup roots"
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before."
+msgid_plural ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Review it..."
 msgid_plural "Review them..."
 msgstr[0] ""
@@ -11223,6 +11237,18 @@ msgid_plural ""
 "Also restore %lld files that were deleted from it?\n"
 "\n"
 "They were deleted from their folders after they were backed up. They come back as they were last seen."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted it."
+msgid_plural ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."
 msgstr[0] ""
 msgstr[1] ""
 

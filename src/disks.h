@@ -82,6 +82,7 @@ enum {
     BD_STAND_READ_ERRORS = 1024 /* it gave read errors, and no check read every copy on it since; its other copies count */
 };
 #define BD_STAND_TEST_FAILED_NO 128 /* for SQL */
+#define BD_STAND_UNSURE_WIPED_NO 4352 /* BD_STAND_MAYBE_WIPED or BD_STAND_LIKELY_WIPED */
 /* Of another disk of a drive (otherdisk.c) alone: */
 #define BD_STAND_PARTLY_NO 8192       /* it was only seen beside the drive: its copies are those that the drive has no good one of */
 #define BD_STAND_MAYBE_OTHER_NO 16384 /* the drive was found to be an older copy of itself: the disk with what it had may be the same one,
@@ -120,6 +121,9 @@ int64_t bd_other_disk_old(bd_catalog *cat, int64_t media_id, const char *root, b
 /* Copies of the drive were found not to be good: whether the disk plugged in
  * beside it, that was never the drive, has them. */
 void bd_other_disks_look_again(bd_catalog *cat, int64_t media_id);
+/* The drive at root, in doubt, was looked at and lacks copies: what its other
+ * disks have at another place is looked for there. */
+void bd_other_disks_look_drive(bd_catalog *cat, int64_t media_id, const char *root);
 /* Every copy on the drive was checked. */
 void bd_other_disks_settle(bd_catalog *cat, int64_t media_id);
 /* The disk at root is to be a drive of its own: if the drive's row is that disk,

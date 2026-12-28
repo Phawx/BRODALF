@@ -2919,10 +2919,10 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
     if (m->n && sqlite3_prepare_v2(cat->db, "SELECT state<>'missing' FROM copies WHERE id=?", -1, &was, NULL) != SQLITE_OK) dropped = -1;
     if (m->n && sqlite3_prepare_v2(cat->db,
                                    "UPDATE copies SET state=CASE ?1 WHEN 0 THEN 'missing' WHEN 1 THEN 'bad' ELSE 'unreadable' END, last_quick_check_ms=?2,"
-                                   " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4",
+                                   " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4 AND media_id=?5",
                                    -1, &u, NULL) != SQLITE_OK)
         dropped = -1;
-    if (m->n && sqlite3_prepare_v2(cat->db, "DELETE FROM copies WHERE id=?", -1, &del, NULL) != SQLITE_OK) dropped = -1;
+    if (m->n && sqlite3_prepare_v2(cat->db, "DELETE FROM copies WHERE id=? AND media_id=?", -1, &del, NULL) != SQLITE_OK) dropped = -1;
     int own = m->n ? bd_txn_begin(cat) : 0;
     for (size_t i = 0; dropped >= 0 && i < m->n; i++) {
         const bd_copy_mark *k = &m->v[i];
@@ -2939,6 +2939,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
         if (k->found == BD_COPY_NOT_ITS_PLACE) {
             sqlite3_reset(del);
             sqlite3_bind_int64(del, 1, k->copy_id);
+            sqlite3_bind_int64(del, 2, k->media_id);
             if (sqlite3_step(del) != SQLITE_DONE) dropped = -1;
             /* What is there now may be a version that this database knows, or
              * will, once it takes in what the drive's own list has. */
@@ -2958,6 +2959,7 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
         sqlite3_bind_int64(u, 2, now);
         sqlite3_bind_int(u, 3, k->read_back);
         sqlite3_bind_int64(u, 4, k->copy_id);
+        sqlite3_bind_int64(u, 5, k->media_id);
         if (sqlite3_step(u) != SQLITE_DONE) dropped = -1;
         /* One copy gone may mean a folder gone: the next look at the drive
          * is at every copy on it. */

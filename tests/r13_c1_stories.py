@@ -168,7 +168,8 @@ class Story:
 
     def alike(self, disk):
         """An image of a disk that says no serial number, or the disk itself: nobody
-        can tell the two apart when they are not plugged in together."""
+        can tell the two apart when they are not plugged in together, so what went
+        from the one is taken to be gone from the other."""
         me = self.w.disks[disk].ident().split("|")
         return any(d.name != disk and [x for i, x in enumerate(d.ident().split("|")) if i != 4] == [x for i, x in enumerate(me) if i != 4] for d in self.w.disks.values())
 
@@ -177,7 +178,7 @@ class Story:
         self.look()
         at = {}
         for d, u in self.rec:
-            if d not in self.lost and not (d != self.main.get(u) and self.alike(d)):
+            if d not in self.lost and not self.alike(d):
                 for t in self.held(d, u):
                     at.setdefault(t, []).append((d, u))
         # Counts.

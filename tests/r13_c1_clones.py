@@ -410,6 +410,56 @@ def not_a_copy(w):
     want(w.code != 0, "the other disk is taken for a drive", w)
 
 
+@case
+def in_turn(w):
+    """Two alike disks that say no serial number, used in turn: what the one got
+    since is not taken to be gone when the other is plugged in again."""
+    older(w)
+    w.unplug("red")
+    w.plug("spare", "E")
+    w.write("docs/more.txt", w.text())
+    w.cli("backup", w.db, "--plugged", "--scan")
+    w.unplug("spare")
+    w.plug("red", "E")
+    w.cli("status", w.db, code=0)
+    new = w.docs["docs/new.txt"] = w.text("only on red")
+    w.write("docs/new.txt", new)
+    w.cli("backup", w.db, "--plugged", "--scan")
+    want(new in w.contents("red"), "new.txt is not on red", w)
+    os.remove(w.p("PC/Home/docs/new.txt"))
+    w.cli("scan", w.db, code=0)
+    w.unplug("red")
+    w.plug("spare", "E")
+    for _ in range(2):
+        w.cli("deleted", w.db, code=0)
+        never(w, *LOST)
+        w.cli("search", w.db, "new.txt", code=0)
+        want("Red (other disk)" in w.out, "new.txt is on the other disk", w)
+    w.plug("red", "F")
+    want(w.restored("--deleted").get("docs/new.txt") == new.encode(), "new.txt does not come back", w)
+
+
+@case
+def over_another(w):
+    """The BRODALF folder of a drive copied over that of another one: what only that
+    one had is there still, and is found."""
+    begin(w)
+    w.disk("blue", "G", serial="B3-0003", size=2000)
+    w.cli("drive", w.db, w.p("mnt/G"), "Blue", code=0)
+    w.unplug("red")
+    letter = w.text("only on Blue")
+    w.write("docs/blue.txt", letter)
+    w.cli("backup", w.db, "--plugged", "--scan", code=0)
+    os.remove(w.p("PC/Home/docs/blue.txt"))
+    w.cli("scan", w.db, code=0)
+    w.unplug("blue")
+    shutil.copytree(os.path.join(w.top("red"), "BRODALF"), os.path.join(w.top("blue"), "BRODALF"), dirs_exist_ok=True)
+    w.plug("blue", "G")
+    w.cli("deleted", w.db, code=0)
+    never(w, "no good copy", "looks wiped")
+    want(w.restored("--deleted").get("docs/blue.txt") == letter.encode(), "what Blue had does not come back", w)
+
+
 def run(name, kind):
     w = CloneWorld(CLI, os.path.join(WORK, name + "-" + kind), kind)
     try:

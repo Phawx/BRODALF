@@ -107,6 +107,7 @@ struct bd_catalog {
     int reading;
     int64_t look_unlisted; /* then: a drive to go through for files no list names, with nothing to write when it has none (unlisted.c) */
     int64_t stays;         /* the drive whose folder the person named: found at another place too, that one is the other disk (bd_media_stay) */
+    int64_t other_swaps;   /* how often a drive's record and that of one of its other disks changed places (otherdisk.c) */
     /* What bd_catalog_log_aside says; "" nothing. */
     char log_aside[32];
     /* While it is: what looks at the drives have learnt (looked.c), to be put

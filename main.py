@@ -1,7 +1,7 @@
 import sys, os, shutil, time, zipfile, random, traceback, datetime, re
 from pathlib import Path
 from lab import *
-R=random.Random(9); T0=time.time(); Z=zipfile.ZipFile(HERE/"data.zip"); NEW=[n for n in Z.namelist() if n.startswith("new/")]
+R=random.Random(31); T0=time.time(); Z=zipfile.ZipFile(HERE/"data.zip"); NEW=[n for n in Z.namelist() if n.startswith("new/")]
 BASE=[n for n in Z.namelist() if not n.startswith("new/")]
 shift=0
 def days(n):
@@ -27,7 +27,7 @@ class Story:
             if how=="inplace": q.write_bytes(b)
             elif how=="append": Path(str(q)+ext).write_bytes(b); q.unlink()
             elif how=="random": (q.parent/(R.randbytes(6).hex()+ext)).write_bytes(b); q.unlink()
-def settle(app,tag,dest=None,enter=True,n=14,answer=None):
+def settle(app,tag,dest=None,n=16,prefer=("This PC is clean",)):
     """goes through whatever the window asks, taking the default each time"""
     quiet=0
     for i in range(n):
@@ -48,7 +48,14 @@ def settle(app,tag,dest=None,enter=True,n=14,answer=None):
             Path(dest).mkdir(parents=True,exist_ok=True)
             eds=[c for c in d.descendants(class_name="Edit") if c.is_visible()]; eds[-1].set_edit_text(str(Path(dest))); time.sleep(.4)
             [c for c in d.descendants(class_name="Button") if "Choose this folder" in c.window_text().replace("&","")][0].click(); time.sleep(1)
-        else: app.keys("{ENTER}")
+        else:
+            hit=None
+            try:
+                for e in app.uia(d).descendants(control_type="Button"):
+                    if any(e.window_text().startswith(x) for x in prefer): hit=e; break
+            except Exception as ex: print(ex)
+            if hit: print("     -> pressing",hit.window_text()[:60]); hit.invoke()
+            else: print("     -> Enter"); app.keys("{ENTER}")
 def log_of(app):
     for c in app.win.descendants():
         t=c.window_text()
@@ -70,25 +77,46 @@ def gui_restore(s,tag,dest):
 def judge(s,tag,want,got,enc):
     ok=sum(got.get(p)==b for p,b in want.items()); e=[p for p,b in got.items() if b in enc]
     print(f"### {tag}: wanted {len(want)}, brought {len(got)}, good {ok}, encrypted brought {len(e)} {e[:3]}; missing {[p for p in want if p not in got][:5]}")
-def story1():
-    s=Story("s1"); days(10); s.put("Documents/Work/letter.txt","txt"); cli("backup",s.db,"--plugged","--scan",quiet=True); days(5)
-    good=s.now(); L=sorted(good); R.shuffle(L); s.hit(L[:20],"random"); enc=set(s.now().values())-set(good.values())
-    app=App(s.db,wait=5); settle(app,"s1-open"); app.shot("s1-before"); print(app.texts()[:2500])
-    for b in("Back up","Scan"):
-        try: app.button(b); break
-        except Exception as e: print(e)
-    settle(app,"s1-backup"); time.sleep(5); app.shot("s1-backedup"); print(app.texts()[:5000]); app.close()
-    cli("status",s.db)
-    judge(s,"s1 window default",good,gui_restore(s,"s1",s.home/"back"),enc)
-    c,o=cli("restore",s.db,s.home/"back2","--before-change"); judge(s,"s1 cli --before-change",good,tree(s.home/"back2"),enc)
+
+def lines(app):
+    for c in app.win.descendants():
+        if c.control_id()==102: print("LOG:",c.window_text().replace("\r\n","\n")[-2600:])
+        if c.control_id() in(123,267,273) and c.is_visible(): print(c.control_id(),c.window_text()[:900])
+def gui_restore(s,tag,dest):
+    app=App(s.db,wait=5)
+    try:
+        settle(app,tag+"-open"); app.shot(tag+"-main")
+        for tabc in app.win.descendants(class_name="SysTabControl32"):
+            names=[tabc.get_tab_text(i) for i in range(tabc.tab_count())]
+            if "Restore" in names: tabc.select(names.index("Restore")); time.sleep(1)
+        app.shot(tag+"-tab"); app.button("Restore everything..."); settle(app,tag+"-r",dest=dest); time.sleep(3); app.shot(tag+"-after"); lines(app)
+    finally: app.close()
+    return tree(dest)
+def storya():
+    s=Story("sa"); days(10); s.put("Documents/Work/letter.txt","txt"); cli("backup",s.db,"--plugged","--scan",quiet=True); days(5)
+    good=s.now(); L=sorted(good); R.shuffle(L); s.hit(L[:26],"random",".q7x"); enc=set(s.now().values())-set(good.values())
+    cli("backup",s.db,"--plugged","--scan")
+    judge(s,"A one wave under a quarter, window default",good,gui_restore(s,"sa",s.home/"back"),enc)
     s.red.unplug(); s.blue.unplug()
-def story2():
-    s=Story("s2"); days(10); good=s.now(); L=sorted(good); R.shuffle(L)
-    s.hit(L[:20],"random"); cli("backup",s.db,"--plugged","--scan"); days(1)
-    s.hit(L[20:70],"random"); enc=set(s.now().values())-set(good.values())
-    cli("backup",s.db,"--plugged","--scan"); cli("backup",s.db,"--plugged","--scan","--accept-changes",quiet=True)
-    judge(s,"s2 window default",good,gui_restore(s,"s2",s.home/"back"),enc)
-    c,o=cli("restore",s.db,s.home/"back2","--before-change"); judge(s,"s2 cli --before-change",good,tree(s.home/"back2"),enc)
+def storyb():
+    s=Story("sb"); days(10); s.put("Documents/Work/letter.txt","txt"); cli("backup",s.db,"--plugged","--scan",quiet=True); days(5)
+    good=s.now()
+    for p,b in good.items(): (s.home/p).write_bytes(b.replace(b"\r\n",b"\n").replace(b"\n",b"\r\n"))
+    bad=set(s.now().values())-set(good.values())
+    app=App(s.db,wait=5); settle(app,"sb-open"); app.shot("sb-warn"); lines(app); app.close()
+    cli("backup",s.db,"--plugged","--scan"); c,o=cli("restore",s.db,s.home/"b0","--changed",quiet=True); judge(s,"B refused, --changed exit %d"%c,good,tree(s.home/"b0"),bad)
+    cli("backup",s.db,"--plugged","--scan","--accept-changes",quiet=True)
+    judge(s,"B tool rewrote all, window default",good,gui_restore(s,"sb",s.home/"back"),bad)
+    s.red.unplug(); s.blue.unplug()
+def storyd():
+    s=Story("sd"); days(10)
+    from PIL import Image
+    J=[p for p in sorted(s.now()) if p.endswith((".jpg",".txt",".md",".csv"))][:45]
+    for p in J:
+        if p.endswith(".jpg"): im=Image.open(s.home/p); im.load(); im.save(s.home/p,"JPEG",quality=70)
+        else: (s.home/p).write_bytes((s.home/p).read_bytes()+b" - reviewed")
+    mine=s.now(); cli("backup",s.db,"--plugged","--scan"); cli("backup",s.db,"--plugged","--scan","--accept-changes",quiet=True); days(12)
+    judge(s,"D own accepted job, window default (want: own newest)",mine,gui_restore(s,"sd",s.home/"back"),set())
     s.red.unplug(); s.blue.unplug()
 def story3():
     s=Story("s3"); days(12); L=sorted(s.now())
@@ -97,18 +125,18 @@ def story3():
         from PIL import Image; Image.open(s.home/p).save(str(s.home/p)[:-3]+"png"); (s.home/p).unlink()
     cli("backup",s.db,"--plugged","--scan"); s.blue.unplug(); days(14); s.put("Documents/Work/newer.docx","docx"); cli("backup",s.db,"--plugged","--scan",quiet=True); days(3)
     good=s.now(); L=sorted(good); s.hit(L,"append"); enc=set(s.now().values())-set(good.values())
-    app=App(s.db,wait=5); settle(app,"s3-open"); app.shot("s3-hit"); print(app.texts()[:4000]); 
+    app=App(s.db,wait=5); settle(app,"s3-open"); app.shot("s3-hit"); lines(app)
     for b in("Back up","Scan"):
         try: app.button(b); break
         except Exception as e: print(e)
-    settle(app,"s3-backup"); app.shot("s3-hit2"); print(app.texts()[:5000]); app.close()
+    settle(app,"s3-backup"); app.shot("s3-hit2"); lines(app); app.close()
     judge(s,"s3 window default",good,gui_restore(s,"s3",s.home/"back"),enc)
     # a new PC, only the drive that was away
     s.red.unplug(); s.blue.plug(); db2=s.home/"pc2"/"files.brodalf"; db2.parent.mkdir(); cli("recover",s.blue.root,db2); s.db=db2
     judge(s,"s3 new PC, older drive, window default",good,gui_restore(s,"s3n",s.home/"back3"),enc)
     s.red.plug(); cli("take-in",db2,s.red.root)
     judge(s,"s3 new PC, both drives, window default",good,gui_restore(s,"s3m",s.home/"back4"),enc)
-for f in(story1,story2,story3):
+for f in(storya,storyb,storyd):
     print("\n==========",f.__name__,round(time.time()-T0)); 
     try: f()
     except Exception: traceback.print_exc()

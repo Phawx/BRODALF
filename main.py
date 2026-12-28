@@ -1,68 +1,57 @@
 from lab import *
-import hashlib, shutil, traceback, time
-def step(f):
-    print("\n######", f.__name__)
-    try: f()
-    except Exception: traceback.print_exc()
-def h(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16] if Path(p).exists() else None
-def state(root): return {str(p.relative_to(root)): h(p) for p in Path(root).rglob('*') if p.is_file()} if Path(root).exists() else {}
-def w(p, t): p = Path(p); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(t)
-S = {}
-def setup(tag):
-    red, blue = Drive("Red" + tag, fs="exfat"), Drive("Blue" + tag)
-    pc = Path(f"C:/pc{tag}"); docs = pc / "Docs"; db = pc / "x.brodalf"
-    for i in range(1, 7): w(docs / f"f{i}.txt", f"file {i}, as in June")
-    w(docs / "thesis.txt", "thesis, June"); w(docs / "thesis-new.txt", "thesis, first draft of the new text")
-    cli("new", db, docs); cli("scan", db)
-    cli("drive", db, red.root, "Red", "--new"); cli("drive", db, blue.root, "Blue", "--new")
-    cli("backup", db, red.root, blue.root)
-    red.unplug()
-    w(docs / "thesis-new.txt", "thesis, FINISHED in November, 200 pages"); time.sleep(3)
-    cli("backup", db, blue.root, "--scan")
-    os.replace(docs / "thesis-new.txt", docs / "thesis.txt"); w(docs / "f1.txt", "file 1, December"); time.sleep(3)
-    cli("backup", db, blue.root, "--scan")
-    last = state(docs)
-    print("### the PC dies"); shutil.rmtree(pc); blue.unplug(); red.plug(); pc.mkdir()
-    cli("recover", red.root, db)
-    blue.plug(); cli("take-in", db, blue.root)
-    return red, blue, docs, db, last
-def cmp(docs, last, when):
-    now = state(docs); print(f"--- {when}:", {k: ("OK" if now.get(k) == v else "WRONG: " + (Path(docs) / k).read_text() if (Path(docs) / k).exists() else "NOT THERE") for k, v in last.items()}, "extra:", sorted(set(now) - set(last)))
-def dump(app):
-    print(app.texts())
-    for d in app.dialogs(): print("DIALOG", app.texts(d))
-def a_cli_and_window():
-    red, blue, docs, db, last = setup("A")
-    docs.mkdir(parents=True, exist_ok=True)
-    cli("restore", db, docs, "--root", "Docs"); cmp(docs, last, "after the restore")
-    app = App(db, wait=10); app.shot("A1-window-after-its-scan"); dump(app)
-    S["A"] = (app, docs, db, last)
-    print(app.menus())
-    app.close()
-    cli("catch-up", db); cmp(docs, last, "after catch-up")
-    cli("versions", db, "Docs", "thesis.txt"); cli("need", db)
-    red.unplug(); blue.unplug()
-def b_window_first():
-    red, blue, docs, db, last = setup("B")
-    print("### the window is opened (its own scan) before the files are back")
-    app = App(db, wait=10); app.shot("B1-window-before-files-are-back"); dump(app)
-    for d in app.dialogs(): app.keys("{ESC}")
-    app.shot("B2"); app.close()
-    cli("versions", db, "Docs", "thesis.txt")
-    docs.mkdir(parents=True, exist_ok=True)
-    cli("restore", db, docs, "--root", "Docs"); cmp(docs, last, "after the restore")
-    cli("scan", db); cli("need", db)
-    red.unplug(); blue.unplug()
-def c_by_hand_then_the_window():
-    red, blue, docs, db, last = setup("C")
-    src = next(Path(red.root).glob("BRODALF/*/BRODALF.media")).parent / "Docs"
-    shutil.copytree(src, docs); cmp(docs, last, "copied by hand from Red")
-    app = App(db, wait=10); app.shot("C1-window-after-its-scan"); dump(app)
-    for d in app.dialogs():
-        try:
-            for b in app.uia(d).descendants(control_type="Button"):
-                if "Bring them up to date" in b.window_text(): print("PRESS", b.window_text()[:60]); b.click(); break
-        except Exception: traceback.print_exc()
-    time.sleep(12); app.shot("C2-window-brought-up-to-date"); dump(app); cmp(docs, last, "after the window's Bring them up to date"); app.close()
-    cli("need", db); cli("check", db, blue.root); red.unplug(); blue.unplug()
-step(a_cli_and_window); step(b_window_first); step(c_by_hand_then_the_window)
+from world import contents, TYPES
+import random, shutil, traceback, stat
+def L(p): return "\\\\?\\"+os.path.abspath(str(p))
+def tree(top):
+    out={}
+    for d,ds,ns in os.walk(L(top)):
+        for n in ns:
+            p=os.path.join(d,n); st=os.stat(p); out[p[len(L(top))+1:].replace("\\","/")]=(open(p,"rb").read(),int(st.st_mtime),st.st_file_attributes&7)
+        for n in ds:
+            p=os.path.join(d,n); out[p[len(L(top))+1:].replace("\\","/")+"/"]=(b"",0,os.stat(p).st_file_attributes&7)
+    return out
+def cmp(what,want,got):
+    bad=[]
+    for p in sorted(set(want)|set(got)):
+        a,b=want.get(p),got.get(p)
+        if a==b: continue
+        bad.append((p[-60:],"missing" if b is None else "extra" if a is None else "contents" if a[0]!=b[0] else "date" if a[1]!=b[1] else f"marks {a[2]}->{b[2]}"))
+    print(f"RESULT {what}: {len(want)} expected, {len(got)} there, {len(bad)} differ {bad[:12]}")
+def story(red_fs,blue_fs,k):
+    T=Path(f"C:/w{k}"); D=T/"Docs"; D.mkdir(parents=True); db=T/"x.brodalf"; r=random.Random(k)
+    def w(rel,b):
+        p=L(D/rel); os.makedirs(os.path.dirname(p),exist_ok=True); open(p,"wb").write(b)
+    for i in range(60): w(f"d{i%5}/f{i}.{TYPES[i%8]}",contents(r,TYPES[i%8],4000))
+    w("/".join(["a long folder name that goes on and on %d"%i for i in range(8)])+"/deep.txt",b"deep"); w("x"*240+".txt",b"long name"); w("caf\u00e9.txt",b"nfc"); w("cafe\u0301.txt",b"nfd"); w("Case/Readme.TXT",b"case"); w("emoji \U0001F600.txt",b"smile"); w("ro/read only.txt",b"ro"); w("ro/hidden.txt",b"hid"); w("ro/system.txt",b"sys"); w(" lead.txt",b"lead"); w("empty.dat",b""); w("a;b&c%d'e.txt",b"signs"); w("noext",b"noext")
+    os.makedirs(L(D/"an empty folder")); os.makedirs(L(D/"only/empty/inside")); ps(f'attrib +r "{D}\\ro\\read only.txt"; attrib +h "{D}\\ro\\hidden.txt"; attrib +s +h "{D}\\ro\\system.txt"; attrib +h "{D}\\Case"')
+    old=time.time()-9e7; os.utime(L(D/"d0/f0.txt"),(old,old))
+    # a name only the long form can hold: trailing dot
+    try: open("\\\\?\\"+str(D)+"\\dot.","wb").write(b"dot")
+    except OSError as e: print(e)
+    red,blue=Drive(f"R{k}",fs=red_fs,mb=700),Drive(f"B{k}",fs=blue_fs,mb=700)
+    cli("new",db,D); cli("drive",db,red.root,"Red"); cli("drive",db,blue.root,"Blue"); cli("backup",db,"--plugged","--scan"); one=tree(D); t1=time.strftime("%Y-%m-%d %H:%M:%S"); time.sleep(2)
+    # later: edits, a rename in case only, a read-only file edited, a folder renamed, deleted ones, two names swapped
+    blue.unplug(); w("d1/f1.jpg",contents(r,"jpg")); os.rename(L(D/"Case/Readme.TXT"),L(D/"Case/README.txt")); os.rename(L(D/"d2"),L(D/"D2")); os.rename(L(D/"d3"),L(D/"Urlaub")); os.remove(L(D/"d4/f4.pdf")) if os.path.exists(L(D/"d4/f4.pdf")) else None
+    os.remove(L(D/"noext")); a,b=L(D/"d0/f0.txt"),L(D/"d0/f5.c") ; b=L(D/"d0")+"\\"+sorted(os.listdir(L(D/"d0")))[-1]; os.rename(a,a+"~t"); os.rename(b,a); os.rename(a+"~t",b)
+    cli("backup",db,"--plugged","--scan"); two=tree(D); red.unplug(); blue.plug()
+    o=T/"o1"; cli("restore",db,o); red.plug(); cli("restore",db,o); cmp(f"{red_fs}/{blue_fs} now, two goes",two,tree(o))
+    o=T/"o2"; cli("restore",db,o,"--before",t1); cmp("before",one,tree(o))
+    o=T/"o3"; cli("restore",db,o,"--path","Docs/d0"); print("RESULT one folder",sorted(tree(o))[:20]); o=T/"o4"; cli("restore",db,o,"--path","Docs/ro/read only.txt"); print("RESULT one file",sorted(tree(o)))
+    # in place, with files open, changed and gone
+    for p in list(two)[::3]:
+        if not p.endswith("/"): os.chmod(L(D/p),stat.S_IWRITE); os.remove(L(D/p))
+    w("d0/f10.txt" if False else "mine.txt",b"mine"); left=[p for p in tree(D) if p.endswith(".jpg")][:2]
+    for p in left: w(p,b"my newer edit")
+    cli("restore",db,D); t=tree(D); want=dict(two); want["mine.txt"]=t["mine.txt"]
+    for p in left: want[p]=t[p]; assert t[p][0]==b"my newer edit"
+    cmp("in place (own edits stay)",want,t); cli("restore",db,D,"--keep-both"); x=[p for p in tree(D) if "restored" in p]; print("RESULT keep both:",x,[tree(D)[p][0]==two[q][0] for p,q in zip(sorted(x),sorted(left))])
+    for p in x: os.chmod(L(D/p),stat.S_IWRITE); os.remove(L(D/p))
+    cli("scan",db); cli("deleted",db); cli("backup",db,"--plugged")
+    # cut off, twice, then again; onto a small stick that fills
+    big=T/"o5"; 
+    p=subprocess.Popen([CLI,"restore",str(db),str(big)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.15); p.kill(); p.wait(); print("there after the kill:",len(tree(big)) if big.exists() else 0); cli("restore",db,big); g=tree(big); cmp("after a kill",{p:v for p,v in tree(D).items()},g)
+    red.unplug(); blue.unplug(); shutil.rmtree(L(T),ignore_errors=True); T.mkdir(exist_ok=True); red.plug(); cli("recover",red.root,db); blue.plug(); cli("restore",db,D); cmp("new PC",{p:v for p,v in g.items()},tree(D)); cli("backup",db,"--plugged","--scan"); cli("need",db)
+    red.delete(); blue.delete()
+for a in (("ntfs","ntfs",1),("exfat","fat32",2),("exfat","exfat",3)):
+    try: print("\n=======",a); story(*a)
+    except Exception: traceback.print_exc(file=sys.stdout)

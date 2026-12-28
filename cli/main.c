@@ -2137,6 +2137,12 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
         if (since >= 0) {
             printf("They are");
             say_change_names(stdout, cat, p[i].before_ms, source_id, rel, BD_CHANGE_ITS, 1);
+            int64_t came = 0;
+            bd_list_change_files(cat, p[i].before_ms, source_id, rel, BD_CHANGE_CAME, NULL, NULL, &came);
+            if (came) {
+                printf("%s with it, and %s in this too", count_of(came, "new file came", "new files came"), came == 1 ? "is" : "are");
+                say_change_names(stdout, cat, p[i].before_ms, source_id, rel, BD_CHANGE_CAME, 1);
+            }
         }
         char said_on[64];
         answered_day(&p[i], said_on, sizeof(said_on));
@@ -13843,7 +13849,7 @@ static int run(int argc, char **argv)
         }
         int64_t n = b.older + b.missing, all = n + b.both + b.renamed + b.deleted;
         /* Only of a change that they said was theirs: that is not undone so. */
-        if (n + b.deleted + b.both && !b.change_ms && !keep && !both && !take && say_yours_comes(cat, source_id, msg_out()) && undo)
+        if (n - b.no_copy + b.deleted + b.both > 0 && !b.change_ms && !keep && !both && !take && say_yours_comes(cat, source_id, msg_out()) && undo)
             return refuse(cat, "no other change of many files is known, so there is nothing that --before-change undoes here, and nothing was done.\n"
                                "Bring the files up to date without it, or take the command above");
         int away = bd_behind_unknown(cat, source_id) != 0, lacked = keep && !source_id && (bd_recover_lacks(cat, NULL, NULL, 0, NULL, 0) || bd_unlisted_next(cat, 0, &(bd_unlisted){0}));

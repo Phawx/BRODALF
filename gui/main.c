@@ -9059,6 +9059,11 @@ static DWORD WINAPI worker(LPVOID arg)
                 j->as_change_alone = left == 1 && !j->before_change;
             }
         }
+        if (j->as_change && j->before_change) {
+            /* Which they are, where another change was undone. */
+            log_change_files(j->as_change_ms, j->source_id, j->rel, BD_CHANGE_ITS, T(L"As another change of many files left it: %ls"));
+            log_change_files(j->as_change_ms, j->source_id, j->rel, BD_CHANGE_CAME, T(L"New with another change of many files, and restored too: %ls"));
+        }
         format_bytes(rs.bytes_restored, size, 64);
         {
             /* Only what happened: the counts that are not zero. */

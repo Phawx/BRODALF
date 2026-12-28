@@ -5732,6 +5732,14 @@ msgid "unknown error"
 msgstr "error desconocido"
 
 #, c-format
+msgid "As another change of many files left it: %ls"
+msgstr "Como lo dejó otro cambio de muchos archivos: %ls"
+
+#, c-format
+msgid "New with another change of many files, and restored too: %ls"
+msgstr "Nuevo con otro cambio de muchos archivos, y restaurado también: %ls"
+
+#, c-format
 msgid "Put %lld file (%ls) back where it was."
 msgid_plural "Put %lld files (%ls) back where they were."
 msgstr[0] "Se ha devuelto %lld archivo (%ls) a donde estaba."

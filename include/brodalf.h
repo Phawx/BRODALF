@@ -2274,9 +2274,9 @@ int bd_change_undoes(bd_catalog *cat, int64_t since_ms, int64_t before_ms);
  * changed since it began (OWN), and what went since as noise came (GONE). since_ms: bd_mass_past.before_ms, for that change and
  * those after it, or 0, for the one that waits or the newest. By name: version_on_drive
  * is the last from before it, version_now what is there, changed_ms when the scan began
- * that found it. ITS: as HIT, but not what only those after it hit. fn may be NULL;
+ * that found it. ITS: as HIT, but not what only those after it hit; CAME: the files there now that came with that one, new. fn may be NULL;
  * *count (may be NULL) gets how many. */
-typedef enum { BD_CHANGE_HIT = 1, BD_CHANGE_UNSURE, BD_CHANGE_OWN, BD_CHANGE_KEPT, BD_CHANGE_ITS, BD_CHANGE_TAKEN, BD_CHANGE_GONE } bd_change_file;
+typedef enum { BD_CHANGE_HIT = 1, BD_CHANGE_UNSURE, BD_CHANGE_OWN, BD_CHANGE_KEPT, BD_CHANGE_ITS, BD_CHANGE_TAKEN, BD_CHANGE_GONE, BD_CHANGE_CAME } bd_change_file;
 bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source_id, const char *rel_prefix, bd_change_file kind, bd_changed_fn fn, void *ctx, int64_t *count);
 /* Files deleted from their folder earlier that a restore of the changed
  * files (bd_restore_opts.changed_only) brings back too, though they no

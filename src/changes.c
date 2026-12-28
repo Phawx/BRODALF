@@ -1998,16 +1998,17 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
                   ? bd_sprintf("%s, " TURNED_NOW " AS turned FROM nodes n%s AND n.id IN (SELECT n.id" OWN_SINCE ") ORDER BY turned DESC, 2, 3", cols, joins)
                   : bd_sprintf("%s, 0 FROM " BD_CHANGE_FROM "%s AND %s%s ORDER BY 2, 3", cols, joins,
                                kind == BD_CHANGE_HIT || kind == BD_CHANGE_ITS ? BD_SQL_HIT_NOW("n") " AND (n.deleted OR COALESCE(ch.how,0)<>" BD_STR(CHANGE_KEPT) ") AND NOT " BD_SQL_UNSURE_IN("n") " AND gv.id IS NOT NULL"
+                               : kind == BD_CHANGE_CAME ? "NOT n.deleted AND " BD_SQL_HIT_NOW("n") " AND gv.id IS NULL"
                                : kind == BD_CHANGE_TAKEN ? "(" BD_SQL_HIT_NOW("n") " AND " BD_SQL_UNSURE_IN("n") " AND gv.id IS NOT NULL)"
                                : kind == BD_CHANGE_KEPT ? KEPT_NOW : "(" KEPT_NOW " OR (" BD_SQL_HIT_NOW("n") " AND " BD_SQL_UNSURE_IN("n") ") OR " CAME_UNTOLD("n") ")",
-                               kind == BD_CHANGE_ITS ? its : "");
+                               kind == BD_CHANGE_ITS || kind == BD_CHANGE_CAME ? its : "");
         if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) s = bd_fail_db(cat, what);
     }
     if (s == BD_OK && any) {
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
         if (since) sqlite3_bind_int64(q, 3, from);
-        if (kind == BD_CHANGE_ITS) sqlite3_bind_int64(q, 5, since_ms);
+        if (kind == BD_CHANGE_ITS || kind == BD_CHANGE_CAME) sqlite3_bind_int64(q, 5, since_ms);
         int stop = !fn;
         while (bd_row(cat, q)) {
             if (count) (*count)++;

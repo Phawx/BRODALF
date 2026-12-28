@@ -244,14 +244,26 @@ static bd_catalog *begin(const char *pc)
     return cat;
 }
 
+/* Set, the drive A is set up in this folder of its disk, not at the top. */
+static const char *g_folder;
+
+static const char *place(const char *name)
+{
+    static char b[2][200];
+    static int i;
+    i = !i;
+    snprintf(b[i], sizeof(b[i]), "%.90s%s%.90s", name, g_folder && !strcmp(name, "A") ? "/" : "", g_folder && !strcmp(name, "A") ? g_folder : "");
+    return b[i];
+}
+
 /* The drive called name is set up and gets its copy. */
 static int64_t set_up(bd_catalog *cat, const char *name, const char *d)
 {
     int64_t id;
     bd_backup_stats bs;
-    bd_mkdirs(at(in(name)));
+    bd_mkdirs(at(in(place(name))));
     disk(at(in(name)), d);
-    OK(bd_media_init(cat, at(in(name)), name, BD_MEDIA_COPY_LATER, &id), cat);
+    OK(bd_media_init(cat, at(in(place(name))), name, BD_MEDIA_COPY_LATER, &id), cat);
     OK(bd_backup(cat, id, 0, &bs, quiet, NULL), cat);
     return id;
 }
@@ -275,7 +287,7 @@ static void plug(bd_catalog *cat, const char *name, const char *d)
     snprintf(away, sizeof(away), "%s-away/%s", at(g_dir), name);
     if (bd_stat(away, &st) == 0) CHECK(bd_rename_noreplace(away, at(in(name))) == 0);
     if (d) disk(at(in(name)), d);
-    OK(bd_media_connect(cat, at(in(name)), &id, quiet, NULL), cat);
+    OK(bd_media_connect(cat, at(in(place(name))), &id, quiet, NULL), cat);
 }
 
 /* Saved, closed and opened again, as the next command does. */
@@ -353,13 +365,28 @@ static const pair PAIRS[] = {
     {"one says a serial number, one nothing", "D|SER-A001|" TB "|VOL-A|blk:8:0|", "||||blk:8:16|", TWO, UNTOLD, TWO},
 };
 
+/* The two disks say one volume number. */
+static int one_volume(const pair *p)
+{
+    char v[2][64];
+    for (int k = 0; k < 2; k++) {
+        const char *says = k ? p->b : p->a;
+        for (int i = 0; i < 4; i++) field(&says, v[k], sizeof(v[k]));
+    }
+    return v[0][0] && !strcmp(v[0], v[1]);
+}
+
+/* The volume of the first drive is there, as far as it says, and nothing at
+ * the drive's place: likely wiped, so it does not count while that is so. */
+static int g_emptied;
+
 static void expect_pair(bd_catalog *cat, int64_t first, int64_t second, const char *first_name, int want, int said)
 {
     says a = of(cat, first), b = of(cat, second);
     int one = a.disk > 0 && a.disk == b.disk;
     if (want >= 0) CHECK(one == want);
     CHECK(places(cat) == (one ? 1 : 2));
-    CHECK(a.counts && b.counts && !a.suspect && !b.suspect);
+    CHECK(a.counts == !g_emptied && a.maybe_wiped == (g_emptied ? 2 : 0) && b.counts && !a.suspect && !b.suspect);
     CHECK((b.same_id == first && !strcmp(b.same, first_name)) == one);
     int got = one ? (b.volume_only ? SAME_VOLUME : SAME_DISK) : b.maybe[0] ? MAYBE : a.untold || b.untold ? UNTOLD : NOTHING;
     if (said >= 0 && got != said) {
@@ -374,23 +401,27 @@ static void test_pairs(void)
 {
     for (size_t i = 0; i < sizeof(PAIRS) / sizeof(PAIRS[0]); i++) {
         const pair *p = &PAIRS[i];
-        for (int way = 0; way < 4; way++) {
+        for (int way = 0; way < 6; way++) {
             int swapped = way & 1, both = way & 2;
+            g_folder = way >= 4 ? "Backups" : NULL;
             const char *n1 = swapped ? "B" : "A", *n2 = swapped ? "A" : "B";
             const char *d1 = swapped ? p->b : p->a, *d2 = swapped ? p->a : p->b;
-            snprintf(g_case, sizeof(g_case), "%s; %s first, %s", p->name, n1, both ? "together" : "alone");
+            snprintf(g_case, sizeof(g_case), "%s; %s first, %s%s", p->name, n1, both ? "together" : "alone", g_folder ? ", A in a folder" : "");
             bd_catalog *cat = begin(PC);
             int64_t one = set_up(cat, n1, d1);
             if (!both) unplug(cat, one, n1);
             /* Asked before it is set up, as the window and drive do. */
-            bd_mkdirs(at(in(n2)));
+            bd_mkdirs(at(in(place(n2))));
             disk(at(in(n2)), d2);
-            int64_t before = bd_media_same_disk(cat, at(in(n2)), NULL, 0);
+            int64_t before = bd_media_same_disk(cat, at(in(place(n2))), NULL, 0);
             int64_t two = set_up(cat, n2, d2);
             int want = both ? p->together : p->alone;
             CHECK(want < 0 || (before == one) == (want == ONE));
             /* Together a clone is known for one, and nothing is in doubt. */
             int said = !both ? p->said : want == ONE ? SAME_DISK : p->said == UNTOLD ? UNTOLD : -1;
+            /* The top of the volume is the first one's place, and the second is
+             * in a folder of it. (At one place, the person says which it is.) */
+            g_emptied = g_folder && swapped && want == ONE && one_volume(p);
             expect_pair(cat, one, two, n1, want, said);
             if (both) CHECK(!of(cat, two).maybe[0] && !of(cat, two).volume_only);
             /* The next command, each plugged in alone: as learnt. */
@@ -398,6 +429,7 @@ static void test_pairs(void)
             if (both) unplug(cat, one, n1);
             plug(cat, n2, NULL);
             expect_pair(cat, one, two, n1, want, said);
+            g_emptied = 0;
             unplug(cat, two, n2);
             plug(cat, n1, NULL);
             /* One case, two disks, and the first is back with the table it
@@ -416,6 +448,7 @@ static void test_pairs(void)
             bd_catalog_close(cat);
         }
     }
+    g_folder = NULL;
 }
 
 /* ---- One drive, read again ---------------------------------------------------- */

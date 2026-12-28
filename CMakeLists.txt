@@ -1154,6 +1154,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r12_a2_moved
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_moved.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-a2-moved)
+            # A drive set up in a folder counts again once a disk that looked
+            # like it is another drive.
+            add_test(NAME r12_b2_folder
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_b2_folder.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r12-b2-folder)
             # A drive is looked for once Windows has given it its letter.
             add_test(NAME r12_a2_letters
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_letters.py ${CMAKE_CURRENT_SOURCE_DIR}

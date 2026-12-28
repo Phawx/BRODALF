@@ -1,0 +1,463 @@
+
+###### f1_window
+hit first and backed up: ['f4\\d54.txt', 'f3\\d73.jpg']
+windows: [('BRODALF', '#32770'), ('docs-rec.brodalf - BRODALF', 'BrodalfMain')]
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '"Docs" does not hold its files'
+    Text 'C:\\Users\\Public\\me\\Docs is there, but 80 of the 80 files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives.'
+    Button 'It is somewhere else: choose where...'
+    Button 'Restore it from my backup drives...'
+    Button 'The files really were deleted'
+    Button 'Leave it for now'
+    Button 'Close'
+shot a1-open
+DIALOG BRODALF #32770
+    Text 'Where should "Docs" go?'
+    Button 'Back where it was'
+    Button 'Into another folder...'
+    Button 'Cancel'
+    Button 'Close'
+shot a2-restore-where
+no Restore in BRODALF
+no Put them in BRODALF
+no OK in BRODALF
+no Yes in BRODALF
+no Continue in BRODALF
+shot a3-0
+shot a4-end
+LOG 1:29:33 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:29:33 AM   2 backup drives are plugged in.
+1:29:33 AM   Docs1 is plugged in.
+1:29:33 AM   Docs2 is plugged in.
+1:29:33 AM   Scanning C:\Users\Public\me\Docs
+1:29:33 AM   Backup root C:\Users\Public\me\Docs is there, but none of the 80 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+1:29:33 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '5 items   ·   Not on this PC: restore it from the drives its copies are on'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text 'No: its backup root is not on this PC'
+   HEAD Text '80 of 80 have a copy on a plugged-in'
+   HEAD Text '80 of 80 files, as they are now, on a'
+   HEAD Text 'Database: docs-rec.brodalf'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:29 AM'
+== restored in the window: 0 of 80 files back in their good state; not: ['f0\\d0.txt', 'f0\\d10.jpg', 'f0\\d15.txt', 'f0\\d20.docx', 'f0\\d25.jpg', 'f0\\d30.txt', 'f0\\d35.docx', 'f0\\d40.jpg']
+shot a5
+
+###### f2_window
+windows: [('Many files changed since the last backup\r\n0 changed and 52 were deleted since the last backup to Papers1. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. If it was, back up.', 'tooltips_class32'), ('kept.brodalf - BRODALF', 'BrodalfMain')]
+DIALOG Many files changed since the last backup
+0 changed and 52 were deleted since the last backup to Papers1. If it was not you, it can be ransomware: unplug your backup drives now, and plug one in only once this PC is clean. If it was, back up. tooltips_class32
+shot b0-kept
+shot b0b
+   HEAD Text '4 of 16 on a plugged-in drive, 12 not backed up'
+   HEAD Text '5 of 16 on a plugged-in drive, 11 not backed up'
+   HEAD Text '7 of 16 on a plugged-in drive, 9 not backed up'
+   HEAD Text '5 of 16 on a plugged-in drive, 11 not backed up'
+   HEAD Text '7 of 16 on a plugged-in drive, 9 not backed up'
+   HEAD Text 'Some files inside have a good copy'
+   HEAD Text 'on a drive that is plugged in.'
+   HEAD Text '28 of 80 have a copy on a plugged-in'
+   HEAD Text '28 of 80 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:30 AM'
+$ brodalf-cli recover X:\ W:\ C:\Users\Public\me\papers-rec.brodalf
+looking for database copies in X:\
+  database bef436f5-81f6-468a-8493-2b6dbdb61082: revision 6, saved 2026-12-28 01:30 (X:/BRODALF/bef436f5-81f6-468a-8493-2b6dbdb61082/catalog-r00000006-4ae24e60.brodalf)
+    80 files in Papers
+looking for database copies in W:\
+  database bef436f5-81f6-468a-8493-2b6dbdb61082: revision 7, saved 2026-12-28 01:30 (W:/BRODALF/bef436f5-81f6-468a-8493-2b6dbdb61082/catalog-r00000007-4ae24e60.brodalf)
+    80 files in Papers
+  scanning C:\Users\Public\me\Papers
+recovered the database to C:\Users\Public\me\papers-rec.brodalf from W:/BRODALF/bef436f5-81f6-468a-8493-2b6dbdb61082/catalog-r00000007-4ae24e60.brodalf
+scanned 80 files: since that copy was saved 52 new, 0 changed, 0 moved or renamed, 0 deleted
+52 files are not brought up to date yet: they are not here. The last version was backed up elsewhere,
+or before the database was recovered or a backup root moved, or a restore has not brought it back yet;
+nobody changed or deleted them here
+  Papers/f0/d0.txt: not here, v1 is on Papers1, Papers2
+  Papers/f0/d25.jpg: not here, v1 is on Papers1, Papers2
+  Papers/f0/d30.txt: not here, v1 is on Papers1, Papers2
+  Papers/f0/d35.docx: not here, v1 is on Papers1, Papers2
+  Papers/f0/d40.jpg: not here, v1 is on Papers1, Papers2
+  Papers/f0/d45.txt: not here, v1 is on Papers1, Papers2
+  Papers/f0/d50.docx: not here, v1 is on Papers1, Papers2
+  Papers/f0/d55.jpg: not here, v1 is on Papers1, Papers2
+  Papers/f0/d60.txt: not here, v1 is on Papers1, Papers2
+  Papers/f0/d65.docx: not here, v1 is on Papers1, Papers2
+  Papers/f0/d70.jpg: not here, v1 is on Papers1, Papers2
+  Papers/f0/d75.txt: not here, v1 is on Papers1, Papers2
+  Papers/f1/d1.jpg: not here, v1 is on Papers1, Papers2
+  Papers/f1/d11.docx: not here, v1 is on Papers1, Papers2
+  Papers/f1/d16.jpg: not here, v1 is on Papers1, Papers2
+  Papers/f1/d26.docx: not here, v1 is on Papers1, Papers2
+  Papers/f1/d36.txt: not here, v1 is on Papers1, Papers2
+  Papers/f1/d41.docx: not here, v1 is on Papers1, Papers2
+  Papers/f1/d51.txt: not here, v1 is on Papers1, Papers2
+  Papers/f1/d56.docx: not here, v1 is on Papers1, Papers2
+  ... and 32 more
+bring them up to date:  brodalf-cli catch-up C:\Users\Public\me\papers-rec.brodalf
+or, if they are right as they are here:  brodalf-cli catch-up C:\Users\Public\me\papers-rec.brodalf --keep
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\Users\Public\me\papers-rec.brodalf "Papers1"
+  brodalf-cli check C:\Users\Public\me\papers-rec.brodalf "Papers2"
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('papers-rec.brodalf - BRODALF', 'BrodalfMain')]
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '52 files on this PC are not brought up to date yet'
+    Text '52 backed-up files are not here.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.'
+    Button 'Bring them up to date'
+    Button 'They are right as they are'
+    Button 'Not now'
+    Button 'Close'
+shot b1-recovered
+   HEAD Text '52 files on this PC are not brought up to date yet'
+   HEAD Text '52 backed-up files are not here.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.'
+   HEAD Text '16 of 28 on a plugged-in drive, 12 not backed up'
+   HEAD Text '16 of 27 on a plugged-in drive, 11 not backed up'
+   HEAD Text '16 of 25 on a plugged-in drive, 9 not backed up'
+   HEAD Text '16 of 27 on a plugged-in drive, 11 not backed up'
+   HEAD Text '16 of 25 on a plugged-in drive, 9 not backed up'
+   HEAD Text 'Some files inside have a good copy'
+   HEAD Text 'on a drive that is plugged in.'
+   HEAD Text '80 of 132 have a copy on a plugged-in'
+   HEAD Text '80 of 132 files, as they are now, on a'
+   HEAD Text 'Database: papers-rec.brodalf'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:30 AM'
+LOG 1:30:15 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:30:16 AM   2 backup drives are plugged in.
+1:30:16 AM   Papers1 is plugged in.
+1:30:16 AM   Papers2 is plugged in.
+1:30:16 AM   Scanning C:\Users\Public\me\Papers
+1:30:16 AM   Scan done: 80 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 52 files are not brought up to date yet: they are older here than their last backup, or not here.
+
+shot b2
+   HEAD Text '16 of 28 on a plugged-in drive, 12 not backed up'
+   HEAD Text '16 of 27 on a plugged-in drive, 11 not backed up'
+   HEAD Text '16 of 25 on a plugged-in drive, 9 not backed up'
+   HEAD Text '16 of 27 on a plugged-in drive, 11 not backed up'
+   HEAD Text '16 of 25 on a plugged-in drive, 9 not backed up'
+   HEAD Text 'Some files inside have a good copy'
+   HEAD Text 'on a drive that is plugged in.'
+   HEAD Text '80 of 132 have a copy on a plugged-in'
+   HEAD Text '80 of 132 files, as they are now, on a'
+   HEAD Text 'Database: papers-rec.brodalf'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:30 AM'
+LOG 1:30:15 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:30:16 AM   2 backup drives are plugged in.
+1:30:16 AM   Papers1 is plugged in.
+1:30:16 AM   Papers2 is plugged in.
+1:30:16 AM   Scanning C:\Users\Public\me\Papers
+1:30:16 AM   Scan done: 80 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 52 files are not brought up to date yet: they are older here than their last backup, or not here.
+1:30:25 AM   Scanning C:\Users\Public\me\Papers
+1:30:25 AM   Scan done: 132 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 975 KB read. 52 files were brought up to date.
+
+== folder after the window's steps: 80 of 80 files back in their good state; not: []
+52 .locked still there
+$ brodalf-cli need C:\Users\Public\me\papers-rec.brodalf
+52 of 132 files (975 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Papers1: would help 52 files (975 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\me\papers-rec.brodalf "Papers1"
+which files: brodalf-cli at-risk C:\Users\Public\me\papers-rec.brodalf
+[exit 2]
+
+$ brodalf-cli backup C:\Users\Public\me\papers-rec.brodalf --plugged --scan
+"Papers1" is plugged in at X:\, "Papers2" at W:\
+  scanning C:\Users\Public\me\Papers
+scanned 132 files in 6 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Papers1: 52 copied (975 KB), 0 already there, 0 failed
+Papers2: 52 copied (975 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  132 of 132 files, 2.3 MB of 2.3 MB, on "Papers1"; 132 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  132 of 132 files, 2.3 MB of 2.3 MB, on "Papers2"; 132 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\me\papers-rec.brodalf "Papers1" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\me\papers-rec.brodalf C:\Users\Public\me\p1
+"Papers1" is plugged in at X:\, "Papers2" at W:\
+restoring into C:\Users\Public\me\p1 (the files go straight in, in their folders)
+restore: 132 restored (2.3 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+== restore: 80 of 80 files back in their good state; not: []
+
+###### pulled
+windows: [('big.brodalf - BRODALF', 'BrodalfMain')]
+shot c1
+files on Red when pulled: 137
+shot c2-pulled
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text 'Red was unplugged or stopped answering'
+    Text 'What was done until then is kept. Plug Red in again, then back up to it again: a backup copies only what the drive is still missing.'
+    Button 'Show the app log'
+    Button 'Close'
+    Button 'Close'
+shot c3
+LOG 1:30:45 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:30:45 AM   1 backup drive is plugged in.
+1:30:45 AM   Red is plugged in.
+1:30:45 AM   Scanning C:\Users\Public\me\Big
+1:30:46 AM   Scan done: 500 files. Since the last scan: 500 new, 0 changed, 0 moved or renamed, 0 deleted; 715 MB read.
+1:30:54 AM   Scanning C:\Users\Public\me\Big
+1:30:54 AM   Scan done: 500 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:30:59 AM   Red stopped answering or was unplugged, so nothing more is copied to it.
+1:30:59 AM   Red stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again.
+
+   HEAD Text 'Red was unplugged or stopped answering'
+   HEAD Text 'What was done until then is kept. Plug Red in again, then back up to it again: a backup copies only what the drive is still missing.'
+   HEAD Text '0 of 84 on a plugged-in drive'
+   HEAD Text '0 of 84 on a plugged-in drive'
+   HEAD Text '0 of 83 on a plugged-in drive, 71 not backed up'
+   HEAD Text 'Some files inside are backed up, on'
+   HEAD Text 'drives that are not plugged in. The'
+   HEAD Text 'others are not backed up as they are'
+   HEAD Text '0 of 500 have a copy on a plugged-in'
+   HEAD Text '180 of 500 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:30 AM'
+shot c4-replug
+LOG 1:30:45 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:30:45 AM   1 backup drive is plugged in.
+1:30:45 AM   Red is plugged in.
+1:30:45 AM   Scanning C:\Users\Public\me\Big
+1:30:46 AM   Scan done: 500 files. Since the last scan: 500 new, 0 changed, 0 moved or renamed, 0 deleted; 715 MB read.
+1:30:54 AM   Scanning C:\Users\Public\me\Big
+1:30:54 AM   Scan done: 500 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:30:59 AM   Red stopped answering or was unplugged, so nothing more is copied to it.
+1:30:59 AM   Red stopped answering or was unplugged during the backup. The copies finished before are kept, and nothing on it was marked missing. Plug it in again and back up again.
+1:31:04 AM   No backup drive is plugged in.
+1:31:06 AM   1 backup drive is plugged in.
+1:31:06 AM   Red is plugged in.
+
+   HEAD Text '84 of 84 on a plugged-in drive'
+   HEAD Text '84 of 84 on a plugged-in drive'
+   HEAD Text '12 of 83 on a plugged-in drive, 71 not backed up'
+   HEAD Text 'Some files inside have a good copy'
+   HEAD Text 'on a drive that is plugged in.'
+   HEAD Text '180 of 500 have a copy on a'
+   HEAD Text '180 of 500 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:30 AM'
+shot c5-second
+killed and pulled in the second one
+windows: [('big.brodalf - BRODALF', 'BrodalfMain')]
+shot c6-reopened
+LOG 1:31:21 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:31:21 AM   A backup to Red was cut short. It started today at 1:31 AM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. Some drives lose what was written to them last when the power goes, so read back the copies on it that were not read back yet.
+1:31:22 AM   45 whole files on Red were not in this database's list, as a backup to it was cut off. They count as backed up now.
+1:31:22 AM   1 backup drive is plugged in.
+1:31:22 AM   Red is plugged in.
+1:31:22 AM   Scanning C:\Users\Public\me\Big
+1:31:22 AM   Scan done: 500 files. Since the last scan: 0 new, 38 changed, 0 moved or renamed, 0 deleted; 7.2 MB read.
+
+   HEAD Text '84 of 84 on a plugged-in drive'
+   HEAD Text '84 of 84 on a plugged-in drive (8 of them only as older versions)'
+   HEAD Text '83 of 83 on a plugged-in drive (8 of them only as older versions)'
+   HEAD Text '83 of 83 on a plugged-in drive (8 of them only as older versions)'
+   HEAD Text '83 of 83 on a plugged-in drive (7 of them only as older versions)'
+   HEAD Text '5 of 83 on a plugged-in drive, 79 not backed up'
+   HEAD Text 'good copy on a drive that is'
+   HEAD Text '422 of 500 have a copy on a'
+   HEAD Text '32 files changed since their'
+   HEAD Text 'backup: only older versions'
+   HEAD Text 'of them are on a plugged-in'
+   HEAD Text '390 of 500 files, as they are'
+   HEAD Text 'now, on a drive that counts'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:31 AM'
+shot c7-done
+LOG 1:31:21 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:31:21 AM   A backup to Red was cut short. It started today at 1:31 AM and did not finish: a power cut, a crash, the disk with the database going away or BRODALF being shut down cut it short. What it finished and saved before then is kept. Some drives lose what was written to them last when the power goes, so read back the copies on it that were not read back yet.
+1:31:22 AM   45 whole files on Red were not in this database's list, as a backup to it was cut off. They count as backed up now.
+1:31:22 AM   1 backup drive is plugged in.
+1:31:22 AM   Red is plugged in.
+1:31:22 AM   Scanning C:\Users\Public\me\Big
+1:31:22 AM   Scan done: 500 files. Since the last scan: 0 new, 38 changed, 0 moved or renamed, 0 deleted; 7.2 MB read.
+1:31:33 AM   Scanning C:\Users\Public\me\Big
+1:31:33 AM   Scan done: 500 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+1:31:37 AM   Backup to Red done: 110 files copied (110 MB), 0 already there, 0 failed. 32 went alongside older copies (under .versions on the drive): nothing there was overwritten.
+
+   HEAD Text '84 of 84 on a plugged-in drive'
+   HEAD Text '84 of 84 on a plugged-in drive'
+   HEAD Text '83 of 83 on a plugged-in drive'
+   HEAD Text '83 of 83 on a plugged-in drive'
+   HEAD Text '83 of 83 on a plugged-in drive'
+   HEAD Text '83 of 83 on a plugged-in drive'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text '500 of 500 have a copy on a'
+   HEAD Text '500 of 500 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:31 AM'
+$ brodalf-cli check C:\Users\Public\me\big.brodalf Red
+check: 560 copies: 560 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli status C:\Users\Public\me\big.brodalf
+Red  [plugged in at V:\]
+  up to date:    500 files (610 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 60 older versions (80 MB)
+  last backup:   2026-12-28 01:31: 110 copied
+  last check:    2026-12-28 01:31 (every copy: nothing wrong found)
+  looked at:     every copy looked for by name and size 2026-12-28 01:31
+  database copy: revision 11, written 2026-12-28 01:31
+  database:      4 copies of the database (271 KB; the newest 104 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [####################] 100%  500 of 500 files, 610 MB of 610 MB, on "Red"
+backup 2: [....................]   0%  0 of 500 files, 0 bytes of 610 MB
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\me\big.brodalf C:\Users\Public\me\o1
+"Red" is plugged in at V:\
+restoring into C:\Users\Public\me\o1 (the files go straight in, in their folders)
+restore: 500 restored (610 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+== restore equals the PC: True []
+
+###### converted
+windows: [('BRODALF', '#32770'), ('Photos.brodalf - BRODALF', 'BrodalfMain')]
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '"Photos" may have been hit by ransomware'
+    Text '80 files of Photos are gone, and 80 files BRODALF does not know are in their place: ransomware that encrypts files and renames them looks like that.\n\nIf it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:\n\n1. Unplug every backup drive now.\n2. Clean this PC.\n3. Plug in one drive at a time: BRODALF checks it, and restores your files.'
+    Button 'Unplug the backup drives'
+    Button 'This PC is clean, or it was not ransomware...'
+    Button 'I did this myself: say where the files are, or that they were deleted...'
+    Button 'Close'
+    Button 'Close'
+shot d1-converted
+   HEAD Text '"Photos" may have been hit by ransomware'
+   HEAD Text '80 files of Photos are gone, and 80 files BRODALF does not know are in their place: ransomware that encrypts files and renames them looks like that.\n\nIf it was not you, ransomware may still run on this PC, and it encrypts every drive it finds. Do this, in this order:\n\n1. Unplug every backup drive now.\n2. Clean this PC.\n3. Plug in one drive at a time: BRODALF checks it, and restores your files.'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '5 items   ·   Not on this PC: restore it from the drives its copies are on'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text 'No: its backup root is not on this PC'
+   HEAD Text '80 of 80 have a copy on a plugged-in'
+   HEAD Text '80 of 80 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:32 AM'
+no The files really in BRODALF
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '"Photos" may have been hit by ransomware'
+    Text '80 of the 80 files BRODALF knows in C:\\Users\\Public\\me\\Photos are gone, and 80 files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. Nothing is marked deleted.'
+    Button 'Restore it from my backup drives...'
+    Button 'It is somewhere else: choose where...'
+    Button 'The files really were deleted'
+    Button 'Leave it for now'
+    Button 'Close'
+shot d2-0
+no Mark in BRODALF
+no They in BRODALF
+no Yes in BRODALF
+no OK in BRODALF
+no Delete in BRODALF
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '"Photos" may have been hit by ransomware'
+    Text '80 of the 80 files BRODALF knows in C:\\Users\\Public\\me\\Photos are gone, and 80 files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. Nothing is marked deleted.'
+    Button 'Restore it from my backup drives...'
+    Button 'It is somewhere else: choose where...'
+    Button 'The files really were deleted'
+    Button 'Leave it for now'
+    Button 'Close'
+shot d2-1
+no Mark in BRODALF
+no They in BRODALF
+no Yes in BRODALF
+no OK in BRODALF
+no Delete in BRODALF
+DIALOG BRODALF #32770
+    Image 'MainInstructionIcon'
+    Text '"Photos" may have been hit by ransomware'
+    Text '80 of the 80 files BRODALF knows in C:\\Users\\Public\\me\\Photos are gone, and 80 files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. Nothing is marked deleted.'
+    Button 'Restore it from my backup drives...'
+    Button 'It is somewhere else: choose where...'
+    Button 'The files really were deleted'
+    Button 'Leave it for now'
+    Button 'Close'
+shot d2-2
+no Mark in BRODALF
+no They in BRODALF
+no Yes in BRODALF
+no OK in BRODALF
+no Delete in BRODALF
+   HEAD Text '"Photos" may have been hit by ransomware'
+   HEAD Text '80 of the 80 files BRODALF knows in C:\\Users\\Public\\me\\Photos are gone, and 80 files it does not know are there instead. Ransomware that encrypts files and renames them looks like that. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into a new folder. Nothing is marked deleted.'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '16 of 16 on a plugged-in drive, not on this PC'
+   HEAD Text '5 items   ·   Not on this PC: restore it from the drives its copies are on'
+   HEAD Text 'Backed up: a good copy is on a drive'
+   HEAD Text 'No: its backup root is not on this PC'
+   HEAD Text '80 of 80 have a copy on a plugged-in'
+   HEAD Text '80 of 80 files, as they are now, on a'
+   HEAD Text 'Goal: 2 copies in 2 places'
+   HEAD Text 'Last scan today at 1:32 AM'
+LOG 1:32:01 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:32:01 AM   2 backup drives are plugged in.
+1:32:01 AM   Photos1 is plugged in.
+1:32:01 AM   Photos2 is plugged in.
+1:32:01 AM   Scanning C:\Users\Public\me\Photos
+1:32:01 AM   Backup root C:\Users\Public\me\Photos is there, but none of the 80 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+1:32:02 AM   80 files the database does not know are in C:\Users\Public\me\Photos instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean. Then restore this backup root into another folder.
+1:32:02 AM   Scan finished with 1 problem. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+
+shot d3
+$ brodalf-cli need C:\Users\Public\me\Photos.brodalf
+0 of 80 files (0 bytes) have fewer than 2 copies in 2 places
+backup root Photos (C:\Users\Public\me\Photos): 80 of its files are gone from the folder there, and 80 files the
+catalog does not know are there instead. That can mean ransomware encrypted your files and renamed them.
+It is left out of backups. If you did not do this, unplug your backup drives now, and plug one in only
+once this PC is clean: what encrypted the files may still run, and encrypts every drive it finds. Then
+restore this backup root into another folder, as the files there are not to be trusted:
+  brodalf-cli restore C:\Users\Public\me\Photos.brodalf <folder to restore to> --root Photos
+If they really were deleted:  brodalf-cli scan C:\Users\Public\me\Photos.brodalf --gone Photos
+If it is somewhere else now:  brodalf-cli root-move C:\Users\Public\me\Photos.brodalf Photos <its folder now>
+[exit 2]
+
+$ brodalf-cli backup C:\Users\Public\me\Photos.brodalf --plugged --scan
+"Photos1" is plugged in at U:\, "Photos2" at T:\
+  scanning C:\Users\Public\me\Photos
+  backup root C:\Users\Public\me\Photos is there, but none of the 80 files the database knows in it are: left as it was (nothing marked deleted). Its files were removed, or it is another folder with the same name
+  80 files the database does not know are in C:\Users\Public\me\Photos instead: that can mean ransomware encrypted the files and renamed them. If you did not do this, unplug your backup drives now, and plug one in only once this PC is clean; then restore this backup root into another folder
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root has a folder that does not hold its files (emptied, or another folder with the same name)
+and was left as it was: say where it is with root-move, restore it, or if its files
+really were deleted, scan again with --gone ROOT
+
+  backup root C:\Users\Public\me\Photos is left out of this backup: the last scan did not find 80 of its files in the folder there. Say where it is now, or scan again
+Photos1: nothing to back up
+  backup root C:\Users\Public\me\Photos is left out of this backup: the last scan did not find 80 of its files in the folder there. Say where it is now, or scan again
+Photos2: nothing to back up
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  80 of 80 files, 3.6 MB of 3.6 MB, on "Photos1"; 80 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  80 of 80 files, 3.6 MB of 3.6 MB, on "Photos2"; 80 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\me\Photos.brodalf "Photos1" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+

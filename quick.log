@@ -1,0 +1,129 @@
+Test project D:/a/BRODALF/BRODALF/src-app/build
+      Start 61: test_tmp_make
+ 1/62 Test #61: test_tmp_make ....................   Passed    0.02 sec
+      Start  1: core
+ 2/62 Test  #1: core .............................   Passed   13.71 sec
+      Start  2: crypto
+ 3/62 Test  #2: crypto ...........................   Passed    9.97 sec
+      Start  3: blake3
+ 4/62 Test  #3: blake3 ...........................   Passed    0.20 sec
+      Start  4: hashfast
+ 5/62 Test  #4: hashfast .........................   Passed    0.41 sec
+      Start  5: walk
+ 6/62 Test  #5: walk .............................   Passed    3.97 sec
+      Start  6: misc
+ 7/62 Test  #6: misc .............................   Passed    4.72 sec
+      Start  7: r1_e6_eta
+ 8/62 Test  #7: r1_e6_eta ........................   Passed    0.01 sec
+      Start  8: r1_f2_says
+ 9/62 Test  #8: r1_f2_says .......................   Passed    0.59 sec
+      Start  9: r2_g1_says
+10/62 Test  #9: r2_g1_says .......................   Passed    0.91 sec
+      Start 10: pagefile
+11/62 Test #10: pagefile .........................   Passed  140.88 sec
+      Start 11: memory
+12/62 Test #11: memory ...........................   Passed    3.22 sec
+      Start 12: gaps
+13/62 Test #12: gaps .............................   Passed    6.48 sec
+      Start 13: flow_main
+14/62 Test #13: flow_main ........................   Passed    2.24 sec
+      Start 14: flow_cli
+15/62 Test #14: flow_cli .........................   Passed    1.67 sec
+      Start 15: drive_fills
+16/62 Test #15: drive_fills ......................   Passed    0.01 sec
+      Start 16: flow_scan
+17/62 Test #16: flow_scan ........................   Passed    1.92 sec
+      Start 17: flow_restore
+18/62 Test #17: flow_restore .....................   Passed    4.83 sec
+      Start 18: cli_ctrl_c_windows
+19/62 Test #18: cli_ctrl_c_windows ...............   Passed   11.74 sec
+      Start 19: r1_e3_engine
+20/62 Test #19: r1_e3_engine .....................   Passed    4.68 sec
+      Start 20: r2_rA_facts
+21/62 Test #20: r2_rA_facts ......................   Passed    4.82 sec
+      Start 21: r2_rS_copy
+22/62 Test #21: r2_rS_copy .......................   Passed  110.40 sec
+      Start 22: r3_m5_engine
+23/62 Test #22: r3_m5_engine .....................   Passed    4.82 sec
+      Start 23: r2_sW_scan
+24/62 Test #23: r2_sW_scan .......................   Passed    9.62 sec
+      Start 24: r3_m2_ransom
+25/62 Test #24: r3_m2_ransom .....................   Passed    2.09 sec
+      Start 25: r2_h1_history
+26/62 Test #25: r2_h1_history ....................   Passed   73.02 sec
+      Start 26: r2_h1_behind
+27/62 Test #26: r2_h1_behind .....................   Passed   58.67 sec
+      Start 27: r3_m4_twopcs
+28/62 Test #27: r3_m4_twopcs .....................   Passed  211.56 sec
+      Start 28: r2_g3_says
+29/62 Test #28: r2_g3_says .......................   Passed    2.67 sec
+      Start 29: r2_g3_figures
+30/62 Test #29: r2_g3_figures ....................   Passed   10.29 sec
+      Start 30: r2_g3_case
+31/62 Test #30: r2_g3_case .......................   Passed    0.58 sec
+      Start 31: r2_k2_engine
+32/62 Test #31: r2_k2_engine .....................   Passed    8.73 sec
+      Start 32: read_back
+33/62 Test #32: read_back ........................   Passed    2.65 sec
+      Start 33: fixes_026c
+34/62 Test #33: fixes_026c .......................   Passed    0.86 sec
+      Start 34: fixes_026f
+35/62 Test #34: fixes_026f .......................   Passed    1.37 sec
+      Start 35: fixes_026i
+36/62 Test #35: fixes_026i .......................   Passed    0.72 sec
+      Start 36: r1_e1
+37/62 Test #36: r1_e1 ............................   Passed    2.93 sec
+      Start 37: r1_e4_busy
+38/62 Test #37: r1_e4_busy .......................   Passed   22.44 sec
+      Start 38: r2_rE_open
+39/62 Test #38: r2_rE_open .......................   Passed    1.76 sec
+      Start 39: flow_016
+40/62 Test #39: flow_016 .........................   Passed    3.56 sec
+      Start 40: flow_drives
+41/62 Test #40: flow_drives ......................   Passed   10.02 sec
+      Start 41: drive_content
+42/62 Test #41: drive_content ....................   Passed    3.19 sec
+      Start 42: cli_exit_codes
+43/62 Test #42: cli_exit_codes ...................   Passed    2.05 sec
+      Start 43: cli_flow
+44/62 Test #43: cli_flow .........................   Passed   13.71 sec
+      Start 44: cli_restore
+45/62 Test #44: cli_restore ......................   Passed    3.74 sec
+      Start 45: cli_after_cut
+46/62 Test #45: cli_after_cut ....................   Passed    1.64 sec
+      Start 46: cli_flow_drives
+47/62 Test #46: cli_flow_drives ..................   Passed   17.90 sec
+      Start 47: still_missing
+48/62 Test #47: still_missing ....................   Passed    6.15 sec
+      Start 48: disks
+49/62 Test #48: disks ............................   Passed  135.62 sec
+      Start 49: fixes_026h
+50/62 Test #49: fixes_026h .......................   Passed    0.21 sec
+      Start 50: r1_e5_drives
+51/62 Test #50: r1_e5_drives .....................   Passed    4.45 sec
+      Start 51: gui_counts_025l4
+52/62 Test #51: gui_counts_025l4 .................   Passed    0.56 sec
+      Start 52: catalog_saves
+53/62 Test #52: catalog_saves ....................   Passed    2.36 sec
+      Start 53: r7_u1_first
+54/62 Test #53: r7_u1_first ......................   Passed    1.49 sec
+      Start 54: flow_rescan
+55/62 Test #54: flow_rescan ......................   Passed    1.45 sec
+      Start 55: power_jobs
+56/62 Test #55: power_jobs .......................   Passed    4.37 sec
+      Start 56: open_recovery
+57/62 Test #56: open_recovery ....................   Passed    1.79 sec
+      Start 57: needs_check
+58/62 Test #57: needs_check ......................   Passed    1.38 sec
+      Start 58: version_match
+59/62 Test #58: version_match ....................   Passed    0.02 sec
+      Start 59: many_files
+60/62 Test #59: many_files .......................   Passed    3.39 sec
+      Start 60: big_database
+61/62 Test #60: big_database .....................   Passed    6.92 sec
+      Start 62: test_tmp_remove
+62/62 Test #62: test_tmp_remove ..................   Passed    0.57 sec
+
+100% tests passed out of 62
+
+Total Test time (real) = 968.80 sec

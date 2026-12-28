@@ -573,28 +573,22 @@ static int volume_ask(volume *v)
  * where it was: by the places where volumes are. */
 static const char *place_on_its_volume(const char *last)
 {
+    const char *p = bd_test_mounts ? on_volume(last, bd_test_mounts) : NULL;
+    int names = 1;
 #ifdef _WIN32
-    return isalpha((unsigned char)last[0]) && last[1] == ':' ? last + (last[2] ? 3 : 2) : "";
+    if (!p) return isalpha((unsigned char)last[0]) && last[1] == ':' ? last + (last[2] ? 3 : 2) : "";
 #else
-    static const struct { const char *in; int names; } AT[] = {{"/media/", 2}, {"/run/media/", 2}, {"/mnt/", 1}, {"/Volumes/", 1}};
-    size_t n = bd_test_mounts ? strlen(bd_test_mounts) : 0;
-    int names = 0;
-    const char *p = NULL;
-    if (n && strncmp(last, bd_test_mounts, n) == 0 && last[n] == '/') {
-        p = last + n + 1;
-        names = 1;
+    static const struct { const char *in; int names; } AT[] = {{"/media", 2}, {"/run/media", 2}, {"/mnt", 1}, {"/Volumes", 1}};
+    for (size_t i = 0; !p && i < sizeof(AT) / sizeof(AT[0]); i++) {
+        p = on_volume(last, AT[i].in);
+        names = AT[i].names;
     }
-    for (size_t i = 0; !p && i < sizeof(AT) / sizeof(AT[0]); i++)
-        if (strncmp(last, AT[i].in, strlen(AT[i].in)) == 0) {
-            p = last + strlen(AT[i].in);
-            names = AT[i].names;
-        }
+#endif
     for (; p && names; names--) {
-        p = strchr(p, '/');
-        if (p) p++;
+        while (*p && !is_sep(*p)) p++;
+        while (is_sep(*p)) p++;
     }
     return p ? p : "";
-#endif
 }
 
 typedef struct {

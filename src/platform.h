@@ -472,6 +472,9 @@ int bd_walk(const char *root, bd_walk_cb cb, bd_walk_err_cb err_cb, void *ctx);
 /* The names in one folder, "." and ".." left out, in no order; fn not 0:
  * stop. 0 to the end or stopped, 1 no such folder, -1 it cannot be read. */
 int bd_list_names(const char *folder, int (*fn)(void *ctx, const char *name), void *ctx);
+/* The same with whether each is a folder (0 for a link to one), as the
+ * folder lists it: none of them is asked for itself. */
+int bd_list_kinds(const char *folder, int (*fn)(void *ctx, const char *name, int is_dir), void *ctx);
 /* Tests only: reading the folder with this path relative to the root ("" the
  * root itself) fails after its first entry (EIO; on Windows
  * ERROR_IO_DEVICE). */

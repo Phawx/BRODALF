@@ -833,6 +833,7 @@ $ need --json
  "drives_wiped": 0,
  "drives_wiped_set_up_new": 1,
  "drives_maybe_wiped": 0,
+ "drives_folder_moved": 0,
  "drives_maybe_one_disk": 0,
  "drives_without_id_file": 0,
  "drives_held": [],

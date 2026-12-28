@@ -1292,6 +1292,34 @@ int bd_list_names(const char *folder, int (*fn)(void *ctx, const char *name), vo
     return rc;
 }
 
+int bd_list_kinds(const char *folder, int (*fn)(void *ctx, const char *name, int is_dir), void *ctx)
+{
+    DIR *d = opendir(folder);
+    if (!d) return errno == ENOENT || errno == ENOTDIR ? 1 : -1;
+    int rc = 0;
+    for (;;) {
+        errno = 0;
+        struct dirent *e = readdir(d);
+        if (!e) {
+            if (errno) rc = -1;
+            break;
+        }
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        int is_dir = 0, told = 0;
+#ifdef DT_DIR
+        is_dir = e->d_type == DT_DIR;
+        told = e->d_type != DT_UNKNOWN;
+#endif
+        if (!told) { /* the file system does not list it */
+            struct stat st;
+            is_dir = fstatat(dirfd(d), e->d_name, &st, AT_SYMLINK_NOFOLLOW) == 0 && S_ISDIR(st.st_mode);
+        }
+        if (fn(ctx, e->d_name, is_dir)) break;
+    }
+    closedir(d);
+    return rc;
+}
+
 char *bd_fold_case(const char *s)
 {
     char *r = strdup(s);

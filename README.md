@@ -993,7 +993,8 @@ since is not known before the next look.
 A folder on the drive that cannot be listed says nothing about the copies in
 it: they stay as they were, and BRODALF names the folder. Files you renamed or
 moved on the drive count as gone from their place and are copied there again;
-yours stay where you put them. The newest copy of the database on the drive is
+yours stay where you put them. For a whole folder BRODALF says what it is
+called now, so that you can give it its old name back. The newest copy of the database on the drive is
 looked at too: when it is gone or was written over, BRODALF says so, and a
 backup puts a new one there.
 What a look finds stays in the database, also
@@ -1076,10 +1077,29 @@ looked at again before and after every scan, backup, check and restore, and
 when you come back to the window, so one formatted or emptied while BRODALF
 is open stops counting then. A drive whose ID file is damaged or missing
 shows as not plugged in; while its disk is there a bar above the tabs says
-so, with **Set it up again...**. Where
-the disk does not say which it is, such as a folder nothing is mounted at,
-they only ask, and its copies count. A drive that turns up again with its
+so, with **Set it up again...**.
+It makes no difference at which letter or folder the disk turns up, whether
+the drive was set up in a folder that is gone now, or whether another drive's
+BRODALF folder was copied over its own. When the disk looks like the drive's
+but says too little to be sure (no serial number, partitioned anew), the drive
+**may be wiped**: its copies do not count until it is plugged in, or
+until you say that it is another disk. Where the disk there says nothing at
+all of itself, such as a folder nothing is mounted at, BRODALF only asks, and
+the copies count. A drive that turns up again with its
 BRODALF folder counts again, as it did before.
+
+Leave the BRODALF folder on a drive where it is. If you moved it into another
+folder, or renamed it, BRODALF looks for it on that drive, two folders deep,
+before it says that the drive looks wiped, and tells you where it is and where
+it belongs (**Put it back...** in the window). Its copies do not count until
+you moved it back, and the drive is not set up again meanwhile. A folder
+renamed inside it is named too, with its old name: give it that name again, and
+the copies in it count again. On the command line a folder moved as a
+whole can also be used where it is (`restore ... --drive "E:\Backups"`).
+If a drive was set up again as wiped and its old folder turns up after all,
+put it back in place of the new one, or choose the folder it is in with **Set
+up a drive...** (`restore`, `take-in` or `drive ... --new` on the command
+line): the copies in it count again. Nothing in either folder is overwritten.
 Nothing waits for a drive that looks wiped: a restore, `restore-plan`,
 `tree`, `search` and `versions` say which files were only on it instead of
 asking for it, and `preview` says that a backup copies its files again once

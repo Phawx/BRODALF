@@ -707,6 +707,8 @@ static int copy_new_file(const char *from, const char *to)
  * as its separator. */
 static const char *const READ_ME[] = {
     "This drive holds backups made by BRODALF.\n",
+    "Leave this folder where it is, under the name BRODALF, and the folders in it too: BRODALF looks for\n"
+    "your files here. If it was moved or renamed, move it back or give it its name again.\n",
     "To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\n"
     "open your database and use the Restore tab. If the database itself is lost, choose\n"
     "File > Recover the database from a backup drive... and pick this drive\n"

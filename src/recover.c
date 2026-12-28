@@ -858,6 +858,28 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
     return r ? BD_OK : BD_ERR_NOT_FOUND;
 }
 
+typedef struct { bd_catalog_copy_fn fn; void *ctx; int found; } moved_copies;
+
+static int moved_copies_cb(void *ctx, const char *folder)
+{
+    moved_copies *m = ctx;
+    const char *name = folder;
+    char idbuf[37];
+    for (const char *p = folder; *p; p++) if (*p == '/' || *p == '\\') name = p + 1;
+    int r = report_folder(folder, folder_id(folder, name, idbuf), m->fn, m->ctx);
+    m->found |= r != 0;
+    return r < 0;
+}
+
+bd_status bd_find_moved_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *ctx)
+{
+    moved_copies m = {fn, ctx, 0};
+    bd_stat_t st;
+    if (!dir || bd_stat(dir, &st) != 0 || !st.is_dir) return BD_ERR_NOT_FOUND;
+    bd_find_moved_folders(dir, moved_copies_cb, &m);
+    return m.found ? BD_OK : BD_ERR_NOT_FOUND;
+}
+
 /* ---- What a recovered database lacks ------------------------------------- */
 
 /* The setting recover_lacks holds "<saved ms>\t<copy>": the database was

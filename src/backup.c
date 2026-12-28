@@ -5081,7 +5081,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT retired_ms IS NOT NULL,"
                            " CASE WHEN " BD_SQL_TEST_FAILED("media.id") " THEN 1 WHEN " BD_SQL_TEST_WAITS("media.id") " THEN 2 ELSE 0 END,"
-                           " secondary<>0, drive_wiped(standing), drive_hit(standing)"
+                           " secondary<>0, drive_wiped(standing), drive_hit(standing), drive_moved(standing)"
                            " FROM media WHERE id=?",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
@@ -5095,6 +5095,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
             else if (sqlite3_column_int(q, 4)) out->refused_why = "looks hit by ransomware: nothing is written to it until every copy on it was checked";
             /* Not "up to date": what it held is gone. */
             else if (sqlite3_column_int(q, 3)) out->refused_why = "looks wiped (once it is set up again, a backup copies its files to it)";
+            else if (sqlite3_column_int(q, 5)) out->refused_why = "has its BRODALF folder in another place (once that is back, it can be backed up to)";
             else if (test == 1) out->refused_why = "failed the drive test: it holds less than it says";
             else if (test == 2) out->refused_why = "holds test data that waits to be read back (drive-test)";
         }

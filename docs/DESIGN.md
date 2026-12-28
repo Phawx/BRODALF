@@ -994,6 +994,79 @@ unasked, as its copies would then count twice: the command line says to
 give `--same NAME` or `--new`. One whose folder holds no copy of the
 catalog, as a setup cut short leaves, is set up as before.
 
+### A drive that is not where it was
+
+`src/drivefind.c` looks for each drive that is not plugged in, for all who ask
+(`bd_media_note_wiped` before and after every job and command). Its disk is
+looked for where the drive was last (`last_root`, or for a drive in a folder the
+volume that folder was on) and on every other volume plugged in, also where
+another drive's ID file stands. `disk_is` says how sure it is:
+
+- **2, surely**: at its own place as `bd_disk_compare` has it; elsewhere only
+  with the drive's own serial number, shared with no other drive, and the same
+  volume serial, or the same partition table on a disk with one partition.
+- **1, likely**: the same make and size, and nothing that says it is another
+  disk: no serial number, or a new volume and table (formatted, partitioned
+  anew).
+- **0**: another size, model or serial number; the volume of another drive or
+  of a backup root; a volume known not to be this drive (`not_its_disk:<id>`,
+  noted when the drive itself turned up after one was taken for it, when the two
+  were plugged in at once (`seen_together`), or when the person said so:
+  `bd_media_not_its_disk`); a volume whose size is not known.
+
+A volume that is locked (BitLocker) on such a disk changes nothing, a card
+reader without a card is passed over, and the drive's ID file found anywhere
+(`bd_media_find_any`) ends it: it is there. Where another drive's ID stands on
+the disk, it is the drive's wiped disk only when it is the same volume and that
+other drive is known to be on another disk than its own.
+
+Then, on a disk that is or may be the drive's, this catalog's folder is looked
+for (`moved_look`): in the folders of the top and those in them, breadth first,
+under any name, two levels more in folders named like BRODALF's own; 2.5 seconds
+and 5,000 folders at most (10 seconds when a person asks: `drive`, the window's
+setup, recover). The Recycle Bin, System Volume Information and names with a dot
+first are passed over. A folder is the drive's when its `BRODALF.media` names
+this catalog and that drive, as last set up. The drive then stands as one of:
+
+- `BD_STAND_MOVED`: `media.seen_at` is where the folder (or the one above it
+  that was moved) is, `belongs_at` where it belongs. Setting the disk up, as new
+  or as wiped, is refused with both (`bd_fail_moved`).
+- `BD_STAND_WIPED`: surely its disk, and no folder.
+- `BD_STAND_LIKELY_WIPED`: likely its disk (`seen_at`), and no folder. It stays
+  so when that disk is unplugged.
+- `BD_STAND_MAYBE_WIPED`: at its own place, on a disk that says nothing of
+  itself at all.
+
+Only the last still counts. The drive plugged in with its ID file ends each.
+With 200,000 files or many folders on a drive nothing of this grows but the
+look for a moved folder, which is bounded, and is made once for each disk that
+turns up.
+
+A drive set up again as wiped although it was not: its old ID file is stale
+(`media.setup_ms`). Put back in its place on the drive's own disk, with the
+newer folder nowhere in place, the drive takes it back (`other_folder_back`):
+the records of its copies go, and those in the folder are found as on a drive
+whose backup was cut off (`bd_unlisted_look`: by place, size and date, else by
+checksum). Put together with the newer folder, the copies that went with the
+wipe are looked for the same way (`look_for_those_back`). Anywhere else,
+`restore --drive`, `take-in`, `drive ... --new` and the window's setup make it a
+drive of its own (`bd_media_split`, "*name*, older copies"). No file on the drive
+is written over in any of these; the ID file is set aside.
+
+Recover looks at the top of each drive (`bd_find_catalog_copies`) and, only where
+that finds nothing, for a moved folder (`bd_find_moved_catalog_copies`). The
+catalog it opens takes the place where the copy was as the drive's
+(`bd_media_copy_was_at`), so that a restore uses it there, or, where the folder
+cannot be used as it is (renamed), notes the drive as moved.
+
+A folder of copies renamed inside BRODALF's folder: where a look finds a
+folder gone (`look_renamed`, `src/drivelook.c`), up to five of its copies are
+asked for, by name, size and date, in the other folders there, 1.5 seconds at
+most. What it is called now is kept (`renamed_inside:<id>`) and said by the look,
+`status`, `deleted` and a bar in the window, instead of "the only copy was among
+them". Nothing counts on it: the copies count again once they are back and were
+found as above.
+
 The drive test (`src/drivetest.c`: test data written, the drive plugged in
 again, read back) saves the catalog itself at each step where the drive
 changes for it, so a power cut never leaves a saved catalog that the drive
@@ -2539,11 +2612,12 @@ it does not change how places are counted. How a drive stands is one number,
 `src/disks.h`): lost, broken, looks wiped, its ID on two disks at once (the
 first one it was on stays in `doubt_other` and stays the one used while both
 are plugged in), on another disk than before, an older copy of itself,
-failing, failed the drive test, hit by ransomware, maybe wiped (which
-counts). Only
+failing, failed the drive test, hit by ransomware, its BRODALF folder moved,
+likely wiped, maybe wiped (which counts; "A drive that is not where it was").
+Only
 `src/disks.c` says what they mean: `bd_drive_counts` in C, and for SQL the
 functions `drive_counts`, `drive_gone`, `drive_uncounted`, `drive_doubt`,
-`drive_lost_why`, `drive_wiped` over it. `BD_SQL_COUNTS` and
+`drive_lost_why`, `drive_wiped`, `drive_moved` over it. `BD_SQL_COUNTS` and
 `BD_SQL_USABLE` (`src/internal.h`) and the view `temp.same_disk` (drives on
 the disk of a backup root) ask those as they are read, so
 nothing is kept twice. `bd_media_split` makes the copy a drive of its own: its ID
@@ -2855,7 +2929,8 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   | - A backup to *X* copies N files | Back up to *X* |
   | - They are in *root*, left out of backups | as for a root left out |
   | - No drive can take them as things are (not read, online-only) | Scan now |
-  | - *X* looks wiped. Set it up again | Set it up again... |
+  | - BRODALF's folder on *X* was moved: where it is, where it belongs | Put it back... |
+  | - *X* looks wiped, or may be. Set it up again | Set it up again... |
   | - The test data on *X* waits to be read back | Read back the test data |
   | - Files on *X* were replaced; plug it in, then check it | none until it is plugged in |
   | - *X* would help, but its copies do not count until checked | Check every copy; none until it is plugged in |

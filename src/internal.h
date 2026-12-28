@@ -518,8 +518,34 @@ int bd_looked_put(bd_catalog *cat, struct bd_looked *l);
 void bd_looked_drop(struct bd_looked *l);
 int bd_look_due(bd_catalog *cat, int64_t media_id);
 void bd_look_due_set(bd_catalog *cat, int64_t media_id, int due);
+/* A folder in BRODALF's folder on the drive that was found under another name
+ * (bd_list_renamed_inside) has its own again: 1. */
+int bd_renamed_back(bd_catalog *cat, int64_t media_id, const char *root);
 void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
+/* drivefind.c. The disk at root, which has none of the drive's copies where
+ * they belong and where the drive was last: 2 it is that drive's disk, so they
+ * are gone from there; 1 nothing tells it from it, so it may be; 0 it says that
+ * it is another disk, or it is the volume of another drive or a backup root.
+ * bd_media_disk_elsewhere: the same for a disk that is somewhere else. */
 int bd_wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root);
+/* The drive was set up in a folder that is gone, and its disk is there. */
+int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id);
+int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root);
+/* The drive is plugged in with its ID file, on a volume with this serial number. */
+void bd_media_found_there(bd_catalog *cat, int64_t media_id, const char *volume);
+/* The database was recovered from copy: the drive that is on is where the copy
+ * is, in whatever folder that is; or, where it cannot be used like that, it
+ * stands as moved. */
+void bd_media_copy_was_at(bd_catalog *cat, const char *copy);
+/* Each folder of any database's that is somewhere under base, as far as it is
+ * looked for there; fn not 0: stop. How many. */
+typedef int (*bd_folder_fn)(void *ctx, const char *folder);
+int bd_find_moved_folders(const char *base, bd_folder_fn fn, void *ctx);
+/* media.c's, for drivefind.c. */
+char *bd_media_last_root(bd_catalog *cat, int64_t media_id);
+/* media.seen_at and belongs_at, malloc'd or NULL (BD_STAND_MOVED, _LIKELY_WIPED). */
+void bd_media_seen_at(bd_catalog *cat, int64_t media_id, char **seen_at, char **belongs_at);
+bd_status bd_fail_moved(bd_catalog *cat, const char *root, const bd_moved_folder *m);
 /* Remove a leftover of Brodalf's own found on the disk (a file an earlier
  * run left, not one this run made): 0 removed, 1 kept as its volume needs a
  * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
@@ -1261,6 +1287,10 @@ typedef struct {
      * Written as given, or the time now when 0. */
     int64_t created_ms;
 } bd_media_file;
+/* 1: written before its drive was last set up again: an old one, never taken for
+ * the drive (media.c). *setup_ms, unless NULL: when that was. */
+int bd_media_id_stale_since(bd_catalog *cat, const bd_media_file *mf, int64_t *setup_ms);
+#define bd_media_id_stale(cat, mf) bd_media_id_stale_since(cat, mf, NULL)
 int bd_media_file_read(const char *path, bd_media_file *mf);
 /* The ID file at path: 0 read (into mf), 1 not there, -1 there but not an
  * ID file that reads (torn or garbled: cut short as it was written, or

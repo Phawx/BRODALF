@@ -133,6 +133,7 @@ add_library(brodalf_core STATIC
     src/marks.c
     src/disks.c
     src/drivelist.c
+    src/drivefind.c
     src/drivelook.c
     src/drivesays.c
     src/looked.c
@@ -1084,6 +1085,14 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r10_y2_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r10_y2_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r10-y2-stories 0 4 11 14 41 42 48 51)
+            # Drives whose disk is plugged in without its copies, anywhere; and
+            # the BRODALF folder moved or renamed on one.
+            add_test(NAME r11_z1_drives
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r11_z1_drives.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z1-drives)
+            add_test(NAME r11_z1_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r11_z1_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r11-z1-stories 0 14)
             # Another disk at the drive letter of a backup root; and disks that
             # keep no change times (FAT32, exFAT), whose files are read again in
             # turns.

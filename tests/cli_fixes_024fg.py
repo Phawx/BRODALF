@@ -383,7 +383,7 @@ if want("U226"):
     expect(0, "U226: back up", "backup", cat, red)
     (dbid,) = [n for n in os.listdir(os.path.join(red, "BRODALF")) if len(n) == 36]
     folder = os.path.join(red, "BRODALF", dbid)
-    rename_note = "Rename the folder to\n  %s" % folder
+    rename_note = "now. Put it back to\n  %s" % folder
     for i, name in enumerate(("old-backup", dbid + ".old")):
         os.rename(folder, os.path.join(red, "BRODALF", name))
         lose(cat)

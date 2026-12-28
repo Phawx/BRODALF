@@ -201,7 +201,8 @@ $ drives --json
 $ status
 [exit 0]
 note: drive "Red" looks wiped: its disk was found at <W>/Red without its copies, so they do
-not count. Set it up again as that drive, and the next backup copies its files to it:
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 Blue  [plugged in at <W>/Blue]
   up to date:    11 files (15 KB)
@@ -352,7 +353,8 @@ $ status --json
 $ status Blue
 [exit 0]
 note: drive "Red" looks wiped: its disk was found at <W>/Red without its copies, so they do
-not count. Set it up again as that drive, and the next backup copies its files to it:
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 Blue  [plugged in at <W>/Blue]
   up to date:    11 files (15 KB)
@@ -432,7 +434,8 @@ $ status Blue --json
 $ status Red
 [exit 0]
 note: drive "Red" looks wiped: its disk was found at <W>/Red without its copies, so they do
-not count. Set it up again as that drive, and the next backup copies its files to it:
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 Red
   held, but not counted: 11 files (15 KB)
@@ -569,7 +572,8 @@ $ sets --json
 $ need
 [exit 2]
 note: drive "Red" looks wiped: its disk was found at <W>/Red without its copies, so they do
-not count. Set it up again as that drive, and the next backup copies its files to it:
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 11 of 11 files (15 KB) have fewer than 2 copies in 2 places
 set the wiped drive up again as said above, then back up to it
@@ -604,6 +608,7 @@ $ need --json
  "drives_wiped": 1,
  "drives_wiped_set_up_new": 0,
  "drives_maybe_wiped": 0,
+ "drives_folder_moved": 0,
  "drives_maybe_one_disk": 0,
  "drives_without_id_file": 0,
  "drives_held": [],
@@ -613,7 +618,8 @@ $ need --json
 $ at-risk
 [exit 2]
 note: drive "Red" looks wiped: its disk was found at <W>/Red without its copies, so they do
-not count. Set it up again as that drive, and the next backup copies its files to it:
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 goal: 2 copies in 2 places
 11 of 11 files are short of it (15 KB)
@@ -801,7 +807,8 @@ $ at-risk --json
 $ at-risk --all
 [exit 2]
 note: drive "Red" looks wiped: its disk was found at <W>/Red without its copies, so they do
-not count. Set it up again as that drive, and the next backup copies its files to it:
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
   brodalf-cli drive <W>/my.brodalf <W>/Red --wiped Red
 goal: 2 copies in 2 places
 11 of 11 files are short of it (15 KB)

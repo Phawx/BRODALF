@@ -265,6 +265,14 @@ msgstr ""
 "base de datos de una unidad de copia de seguridad...\n"
 
 msgid ""
+"Leave this folder where it is, under the name BRODALF, and the folders in it too: BRODALF looks for\n"
+"your files here. If it was moved or renamed, move it back or give it its name again.\n"
+msgstr ""
+"Lassen Sie diesen Ordner, wo er ist, mit dem Namen BRODALF, und ebenso die Ordner darin: BRODALF sucht\n"
+"hier nach Ihren Dateien. Wurde er verschoben oder umbenannt, legen Sie ihn zurück oder geben Sie ihm\n"
+"seinen Namen wieder.\n"
+
+msgid ""
 "Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
 "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
 "Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
@@ -2127,9 +2135,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done."
+"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done. To have those copies count, choose that folder with Set up a drive."
 msgstr ""
-"Der Datenträger unter %ls hat eine ältere Laufwerkskennung von %ls, das seitdem neu eingerichtet wurde (%ls), auf einem anderen Datenträger oder auf diesem. Er wird nicht als %ls genommen, und seine Kopien zählen nicht. Es wurde nichts getan."
+"Der Datenträger bei %ls enthält eine ältere Laufwerkskennung von %ls, das seitdem erneut eingerichtet wurde (%ls), auf einem anderen Datenträger oder diesem. Er wird nicht als %ls verwendet, und seine Kopien zählen nicht. Nichts wurde getan. Damit diese Kopien zählen, wählen Sie diesen Ordner mit „Laufwerk einrichten...“."
 
 #, c-format
 msgid ""
@@ -2184,12 +2192,6 @@ msgid ""
 "%ls is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up."
 msgstr ""
 "%ls ist BRODALFs eigener Ordner auf einem Sicherungslaufwerk und kann daher kein Laufwerk sein: Seine Kopien würden mit denen dieses Laufwerks vermischt. Nichts wurde eingerichtet."
-
-#, c-format
-msgid ""
-"%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done."
-msgstr ""
-"%ls enthält den BRODALF-Ordner dieser Datenbank unter einem anderen Namen, BRODALF\\%ls, und keinen Ordner BRODALF\\%ls: Die Kopien liegen sehr wahrscheinlich darin. Benennen Sie ihn wieder in BRODALF\\%ls um und versuchen Sie es erneut. Nichts wurde getan."
 
 #, c-format
 msgid ""
@@ -2387,6 +2389,64 @@ msgid ""
 "The disk at %ls, where %ls was, is there without its copies. If it was formatted or emptied, set it up again, then back up to it."
 msgstr ""
 "Der Datenträger unter %ls, wo %ls war, ist da, aber ohne die Kopien. Wenn er formatiert oder geleert wurde, richten Sie das Laufwerk wieder ein und sichern Sie dann darauf."
+
+#, c-format
+msgid ""
+"%ls is there, but BRODALF's folder on it was moved or renamed: it is %ls now. Put it back to %ls, and the drive is known again. Until then its copies do not count."
+msgstr ""
+"%ls ist da, aber der BRODALF-Ordner darauf wurde verschoben oder umbenannt: Er ist jetzt %ls. Legen Sie ihn zurück nach %ls, dann kennt BRODALF das Laufwerk wieder. Bis dahin zählen seine Kopien nicht."
+
+#, c-format
+msgid ""
+"The disk at %ls was not wiped: BRODALF's folder with the copies of %ls was moved or renamed, and is %ls now. Put it back to %ls, and the drive is known again. Nothing was done."
+msgstr ""
+"Der Datenträger bei %ls wurde nicht geleert: Der BRODALF-Ordner mit den Kopien von %ls wurde verschoben oder umbenannt und ist jetzt %ls. Legen Sie ihn zurück nach %ls, dann kennt BRODALF das Laufwerk wieder. Nichts wurde getan."
+
+#, c-format
+msgid ""
+"The disk at %ls was not wiped: BRODALF's folder with the copies was moved or renamed, and is %ls now. Put it back to %ls, and the drive is known again. Nothing was done."
+msgstr ""
+"Der Datenträger bei %ls wurde nicht geleert: Der BRODALF-Ordner mit den Kopien wurde verschoben oder umbenannt und ist jetzt %ls. Legen Sie ihn zurück nach %ls, dann kennt BRODALF das Laufwerk wieder. Nichts wurde getan."
+
+#, c-format
+msgid ""
+"The disk at %ls was not wiped: BRODALF's folder with the copies was moved or renamed, and is %ls now. It belongs at %ls, where something else is: move that away, then put it back. Nothing was done."
+msgstr ""
+"Der Datenträger bei %ls wurde nicht geleert: Der BRODALF-Ordner mit den Kopien wurde verschoben oder umbenannt und ist jetzt %ls. Er gehört nach %ls, wo jetzt etwas anderes liegt: Legen Sie das woandershin und dann den Ordner zurück. Nichts wurde getan."
+
+#, c-format
+msgid ""
+"BRODALF's folder of %ls from before it was set up again is back at %ls, so the drive was not wiped. What was copied to it since is not in that folder."
+msgstr ""
+"Der BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten ist wieder bei %ls, das Laufwerk wurde also nicht geleert. Was seitdem darauf kopiert wurde, ist nicht in diesem Ordner."
+
+#, c-format
+msgid "BRODALF's folder of %ls at %ls is the one it was set up again with."
+msgstr ""
+"Der BRODALF-Ordner von %ls bei %ls ist der, mit dem es erneut eingerichtet wurde."
+
+#, c-format
+msgid "%ls copy on %ls counts again. Check the drive to be sure it is whole."
+msgstr ""
+"%ls Kopie auf %ls zählt wieder. Prüfen Sie das Laufwerk, um sicher zu sein, dass sie unversehrt ist."
+
+#, c-format
+msgid ""
+"%ls copies on %ls count again. Check the drive to be sure they are whole."
+msgstr ""
+"%ls Kopien auf %ls zählen wieder. Prüfen Sie das Laufwerk, um sicher zu sein, dass sie unversehrt sind."
+
+#, c-format
+msgid ""
+"%ls copy on %ls is there under another name: the folder %ls is %ls now. Give it its old name back, or move what is in it back to the old folder if that is there again, and it counts again."
+msgstr ""
+"%ls Kopie auf %ls ist unter einem anderen Namen da: Der Ordner %ls heißt jetzt %ls. Geben Sie ihm den alten Namen zurück, oder legen Sie seinen Inhalt zurück in den alten Ordner, falls es den wieder gibt. Dann zählt sie wieder."
+
+#, c-format
+msgid ""
+"%ls copies on %ls are there under another name: the folder %ls is %ls now. Give it its old name back, or move what is in it back to the old folder if that is there again, and they count again."
+msgstr ""
+"%ls Kopien auf %ls sind unter einem anderen Namen da: Der Ordner %ls heißt jetzt %ls. Geben Sie ihm den alten Namen zurück, oder legen Sie seinen Inhalt zurück in den alten Ordner, falls es den wieder gibt. Dann zählen sie wieder."
 
 #, c-format
 msgid ""
@@ -4323,6 +4383,10 @@ msgstr[0] "%ls sieht aus wie von Ransomware getroffen"
 msgstr[1] "%ls sehen aus wie von Ransomware getroffen"
 
 #, c-format
+msgid "BRODALF's folder on %ls was moved or renamed"
+msgstr "Der BRODALF-Ordner auf %ls wurde verschoben oder umbenannt"
+
+#, c-format
 msgid "%ls looks wiped"
 msgid_plural "%ls look wiped"
 msgstr[0] "%ls sieht geleert aus"
@@ -4396,6 +4460,12 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%lsThe copies on %ls are there, but BRODALF's folder is not where it belongs, so they do not count. Move it back, then start this again: the drive's details say where it is and where it belongs."
+msgstr ""
+"%lsDie Kopien auf %ls sind da, aber der BRODALF-Ordner liegt nicht an seinem Platz, daher zählen sie nicht. Legen Sie ihn zurück und starten Sie dann neu: Die Details des Laufwerks sagen, wo er ist und wohin er gehört."
+
+#, c-format
+msgid ""
 "%ls%ls is there, but its copies are gone from it, so they do not count any more. Set it up again, then back up to it."
 msgid_plural ""
 "%ls%ls are there, but their copies are gone from them, so they do not count any more. Set them up again, then back up to them."
@@ -4456,6 +4526,16 @@ msgstr[0] ""
 "%ls: nicht fertig, da es aussieht wie von Ransomware getroffen. Davor wurde %lld Datei kopiert (%ls)."
 msgstr[1] ""
 "%ls: nicht fertig, da es aussieht wie von Ransomware getroffen. Davor wurden %lld Dateien kopiert (%ls)."
+
+#, c-format
+msgid ""
+"%ls: not finished, as BRODALF's folder on it was moved or renamed. %lld file copied before that (%ls)."
+msgid_plural ""
+"%ls: not finished, as BRODALF's folder on it was moved or renamed. %lld files copied before that (%ls)."
+msgstr[0] ""
+"%ls: nicht fertig, da der BRODALF-Ordner darauf verschoben oder umbenannt wurde. %lld Datei wurde vorher kopiert (%ls)."
+msgstr[1] ""
+"%ls: nicht fertig, da der BRODALF-Ordner darauf verschoben oder umbenannt wurde. %lld Dateien wurden vorher kopiert (%ls)."
 
 #, c-format
 msgid ""
@@ -6517,6 +6597,14 @@ msgid "Drive looks wiped: this copy is gone"
 msgstr "Laufwerk sieht geleert aus: Diese Kopie ist weg"
 
 msgid ""
+"BRODALF's folder on the drive was moved: does not count until it is back"
+msgstr ""
+"BRODALF-Ordner auf dem Laufwerk verschoben: zählt nicht, bis er zurück ist"
+
+msgid "Drive may be wiped: does not count until it is plugged in"
+msgstr "Laufwerk vielleicht geleert: zählt nicht, bis es angeschlossen wird"
+
+msgid ""
 "Drive looks hit by ransomware: does not count until every copy on it is checked"
 msgstr ""
 "Laufwerk sieht aus wie von Ransomware getroffen: Zählt nicht, bis jede Kopie darauf geprüft ist"
@@ -6589,6 +6677,12 @@ msgid ""
 "The drive reports problems reading some of its sectors. Plan to set up another drive."
 msgstr ""
 "Das Laufwerk meldet Probleme beim Lesen einiger Sektoren. Planen Sie ein, ein anderes Laufwerk einzurichten."
+
+#, c-format
+msgid ""
+"Its copies do not count now: BRODALF's folder on it was moved or renamed, and is %ls. Move it back to %ls, and they count again."
+msgstr ""
+"Seine Kopien zählen jetzt nicht: Der BRODALF-Ordner darauf wurde verschoben oder umbenannt und ist jetzt %ls. Legen Sie ihn zurück nach %ls, dann zählen sie wieder."
 
 #, c-format
 msgid ""
@@ -6737,6 +6831,12 @@ msgid ""
 "Its copies do not count: its disk was found without them, so it looks wiped. Set it up again as this drive, and the next backup copies its files to it."
 msgstr ""
 "Seine Kopien zählen nicht: Sein Datenträger wurde ohne sie gefunden, sieht also geleert aus. Richten Sie ihn wieder als dieses Laufwerk ein, dann kopiert die nächste Sicherung seine Dateien darauf."
+
+#, c-format
+msgid ""
+"Its copies do not count: a disk that looks like it was found at %ls without them, so it may be wiped. If that is this drive, set it up again. If not, plug this one in, and they count again."
+msgstr ""
+"Seine Kopien zählen nicht: Bei %ls wurde ein Datenträger ohne sie gefunden, der so aussieht wie dieses Laufwerk. Es ist also vielleicht geleert. Ist er dieses Laufwerk, richten Sie es wieder ein. Wenn nicht, schließen Sie dieses an, dann zählen sie wieder."
 
 msgid ""
 "Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written to it. Nothing more is backed up to it until it passes the test again."
@@ -8091,6 +8191,20 @@ msgstr[0] ""
 msgstr[1] ""
 "Nicht dabei: die %lld Dateien von %ls, deren Ordner jetzt andere Dateien enthalten. Stellen Sie diese Quellordner einzeln wieder her."
 
+#, c-format
+msgid "A folder of copies on %.120ls was renamed or moved"
+msgstr "Ein Ordner mit Kopien auf %.120ls wurde umbenannt oder verschoben"
+
+#, c-format
+msgid ""
+"%ls in BRODALF's folder there is %ls now, so the %lld copy in it does not count. Give the folder its old name back, or move what is in it back if the old folder is there again, and it counts again."
+msgid_plural ""
+"%ls in BRODALF's folder there is %ls now, so the %lld copies in it do not count. Give the folder its old name back, or move what is in it back if the old folder is there again, and they count again."
+msgstr[0] ""
+"%ls im BRODALF-Ordner dort ist jetzt %ls, daher zählt die %lld Kopie darin nicht. Geben Sie dem Ordner den alten Namen zurück, oder legen Sie seinen Inhalt zurück, falls es den alten Ordner wieder gibt. Dann zählt sie wieder."
+msgstr[1] ""
+"%ls im BRODALF-Ordner dort ist jetzt %ls, daher zählen die %lld Kopien darin nicht. Geben Sie dem Ordner den alten Namen zurück, oder legen Sie seinen Inhalt zurück, falls es den alten Ordner wieder gibt. Dann zählen sie wieder."
+
 msgid "Its copies do not count, and nothing is written to it."
 msgstr "Seine Kopien zählen nicht, und es wird nichts darauf geschrieben."
 
@@ -8731,6 +8845,18 @@ msgstr ""
 msgid "it looks wiped: its copies do not count until it is set up again"
 msgstr ""
 "es sieht geleert aus: Seine Kopien zählen nicht, bis es wieder eingerichtet ist"
+
+#, c-format
+msgid ""
+"BRODALF's folder on it was moved or renamed, and is %ls: move it back, and its copies count again"
+msgstr ""
+"der BRODALF-Ordner darauf wurde verschoben oder umbenannt und ist jetzt %ls: Legen Sie ihn zurück, dann zählen seine Kopien wieder"
+
+#, c-format
+msgid ""
+"it may be wiped: a disk that looks like it was at %ls without its copies, so they do not count until it is plugged in"
+msgstr ""
+"es ist vielleicht geleert: Ein Datenträger, der so aussieht, war bei %ls ohne seine Kopien, daher zählen sie nicht, bis es angeschlossen wird"
 
 #, c-format
 msgid "it may be on the same disk as %ls: plug both in at once to tell"
@@ -10225,6 +10351,38 @@ msgid "The damaged drive ID file on %ls was moved aside, and kept, as %ls."
 msgstr ""
 "Die beschädigte Laufwerkskennungsdatei auf %ls wurde beiseitegelegt und als %ls aufbewahrt."
 
+msgid "BRODALF's folder on this disk was moved or renamed"
+msgstr ""
+"Der BRODALF-Ordner auf diesem Datenträger wurde verschoben oder umbenannt"
+
+#, c-format
+msgid ""
+"The disk at %ls was not wiped: the copies are on it, but not where BRODALF looks for them, so they do not count now.\n"
+"\n"
+"The folder is now:\n"
+"%ls\n"
+"\n"
+"Move it back to:\n"
+"%ls\n"
+"\n"
+"%lsBRODALF then knows the drive again, with all its copies. To set the disk up without those copies, take that folder off it first."
+msgstr ""
+"Der Datenträger bei %ls wurde nicht geleert: Die Kopien sind darauf, aber nicht dort, wo BRODALF sie sucht, daher zählen sie jetzt nicht.\n"
+"\n"
+"Der Ordner ist jetzt:\n"
+"%ls\n"
+"\n"
+"Legen Sie ihn zurück nach:\n"
+"%ls\n"
+"\n"
+"%lsDanach kennt BRODALF das Laufwerk mit allen Kopien wieder. Um den Datenträger ohne diese Kopien einzurichten, nehmen Sie den Ordner vorher herunter."
+
+msgid "Something else is there now: move that away first. "
+msgstr "Dort liegt jetzt etwas anderes: Legen Sie das zuerst woandershin. "
+
+msgid "Show the folder"
+msgstr "Ordner zeigen"
+
 #, c-format
 msgid "Is this %ls, wiped?"
 msgstr "Ist das %ls, nur geleert?"
@@ -10312,16 +10470,6 @@ msgid ""
 "This drive is too small for BRODALF: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies, so none of your files would fit on it. Use a bigger drive, or keep less space free (Settings, under Backups)."
 msgstr ""
 "Dieses Laufwerk ist zu klein für BRODALF: Es hat %ls frei, und BRODALF hält auf jedem Laufwerk %ls für seine Kopien der Datenbank frei, daher würde keine Ihrer Dateien darauf passen. Verwenden Sie ein größeres Laufwerk oder halten Sie weniger Platz frei (Einstellungen, unter „Sicherungen“)."
-
-#, c-format
-msgid ""
-"BRODALF's folder on %ls was renamed\n"
-"\n"
-"The folder of this database on it is called BRODALF\\%ls now, so BRODALF cannot find its copies there and does not use the drive. Rename that folder back to %ls, then unplug the drive and plug it in again."
-msgstr ""
-"Der BRODALF-Ordner auf %ls wurde umbenannt\n"
-"\n"
-"Der Ordner dieser Datenbank darauf heißt jetzt BRODALF\\%ls, daher findet BRODALF seine Kopien dort nicht und verwendet das Laufwerk nicht. Benennen Sie diesen Ordner wieder in %ls um, trennen Sie das Laufwerk und schließen Sie es wieder an."
 
 #, c-format
 msgid ""
@@ -12113,6 +12261,23 @@ msgstr ""
 "\n"
 "Fällt der Datenträger aus, sind beide verloren, daher zählen Kopien auf den beiden als eine: Eine Sicherung dorthin bringt für das, was schon auf jenem Laufwerk ist, keine Kopie, die zählt. Ein Laufwerk auf einem anderen Datenträger, etwa ein USB-Laufwerk, hält eine Kopie, die zählt."
 
+#, c-format
+msgid "%.200ls, older copies"
+msgstr "%.200ls, ältere Kopien"
+
+#, c-format
+msgid ""
+"Have the copies in this folder count again?\n"
+"\n"
+"%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, %ls, and reads every copy in it. Nothing in it is changed but its drive ID file."
+msgstr ""
+"Sollen die Kopien in diesem Ordner wieder zählen?\n"
+"\n"
+"%ls enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert. BRODALF führt diesen Ordner dann als eigenes Laufwerk, %ls, und liest jede Kopie darin. Geändert wird darin nur die Laufwerkskennung."
+
+msgid "Have them count"
+msgstr "Zählen lassen"
+
 msgid "This folder cannot be a backup drive."
 msgstr "Dieser Ordner kann kein Sicherungslaufwerk sein."
 
@@ -12892,6 +13057,10 @@ msgstr "Eine ältere Version auf %ls"
 #, c-format
 msgid "Only on %ls, marked lost or broken"
 msgstr "Nur auf %ls, als verloren oder defekt gemeldet"
+
+#, c-format
+msgid "On %ls, in a folder renamed to %ls: give it its old name back"
+msgstr "Auf %ls, in einem Ordner, der jetzt %ls heißt: Geben Sie ihm den alten Namen zurück"
 
 msgid "No good copy left"
 msgstr "Keine intakte Kopie mehr"
@@ -16549,6 +16718,12 @@ msgstr "Kopien zählen nicht"
 msgid "Looks wiped"
 msgstr "Sieht geleert aus"
 
+msgid "Its folder was moved"
+msgstr "Ordner verschoben"
+
+msgid "May be wiped"
+msgstr "Vielleicht geleert"
+
 #, c-format
 msgid "%lld bad copy"
 msgid_plural "%lld bad copies"
@@ -16706,6 +16881,14 @@ msgstr "Wo ist %.60ls jetzt?..."
 
 msgid "Restore it or say where it is..."
 msgstr "Wiederherstellen oder Ort angeben..."
+
+#, c-format
+msgid "BRODALF's folder on %ls was moved"
+msgstr "der BRODALF-Ordner auf %ls wurde verschoben"
+
+#, c-format
+msgid "%ls may be wiped"
+msgstr "%ls ist vielleicht geleert"
 
 #, c-format
 msgid "%lld file could not be read"
@@ -17288,6 +17471,9 @@ msgid ""
 msgstr ""
 "%ls sieht geleert aus: Der Datenträger ist da, aber seine Kopien fehlen darauf, daher zählen sie nicht. Richten Sie das Laufwerk wieder ein, um darauf zu sichern."
 
+msgid "Put it back..."
+msgstr "Zurücklegen..."
+
 #, c-format
 msgid ""
 "The test data on %ls waits to be read back. Read it back to finish the drive test; then the drive can be backed up to."
@@ -17556,6 +17742,9 @@ msgstr "Vollständige Kopie %d von %d"
 
 msgid "Unplugged: not finished"
 msgstr "Getrennt: nicht fertig"
+
+msgid "Folder moved: not finished"
+msgstr "Ordner verschoben: nicht fertig"
 
 msgid "Looks wiped: not finished"
 msgstr "Sieht geleert aus: nicht fertig"
@@ -18857,20 +19046,20 @@ msgid "No copy of a BRODALF database was found."
 msgstr "Es wurde keine Kopie einer BRODALF-Datenbank gefunden."
 
 msgid ""
-"BRODALF looked at the top of every drive plugged into this PC, and in the backup drives of the database that is open. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
+"BRODALF looked at the top of every drive plugged into this PC and in the folders there, and in the backup drives of the database that is open. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
 "\n"
 "Plug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it."
 msgstr ""
-"BRODALF hat im obersten Ordner jedes Laufwerks gesucht, das an diesen PC angeschlossen ist, und auf den Sicherungslaufwerken der geöffneten Datenbank. Jede Sicherung legt die neueste Kopie der Datenbank in den BRODALF-Ordner ihres Laufwerks.\n"
+"BRODALF hat auf jedem an diesen PC angeschlossenen Laufwerk ganz oben und in den Ordnern dort gesucht, und auf den Sicherungslaufwerken der offenen Datenbank. Jede Sicherung legt die neueste Kopie der Datenbank in den BRODALF-Ordner ihres Laufwerks.\n"
 "\n"
 "Schließen Sie eines Ihrer Sicherungslaufwerke an und klicken Sie auf „Erneut suchen“. Wenn Sie in einen Ordner statt auf ein ganzes Laufwerk sichern, klicken Sie auf „Ordner wählen...“ und wählen Sie ihn aus."
 
 msgid ""
-"BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
+"BRODALF looked at the top of every drive plugged into this PC and in the folders there. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
 "\n"
 "Plug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it."
 msgstr ""
-"BRODALF hat im obersten Ordner jedes Laufwerks gesucht, das an diesen PC angeschlossen ist. Jede Sicherung legt die neueste Kopie der Datenbank in den BRODALF-Ordner ihres Laufwerks.\n"
+"BRODALF hat auf jedem an diesen PC angeschlossenen Laufwerk ganz oben und in den Ordnern dort gesucht. Jede Sicherung legt die neueste Kopie der Datenbank in den BRODALF-Ordner ihres Laufwerks.\n"
 "\n"
 "Schließen Sie eines Ihrer Sicherungslaufwerke an und klicken Sie auf „Erneut suchen“. Wenn Sie in einen Ordner statt auf ein ganzes Laufwerk sichern, klicken Sie auf „Ordner wählen...“ und wählen Sie ihn aus."
 
@@ -18992,6 +19181,12 @@ msgid ""
 "The old database file could not be added to What to leave out. Add it there yourself."
 msgstr ""
 "Die alte Datenbankdatei konnte nicht zu „Was ausgelassen wird“ hinzugefügt werden. Fügen Sie sie dort selbst hinzu."
+
+#, c-format
+msgid ""
+"The copy opened is in a folder of %ls that was moved or renamed, and is %ls now. Move it back to %ls, and BRODALF finds the drive and its copies again."
+msgstr ""
+"Die geöffnete Kopie liegt in einem Ordner von %ls, der verschoben oder umbenannt wurde und jetzt %ls ist. Legen Sie ihn zurück nach %ls, dann findet BRODALF das Laufwerk und seine Kopien wieder."
 
 #, c-format
 msgid ""

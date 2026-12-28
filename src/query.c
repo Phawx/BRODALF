@@ -1078,6 +1078,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 #define WIPED_PLACE_TAKEN                                                                                        \
     "drive_wiped(m.standing) AND o.last_root=m.last_root AND o.id<>m.id AND o.secondary=0"     \
     " AND o.retired_ms IS NULL AND COALESCE(o.last_seen_ms,0)>=COALESCE(m.last_seen_ms,0)"                         \
+    " AND (COALESCE(o.last_seen_ms,0)>=COALESCE(m.wiped_ms,0) OR (o.disk_id IS m.disk_id AND o.disk_id IS NOT NULL)" \
+    "  OR EXISTS(SELECT 1 FROM temp.connected ko WHERE ko.media_id=o.id))"                                         \
     " AND NOT drive_wiped(o.standing) ORDER BY o.last_seen_ms DESC, o.id LIMIT 1"
 /* SQL: ... and it is on m's own disk: the wiped disk set up as a new drive.
  * Where a disk tells nothing, by when it was set up. */
@@ -1113,7 +1115,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " drive_wiped(m.standing),"                                                                                   \
     " (SELECT o.label FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                                 \
     " (SELECT " WIPED_DISK_TAKEN " FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                    \
-    " drive_doubt(m.standing), drive_hit(m.standing), drive_read_errors(m.standing)"                                                             \
+    " drive_doubt(m.standing), drive_hit(m.standing), drive_read_errors(m.standing),"                                                            \
+    " drive_moved(m.standing), COALESCE(m.seen_at,''), COALESCE(m.belongs_at,'')"                                                               \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 /* A drive's totals over its copies: how many, and how big, from the kinds
@@ -1216,6 +1219,10 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.suspect = sqlite3_column_int(q, 50);
         info.hit = sqlite3_column_int(q, 51);
         info.read_errors = sqlite3_column_int(q, 52);
+        info.moved = sqlite3_column_int(q, 53);
+        info.moved_from = info.moved ? (const char *)sqlite3_column_text(q, 54) : "";
+        info.moved_to = info.moved ? (const char *)sqlite3_column_text(q, 55) : "";
+        info.maybe_at = info.maybe_wiped ? (const char *)sqlite3_column_text(q, 54) : "";
         /* A RAM disk keeps nothing past a restart (critique 0.23.0, U06):
          * told while its folder is there. */
         info.ram_disk = bd_on_ram_disk(info.last_root) == 1;

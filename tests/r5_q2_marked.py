@@ -87,11 +87,13 @@ class World:
         os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 
     def folder_away(self, drive, rel, cmd=("status",)):
-        """A folder of the drive is not at its place while a command looks."""
-        p = self.copy(drive, rel)
-        os.rename(p, p + "-x")
+        """A folder of the drive is not on it while a command looks. (Under
+        another name on it, it is found, and all its copies count again at once
+        when it has its own back: r11_z1_drives.py.)"""
+        p, out = self.copy(drive, rel), os.path.join(self.off, "folder-x")
+        os.rename(p, out)
         self.run(None, *cmd, has="gone")
-        os.rename(p + "-x", p)
+        os.rename(out, p)
 
     def unplug(self, d):
         os.rename(os.path.join(self.plug, d), os.path.join(self.off, d))

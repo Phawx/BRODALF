@@ -2646,6 +2646,43 @@ int bd_list_names(const char *folder, int (*fn)(void *ctx, const char *name), vo
     return rc;
 }
 
+int bd_list_kinds(const char *folder, int (*fn)(void *ctx, const char *name, int is_dir), void *ctx)
+{
+    char *pat = malloc(strlen(folder) + 3);
+    if (!pat) return -1;
+    strcpy(pat, folder);
+    strcat(pat, "/*");
+    wchar_t *w = to_wide(pat);
+    free(pat);
+    if (!w) return -1;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW(w, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+    DWORD e = GetLastError();
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) {
+        if (e == ERROR_FILE_NOT_FOUND) return 0; /* the top of a drive with nothing in it */
+        return e == ERROR_PATH_NOT_FOUND ? 1 : -1;
+    }
+    int rc = 0;
+    for (;;) {
+        if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) {
+            char *name = to_utf8(fd.cFileName);
+            int is_dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
+                         !((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(fd.dwReserved0));
+            int stop = !name || fn(ctx, name, is_dir);
+            if (!name) rc = -1;
+            free(name);
+            if (stop) break;
+        }
+        if (!FindNextFileW(h, &fd)) {
+            if (GetLastError() != ERROR_NO_MORE_FILES) rc = -1;
+            break;
+        }
+    }
+    FindClose(h);
+    return rc;
+}
+
 /* MoveFileEx is called with MOVEFILE_WRITE_THROUGH, and bd_rename_* and
  * bd_settle_files flush after it: a new name in a folder lasts already.
  * What may wait is a folder made new on a volume that keeps no log, and

@@ -3252,6 +3252,24 @@ static int wiped_cb(void *ctx, const bd_media_info *m)
  * would fill their disk), or on a RAM disk (nothing in it outlasts a
  * restart, and memory is not what the test looks for). NULL when a test
  * makes sense. */
+/* This database's folder is on the disk at root under another name or in
+ * another folder (bd_media_moved_folder): what to do, as a sentence that begins
+ * with the disk, for a refusal. */
+static void moved_words(bd_catalog *cat, const char *root, const bd_moved_folder *mv, const char *done, char *out, size_t cap)
+{
+    char whose[300] = "", use[1500] = "";
+    if (mv->media_id) snprintf(whose, sizeof(whose), " of \"%s\"", label_of(cat, mv->media_id));
+    if (mv->root[0]) snprintf(use, sizeof(use), CATF("\nOr use it where it is:  brodalf-cli check <database> %s"), sh_word(mv->root));
+    snprintf(out, cap,
+             "the disk at %s was not wiped: BRODALF's folder with the copies%s was %s, and is\n"
+             "  %s\n"
+             "now. %s it back to\n"
+             "  %s\n"
+             "%sand the drive is known again, with all its copies; %s%s",
+             root, whose, mv->renamed ? "renamed" : "moved", mv->from, mv->renamed ? "Rename" : "Move", mv->to, mv->taken ? "(what is there now has to be moved away first) " : "",
+             done, use);
+}
+
 static const char *drive_test_pointless(bd_catalog *cat, int64_t id)
 {
     wiped_ctx w;
@@ -3296,7 +3314,7 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
     }
     /* One found wiped does not count any more. */
     int counting = 0;
-    for (int i = 0; i < n; i++) counting |= w[i].uncounted != 5;
+    for (int i = 0; i < n; i++) counting |= w[i].uncounted != 5 && w[i].uncounted != 8;
     fprintf(stderr, counting ? "If it is, the copies recorded on it are gone but still count toward the copies you want.\n"
                              : "If it is, the copies recorded on it are gone: they do not count any more.\n");
     if (!isatty(fileno(stdin))) {
@@ -3539,7 +3557,7 @@ static int g_target_damaged;
 enum { TARGET_NOT_THERE = 1, TARGET_A_NAME, TARGET_OURS_NO_ID, TARGET_OTHER_CATALOG, TARGET_PLAIN, TARGET_NO_SUCH_NAME };
 static int g_target_kind;
 static int64_t g_target_id; /* unidentified_at: the drive the disk is, 0 not told */
-static char g_target_what[2800];
+static char g_target_what[6000];
 
 typedef struct {
     const char *ours;
@@ -3602,12 +3620,65 @@ static int seen_here_cb(void *ctx, const bd_media_info *m)
 {
     seen_here *h = ctx;
     if (m->secondary || m->lost_ms || m->connected) return 0;
-    if (!same_folder(m->last_root, h->folder)) return 0;
+    /* Its disk may be there now, at another place than its own. */
+    if (!same_folder(m->maybe_at && m->maybe_at[0] ? m->maybe_at : m->last_root, h->folder)) return 0;
     if (!h->n++) {
         snprintf(h->label, sizeof(h->label), "%s", m->label);
         h->id = m->media_id;
     }
     return 0;
+}
+
+/* Its BRODALF folder was moved or renamed: where it is, and where it belongs.
+ * out: NOTE_CAP characters. */
+#define NOTE_CAP 4200
+static int moved_note_cb(void *ctx, const bd_media_info *m)
+{
+    char *out = ctx;
+    out[0] = '\0';
+    if (m->moved)
+        snprintf(out, NOTE_CAP, "\"%s\" cannot be used: its BRODALF folder was moved or renamed, and is\n"
+                                "  %s\n"
+                                "now. Put it back to\n"
+                                "  %s\n"
+                                "and the drive is known again, with all its copies; until then they do not count", m->label, m->moved_from, m->moved_to);
+    return 1;
+}
+
+static int tell_moved_cb(void *ctx, const bd_media_info *m)
+{
+    (void)ctx;
+    char words[NOTE_CAP];
+    moved_note_cb(words, m);
+    if (words[0] && !m->lost_ms) fprintf(msg_out(), "note: drive %s\n", words);
+    return 0;
+}
+
+/* folder is path, or a folder above it. */
+static int leads_to(const char *folder, const char *path)
+{
+    size_t n = strlen(folder);
+    while (n > 1 && (folder[n - 1] == '/' || folder[n - 1] == '\\')) n--;
+    char *head = strlen(path) >= n ? malloc(n + 1) : NULL;
+    if (head) {
+        memcpy(head, path, n);
+        head[n] = '\0';
+    }
+    int is = head && (!path[n] || path[n] == '/' || path[n] == '\\') && same_folder(head, folder);
+    free(head);
+    return is;
+}
+
+/* The folder named is the BRODALF folder of a drive that was moved, or is in
+ * it, or holds it other than at its top. */
+typedef struct { const char *folder; char words[NOTE_CAP]; } near_moved;
+
+static int near_moved_cb(void *ctx, const bd_media_info *m)
+{
+    near_moved *n = ctx;
+    if (!m->moved || !(leads_to(m->moved_from, n->folder) || leads_to(n->folder, m->moved_from))) return 0;
+    moved_note_cb(n->words, m);
+    return 1;
 }
 
 static int unidentified_at(bd_catalog *cat, const char *root, const char *name);
@@ -3657,17 +3728,30 @@ static void target_classify(bd_catalog *cat, const char *target)
         return;
     }
     if (unidentified_at(cat, target, NULL)) return;
-    /* This database's folder, renamed (critique 0.23.0, U161). */
-    char renamed[512];
-    if (bd_media_renamed_folder(cat, target, renamed, sizeof(renamed))) {
+    /* This database's folder, renamed or moved on that disk; or that folder
+     * itself, or one it is in. */
+    bd_media_note_wiped(cat);
+    near_moved nm = {target, ""};
+    bd_list_media_light(cat, near_moved_cb, &nm);
+    if (nm.words[0]) {
         g_target_kind = TARGET_OURS_NO_ID;
-        snprintf(g_target_what, sizeof(g_target_what),
-                 CATF("%s holds this database's BRODALF folder under another name, BRODALF/%s, and no folder\n"
-                      "BRODALF/%s: its copies are most likely in it. Rename it back to BRODALF/%s and try again;\n"
-                      "nothing was done"),
-                 target, renamed, bd_catalog_uuid(cat), bd_catalog_uuid(cat));
+        snprintf(g_target_what, sizeof(g_target_what), "%s. Nothing was done", nm.words);
         return;
     }
+    bd_moved_folder mv;
+    seen_here first;
+    memset(&first, 0, sizeof(first));
+    first.folder = target;
+    bd_list_media_light(cat, seen_here_cb, &first);
+    char *there = first.n == 1 ? bd_media_find_any(cat, first.id, target) : NULL;
+    if (bd_media_moved_folder(cat, target, 0, &mv) || (first.n == 1 && !there && bd_media_moved_folder(cat, target, first.id, &mv))) {
+        free(there);
+        g_target_kind = TARGET_OURS_NO_ID;
+        g_target_id = mv.media_id;
+        moved_words(cat, target, &mv, "nothing was done", g_target_what, sizeof(g_target_what));
+        return;
+    }
+    free(there);
     other_copies o = {bd_catalog_uuid(cat), 0};
     bd_find_catalog_copies(target, other_copy_cb, &o);
     if (o.other) {
@@ -3724,6 +3808,38 @@ static void target_classify(bd_catalog *cat, const char *target)
     snprintf(g_target_what, sizeof(g_target_what),
              CATF("%s is not a backup drive of this database; nothing was done. To make it one:  brodalf-cli drive <database> %s <name>"),
              target, sh_word(target));
+}
+
+/* A folder in BRODALF's folder on a drive that goes by another name there. */
+static int renamed_line_cb(void *ctx, int64_t media_id, const char *was, const char *is, int64_t n)
+{
+    (void)ctx;
+    (void)media_id;
+    printf("  renamed:       the folder \"%s\" is called \"%s\" there now, with %s in it:\n"
+           "                 give it its old name back (or move what is in it back to the old folder, if that is\n"
+           "                 there again), and %s again\n",
+           was, is, count_of(n, "copy", "copies"), n == 1 ? "it counts" : "they count");
+    return 0;
+}
+
+typedef struct { bd_catalog *cat; const char *label; } renamed_of;
+
+static int renamed_say_cb(void *ctx, int64_t media_id, const char *was, const char *is, int64_t n)
+{
+    const renamed_of *r = ctx;
+    (void)media_id;
+    printf("on \"%s\" the folder \"%s\" is called \"%s\" now, with %s in it: give it its old name\n"
+           "back (or move what is in it back to the old folder, if that is there again), and %s again\n",
+           r->label, was, is, count_of(n, "copy", "copies"), n == 1 ? "it counts" : "they count");
+    return 0;
+}
+
+static int renamed_drive_cb(void *ctx, const bd_media_info *m)
+{
+    renamed_of *r = ctx;
+    r->label = m->label;
+    if (!m->lost_ms) bd_list_renamed_inside(r->cat, m->media_id, renamed_say_cb, r);
+    return 0;
 }
 
 /* What follows the error when the drive named could not be used. */
@@ -3855,6 +3971,29 @@ static void connected_target(bd_catalog *cat, int64_t id, const char *root)
     tell_drive_does_not_count(cat, id);
 }
 
+/* 1: the command gets files or knowledge from the drives it is given (restore,
+ * take-in), so one set up again since is used with its old folder. */
+static int g_from_older;
+
+/* The folder at target holds the copies of a drive from before it was set up
+ * again: a drive of its own from now on, under that drive's name with "older
+ * copies" after it. */
+static bd_status older_copies(bd_catalog *cat, const char *target, int64_t *id)
+{
+    int64_t was = 0, held = 0;
+    char label[300], name[256];
+    bd_media_at(cat, target, &was);
+    if (!was) return BD_ERR_EXISTS;
+    snprintf(name, sizeof(name), "%.200s", label_of(cat, was));
+    snprintf(label, sizeof(label), "%s, older copies", name);
+    for (int k = 2; k < 100 && bd_media_named(cat, label, 0); k++) snprintf(label, sizeof(label), "%s, older copies (%d)", name, k);
+    bd_status s = bd_media_split(cat, target, label, id, &held);
+    if (s == BD_OK)
+        fprintf(msg_out(), "%s holds the BRODALF folder of \"%s\" from before it was set up again: %s in it count again now, as those\n"
+                           "of the drive \"%s\"\n", target, name, count_of(held, "copy", "copies"), label);
+    return s;
+}
+
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
     /* A drive's name works wherever the folder it was last seen at is
@@ -3882,9 +4021,9 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
             }
             /* There with this database's folder renamed (fix check 0.24.0,
              * U161): said as for the folder. */
-            char renamed[512];
+            bd_moved_folder mv;
             if (s != BD_OK && !bd_media_locked(cat, a.seen, NULL) &&
-                bd_media_renamed_folder(cat, a.seen, renamed, sizeof(renamed))) {
+                bd_media_moved_folder(cat, a.seen, 0, &mv)) {
                 g_target_locked = g_target_damaged = 0;
                 target_classify(cat, a.seen);
                 return BD_ERR_NOT_FOUND;
@@ -3940,6 +4079,9 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
     }
 by_folder:;
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
+    /* The folder of a drive from before it was set up again, named to get
+     * something back from it. */
+    if (s == BD_ERR_EXISTS && g_from_older && bd_media_id_old(cat, target)) s = older_copies(cat, target, id);
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     g_target_kind = 0;
@@ -4323,15 +4465,26 @@ static int last_root_cb(void *ctx, const bd_media_info *m)
     return 1;
 }
 
+static int maybe_at_cb(void *ctx, const bd_media_info *m)
+{
+    if (m->maybe_at[0]) snprintf(ctx, 1024, "%s", m->maybe_at);
+    return 1;
+}
+
 /* A drive a job could not go on with that is not away: formatted or
  * emptied, or without its ID file. What to do, with the command; 0 when it
  * is simply not there. */
 static int say_held_not_in(bd_catalog *cat);
 static int drive_there_line(bd_catalog *cat, int64_t id, bd_drive_now now, char *out, size_t cap)
 {
-    if (now != BD_DRIVE_WIPED && now != BD_DRIVE_MAYBE_WIPED && now != BD_DRIVE_NO_ID && now != BD_DRIVE_HIT) return 0;
+    if (now != BD_DRIVE_WIPED && now != BD_DRIVE_MAYBE_WIPED && now != BD_DRIVE_NO_ID && now != BD_DRIVE_HIT && now != BD_DRIVE_MOVED) return 0;
     char at[1024] = "", folder[2200], name[700];
     bd_media_get(cat, id, 0, last_root_cb, at);
+    if (now == BD_DRIVE_MOVED) {
+        bd_media_get(cat, id, 0, moved_note_cb, out);
+        return out[0] != 0;
+    }
+    if (now == BD_DRIVE_MAYBE_WIPED) bd_media_get(cat, id, 0, maybe_at_cb, at);
     snprintf(folder, sizeof(folder), "%s", sh_word(at[0] ? at : "?"));
     snprintf(name, sizeof(name), "%s", sh_word(label_of(cat, id)));
     if (now == BD_DRIVE_HIT) {
@@ -4341,7 +4494,7 @@ static int drive_there_line(bd_catalog *cat, int64_t id, bd_drive_now now, char 
         hit_words(cat, id, at, u.media_id != id ? 0 : u.none_left ? 2 : 1, out, cap);
     } else if (now == BD_DRIVE_WIPED)
         snprintf(out, cap, CATF("\"%s\" looks wiped: its disk is at %s, but its copies are gone from it, so they do not\n"
-                                "count. Set it up again as that drive, then back up to it:\n"
+                                "count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, then back up to it:\n"
                                 "  brodalf-cli drive <database> %s --wiped %s"), label_of(cat, id), at, folder, name);
     else if (now == BD_DRIVE_MAYBE_WIPED)
         snprintf(out, cap, CATF("the disk at %s, where \"%s\" was, is there without its copies. If it was formatted or\n"
@@ -4597,14 +4750,14 @@ static void tell_lost_partners(bd_catalog *cat)
  * tell: 1 each said, with the command that settles it. taken: wiped ones
  * whose disk is set up as a new drive since: said, but nothing is in doubt,
  * and only marking the old one lost is left to do. */
-typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id, hit; bd_catalog *cat; } doubt_ctx;
+typedef struct { int tell, wiped, maybe_wiped, maybe_same, taken, no_id, hit; bd_catalog *cat; int moved; } doubt_ctx;
 
 static int doubt_cb(void *ctx, const bd_media_info *m)
 {
     doubt_ctx *d = ctx;
     if (m->lost_ms || m->secondary) return 0;
     const char *at = m->last_root && m->last_root[0] ? m->last_root : "?";
-    int no_id = m->uncounted == 5 || m->maybe_wiped ? 0 : drive_without_id(d->cat, m);
+    int no_id = m->uncounted == 5 || m->maybe_wiped || m->moved ? 0 : drive_without_id(d->cat, m);
     if (m->hit && !m->wiped_place_of[0]) {
         d->hit++;
         if (m->wiped) d->wiped++;
@@ -4640,16 +4793,32 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
                     m->label, at, m->wiped_place_of, m->label, sh_word(m->label), sh_word(m->label));
         return 0;
     }
+    if (m->moved) {
+        d->moved++;
+        char words[NOTE_CAP];
+        moved_note_cb(words, m);
+        if (d->tell && !told(m->media_id)) fprintf(msg_out(), "note: drive %s\n", words);
+        return 0;
+    }
     if (m->uncounted == 5) {
         d->wiped++;
         if (d->tell && !told(m->media_id))
             fprintf(msg_out(), CATF("note: drive \"%s\" looks wiped: its disk was found at %s without its copies, so they do\n"
-                                    "not count. Set it up again as that drive, and the next backup copies its files to it:\n"
+                                    "not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the\n"
+                                    "next backup copies its files to it:\n"
                                     "  brodalf-cli drive <database> %s --wiped %s\n"),
                     m->label, at, sh_word(at), sh_word(m->label));
         return 0;
     }
-    if (m->maybe_wiped) {
+    if (m->maybe_wiped == 2) {
+        d->maybe_wiped++;
+        if (d->tell)
+            fprintf(msg_out(), CATF("note: the disk at %s may be drive \"%s\", wiped: it is of the same make and size and holds none of its\n"
+                                    "copies, but says no number to be sure by. Until \"%s\" is plugged in, its copies do not count. If the\n"
+                                    "disk is that drive, set it up again, and the next backup copies its files to it:\n"
+                                    "  brodalf-cli drive <database> %s --wiped %s\n"),
+                    m->maybe_at, m->label, m->label, sh_word(m->maybe_at), sh_word(m->label));
+    } else if (m->maybe_wiped) {
         d->maybe_wiped++;
         if (d->tell)
             fprintf(msg_out(), CATF("note: %s, where drive \"%s\" was last seen, is there without its copies, and the disk says\n"
@@ -4676,7 +4845,7 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
  * is mounted at looks the same. */
 static int drive_doubts(bd_catalog *cat, int tell, doubt_ctx *out)
 {
-    doubt_ctx d = {tell && !g_json, 0, 0, 0, 0, 0, 0, cat};
+    doubt_ctx d = {tell && !g_json, 0, 0, 0, 0, 0, 0, cat, 0};
     bd_list_media_light(cat, doubt_cb, &d);
     if (out) *out = d;
     return d.maybe_same;
@@ -5071,7 +5240,7 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
     /* Why it is read after the others (bd_restore_step.rank). */
     const char *why = st->test_failed ? "failed the drive test" : st->lost_why && strcmp(st->lost_why, "broken") == 0 ? "marked broken"
                       : st->uncounted == 2 ? "its disk reports it is failing" : st->lost_why && *st->lost_why ? "marked lost"
-                      : st->uncounted == 3 ? "does not count until it is checked" : "does not count";
+                      : st->uncounted == 3 ? "does not count until it is checked" : st->uncounted == 7 ? "its BRODALF folder was moved: put it back first" : "does not count";
     if (st->rank) snprintf(doubt, sizeof(doubt), "  [%s%s]", why, st->rank > 1 ? ": only for what no other drive holds" : "");
     human_bytes(st->bytes, size, sizeof(size));
     if (st->files_sealed)
@@ -5275,6 +5444,8 @@ static const char *why_not_counted(const bd_media_info *m, const char *root)
     if (m->secondary) return "extra place, does not count";
     if (m->drive_test == BD_DRIVE_TEST_FAILED || m->uncounted == 4) return "failed the drive test";
     if (m->uncounted == 5) return "looks wiped";
+    if (m->uncounted == 7) return "its BRODALF folder was moved";
+    if (m->uncounted == 8) return "may be wiped";
     if (m->uncounted > 1) return "does not count";
     if (m->same_disk_roots && m->same_disk_roots[0] && (m->same_disk_all_roots || (root && root_in_list(m->same_disk_roots, root))))
         return "same disk as your files, does not count";
@@ -6431,6 +6602,8 @@ static const char *uncounted_name(int u, int suspect)
            : u == 4 ? "failed_drive_test"
            : u == 5 ? "wiped"
            : u == 6 ? "looks_hit_by_ransomware"
+           : u == 7 ? "folder_moved"
+           : u == 8 ? "maybe_wiped"
                     : "";
 }
 
@@ -6476,6 +6649,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
          * another drive, as status gives them (full pass 0.23.0, U136). */
         j_str("uncounted_why", uncounted_name(m->uncounted, m->suspect));
         j_bool("maybe_wiped", m->maybe_wiped);
+        if (m->maybe_wiped) j_str("maybe_wiped_at", m->maybe_at);
+        if (m->moved) j_str("folder_moved_from", m->moved_to);
+        if (m->moved) j_str("folder_is_now", m->moved_from);
         j_bool("plugged_in_without_id_file", drive_without_id(cat, m) != 0);
         j_bool("wiped", m->wiped);
         j_bool("looks_hit_by_ransomware", m->hit);
@@ -6514,6 +6690,8 @@ static int print_drive(void *ctx, const bd_media_info *m)
         printf("  [wiped: its disk is the drive \"%s\" now; its copies do not count: drive-lost marks it lost]", m->wiped_place_of);
     else if (m->hit && !m->lost_ms) printf("  [looks hit by ransomware: unplug it; its copies do not count, and nothing is written to it]");
     else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its copies are gone from it and do not count]");
+    else if (m->uncounted == 7) printf("  [its BRODALF folder was moved to %s: its copies do not count until it is back at %s]", m->moved_from, m->moved_to);
+    else if (m->uncounted == 8) printf("  [the disk at %s may be it, wiped: its copies do not count until it is plugged in]", m->maybe_at);
     if (m->read_errors && !m->lost_ms) printf("  [gives read errors: do not rely on it, back up to another drive]");
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
         printf("  [may be on the same disk as the drive \"%s\": plug both in at once to tell]", m->maybe_same_disk_as);
@@ -6530,7 +6708,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
     if (!m->lost_ms && !m->secondary && m->same_disk_lost_as && m->same_disk_lost_as[0])
         printf("  [on the same disk as the drive \"%s\", which is marked as lost or broken: if that disk went, so did this drive]",
                m->same_disk_lost_as);
-    int no_id = m->uncounted == 5 || m->maybe_wiped ? 0 : drive_without_id(cat, m);
+    int no_id = m->uncounted == 5 || m->maybe_wiped || m->moved ? 0 : drive_without_id(cat, m);
     if (no_id)
         printf("  [plugged in at %s, but its drive ID file is %s, so it cannot be used]", m->last_root, no_id == 2 ? "damaged" : "gone");
     printf("\n");
@@ -6962,6 +7140,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
                : c->extra_place                ? ", extra place: does not count"
                : c->same_disk                  ? ", same disk as your files: does not count"
                : c->uncounted == 5             ? ", drive looks wiped"
+               : c->uncounted == 7             ? ", its BRODALF folder was moved: does not count"
                : c->uncounted                  ? ", does not count (drives says why)"
                                                : "",
                c->media_location[0] ? ", kept in " : "", c->media_location,
@@ -7756,7 +7935,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"
                "                 copy (revision %lld), so the list there is an older one: back up to it again to write one\n",
                (long long)st.list_missing_rev);
-    int no_id = gone || m->maybe_wiped ? 0 : drive_without_id(sc->cat, m);
+    int no_id = gone || m->maybe_wiped || m->moved ? 0 : drive_without_id(sc->cat, m);
     if (no_id)
         printf(CATF("  problems:      it is plugged in at %s, but its drive ID file is %s, so it cannot be used\n"
                     "                 (brodalf-cli drive <database> %s --same %s writes the file back)\n"),
@@ -7778,6 +7957,13 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf(CATF("  problems:      it looks wiped: its disk is there without its copies, so they do not count\n"
                     "                 (brodalf-cli drive <database> %s --wiped %s sets it up again)\n"),
                sh_word(m->last_root && m->last_root[0] ? m->last_root : "?"), sh_word(m->label));
+    else if (m->moved && !m->lost_ms)
+        printf("  problems:      its BRODALF folder was moved or renamed: it is %s now. Put it back to\n"
+               "                 %s, and the drive is known again; its copies do not count until then\n", m->moved_from, m->moved_to);
+    else if (m->maybe_wiped == 2 && !m->lost_ms)
+        printf(CATF("  problems:      the disk at %s may be it, wiped, and says too little to be sure: its copies do not count\n"
+                    "                 until it is plugged in (brodalf-cli drive <database> %s --wiped %s sets that disk up as it)\n"),
+               m->maybe_at, sh_word(m->maybe_at), sh_word(m->label));
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
         printf("  problems:      it may be on the same disk as the drive \"%s\": plug both in at once to tell. Until then their\n"
                "                 copies count as two places\n", m->maybe_same_disk_as);
@@ -7812,6 +7998,7 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (m->ram_disk && !m->lost_ms)
         printf("  problems:      it is on a RAM disk: everything on it is gone when the computer restarts, so it is\n"
                "                 never suggested to back up to\n");
+    if (!m->lost_ms) bd_list_renamed_inside(sc->cat, m->media_id, renamed_line_cb, NULL);
     if (m->uncounted == 4 && !m->lost_ms)
         printf(CATF("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
                "                 and nothing is backed up to it (drive-lost <database> \"%s\" broken, or test it again)\n"),
@@ -9264,6 +9451,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     /* Backed up, but every copy damaged or missing: not "never backed up" (U71). */
     if (rs->files_no_good_copy) printf("%lld with no good copy left, ", (long long)rs->files_no_good_copy);
     printf("%lld failed\n", (long long)rs->files_failed);
+    if (rs->files_offline > rs->files_retired) bd_list_media_light(cat, tell_moved_cb, NULL);
     /* Its newest contents were backed up, but no copy of them is good:
      * not "never backed up" (U71). */
     int64_t older_never = rs->files_older_version - rs->files_older_damaged - rs->files_older_retired - rs->files_older_unread;
@@ -9760,6 +9948,11 @@ static int cmd_recover(int argc, char **argv)
             f.drive_now = drive;
             int before = f.n;
             bd_find_catalog_copies(drive, copies_cb, &f);
+            if (f.n == before) {
+                /* BRODALF's folder was moved or renamed on it. */
+                if (!g_json) fprintf(msg_out(), "  none in BRODALF at its top: looking in its other folders\n");
+                bd_find_moved_catalog_copies(drive, copies_cb, &f);
+            }
             /* One of several with nothing in it is no reason to stop, but it
              * is said (critique 0.25.0, 54). */
             if (npos > 1 && f.n == before)
@@ -9780,7 +9973,7 @@ static int cmd_recover(int argc, char **argv)
                          npos > 1 ? "these drives hold" : "it holds", other.text);
                 return refuse(NULL, m);
             }
-            return refuse(NULL, "no database copy was found there: a backup drive keeps them as "
+            return refuse(NULL, "no database copy was found there, nor in its folders two levels down: a backup drive keeps them as "
                                 "BRODALF/<database ID>/catalog-r<number>-<letters>.brodalf");
         }
         if (f.catalogs > 1) {
@@ -11218,6 +11411,18 @@ static void say_check_hint(bd_catalog *cat, const char *dest, int newest)
  * BRODALF/<id> only, so until it is named so again the drive counts as
  * not plugged in. Said, and the drive's label into label (fix check
  * 0.24.0, U226). 1 if so. */
+typedef struct { const char *folder; char to[4096], label[256], words[NOTE_CAP]; } moved_copy;
+
+static int moved_copy_cb(void *ctx, const bd_media_info *m)
+{
+    moved_copy *c = ctx;
+    if (c->to[0] || m->lost_ms || !m->moved || !leads_to(m->moved_from, c->folder)) return 0;
+    snprintf(c->to, sizeof(c->to), "%s", m->moved_to);
+    snprintf(c->label, sizeof(c->label), "%s", m->label);
+    moved_note_cb(c->words, m);
+    return 0;
+}
+
 static int say_renamed_folder(bd_catalog *cat, const char *from_path, char *label, size_t cap)
 {
     label[0] = '\0';
@@ -11226,6 +11431,27 @@ static int say_renamed_folder(bd_catalog *cat, const char *from_path, char *labe
     const char *uuid = bd_catalog_uuid(cat);
     size_t n = folder_len(from_path);
     if (n < 1) return 0;
+    /* A drive's folder that was moved, on the drive or by its name: where it
+     * belongs. */
+    char at[4096];
+    snprintf(at, sizeof(at), "%.*s", (int)n, from_path);
+    moved_copy mc;
+    memset(&mc, 0, sizeof(mc));
+    mc.folder = at;
+    bd_list_media_light(cat, moved_copy_cb, &mc);
+    if (mc.to[0]) {
+        snprintf(label, cap, "%s", mc.label);
+        if (g_json) {
+            J_OBJ("renamed_folder");
+            j_str("folder", at);
+            j_str("drive", label);
+            j_str("name_it", mc.to);
+            j_bool("name_taken", path_exists(mc.to));
+            J_END();
+        } else
+            fprintf(msg_out(), "Drive %s\n", mc.words);
+        return 1;
+    }
     size_t start = n;
     while (start > 0 && from_path[start - 1] != '/' && from_path[start - 1] != '\\') start--;
     size_t nl = n - start;
@@ -13147,6 +13373,7 @@ static int run(int argc, char **argv)
     }
     /* A change that cannot be kept is not begun (critique 0.23.0, U38). */
     int restores = strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0;
+    g_from_older = (restores || strcmp(cmd, "take-in") == 0) && !bd_catalog_read_only(cat);
     if (!reading && !restores) {
         int job = strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0;
         if ((job ? bd_catalog_can_save(cat) : bd_catalog_can_write(cat)) != BD_OK)
@@ -13429,6 +13656,10 @@ static int run(int argc, char **argv)
                            ds.left_out == 1 ? "it" : "them", ds.left_out == 1 ? "it was" : "they were", ds.left_out == 1 ? "it" : "them", where,
                            ds.left_out_own && ds.left_out_own < ds.left_out ? CATT("; brodalf-cli skip <database> shows those for every root") : "");
                 }
+                /* Copies in a folder that goes by another name there are not
+                 * lost. */
+                renamed_of rn = {cat, ""};
+                if (ds.bad) bd_list_media_light(cat, renamed_drive_cb, &rn);
                 /* A restore only for those it can bring back (U180). */
                 /* "it" for one (full pass 0.23.0, U81). */
                 const char *them = count == 1 ? "it" : "them";
@@ -13665,11 +13896,27 @@ static int run(int argc, char **argv)
             char m[1400];
             /* An old ID file of a drive set up again since: not that drive
              * (critique 0.25.0, 3). */
+            if (bd_media_id_old(cat, pos[0]) && is_new && npos >= 2 && !a.secondary) {
+                int64_t held = 0;
+                if (bd_media_split(cat, pos[0], pos[1], &id, &held) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+                const char *location = opt(argc, argv, "--location");
+                if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
+                if (bd_catalog_save(cat) != BD_OK) return die_save(cat);
+                if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_str("older_copies_of", a.label); j_int("copies", held); J_END(); }
+                else
+                    printf(CATF("set up %s as \"%s\", a drive of its own; its old drive ID file is kept as BRODALF.media.copied\n"
+                                "%s from before \"%s\" was set up again count now. To be sure they are whole, read them back:\n"
+                                "  brodalf-cli check <database> %s\n"),
+                           pos[0], pos[1], count_of(held, "copy", "copies"), a.label, sh_word(pos[1]));
+                tell_drive_does_not_count(cat, id);
+                save = 1;
+                goto drive_done;
+            }
             if (bd_media_id_old(cat, pos[0])) {
-                snprintf(m, sizeof(m), "%s holds an older drive ID file of \"%s\", which was set up again since, on another disk or\n"
-                                       "this one: this disk is not taken for it, and its copies do not count; nothing was changed. To\n"
-                                       "use the disk as a new drive, first move its BRODALF folder off it (nothing is deleted)",
-                         pos[0], a.label);
+                snprintf(m, sizeof(m), "%s holds the BRODALF folder of \"%s\" from before it was set up again: this one is not taken for\n"
+                                       "it, and its copies do not count; nothing was changed. To have them count, make it a drive of its own:\n"
+                                       "  brodalf-cli drive %s %s <another name> --new",
+                         pos[0], a.label, CATT("<database>"), sh_word(pos[0]));
                 return refuse(cat, m);
             }
             if (a.lost) {
@@ -13817,17 +14064,19 @@ static int run(int argc, char **argv)
          * said before any question (critique 0.23.0, U12, U224). */
         if (bd_drive_root_check(cat, pos[0]) != BD_OK || bd_drive_nest_check(cat, pos[0]) != BD_OK)
             return refuse(cat, bd_catalog_error(cat));
-        /* This database's folder renamed: renamed back, not set up again
-         * (critique 0.23.0, U161). */
-        char renamed[512];
-        if (!damaged && bd_media_renamed_folder(cat, pos[0], renamed, sizeof(renamed))) {
-            char m[1600];
-            snprintf(m, sizeof(m), "%s holds this database's BRODALF folder under another name, BRODALF/%s, and no folder\n"
-                                   "BRODALF/%s: its copies are most likely in it. Rename it back to BRODALF/%s, then run this\n"
-                                   "again (or back up to it); nothing was set up",
-                     pos[0], renamed, bd_catalog_uuid(cat), bd_catalog_uuid(cat));
+        /* This database's folder on it under another name or in another
+         * folder: put back, not set up again. */
+        bd_moved_folder mv;
+        int64_t asked = wiped_label ? bd_media_named(cat, wiped_label, 0) : 0;
+        if (!damaged && (bd_media_moved_folder(cat, pos[0], 0, &mv) || (asked && bd_media_moved_folder(cat, pos[0], asked, &mv)))) {
+            char m[6000];
+            moved_words(cat, pos[0], &mv, "nothing was set up", m, sizeof(m));
+            m[0] = 'T';
             return refuse(cat, m);
         }
+        if (wiped_label && mv.partly)
+            fprintf(msg_out(), "note: there are too many folders on %s to look through all of them for BRODALF's own. If you moved the\n"
+                               "folder BRODALF to another folder there, move it back instead\n", pos[0]);
         char *folder = catalog_folder(cat, pos[0]);
         if (!folder) return die(cat, "out of memory");
         /* This catalog's folder, with copies of the catalog that backups
@@ -13999,7 +14248,8 @@ static int run(int argc, char **argv)
                 char q[1200];
                 snprintf(q, sizeof(q), "Set up the disk at %s again as \"%s\", wiped? The %lld copies recorded on it are marked missing:\n"
                                        "they stop counting, and the next backup copies the files as they are now to it again (not older\n"
-                                       "versions or deleted files, which are gone from it for good). %s",
+                                       "versions or deleted files, which are gone from it for good). BRODALF's folder was looked for on it\n"
+                                       "under other names too, and is not there. %s",
                          pos[0], w.label, (long long)w.copies,
                          damaged ? "Its damaged drive ID file is moved aside, kept; nothing else on the disk is touched."
                                  : "Nothing else on the disk is touched.");
@@ -16548,6 +16798,7 @@ static int run(int argc, char **argv)
             j_int("drives_wiped", doubt.wiped);
             j_int("drives_wiped_set_up_new", doubt.taken);
             j_int("drives_maybe_wiped", doubt.maybe_wiped);
+            j_int("drives_folder_moved", doubt.moved);
             j_int("drives_maybe_one_disk", doubt.maybe_same);
             j_int("drives_without_id_file", doubt.no_id);
             if (have) risk_help_json("plug_in", &h);
@@ -16674,6 +16925,8 @@ static int run(int argc, char **argv)
                     /* They count, but are full (critique 0.26.0, 50). */
                     else if (un.files_no_room && !un.files_no_drive)
                         say_no_room(&un);
+                    else if (doubt.moved)
+                        puts("put the BRODALF folder back to where it was, as said above: the copies on that drive count again then");
                     /* The wiped drive said above is the one to use again. */
                     else if (doubt.wiped) {
                         puts("set the wiped drive up again as said above, then back up to it");

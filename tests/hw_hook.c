@@ -2,7 +2,7 @@
  * cli/main.c, with this file) for tests/cli_fixes_023a.py. What each
  * folder's disk says about itself comes from the variable BRODALF_TEST_HW:
  * entries separated by ';', each
- *     <folder>=<model>|<serial>|<disk bytes>|<volume serial>|<disk now>[|<disk id>]
+ *     <folder>=<model>|<serial>|<disk bytes>|<volume serial>|<disk now>[|<disk id>[|<partitions>]]
  * (disk now: the disk as plugged in now, as a parent block device or a
  * Windows disk number; disk id: what lasts about the whole disk, its
  * partition table's ID, bd_drive_hw.disk_id). A path in or under the longest folder listed reads
@@ -128,6 +128,9 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
     field(&best, hw->volume_serial, sizeof(hw->volume_serial));
     field(&best, hw->disk_now, sizeof(hw->disk_now));
     field(&best, hw->disk_id, sizeof(hw->disk_id));
+    char parts[8];
+    field(&best, parts, sizeof(parts));
+    hw->partitions = atoi(parts);
     if (bytes[0]) hw->disk_bytes = strtoll(bytes, NULL, 10);
     return 0;
 }

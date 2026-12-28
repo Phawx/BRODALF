@@ -2227,6 +2227,8 @@ typedef struct {
     int64_t files_unsure;  /* how many files there now came or changed around it and always looked like noise, or like nothing
                               known (an encrypted vault): whether it hit them cannot be told (BD_CHANGE_UNSURE) */
     int few;               /* bd_few_turned */
+    int by_program;        /* its files got an ending that a program of the person's gives (gpg, 7z, age): their own
+                              doing, most likely */
     int by_scans;          /* it did not encrypt: which files are of it is not known, so all that its scans found are taken for that,
                               and all that the smaller ones before did, which may have been the person's work */
 } bd_mass_past;
@@ -2247,8 +2249,9 @@ bd_status bd_mass_past_mine(bd_catalog *cat);
 bd_status bd_few_turned(bd_catalog *cat, int64_t source_id, const char *rel_prefix, bd_mass_past *out, int cap, int *n);
 /* The before_ms of the change that a restore undoes where it is not said which
  * (bd_restore_opts.before_change): the one that waits, else the newest that encrypted
- * (files too few for a change too; one with the endings that programs give after any
- * other of five weeks before), else the newest there is. 0: none, -1 that fails. */
+ * (files too few for a change too), but not one that is likely the person's own
+ * (by_program): only its own date undoes that. Else the newest there is. 0: none, -1
+ * that fails. */
 int64_t bd_change_since(bd_catalog *cat);
 /* 1 when undoing the change of since_ms undoes the one of before_ms too (both
  * bd_mass_past.before_ms), 0 when it leaves that as it is, or -1. */

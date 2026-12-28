@@ -475,9 +475,17 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 
 - A change *encrypted* when 3 or more files that its own scans found turned (below), or 10 were noise
   before and after and those are most. Then it is told file by file. It begins with the first file
-  that turned, and takes in every file that turned in the 35 days before and
-  after, each scan no longer than that from the last (`around_give`).
-  Two that encrypted no further apart than that are one (`events_join`).
+  that turned, and takes in the files that turned before and after it as far as one hand went on (`goes_on`):
+  within a week of one another; or within 35 days, unless the first was over: somebody had said that it was right, or a
+  scan on a later day had found nothing more of it (`around_give`; `events_join` for two changes, `few_find` below).
+- Whose hand: files that got an ending which a person's program gives (`bd_ending_usual`: gpg, 7z, age) are never in one
+  event with files encrypted in place or under an ending of its own, not even where one scan found both
+  (`event.mine`, `its_event`). So what the person encrypted stays when an attack after it, or before it, is undone.
+- **Undoing a change skips what came with it, and nothing else.** `temp.change_pick` has what is undone, and every question goes
+  by it (`BD_SQL_HIT`, `BD_SQL_BEFORE_CHANGE`): what an older event left is what the file held just before, and comes
+  back, whatever it looks like. With a date (`before_ms`) all since then is undone, an older own encryption too if
+  the date is from before it; but not what the person encrypted after an attack, when the date is that of the attack.
+  A version noise before and after that a scan of a later event found is of that one (`again_settle`), and `CHANGE_UNSURE`.
 - What a file was before is the version that it held last before that, by `past`: a restore may have put an older one
   there since. Names, too, are those it had then.
 - `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
@@ -494,14 +502,25 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
   found files gone and as many new ones in the same folder. Files that turned among those are taken by the
   change that encrypted.
-- Files that turned and are of no change: 3 or more, no two scans further apart than 35 days, are *a few*
-  (`change_ev.few`, `bd_few_turned`). They raise no warning, and a restore that brings them says so. Three, as one or two are
+- Files that turned and are of no change: 3 or more of one hand, as far as it went on, are *a few*
+  (`change_ev.few`, `bd_few_turned`); there can be several. They raise no warning, and a restore that brings them says so. Three, as one or two are
   most often the person's: ordinary work (photos edited, tagged or converted, office files saved, archives, builds,
   checkouts, vaults) turned none in the measurement, but encrypting by hand and packing into a format without a mark do.
 
 `changed_only` with `before_ms` brings back only what the change hit; `before_change` everything, with
 that as it was before (`restore_back_fill`, `temp.restore_back`). `bd_change_since` says which change is
-meant when none is named: one that waits, then the newest that encrypted.
+meant when none is named: one that waits, then the newest that encrypted, one with the endings of a person's programs after
+any other of the 35 days before it. What a change left that is not undone is said with the result, each file by
+name (`bd_change_undoes`), and the command line ends with 2 unless somebody had said that it was right.
+
+**The net below every restore** (`restore_net`, `restore_outcomes`) does not trust any of this. Each file that the restore
+goes through has to end as one of the counts of `bd_restore_stats` or on its way there, checked after each file and after each
+group is flushed. And each file that the database has as there in the state asked for, by a condition of its own beside
+`RESTORE_WHERE`, has to have been gone through, or is named as left out: the only reason there is is
+that it was new with the change that is undone, which its versions have to bear out (`restore_back.came`:
+none is older). A file given in an older version than it held when the change began counts as such by `past` alone. Anything
+else is `files_unaccounted`: named, said to be BRODALF's fault, exit 2.
+Tests make the mistakes on purpose (`bd_test_restore_forgets`, `bd_test_restore_picks_not`).
 The window names them in the question and the log. The window asks with that list
 before it restores everything, a root or a folder; `changed`, `restore`,
 `restore-plan` and `backup --accept-changes` print the command. Such a
@@ -563,14 +582,17 @@ here (`temp.behind_leave`) and brings the rest. `bd_catch_up_ex` takes the perso
 `BD_CHANGE_UNDO` each such file gets, as of an `edit` job, the last version it had that
 did not come with the change, one that a drive has if there is one (`change_undo`), and
 is then brought like any other that is older here or missing; one that has none counts as deleted and
-seen, and the log names them. Where a change that encrypted and another one wait, the first is undone alone. With `BD_CHANGE_TAKE` they are brought as they are, and the change
+seen, and the log names them. Where several wait, one is undone at a time: one that encrypted first, and of those the
+newest (`ASKED_FIRST`). With `BD_CHANGE_TAKE` they are brought as they are, and the change
 is accepted (`bd_mass_past_mine`). The history keeps both states. A
 `restore --before` into the folder of a root of which nothing is known yet does the
 same first (`bd_behind_before`), or the next scan would call the good files older than their last backup.
 
 `tests/r9_x3_changes.py` has a story for each of these, and ordinary work that is to raise nothing;
 `tests/r10_y1_byfile.py` has the change told file by file; `tests/r9_x3_stories.py` goes through random lives of a PC with and without
-an attack, and with `--files` follows every file through one that hits a few at a time while the person works on.
+an attack, and with `--files` follows every file through one that hits a few at a time while the person works on;
+`tests/r12_a1_own.py` and `tests/r12_a1_stories.py` have what a person encrypted, and vaults, weeks or days
+before, after and between, and the net.
 
 ## History
 

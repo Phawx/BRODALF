@@ -24178,7 +24178,8 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
         b[nb++].pszButtonText = what ? T(L"Restore it as it was backed up last\nThe changed files come back as that change left them.")
                                      : T(L"Restore everything as it was backed up last\nThe changed files come back as that change left them.");
     }
-    int r = ask_links(title, t.p ? t.p : L"", b, nb, 4320);
+    /* What the person encrypted with a program of theirs stays so, unless they say. */
+    int r = ask_links(title, t.p ? t.p : L"", b, nb, what != 2 && p[0].by_program ? 4330 : 4320);
     free(t.p);
     if (r == 4330) return 2;
     if (r == 4329) {

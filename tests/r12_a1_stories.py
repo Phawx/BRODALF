@@ -19,10 +19,16 @@ import shutil
 import sys
 import time
 
-from r9_x3_world import PC, Wrong, contents, expect, tree
+from r9_x3_world import PC, Wrong, expect, tree
+from r9_x3_world import contents as made
 from r12_a1_own import WAY, locked
 
 import random
+
+
+def contents(r, e):
+    return made(r, e, 9000)  # so long that what is left of a file hit in parts tells something
+
 
 CLI, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 KEEP = "--keep" in sys.argv
@@ -147,7 +153,7 @@ class Life:
     def attack(self):
         r, pc = self.r, self.pc
         way = r.choice(("inplace", "inplace", "rename"))
-        keep, every = self.keep = r.choice(((0, 0), (0, 0), (100, 0), (0, 512)))
+        keep, every = self.keep = r.choice(((0, 0), (0, 0), (100, 0), (0, 4096)))
         waves, share = r.choice((1, 1, 2, 3)), r.choice((1, 1, .4, .15))
         order = self.mine()
         r.shuffle(order)
@@ -173,6 +179,9 @@ class Life:
                 if r.random() < .6:
                     return True
                 self.backup(["Red", "Blue"], yes=True)
+            if meanwhile and code != 5:  # what the backup did not meet, the next finds
+                if self.backup(["Red", "Blue"], yes=False) == 5:
+                    return True
             pc.days(r.choice((.1, 1, 3)))
         return False
 

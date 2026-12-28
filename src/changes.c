@@ -1114,12 +1114,12 @@ static int few_find(hits *h, around *v, size_t n)
     for (size_t i = 0; i < h->n; i++) {
         hit_row *r = &h->v[i];
         const int as = r->how || r->first ? 0 : turned_as(r);
-        if (as != TURN_UNTOLD && as != TURN_OTHER) continue;
+        if (as != TURN_UNTOLD && as != TURN_OTHER && as != TURN_NOISY) continue;
         const around *at = around_at(v, n, r->job, 0);
         const event *e = at && at->ev >= 0 ? event_no(h, at->ev) : NULL;
         for (int k = 0; k < h->ne && !e; k++) if (h->e[k].few && !h->e[k].mine && judged_in(r, &h->e[k], 0) && (as == TURN_UNTOLD || near_to(r, &h->e[k]))) e = &h->e[k];
         if (!e || !e->few || !(r->how = judged_in(r, e, at && at->ev >= 0))) continue;
-        if (as == TURN_OTHER && !(at && at->ev >= 0)) r->how = CHANGE_KEPT;
+        if (as != TURN_UNTOLD && !(at && at->ev >= 0)) r->how = CHANGE_KEPT;
         r->ev = e->ev;
     }
     for (size_t i = 0; i < h->nw; i++) {
@@ -1487,17 +1487,18 @@ static int pick_since(bd_catalog *cat, int64_t since_ms)
  * it undoes those too. */
 static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int ev, bd_mass_past *p)
 {
-    int64_t e[10], x[8];
+    int64_t e[11], x[8];
     char sql[1600];
     memset(p, 0, sizeof(*p));
-    snprintf(sql, sizeof(sql), "SELECT first, first_ms, core, core_ms, encrypts, few, asked, brought, files_earlier, core_end FROM temp.change_ev WHERE ev=%d", ev);
-    if (scope_ask(cat, sql, 0, "", 0, 0, e, 10) != 0 || pick_since(cat, e[1]) < 0) return -1;
+    snprintf(sql, sizeof(sql), "SELECT first, first_ms, core, core_ms, encrypts, few, asked, brought, files_earlier, core_end, mine FROM temp.change_ev WHERE ev=%d", ev);
+    if (scope_ask(cat, sql, 0, "", 0, 0, e, 11) != 0 || pick_since(cat, e[1]) < 0) return -1;
     p->before_ms = e[1];
     p->changed_ms = e[3];
     p->few = e[5] != 0;
     p->unasked = !e[6];
     p->by_scans = !e[4];
     p->brought = e[7] != 0;
+    p->by_program = e[4] && e[10];
     /* What scans before its own found is said apart, where somebody was asked. */
     int apart = e[2] > e[0] && (e[6] || !e[4]);
     snprintf(sql, sizeof(sql),
@@ -1583,38 +1584,34 @@ bd_status bd_mass_past_mine(bd_catalog *cat)
                ? BD_OK : bd_fail_db(cat, "remember that the change was yours");
 }
 
-/* The one that waits, else the newest that encrypted and of which something is left; one
- * that is likely the person's own (event.mine) after any other of the five weeks before.
- * Else the newest that did not encrypt. */
+/* The one that waits, else the newest that encrypted and of which something is left, but
+ * none that is likely the person's own (event.mine): that one is undone only by its
+ * date. Else the newest that did not encrypt. */
 int64_t bd_change_since(bd_catalog *cat)
 {
-    int64_t ms = 0, own_ms = 0;
+    int64_t ms = 0;
     sqlite3_stmt *q;
     if (bd_change_jobs(cat) < 0) return -1;
     if (scope_ask(cat, "SELECT COALESCE((SELECT first_ms FROM temp.change_ev WHERE ev=0),0)", 0, "", 0, 0, &ms, 1) != 0) return -1;
     if (ms) return ms;
-    if (sqlite3_prepare_v2(cat->db, "SELECT e.ev, e.encrypts, e.mine, COALESCE(" BD_SQL_JOB_MS("e.last") ",0) FROM temp.change_ev e ORDER BY e.encrypts DESC, e.last DESC", -1, &q, NULL) != SQLITE_OK) return -1;
-    int64_t own = bd_own_begin(cat), found = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT ev FROM temp.change_ev WHERE NOT (encrypts AND mine) ORDER BY encrypts DESC, last DESC", -1, &q, NULL) != SQLITE_OK) return -1;
+    int64_t own = bd_own_begin(cat);
     int bad = 0;
-    while (!bad && !found && sqlite3_step(q) == SQLITE_ROW) {
-        const int encrypts = sqlite3_column_int(q, 1);
-        if (own_ms && (!encrypts || sqlite3_column_int(q, 2) || sqlite3_column_int64(q, 3) < own_ms - AROUND_MS)) continue;
+    while (!bad && !ms && sqlite3_step(q) == SQLITE_ROW) {
         bd_mass_past p;
         const int r = past_of(cat, 0, "", sqlite3_column_int(q, 0), &p);
         if (r < 0) bad = 1;
-        else if (r && encrypts && sqlite3_column_int(q, 2)) {
-            ms = p.before_ms;
-            own_ms = sqlite3_column_int64(q, 3);
-        } else if (r) found = p.before_ms;
+        else if (r) ms = p.before_ms;
     }
     sqlite3_finalize(q);
     bd_own_end(cat, own);
-    return bad ? -1 : found ? found : ms;
+    return bad ? -1 : ms;
 }
 
 int bd_change_undoes(bd_catalog *cat, int64_t since_ms, int64_t before_ms)
 {
     int64_t with = 0;
+    if (since_ms <= 0) return 0;
     if (bd_change_jobs(cat) < 0) return -1;
     int64_t own = bd_own_begin(cat);
     int any = bd_change_pick(cat, since_ms);
@@ -1658,7 +1655,7 @@ bd_status bd_list_change_files(bd_catalog *cat, int64_t since_ms, int64_t source
     if (any < 0) s = bd_fail_db(cat, what);
     sqlite3_stmt *q = NULL;
     if (s == BD_OK && any) {
-#define ITS_EV "(SELECT e.ev FROM temp.change_pick p JOIN temp.change_ev e ON e.ev=p.ev ORDER BY e.first_ms<>?5, e.first, e.mine LIMIT 1)"
+#define ITS_EV "(SELECT e.ev FROM temp.change_pick p JOIN temp.change_ev e ON e.ev=p.ev ORDER BY e.first_ms<>?5, NOT e.encrypts, e.first, e.mine LIMIT 1)"
         static const char its[] = " AND (EXISTS(SELECT 1 FROM temp.change_ver ih WHERE ih.node_id=n.id AND ih.how<>" BD_STR(CHANGE_KEPT) " AND ih.ev=" ITS_EV ")"
                                   " OR EXISTS(SELECT 1 FROM temp.change_went iw WHERE iw.node_id=n.id AND iw.ev=" ITS_EV "))";
 #undef ITS_EV

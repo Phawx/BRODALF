@@ -244,6 +244,7 @@ int bd_looks_turned(int was, int64_t was_size, int now, int64_t size); /* in SQL
 int bd_looks_register(bd_catalog *cat); /* for SQL: this, bd_usual, bd_typed */
 int bd_ending_typed(const char *name); /* 1 of text or of a type with a mark, 2 of files packed; in SQL: bd_typed(name) */
 int bd_ending_own(const char *name);   /* of a program with which people encrypt, in the place of the name's */
+int bd_ending_person(const char *name, int looks); /* behind the whole name of another: of a program of the person's */
 int bd_ending_usual(const char *name); /* of an archiver, a converter, a person's own copy; in SQL: bd_usual(name) */
 void bd_looks_set(int looks);
 int bd_looks_last(void);
@@ -767,10 +768,10 @@ int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no long
  * encrypted and are too few for a change:
  *  temp.change_ver: versions that came with one: id, node_id, job, ev (which
  *    change; 0 the one that waits), how (CHANGE_*), told (a file that was new with it is
- *    certainly of it: <name>.<an ending of its own>);
+ *    certainly of it: <name>.<an ending of its own>), anew (the file came with it: whatever it held before that
+ *    was another life of its name), turned (it looks encrypted, and did not before);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
  *    paired: others came in their place;
- *  temp.change_gone: files gone, of no change, in a job in which new ones came (came) that look like noise;
  *  temp.change_ev: each change: first and last, the first and the last job of it;
  *    own to core_end the scans that were asked about, scan the one that raised the alarm, core the
  *    first of them that hit files; answered, yours: event.answered and event.yours in changes.c;
@@ -835,17 +836,22 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
 #define BD_SQL_LAST_BEFORE_CHANGE(v)                                                                               \
     "(SELECT MAX(hp.from_job) FROM past hp WHERE hp.node_id=" v ".node_id AND hp.version_id=" v ".id AND hp.state&" BD_STR(BD_PAST_DELETED) "=0" \
     " AND hp.from_job<" BD_SQL_LAST_HIT(v) ") DESC, " BD_SQL_RECENT_FIRST(v)
+/* SQL: node n came with a change picked (temp.change_ver.anew). */
+#define BD_SQL_ANEW(n) "EXISTS(SELECT 1 FROM temp.change_ver na JOIN temp.change_pick np ON np.ev=na.ev WHERE na.node_id=" n ".id AND na.anew AND na.job>=np.from_job)"
+/* SQL: ... and the last one of all, whether a drive has it or not. */
+#define BD_SQL_JUST_BEFORE_CHANGE(n)                                                                        \
+    "(SELECT lv.id FROM versions lv WHERE lv.node_id=" n ".id AND NOT " BD_SQL_HIT("lv") " AND NOT " BD_SQL_ANEW(n) " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("lv") " LIMIT 1)"
 /* SQL: the version that node n held last before a change picked: rather one that
  * can be restored, else NULL when it had none before. */
 #define BD_SQL_BEFORE_CHANGE(n)                                                                             \
-    "(SELECT bv.id FROM versions bv WHERE bv.node_id=" n ".id AND NOT " BD_SQL_HIT("bv")                     \
+    "(SELECT bv.id FROM versions bv WHERE bv.node_id=" n ".id AND NOT " BD_SQL_HIT("bv") " AND NOT " BD_SQL_ANEW(n) \
     " ORDER BY " BD_SQL_RESTORABLE_OWN("bv.id") " DESC, " BD_SQL_LAST_BEFORE_CHANGE("bv") " LIMIT 1)"
 /* A restore of the files as they were at before_ms, before a change of many of
  * them, into the folder of root source_id itself (rel_prefix of it), of which no
  * scan has said yet how it stands: the database takes them as they were then
  * too (BD_CHANGE_UNDO), or the next scan would call them older than they were
  * backed up last. Says how many, or, with stats, which: its
- * files_as_before, files_unsure, files_came_left_out and files_came_unsure get that many more. */
+ * files_came_left_out and files_came_unsure get that many more; temp.restore_undone those that come as before. */
 bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
 
 /* ---- pass.c: one pass over the files, each with all its copies ---------- */

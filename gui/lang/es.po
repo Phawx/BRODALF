@@ -1646,6 +1646,26 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: it was there before the change of many files and is gone from its folder since, and nothing shows that the change took it. It is not in this restore; your drives hold it."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls more that were there before the change of many files are gone since and not in this restore. Only the first %ls are named here, the others in the log file."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: not here yet. A change of many files hit it, and as it was before that it is only on a drive that is not plugged in, or is marked lost."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one. It is in this restore as %ls."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: came with the change of many files, so it is left out. No drive has it."
 msgstr ""
 "%ls: llegó con el cambio de muchos archivos, así que no se incluye. Ninguna unidad lo tiene."
@@ -4112,11 +4132,14 @@ msgstr[0] ""
 msgstr[1] ""
 "%ls archivos en %ls tienen aún los nombres temporales de una copia de seguridad interrumpida y pueden ser copias enteras. La próxima copia de seguridad, comprobación o restauración los mira."
 
-msgid " (deleted)"
-msgstr " (eliminado)"
-
 msgid " (looks encrypted)"
 msgstr " (parece cifrado)"
+
+msgid " (an older version is there)"
+msgstr ""
+
+msgid " (on a drive marked lost)"
+msgstr ""
 
 #, c-format
 msgid "... and %d more like these: the log file names them all, %.900ls"
@@ -5775,23 +5798,33 @@ msgstr " Están como estaban antes del %ls."
 
 #, c-format
 msgid ""
-" %lld file of them looks encrypted since %ls, and an earlier version of it does not. If you did not encrypt it yourself, it can be ransomware: your drives hold it as it was before too."
+" %lld file of them looks encrypted since %ls, and an earlier version of it does not. If you did not encrypt it yourself, it can be ransomware."
 msgid_plural ""
-" %lld files of them look encrypted since %ls, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too."
+" %lld files of them look encrypted since %ls, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware."
 msgstr[0] ""
-" %lld archivo de ellos parece cifrado desde el %ls, y una versión anterior de él no. Si no lo cifraste tú, puede ser ransomware: tus unidades también lo tienen como estaba antes."
 msgstr[1] ""
-" %lld archivos de ellos parecen cifrados desde el %ls, y una versión anterior de cada uno no. Si no los cifraste tú, puede ser ransomware: tus unidades también los tienen como estaban antes."
 
 #, c-format
 msgid ""
-" %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too."
+" %lld file of them is as a change of many files at once after %ls left it, perhaps ransomware."
 msgid_plural ""
-" %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."
+" %lld files of them are as a change of many files at once after %ls left them, perhaps ransomware."
 msgstr[0] ""
-" %lld archivo de ellos está como lo dejó un cambio de muchos archivos a la vez, quizá ransomware. Tus unidades también lo tienen como estaba antes del %ls."
 msgstr[1] ""
-" %lld archivos de ellos están como los dejó un cambio de muchos archivos a la vez, quizá ransomware. Tus unidades también los tienen como estaban antes del %ls."
+
+msgid "Your drives hold it as it was before too."
+msgid_plural "Your drives hold them as they were before too."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"Your drives hold some of them as they were before: a restore asks, and says which."
+msgstr ""
+
+msgid "No drive has it as it was before."
+msgid_plural "No drive has them as they were before."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -5817,6 +5850,30 @@ msgstr[0] ""
 " %lld archivo está como estaba antes de que lo afectara el cambio de muchos archivos; el registro lo nombra."
 msgstr[1] ""
 " %lld archivos están como estaban antes de que los afectara el cambio de muchos archivos; el registro los nombra."
+
+#, c-format
+msgid ""
+" %lld more that it hit is not here yet: as before it is only on drives that are not plugged in, or are marked lost (the log names it)."
+msgid_plural ""
+" %lld more that it hit are not here yet: as before they are only on drives that are not plugged in, or are marked lost (the log names them)."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld more that it hit is not in this: it was never backed up as before, so no drive has it."
+msgid_plural ""
+" %lld more that it hit are not in this: they were never backed up as before, so no drive has them."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+" %lld file comes under another name than before that change, that of a copy made as it began (the log has both)."
+msgid_plural ""
+" %lld files come under other names than before that change, those of copies made as it began (the log has both)."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -5858,12 +5915,6 @@ msgstr "No incluido, porque no se puede saber si ese cambio lo dejó así: %ls"
 
 #, c-format
 msgid ""
-"Gone from its folder as files came that look encrypted, and not restored: %ls"
-msgstr ""
-"Desapareció de su carpeta cuando llegaron archivos que parecen cifrados, y no se restauró: %ls"
-
-#, c-format
-msgid ""
 " No drive has the newer version of %lld of them: it is only where the file is, on this PC, if it is still there."
 msgid_plural ""
 " No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."
@@ -5874,13 +5925,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld file is gone since, found by a scan that also found new files that look encrypted: who deleted it cannot be told, and it is not in this (the log names it). Restore deleted files... on the Tools menu brings it back."
+" %lld file is gone from its folder since that change began, and nothing shows that the change took it: it is not in this (the log names it). If you did not delete it, Restore deleted files... on the Tools menu brings it back."
 msgid_plural ""
-" %lld files are gone since, found by a scan that also found new files that look encrypted: who deleted them cannot be told, and they are not in this (the log names them). Restore deleted files... on the Tools menu brings them back."
+" %lld files are gone from their folders since that change began, and nothing shows that the change took them: they are not in this (the log names them). If you did not delete them, Restore deleted files... on the Tools menu brings them back."
 msgstr[0] ""
-" %lld archivo falta desde entonces. El análisis que lo vio encontró también archivos nuevos que parecen cifrados: no se puede saber quién lo eliminó, y no está incluido (el registro lo nombra). \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", lo trae de vuelta."
 msgstr[1] ""
-" %lld archivos faltan desde entonces. El análisis que lo vio encontró también archivos nuevos que parecen cifrados: no se puede saber quién los eliminó, y no están incluidos (el registro los nombra). \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", los trae de vuelta."
 
 #, c-format
 msgid ""
@@ -8709,6 +8758,22 @@ msgstr[0] ""
 "%lld de ellos no tiene ninguna copia en tus unidades y no se puede restaurar. Las copias de los demás siguen en tus unidades: puedes restaurarlos, seguir controlándolos u olvidarlos."
 msgstr[1] ""
 "%lld de ellos no tienen ninguna copia en tus unidades y no se pueden restaurar. Las copias de los demás siguen en tus unidades: puedes restaurarlos, seguir controlándolos u olvidarlos."
+
+#, c-format
+msgid "%lld file is gone from your backup roots"
+msgid_plural "%lld files are gone from your backup roots"
+msgstr[0] "Falta %lld archivo en tus carpetas de origen"
+msgstr[1] "Faltan %lld archivos en tus carpetas de origen"
+
+#, c-format
+msgid ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before."
+msgid_plural ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."
+msgstr[0] ""
+" %lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" lo trae de vuelta como estaba antes."
+msgstr[1] ""
+" %lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" los trae de vuelta como estaban antes."
 
 msgid "Review it..."
 msgid_plural "Review them..."
@@ -12837,6 +12902,40 @@ msgid " and %lld more"
 msgstr " y %lld más"
 
 #, c-format
+msgid "Your drives hold %lld of them as it was before."
+msgid_plural "Your drives hold %lld of them as they were before."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "No drive has any of them as before."
+msgstr ""
+
+#, c-format
+msgid "%lld was never backed up as it was."
+msgid_plural "%lld were never backed up as they were."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "Of %lld they hold an older version alone."
+msgid_plural "Of %lld they hold an older version alone."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid "%lld is only on a drive marked lost."
+msgid_plural "%lld are only on a drive marked lost."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Not there as they were: "
+msgstr ""
+
+msgid ""
+"Look for them now, while this PC has not written over what may be left of them: a shadow copy, a program that brings back deleted files, the camera or the phone they came from."
+msgstr ""
+
+#, c-format
 msgid ""
 "%lld file looks encrypted since %ls, and an earlier version of it does not. If you encrypted it yourself, all is well. If not, it can be ransomware."
 msgid_plural ""
@@ -12853,23 +12952,24 @@ msgstr[1] "Son: "
 
 #, c-format
 msgid ""
-"%lld file was rewritten or replaced from %ls on, and backed up like that without a word, as each time it was too few to warn about. It looks encrypted since, as ransomware leaves files."
+"%lld file was rewritten or replaced from %ls on, without a word, as each time it was too few to warn about. It looks encrypted since, as ransomware leaves files."
 msgid_plural ""
-"%lld files were rewritten or replaced from %ls on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files."
+"%lld files were rewritten or replaced from %ls on, without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files."
 msgstr[0] ""
-"%lld archivo se reescribió o se reemplazó a partir del %ls y se copió así sin decir nada, porque cada vez eran muy pocos para avisar. Desde entonces parece cifrado, como deja los archivos el ransomware."
 msgstr[1] ""
-"%lld archivos se reescribieron o se reemplazaron a partir del %ls y se copiaron así sin decir nada, porque cada vez eran muy pocos para avisar. Desde entonces parecen cifrados, como deja los archivos el ransomware."
 
 #, c-format
 msgid ""
-"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
+"%lld file had changed or was gone when BRODALF scanned on %ls, more than usual."
 msgid_plural ""
-"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
+"%lld files had changed or were gone when BRODALF scanned on %ls, more than usual."
 msgstr[0] ""
-"%lld archivo había cambiado o ya no estaba cuando BRODALF analizó tus carpetas el %ls, más de lo habitual, y así se copió."
 msgstr[1] ""
-"%lld archivos habían cambiado o ya no estaban cuando BRODALF analizó tus carpetas el %ls, más de lo habitual, y así se copiaron."
+
+msgid "It looks encrypted since."
+msgid_plural "All of them look encrypted since."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -12880,6 +12980,12 @@ msgstr[0] ""
 "%lld de ellos parece cifrado desde entonces; los demás aún se pueden leer, o no se sabe."
 msgstr[1] ""
 "%lld de ellos parecen cifrados desde entonces; los demás aún se pueden leer, o no se sabe."
+
+#, c-format
+msgid "%lld of its files looks encrypted since, the others do not: "
+msgid_plural "%lld of its files look encrypted since, the others do not: "
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid ""
@@ -12950,23 +13056,29 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lld file is gone since, as new files came that look encrypted. It is not in this; Restore deleted files... on the Tools menu has it: "
+"%lld file is gone from its folder since that began, and nothing shows that the change took it. It is not in this; Restore deleted files... on the Tools menu has it: "
 msgid_plural ""
-"%lld files are gone since, as new files came that look encrypted. They are not in this; Restore deleted files... on the Tools menu has them: "
+"%lld files are gone from their folders since that began, and nothing shows that the change took them. They are not in this; Restore deleted files... on the Tools menu has them: "
 msgstr[0] ""
-"%lld archivo falta desde que llegaron archivos nuevos que parecen cifrados. No está incluido; \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", lo tiene: "
 msgstr[1] ""
-"%lld archivos faltan desde que llegaron archivos nuevos que parecen cifrados. No están incluidos; \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", los tiene: "
+
+msgid "It stays as you left it unless you choose otherwise."
+msgstr ""
 
 msgid ""
-"Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise. Your drives still hold the files as they were before."
+"Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise."
 msgstr ""
-"Nada de eso parece cifrado, así que se queda como lo dejaste si no eliges otra cosa. Tus unidades aún tienen los archivos como estaban antes."
+
+msgid "Your drives still hold the files as they were before."
+msgstr ""
 
 msgid ""
-"Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+"If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
 msgstr ""
-"Tus unidades aún los tienen como estaban antes. Si ese cambio no fue tuyo, puede haber sido ransomware que cifró tus archivos: vuelve a antes del cambio cuando este PC esté limpio."
+
+msgid ""
+"If you did not make that change, it can have been ransomware encrypting your files. There is nothing to go back to."
+msgstr ""
 
 #, c-format
 msgid "%lld file looks encrypted"
@@ -13023,6 +13135,12 @@ msgid ""
 msgstr ""
 "Restaurar todo como estaba antes del %ls\n"
 "Lo más nuevo no se incluye. No se sobrescribe nada."
+
+msgid "Restore it as it was backed up last"
+msgstr ""
+
+msgid "Restore everything as it was backed up last"
+msgstr ""
 
 msgid ""
 "Restore it as it was backed up last\n"
@@ -13216,6 +13334,24 @@ msgstr[1] ""
 "¿Restaurar también %lld archivos que se eliminaron de ella?\n"
 "\n"
 "Se eliminaron de sus carpetas después de hacerles copia de seguridad. Vuelven tal como se vieron por última vez."
+
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted it."
+msgid_plural ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."
+msgstr[0] ""
+"\n"
+"\n"
+"%lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados, así que quizá no lo eliminaste tú."
+msgstr[1] ""
+"\n"
+"\n"
+"%lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados, así que quizá no los eliminaste tú."
 
 msgid "Only the files there now"
 msgstr "Solo los archivos que hay ahora"
@@ -14786,22 +14922,34 @@ msgid "Look at them..."
 msgstr "Verlos..."
 
 #, c-format
-msgid "%lld file had changed by %ls, and was backed up like that"
-msgid_plural "%lld files had changed by %ls, and were backed up like that"
-msgstr[0] "%lld archivo había cambiado de golpe el %ls y se copió así"
-msgstr[1] "%lld archivos habían cambiado de golpe el %ls y se copiaron así"
+msgid "%lld file had changed by %ls, more than usual"
+msgid_plural "%lld files had changed by %ls, more than usual"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"They look encrypted since, as ransomware leaves files, and no backup was held back."
+msgstr ""
+
+msgid "If that was not you, it can be ransomware."
+msgstr ""
 
 #, c-format
 msgid ""
-"They look encrypted since, as ransomware leaves files, and no backup was held back. Your drives hold them as they were before %ls too: a restore asks which you want."
+" Your drives hold them as they were before %ls too: a restore asks which you want."
 msgstr ""
-"Desde entonces parecen cifrados, como deja los archivos el ransomware, y no se detuvo ninguna copia de seguridad. Tus unidades también los tienen como estaban antes del %ls: una restauración pregunta cuáles quieres."
 
 #, c-format
 msgid ""
-"If that was not you, it can be ransomware. Your drives hold them as they were before %ls too: a restore asks which you want."
+" Your drives hold %lld of them from before %ls: a restore asks, and names the others."
+msgid_plural ""
+" Your drives hold %lld of them from before %ls: a restore asks, and names the others."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+" No drive has any of them as before. Restore everything... names them, and says where to look."
 msgstr ""
-"Si no fuiste tú, puede ser ransomware. Tus unidades también los tienen como estaban antes del %ls: una restauración pregunta cuáles quieres."
 
 msgid "Restore them as they were..."
 msgstr "Restaurarlos como estaban..."
@@ -20028,36 +20176,89 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 msgid "Add it"
 msgstr "Añadir"
 
-#, c-format
-msgid "%lld file is gone from your backup roots"
-msgid_plural "%lld files are gone from your backup roots"
-msgstr[0] "Falta %lld archivo en tus carpetas de origen"
-msgstr[1] "Faltan %lld archivos en tus carpetas de origen"
+#~ msgid " (deleted)"
+#~ msgstr " (eliminado)"
 
-#, c-format
-msgid ""
-" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before."
-msgid_plural ""
-" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."
-msgstr[0] ""
-" %lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" lo trae de vuelta como estaba antes."
-msgstr[1] ""
-" %lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" los trae de vuelta como estaban antes."
+#~ msgid ""
+#~ " %lld file of them looks encrypted since %ls, and an earlier version of it does not. If you did not encrypt it yourself, it can be ransomware: your drives hold it as it was before too."
+#~ msgid_plural ""
+#~ " %lld files of them look encrypted since %ls, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too."
+#~ msgstr[0] ""
+#~ " %lld archivo de ellos parece cifrado desde el %ls, y una versión anterior de él no. Si no lo cifraste tú, puede ser ransomware: tus unidades también lo tienen como estaba antes."
+#~ msgstr[1] ""
+#~ " %lld archivos de ellos parecen cifrados desde el %ls, y una versión anterior de cada uno no. Si no los cifraste tú, puede ser ransomware: tus unidades también los tienen como estaban antes."
 
-#, c-format
-msgid ""
-"\n"
-"\n"
-"%lld of them went as new files came that look encrypted, so it need not have been you who deleted it."
-msgid_plural ""
-"\n"
-"\n"
-"%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."
-msgstr[0] ""
-"\n"
-"\n"
-"%lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados, así que quizá no lo eliminaste tú."
-msgstr[1] ""
-"\n"
-"\n"
-"%lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados, así que quizá no los eliminaste tú."
+#~ msgid ""
+#~ " %lld file of them is as a change of many files at once left it, perhaps ransomware. Your drives hold it as it was before %ls too."
+#~ msgid_plural ""
+#~ " %lld files of them are as a change of many files at once left them, perhaps ransomware. Your drives hold them as they were before %ls too."
+#~ msgstr[0] ""
+#~ " %lld archivo de ellos está como lo dejó un cambio de muchos archivos a la vez, quizá ransomware. Tus unidades también lo tienen como estaba antes del %ls."
+#~ msgstr[1] ""
+#~ " %lld archivos de ellos están como los dejó un cambio de muchos archivos a la vez, quizá ransomware. Tus unidades también los tienen como estaban antes del %ls."
+
+#~ msgid ""
+#~ "Gone from its folder as files came that look encrypted, and not restored: %ls"
+#~ msgstr ""
+#~ "Desapareció de su carpeta cuando llegaron archivos que parecen cifrados, y no se restauró: %ls"
+
+#~ msgid ""
+#~ " %lld file is gone since, found by a scan that also found new files that look encrypted: who deleted it cannot be told, and it is not in this (the log names it). Restore deleted files... on the Tools menu brings it back."
+#~ msgid_plural ""
+#~ " %lld files are gone since, found by a scan that also found new files that look encrypted: who deleted them cannot be told, and they are not in this (the log names them). Restore deleted files... on the Tools menu brings them back."
+#~ msgstr[0] ""
+#~ " %lld archivo falta desde entonces. El análisis que lo vio encontró también archivos nuevos que parecen cifrados: no se puede saber quién lo eliminó, y no está incluido (el registro lo nombra). \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", lo trae de vuelta."
+#~ msgstr[1] ""
+#~ " %lld archivos faltan desde entonces. El análisis que lo vio encontró también archivos nuevos que parecen cifrados: no se puede saber quién los eliminó, y no están incluidos (el registro los nombra). \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", los trae de vuelta."
+
+#~ msgid ""
+#~ "%lld file was rewritten or replaced from %ls on, and backed up like that without a word, as each time it was too few to warn about. It looks encrypted since, as ransomware leaves files."
+#~ msgid_plural ""
+#~ "%lld files were rewritten or replaced from %ls on, and backed up like that without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files."
+#~ msgstr[0] ""
+#~ "%lld archivo se reescribió o se reemplazó a partir del %ls y se copió así sin decir nada, porque cada vez eran muy pocos para avisar. Desde entonces parece cifrado, como deja los archivos el ransomware."
+#~ msgstr[1] ""
+#~ "%lld archivos se reescribieron o se reemplazaron a partir del %ls y se copiaron así sin decir nada, porque cada vez eran muy pocos para avisar. Desde entonces parecen cifrados, como deja los archivos el ransomware."
+
+#~ msgid ""
+#~ "%lld file had changed or was gone when BRODALF scanned on %ls, more than usual, and was backed up like that."
+#~ msgid_plural ""
+#~ "%lld files had changed or were gone when BRODALF scanned on %ls, more than usual, and were backed up like that."
+#~ msgstr[0] ""
+#~ "%lld archivo había cambiado o ya no estaba cuando BRODALF analizó tus carpetas el %ls, más de lo habitual, y así se copió."
+#~ msgstr[1] ""
+#~ "%lld archivos habían cambiado o ya no estaban cuando BRODALF analizó tus carpetas el %ls, más de lo habitual, y así se copiaron."
+
+#~ msgid ""
+#~ "%lld file is gone since, as new files came that look encrypted. It is not in this; Restore deleted files... on the Tools menu has it: "
+#~ msgid_plural ""
+#~ "%lld files are gone since, as new files came that look encrypted. They are not in this; Restore deleted files... on the Tools menu has them: "
+#~ msgstr[0] ""
+#~ "%lld archivo falta desde que llegaron archivos nuevos que parecen cifrados. No está incluido; \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", lo tiene: "
+#~ msgstr[1] ""
+#~ "%lld archivos faltan desde que llegaron archivos nuevos que parecen cifrados. No están incluidos; \"Restaurar archivos eliminados...\", en el menú \"Herramientas\", los tiene: "
+
+#~ msgid ""
+#~ "Nothing in it looks encrypted, so it stays as you left it unless you choose otherwise. Your drives still hold the files as they were before."
+#~ msgstr ""
+#~ "Nada de eso parece cifrado, así que se queda como lo dejaste si no eliges otra cosa. Tus unidades aún tienen los archivos como estaban antes."
+
+#~ msgid ""
+#~ "Your drives still hold them as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean."
+#~ msgstr ""
+#~ "Tus unidades aún los tienen como estaban antes. Si ese cambio no fue tuyo, puede haber sido ransomware que cifró tus archivos: vuelve a antes del cambio cuando este PC esté limpio."
+
+#~ msgid "%lld file had changed by %ls, and was backed up like that"
+#~ msgid_plural "%lld files had changed by %ls, and were backed up like that"
+#~ msgstr[0] "%lld archivo había cambiado de golpe el %ls y se copió así"
+#~ msgstr[1] "%lld archivos habían cambiado de golpe el %ls y se copiaron así"
+
+#~ msgid ""
+#~ "They look encrypted since, as ransomware leaves files, and no backup was held back. Your drives hold them as they were before %ls too: a restore asks which you want."
+#~ msgstr ""
+#~ "Desde entonces parecen cifrados, como deja los archivos el ransomware, y no se detuvo ninguna copia de seguridad. Tus unidades también los tienen como estaban antes del %ls: una restauración pregunta cuáles quieres."
+
+#~ msgid ""
+#~ "If that was not you, it can be ransomware. Your drives hold them as they were before %ls too: a restore asks which you want."
+#~ msgstr ""
+#~ "Si no fuiste tú, puede ser ransomware. Tus unidades también los tienen como estaban antes del %ls: una restauración pregunta cuáles quieres."

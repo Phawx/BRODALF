@@ -1002,13 +1002,21 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS then_state(node_id INTEGER PRIMARY KEY, state INTEGER NOT NULL, version_id INTEGER,"
                      " mtime_ns INTEGER, btime_ns INTEGER, source_id INTEGER, rel_path TEXT);"
                      /* The versions that a change of many files left (changes.c). */
-                     "CREATE TEMP TABLE IF NOT EXISTS change_ver(id INTEGER PRIMARY KEY, node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, how INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0);"
+                     "CREATE TEMP TABLE IF NOT EXISTS change_ver(id INTEGER PRIMARY KEY, node_id INTEGER NOT NULL, job INTEGER NOT NULL, ev INTEGER NOT NULL, how INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0, anew INTEGER NOT NULL DEFAULT 0, turned INTEGER NOT NULL DEFAULT 0);"
                      "CREATE INDEX IF NOT EXISTS temp.change_ver_of ON change_ver(node_id);"
                      /* A restore that undoes a change of many files: the files it
                       * hit, with the version from before it (NULL: there is none, and
                       * the file does not come), and what others held last before the one
                       * that waits (restore_back_fill). temp.change_pick: which changes. */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_back(node_id INTEGER PRIMARY KEY, version_id INTEGER, how INTEGER NOT NULL, older INTEGER NOT NULL, at_ms INTEGER, take INTEGER NOT NULL, came INTEGER NOT NULL DEFAULT 0);"
+                     /* ... and those there when it began, gone now, whatever became of them. */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_gone(node_id INTEGER PRIMARY KEY);"
+                     /* ... and the names that files had then in whose place the change put others, while the files have another now:
+                      * copied by the person in the time of one scan, which took that for a new name. */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_renamed(node_id INTEGER PRIMARY KEY, was TEXT NOT NULL);"
+                     "CREATE TEMP TABLE IF NOT EXISTS change_told(job INTEGER, src INTEGER, path TEXT, PRIMARY KEY(job, src, path)) WITHOUT ROWID;"
+                     /* Those that such a restore, into the backup root itself, has the database take so already (bd_behind_before): how as above. */
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_undone(node_id INTEGER PRIMARY KEY, how INTEGER NOT NULL);"
                      "CREATE TEMP TABLE IF NOT EXISTS restore_held(node_id INTEGER PRIMARY KEY, version_id INTEGER);"
                      /* A restore: the versions with a good copy by their contents, and
                       * those without one of their own whose contents have one

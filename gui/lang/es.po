@@ -1666,6 +1666,7 @@ msgstr ""
 msgid ""
 "%ls: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one, which is not in this restore: %ls."
 msgstr ""
+"%ls: el análisis que encontró un archivo cifrado en su lugar encontró su contenido también con otro nombre y lo tomó por el nuevo, que no está en esta restauración: %ls."
 
 #, c-format
 msgid ""
@@ -5891,7 +5892,9 @@ msgid ""
 msgid_plural ""
 " %lld files that it took have their contents under other names, those of copies made as that change began (the log has both)."
 msgstr[0] ""
+" %lld archivo que se llevó tiene su contenido con otro nombre, el de una copia hecha cuando empezó ese cambio (el registro dice los dos)."
 msgstr[1] ""
+" %lld archivos que se llevó tienen su contenido con otros nombres, los de copias hechas cuando empezó ese cambio (el registro dice los dos)."
 
 #, c-format
 msgid ""

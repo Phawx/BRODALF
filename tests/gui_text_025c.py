@@ -112,7 +112,7 @@ said("%lld more file was rewritten in an earlier, smaller burst and backed up as
 has(main, '{"%p is on a drive that is not connected: plug in %s to restore it",', "g_core_lines", "13")
 said("%ls is on a drive that is not plugged in. Plug in %ls to restore it.", "13")
 said("%ls: version %ls was never backed up to any drive, so it cannot be restored.", "17")
-said("%ls: version %ls has no good copy left on any drive, so it cannot be restored.", "17")
+said("%ls: no good copy of version %ls is known so far, so it cannot be restored.", "17")
 
 if failures:
     print("%d failure(s)" % len(failures))

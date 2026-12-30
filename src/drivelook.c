@@ -1372,7 +1372,7 @@ static int look_at(bd_catalog *cat, int64_t media_id, const char *root, look_whe
     int unnamed = when == LOOK_UNNAMED;
     /* A suspect drive's copies do not count until a check of every copy; what is
      * not on it is found all the same. */
-    int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0, other_hit = 0, whole = 0;
+    int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0, other_hit = 0, whole = 0, renamed = 0;
     bd_copies_found other;
     bd_drive_list files;
     memset(&files, 0, sizeof(files));
@@ -1466,8 +1466,7 @@ static int look_at(bd_catalog *cat, int64_t media_id, const char *root, look_whe
         if (hit && other_hit && !bd_looks_replaced(&k.f)) k.f = other; /* what says so */
         if (!hit) look_renamed(&k);
         say_look(&k, label ? label : "?", hit, k.read_errors && !erred, when == LOOK_BACKUP || cat->look_at_backup, log, log_ctx);
-        say_renamed_ctx sr = {label ? label : "?", log, log_ctx};
-        if (!hit && k.f.gone) renamed_lines(cat, media_id, say_renamed_cb, &sr);
+        renamed = !hit && k.f.gone;
         if (!hit) say_no_more(&k, ids, n_ids, log, log_ctx);
         if (!hit && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
     }
@@ -1479,6 +1478,11 @@ say_unseen:
                 (long long)k.unseen, label ? label : "?", files.closed);
     if (k.files && whole && !unnamed && !hit) k.listed += listed_beside(&k);
     if (k.files && whole && !unnamed && !hit) bd_strays_seen(cat, media_id, (int64_t)files.n - files.in_top - k.listed);
+    /* (Where the drive is gone through next, they are found and count.) */
+    if (renamed && (cat->strays_of != media_id || cat->reading || (k.encrypted && !cat->have_key))) {
+        say_renamed_ctx sr = {label ? label : "?", log, log_ctx};
+        renamed_lines(cat, media_id, say_renamed_cb, &sr);
+    }
 done:
     bd_copy_marks_free(&marks);
     bd_drive_list_free(&files);

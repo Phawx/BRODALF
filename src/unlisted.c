@@ -74,7 +74,7 @@ typedef struct { char *rel; int64_t size, mtime_ns, made_ns; int temp, suspect, 
 
 /* no, node: whose it is. entry: the contents of f->e[entry - 1], a version
  * once they are recorded. */
-typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp, back; size_t entry; } taken;
+typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp, back, moved; size_t entry; } taken;
 
 /* Contents a backup read again (reread.c). node: the file that had the name
  * then. version: its version with these contents, 0 not one yet. seen: the
@@ -552,6 +552,7 @@ static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
     if (!t) return;
     t->version = v->id;
     t->back = v->row != 0;
+    t->moved = t->back && !s->suspect;
     t->no = v->no;
     v->row = 'T';
 }
@@ -1602,6 +1603,7 @@ static int record(finder *f)
         f->out->taken++;
         f->out->taken_bytes += t->size;
         f->out->unread += !t->read_back;
+        f->out->back_moved += t->moved;
         if (t->back && !f->out->back++) {
             char *name = file_named(f, t->node);
             snprintf(f->out->back_one, sizeof(f->out->back_one), "%s", name ? name : "");
@@ -1611,7 +1613,7 @@ static int record(finder *f)
     sqlite3_finalize(left);
     sqlite3_finalize(u);
     if (own >= 0 && bd_txn_end(f->cat, own, rc == 0) != 0) rc = -1;
-    if (rc) f->out->taken = f->out->taken_bytes = f->out->newer = f->out->unread = f->out->back = 0;
+    if (rc) f->out->taken = f->out->taken_bytes = f->out->newer = f->out->unread = f->out->back = f->out->back_moved = 0;
     return rc;
 }
 
@@ -1933,9 +1935,13 @@ static void look_at(bd_catalog *cat, int64_t media_id, int all, bd_log_fn log, v
     cat->look_light = !due;
     if (dir && bd_unlisted_find(cat, "main", media_id, dir, cat->have_key ? cat->key : NULL, &u) == BD_OK) {
         /* Those that were marked missing or damaged here are no news to the list. */
-        int64_t fresh = u.taken - u.back;
-        if (u.back == 1) bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", u.back_one);
-        else if (u.back) bd_logf(log, log_ctx, "%lld copies marked missing are there again as they were, so they count again", (long long)u.back);
+        int64_t fresh = u.taken - u.back, same = u.back - u.back_moved;
+        if (u.back_moved)
+            bd_logf(log, log_ctx, u.back_moved == 1 ? "%lld copy marked missing is on \"%s\" under another name, and whole: it counts again"
+                                                    : "%lld copies marked missing are on \"%s\" under other names, and whole: they count again",
+                    (long long)u.back_moved, label ? label : "?");
+        if (same == 1 && u.back == 1) bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", u.back_one);
+        else if (same) bd_logf(log, log_ctx, "%lld copies marked missing are there again as they were, so they count again", (long long)same);
         if (fresh == 1)
             bd_logf(log, log_ctx, due ? "1 whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now"
                                       : "1 whole file on \"%s\" was not in this database's list, as when files are copied there by hand: it is in it now", label ? label : "?");

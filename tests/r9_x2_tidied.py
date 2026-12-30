@@ -223,8 +223,8 @@ def renamed():
             os.rename(os.path.join(d, n), os.path.join(d, "holiday " + n))
     os.rename(pc.on(pc.red, "docs/y1/d11"), pc.on(pc.red, "docs/y2/d11"))
     out = pc.run("backup", pc.db, "Red")
-    has(out, '55 copies on "Red" are gone', "and in 3 more folders there", "55 copied")
-    lacks(out, *ALARMS)
+    has(out, '55 copies on "Red" are gone', "and in 3 more folders there", '55 copies marked missing are on "Red" under other names')
+    lacks(out, "old name back", *ALARMS)
     whole(pc, pc.red)
     for f in range(30, 40):
         d = pc.on(pc.red, "docs/y%d/d%d" % (f % 10, f))

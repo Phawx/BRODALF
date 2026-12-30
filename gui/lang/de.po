@@ -2005,12 +2005,14 @@ msgstr "Und in %ls weiteren Ordnern dort."
 #, c-format
 msgid ""
 "The only copy known of %ls was among them, and it is not on this PC any more: no backup can copy it again."
-msgstr "Darunter war die einzige bekannte Kopie von %ls, und die Datei ist nicht mehr auf diesem PC: Keine Sicherung kann sie erneut kopieren."
+msgstr ""
+"Darunter war die einzige bekannte Kopie von %ls, und die Datei ist nicht mehr auf diesem PC: Keine Sicherung kann sie erneut kopieren."
 
 #, c-format
 msgid ""
 "The only copy known of an older version of %ls (version %ls) was among them: no backup can copy that one again."
-msgstr "Darunter war die einzige bekannte Kopie einer älteren Version von %ls (Version %ls): Keine Sicherung kann diese erneut kopieren."
+msgstr ""
+"Darunter war die einzige bekannte Kopie einer älteren Version von %ls (Version %ls): Keine Sicherung kann diese erneut kopieren."
 
 #, c-format
 msgid "And the only copy of %ls more like those."
@@ -2141,7 +2143,8 @@ msgstr ""
 
 #, c-format
 msgid "%ls has what no drive of yours has: keep that disk."
-msgstr "%ls hat, was keines Ihrer Laufwerke hat: Behalten Sie diesen Datenträger."
+msgstr ""
+"%ls hat, was keines Ihrer Laufwerke hat: Behalten Sie diesen Datenträger."
 
 msgid ""
 "Every copy on the drive was checked, so what it holds is known: its copies count again."
@@ -2620,7 +2623,8 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls: no good copy of version %ls is known so far, so it cannot be restored."
-msgstr "%ls: Von Version %ls ist bisher keine intakte Kopie bekannt, sie kann also nicht wiederhergestellt werden."
+msgstr ""
+"%ls: Von Version %ls ist bisher keine intakte Kopie bekannt, sie kann also nicht wiederhergestellt werden."
 
 #, c-format
 msgid "%ls file is taken as it was before many files changed."
@@ -4124,11 +4128,23 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%ls copy marked missing is on %ls under another name, and whole. It counts again."
+msgid_plural ""
+"%ls copies marked missing are on %ls under other names, and whole. They count again."
+msgstr[0] ""
+"%ls als fehlend markierte Kopie liegt auf %ls unter einem anderen Namen und ist intakt. Sie zählt wieder."
+msgstr[1] ""
+"%ls als fehlend markierte Kopien liegen auf %ls unter anderen Namen und sind intakt. Sie zählen wieder."
+
+#, c-format
+msgid ""
 "%ls whole file on %ls was not in this database's list, as when files are copied there by hand. It is in it now."
 msgid_plural ""
 "%ls whole files on %ls were not in this database's list, as when files are copied there by hand. They are in it now."
-msgstr[0] "%ls vollständige Datei auf %ls stand nicht in der Liste dieser Datenbank, wie wenn Dateien von Hand dorthin kopiert wurden. Jetzt steht sie darin."
-msgstr[1] "%ls vollständige Dateien auf %ls standen nicht in der Liste dieser Datenbank, wie wenn Dateien von Hand dorthin kopiert wurden. Jetzt stehen sie darin."
+msgstr[0] ""
+"%ls vollständige Datei auf %ls stand nicht in der Liste dieser Datenbank, wie wenn Dateien von Hand dorthin kopiert wurden. Jetzt steht sie darin."
+msgstr[1] ""
+"%ls vollständige Dateien auf %ls standen nicht in der Liste dieser Datenbank, wie wenn Dateien von Hand dorthin kopiert wurden. Jetzt stehen sie darin."
 
 #, c-format
 msgid ""
@@ -5213,8 +5229,10 @@ msgstr[1] " %lld der gelöschten Dateien wurden nie gesichert."
 #, c-format
 msgid " No good copy of %lld of the deleted files is known so far."
 msgid_plural " No good copies of %lld of the deleted files are known so far."
-msgstr[0] " Von %lld der gelöschten Dateien ist bisher keine intakte Kopie bekannt."
-msgstr[1] " Von %lld der gelöschten Dateien ist bisher keine intakte Kopie bekannt."
+msgstr[0] ""
+" Von %lld der gelöschten Dateien ist bisher keine intakte Kopie bekannt."
+msgstr[1] ""
+" Von %lld der gelöschten Dateien ist bisher keine intakte Kopie bekannt."
 
 #, c-format
 msgid ""
@@ -6906,7 +6924,8 @@ msgstr "ein Datenträger, der nichts über sich sagt"
 #, c-format
 msgid ""
 "It may still be on these, which were not looked through for it yet: %ls. Plug each of them in, and check one that is plugged in, before you give up a file."
-msgstr "Sie kann noch hier liegen, wo noch nicht danach gesucht wurde: %ls. Schließen Sie jedes davon an, und prüfen Sie eines, das schon angeschlossen ist, bevor Sie eine Datei aufgeben."
+msgstr ""
+"Sie kann noch hier liegen, wo noch nicht danach gesucht wurde: %ls. Schließen Sie jedes davon an, und prüfen Sie eines, das schon angeschlossen ist, bevor Sie eine Datei aufgeben."
 
 msgid "What is on it is on your drives too."
 msgstr "Was darauf ist, ist auch auf Ihren Laufwerken."
@@ -6916,18 +6935,21 @@ msgstr "Was damals darauf war, ist auch auf Ihren Laufwerken."
 
 msgid ""
 "Keep it: it was only seen beside the other one, and what else is on it was not looked at. Before you erase it, plug it in by itself and check it."
-msgstr "Behalten Sie ihn: Er wurde nur neben dem anderen gesehen, und was sonst noch darauf ist, wurde nicht angesehen. Bevor Sie ihn löschen, schließen Sie ihn allein an und prüfen Sie ihn."
+msgstr ""
+"Behalten Sie ihn: Er wurde nur neben dem anderen gesehen, und was sonst noch darauf ist, wurde nicht angesehen. Bevor Sie ihn löschen, schließen Sie ihn allein an und prüfen Sie ihn."
 
 msgid "Keep it: not all that is on it is known here yet."
 msgstr "Behalten Sie ihn: Noch ist hier nicht alles bekannt, was darauf ist."
 
 msgid ""
 "Keep it: it may have been backed up to since this database knew all that is on it. Before you erase it, plug it in and look here again."
-msgstr "Behalten Sie ihn: Seit diese Datenbank alles darauf kannte, kann noch darauf gesichert worden sein. Bevor Sie ihn löschen, schließen Sie ihn an und sehen Sie hier noch einmal nach."
+msgstr ""
+"Behalten Sie ihn: Seit diese Datenbank alles darauf kannte, kann noch darauf gesichert worden sein. Bevor Sie ihn löschen, schließen Sie ihn an und sehen Sie hier noch einmal nach."
 
 msgid ""
 "Keep it: some of what is on it is on no drive that counts now. Check your drives first."
-msgstr "Behalten Sie ihn: Manches darauf ist auf keinem Laufwerk, das jetzt zählt. Prüfen Sie zuerst Ihre Laufwerke."
+msgstr ""
+"Behalten Sie ihn: Manches darauf ist auf keinem Laufwerk, das jetzt zählt. Prüfen Sie zuerst Ihre Laufwerke."
 
 #, c-format
 msgid "%ls; plugged in now at %ls"
@@ -12827,8 +12849,12 @@ msgid ""
 msgid_plural ""
 "\n"
 "No good copies of %lld files are known so far.\n"
-msgstr[0] "\nVon %lld Datei ist bisher keine intakte Kopie bekannt.\n"
-msgstr[1] "\nVon %lld Dateien ist bisher keine intakte Kopie bekannt.\n"
+msgstr[0] ""
+"\n"
+"Von %lld Datei ist bisher keine intakte Kopie bekannt.\n"
+msgstr[1] ""
+"\n"
+"Von %lld Dateien ist bisher keine intakte Kopie bekannt.\n"
 
 #, c-format
 msgid ""
@@ -13744,8 +13770,14 @@ msgid_plural ""
 "Forget %d deleted files?\n"
 "\n"
 "No good copy of some of them is known so far. Forgotten, BRODALF does not restore them from wherever they may turn up. This cannot be undone."
-msgstr[0] "%d gelöschte Datei vergessen?\n\nBisher ist keine intakte Kopie davon bekannt. Ist sie vergessen, stellt BRODALF sie auch dann nicht wieder her, wenn noch eine auftaucht. Das kann nicht rückgängig gemacht werden."
-msgstr[1] "%d gelöschte Dateien vergessen?\n\nVon einigen ist bisher keine intakte Kopie bekannt. Sind sie vergessen, stellt BRODALF sie auch dann nicht wieder her, wenn noch eine auftaucht. Das kann nicht rückgängig gemacht werden."
+msgstr[0] ""
+"%d gelöschte Datei vergessen?\n"
+"\n"
+"Bisher ist keine intakte Kopie davon bekannt. Ist sie vergessen, stellt BRODALF sie auch dann nicht wieder her, wenn noch eine auftaucht. Das kann nicht rückgängig gemacht werden."
+msgstr[1] ""
+"%d gelöschte Dateien vergessen?\n"
+"\n"
+"Von einigen ist bisher keine intakte Kopie bekannt. Sind sie vergessen, stellt BRODALF sie auch dann nicht wieder her, wenn noch eine auftaucht. Das kann nicht rückgängig gemacht werden."
 
 #, c-format
 msgid ""

@@ -3572,6 +3572,14 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"%ls copy marked missing is on %ls under another name, and whole. It counts again."
+msgid_plural ""
+"%ls copies marked missing are on %ls under other names, and whole. They count again."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
 "%ls whole file on %ls was not in this database's list, as when files are copied there by hand. It is in it now."
 msgid_plural ""
 "%ls whole files on %ls were not in this database's list, as when files are copied there by hand. They are in it now."

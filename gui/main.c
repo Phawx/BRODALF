@@ -4796,7 +4796,7 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
        CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED, CL_REVIVED_TOO, CL_READ_RIGHT,
-       CL_UNLISTED, CL_BY_HAND, CL_NAMED, CL_TEMPS };
+       CL_UNLISTED, CL_BY_HAND, CL_RENAMED, CL_NAMED, CL_TEMPS };
 #ifdef __GNUC__ /* a line without plural has 0 there, as C says */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
@@ -5482,6 +5482,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* Drive identity (critique 0.23.0, family A). */
     {"%n copies marked missing are there again as they were, so they count again", NULL, CL_REVIVED},
     {"%n copies marked missing or unreadable are there again as they were, so they count again", NULL, CL_REVIVED_TOO},
+    {"%n copy marked missing is on \"%s\" under another name, and whole: it counts again", NULL, CL_RENAMED},
+    {"%n copies marked missing are on \"%s\" under other names, and whole: they count again", NULL, CL_RENAMED},
     {"%n copy found missing, damaged or unreadable before is there now and reads right: it counts again", NULL, CL_READ_RIGHT},
     {"%n copies found missing, damaged or unreadable before are there now and read right: they count again", NULL, CL_READ_RIGHT},
     {"%n whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now", NULL, CL_UNLISTED},
@@ -6324,6 +6326,9 @@ static const wchar_t *core_plural(int which, long long n)
     case CL_UNLISTED:
         return TN(n, L"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now.",
                   L"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now.");
+    case CL_RENAMED:
+        return TN(n, L"%ls copy marked missing is on %ls under another name, and whole. It counts again.",
+                  L"%ls copies marked missing are on %ls under other names, and whole. They count again.");
     case CL_BY_HAND:
         return TN(n, L"%ls whole file on %ls was not in this database's list, as when files are copied there by hand. It is in it now.",
                   L"%ls whole files on %ls were not in this database's list, as when files are copied there by hand. They are in it now.");

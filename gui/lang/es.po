@@ -1664,6 +1664,11 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one, which is not in this restore: %ls."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one. It is in this restore as %ls."
 msgstr ""
 "%ls: el análisis que encontró un archivo cifrado en su lugar encontró su contenido también con otro nombre y lo tomó por el nuevo. En esta restauración está como %ls."
@@ -5882,13 +5887,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-" %lld file comes under another name than before that change, that of a copy made as it began (the log has both)."
+" %lld file that it took has its contents under another name, that of a copy made as that change began (the log has both)."
 msgid_plural ""
-" %lld files come under other names than before that change, those of copies made as it began (the log has both)."
+" %lld files that it took have their contents under other names, those of copies made as that change began (the log has both)."
 msgstr[0] ""
-" %lld archivo viene con otro nombre que antes de ese cambio, el de una copia hecha cuando empezó (el registro dice los dos)."
 msgstr[1] ""
-" %lld archivos vienen con otros nombres que antes de ese cambio, los de copias hechas cuando empezó (el registro dice los dos)."
 
 #, c-format
 msgid ""
@@ -13024,8 +13027,10 @@ msgid ""
 "Going back to before that takes back what was encrypted with it or later too: %lld more file."
 msgid_plural ""
 "Going back to before that takes back what was encrypted with it or later too: %lld more files."
-msgstr[0] "Eso deshace también lo que se cifró con él o después: %lld archivo más."
-msgstr[1] "Eso deshace también lo que se cifró con él o después: %lld archivos más."
+msgstr[0] ""
+"Eso deshace también lo que se cifró con él o después: %lld archivo más."
+msgstr[1] ""
+"Eso deshace también lo que se cifró con él o después: %lld archivos más."
 
 #, c-format
 msgid ""

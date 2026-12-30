@@ -6572,7 +6572,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
         sqlite3_finalize(q);
     }
 #undef BEGAN
-    if (!rc && mode == 5)
+    if (!rc)
         rc = bd_exec(cat, "INSERT OR IGNORE INTO temp.restore_renamed SELECT cs.node_id, (SELECT p.rel_path FROM past p WHERE p.node_id=cs.node_id AND p.to_job=cs.job)"
                           " FROM temp.change_still cs JOIN temp.change_pick sp ON sp.ev=cs.ev WHERE cs.job>=sp.from_job") != 0;
     if (!rc && bd_test_restore_picks_not) {
@@ -9638,7 +9638,8 @@ static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_
     if (stats->files_gone_since > NO_COPY_NAMED)
         bd_logf(log, log_ctx, "%lld more that were there before the change of many files are gone since and not in this restore: only the first %d are named here, the others in the log file",
                 (long long)(stats->files_gone_since - NO_COPY_NAMED), NO_COPY_NAMED);
-    if (restore_prepare(cat, t, "SELECT s.name, r.was, n.rel_path FROM ", " JOIN sources s ON s.id=n.source_id JOIN temp.restore_renamed r ON r.node_id=n.id WHERE (" RESTORE_WHERE ") AND ?3=?3 ORDER BY n.id", &q) != 0) return -1;
+    if (restore_prepare(cat, t, "SELECT s.name, r.was, n.rel_path, COALESCE((" RESTORE_WHERE "),0) FROM ", " JOIN sources s ON s.id=n.source_id JOIN temp.restore_renamed r ON r.node_id=n.id"
+                        " WHERE (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/') AND ?3=?3 ORDER BY n.id", &q) != 0) return -1;
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
     sqlite3_bind_int64(q, 3, 0);
@@ -9646,7 +9647,8 @@ static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_
     sqlite3_bind_int64(q, 7, restore_before(opts));
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
         stats->files_other_name++;
-        bd_logf(log, log_ctx, "%s/%s: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one: it is in this restore as %s",
+        bd_logf(log, log_ctx, sqlite3_column_int(q, 3) ? "%s/%s: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one: it is in this restore as %s"
+                                                       : "%s/%s: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one, which is not in this restore: %s",
                 (const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 1), (const char *)sqlite3_column_text(q, 2));
     }
     sqlite3_finalize(q);

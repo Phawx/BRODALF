@@ -5275,6 +5275,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls more that were there before the change of many files are gone since and not in this restore. Only the first %ls are named here, the others in the log file."), 0},
     {"%p: not here yet: a change of many files hit it, and as it was before that it is only on a drive that is not plugged in, or is marked lost",
      N_(L"%ls: not here yet. A change of many files hit it, and as it was before that it is only on a drive that is not plugged in, or is marked lost."), 0},
+    {"%p: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one, which is not in this restore: %s",
+     N_(L"%ls: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one, which is not in this restore: %ls."), 0},
     {"%p: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one: it is in this restore as %s",
      N_(L"%ls: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one. It is in this restore as %ls."), 0},
     {"%p: came with the change of many files, so it is left out; no drive has it", N_(L"%ls: came with the change of many files, so it is left out. No drive has it."), 0},
@@ -9177,8 +9179,8 @@ static DWORD WINAPI worker(LPVOID arg)
                           L" %lld more that it hit are not in this: they were never backed up as before, so no drive has them."),
                     (long long)rs.files_before_never);
             if (rs.files_other_name)
-                say(j, TN(rs.files_other_name, L" %lld file comes under another name than before that change, that of a copy made as it began (the log has both).",
-                          L" %lld files come under other names than before that change, those of copies made as it began (the log has both)."),
+                say(j, TN(rs.files_other_name, L" %lld file that it took has its contents under another name, that of a copy made as that change began (the log has both).",
+                          L" %lld files that it took have their contents under other names, those of copies made as that change began (the log has both)."),
                     (long long)rs.files_other_name);
             if (rs.files_unsure)
                 say(j, TN(rs.files_unsure, L" %lld file is as before that change too, though it cannot be told whether that hit it: look at it. The log names it, and your drives keep the newer version.",

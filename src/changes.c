@@ -892,8 +892,8 @@ static int folders_find(bd_catalog *cat, const hits *h, folder_pair **out, size_
         } else f[++k] = f[i];
     }
     *n = k + 1;
-    /* Whole: it is gone, or no file is left in it but such as look encrypted. */
-    if (sqlite3_prepare_v2(cat->db, "SELECT " STATE_AFTER("n", "?2") " OR NOT EXISTS(SELECT 1 FROM nodes k WHERE k.parent_id=?1 AND k.is_dir=0 AND NOT " STATE_AFTER("k", "?2") " AND NOT EXISTS(SELECT 1 FROM versions kv WHERE kv.id=k.current_version_id AND kv.looks=" BD_STR(LOOKS_NOISE) ")) FROM nodes n WHERE n.id=?1", -1, &q, NULL) != SQLITE_OK) {
+    /* Whole: it is gone, or nothing is left in it but files of before that look encrypted now. */
+    if (sqlite3_prepare_v2(cat->db, "SELECT " STATE_AFTER("n", "?2") " OR NOT EXISTS(SELECT 1 FROM nodes k WHERE k.parent_id=?1 AND k.is_dir=0 AND NOT " STATE_AFTER("k", "?2") " AND NOT EXISTS(SELECT 1 FROM versions kv WHERE kv.id=k.current_version_id AND kv.looks=" BD_STR(LOOKS_NOISE) " AND EXISTS(SELECT 1 FROM versions kf WHERE kf.node_id=k.id AND kf.first_job<?2))) FROM nodes n WHERE n.id=?1", -1, &q, NULL) != SQLITE_OK) {
         free(f);
         return -1;
     }

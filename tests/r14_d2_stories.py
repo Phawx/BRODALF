@@ -277,7 +277,7 @@ class Life:
         if m and int(m[1]) > len(lines):
             bad.append("%s files are said to be as before, and %d are named" % (m[1], len(lines)))
         m = re.search(r"^(\d+) files? (?:is|are) not here yet, hit by it too", said, re.M)
-        waits = [p for p in self.hit if p not in got and self.good[p] in held and self.good[p] not in here]
+        waits = [p for p in self.hit if p not in got and p not in self.unsure and self.good[p] in held and self.good[p] not in here]
         lost = [p for p in self.hit if p not in got and self.good[p] not in held]
         if waits and not (m and int(m[1]) >= len(waits)):
             bad.append("%d files wait for a drive, and it says %s: %s" % (len(waits), m and m[1], ", ".join(waits[:3])))

@@ -9893,7 +9893,7 @@ static void say_undone(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%s, hit by it too: %s never backed up as before, so no drive has %s\n", count_of(rs->files_before_never, "file is not in this", "files are not in this"),
                rs->files_before_never == 1 ? "it was" : "they were", rs->files_before_never == 1 ? "it" : "them");
     if (!g_json && rs->files_other_name)
-        printf("%s under another name than before the change, that of a copy made as it began (each is named above, with both)\n", count_of(rs->files_other_name, "file comes", "files come"));
+        printf("%s the contents under another name, that of a copy made as the change began (each is named above, with both)\n", count_of(rs->files_other_name, "file that it took has", "files that it took have"));
     if (!g_json && rs->files_unsure) {
         const char *it = rs->files_unsure == 1 ? "it" : "them";
         printf("%s as before it too, though it cannot be told whether it hit %s (each is named above): found with the others,\n%s can still be read, or %s like a vault or a film. Look at %s. ",

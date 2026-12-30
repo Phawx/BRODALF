@@ -4753,6 +4753,7 @@ static void free_conflicts(conflict_row *c, int n)
 }
 
 /* Append to a job's summary. */
+static void gone_places_words(wchar_t *out, size_t cap);
 static void say(job *j, const wchar_t *fmt, ...)
 {
     size_t len = wcslen(j->summary);
@@ -5410,10 +5411,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"of another size on \"%s\": files in the folder \"%p\" (%n copies)", N_(L"Of another size on %ls: files in the folder %ls (%ls copies)."), 0},
     {"and in %n more folder there", N_(L"And in %ls more folder there."), 0},
     {"and in %n more folders there", N_(L"And in %ls more folders there."), 0},
-    {"the only copy of \"%p\" was among them, and it is not on this PC any more: no backup can copy it again",
-     N_(L"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."), 0},
-    {"the only copy of an older version of \"%p\" (version %n) was among them: no backup can copy that one again",
-     N_(L"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."), 0},
+    {"the only copy known of \"%p\" was among them, and it is not on this PC any more: no backup can copy it again",
+     N_(L"The only copy known of %ls was among them, and it is not on this PC any more: no backup can copy it again."), 0},
+    {"the only copy known of an older version of \"%p\" (version %n) was among them: no backup can copy that one again",
+     N_(L"The only copy known of an older version of %ls (version %ls) was among them: no backup can copy that one again."), 0},
     {"and the only copy of %n more like those", N_(L"And the only copy of %ls more like those."), 0},
     {"and the only copies of %n more like those", N_(L"And the only copies of %ls more like those."), 0},
     {"1 of them is an older version, or of a file not on this PC any more: no backup copies it to this drive again, but there is another copy of it",
@@ -5482,8 +5483,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n copies marked missing or unreadable are there again as they were, so they count again", NULL, CL_REVIVED_TOO},
     {"%n copy found missing, damaged or unreadable before is there now and reads right: it counts again", NULL, CL_READ_RIGHT},
     {"%n copies found missing, damaged or unreadable before are there now and read right: they count again", NULL, CL_READ_RIGHT},
-    {"%n whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now", NULL, CL_UNLISTED},
-    {"%n whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now", NULL, CL_UNLISTED},
+    {"%n whole file on \"%s\" was not in this database's list, as when a backup is cut off or files are copied there by hand: it is in it now", NULL, CL_UNLISTED},
+    {"%n whole files on \"%s\" were not in this database's list, as when a backup is cut off or files are copied there by hand: they are in it now", NULL, CL_UNLISTED},
     {"%n whole copy on the drive that still had the temp name of a backup cut off has its own name now", NULL, CL_NAMED},
     {"%n whole copies on the drive that still had the temp names of a backup cut off have their own names now", NULL, CL_NAMED},
     {"%n file on \"%s\" still has the temp name a backup that was cut off gave it, and may be a whole copy: the next backup, check or restore looks", NULL, CL_TEMPS},
@@ -5713,8 +5714,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is on a drive that is not plugged in. Plug in %ls to restore it."), 0},
     {"%p: v%n was never backed up to any drive, so it cannot be restored",
      N_(L"%ls: version %ls was never backed up to any drive, so it cannot be restored."), 0},
-    {"%p: v%n has no good copy left on any drive, so it cannot be restored",
-     N_(L"%ls: version %ls has no good copy left on any drive, so it cannot be restored."), 0},
+    {"%p: no good copy of v%n is known so far, so it cannot be restored",
+     N_(L"%ls: no good copy of version %ls is known so far, so it cannot be restored."), 0},
     {"%n file is taken as it was before many files changed", N_(L"%ls file is taken as it was before many files changed.")},
     {"%n files are taken as they were before many files changed", N_(L"%ls files are taken as they were before many files changed.")},
     {"%n file that was new with that change is left out; it is listed with the deleted files",
@@ -6318,8 +6319,8 @@ static const wchar_t *core_plural(int which, long long n)
         return TN(n, L"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again.",
                   L"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again.");
     case CL_UNLISTED:
-        return TN(n, L"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now.",
-                  L"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now.");
+        return TN(n, L"%ls whole file on %ls was not in this database's list, as when a backup is cut off or files are copied there by hand. It is in it now.",
+                  L"%ls whole files on %ls were not in this database's list, as when a backup is cut off or files are copied there by hand. They are in it now.");
     case CL_NAMED:
         return TN(n, L"%ls whole copy on the drive still had the temp name of a backup that was cut off. It has its own name now.",
                   L"%ls whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now.");
@@ -8339,7 +8340,12 @@ static DWORD WINAPI worker(LPVOID arg)
         if (never)
             say(j, TN(never, L" %lld of the deleted files was never backed up.", L" %lld of the deleted files were never backed up."),
                 (long long)never);
-        if (st.deleted_no_good)
+        wchar_t places[900] = L"";
+        if (st.deleted_no_good) gone_places_words(places, COUNT_OF(places));
+        if (places[0]) {
+            say(j, TN(st.deleted_no_good, L" No good copy of %lld of the deleted files is known so far.", L" No good copies of %lld of the deleted files are known so far."), (long long)st.deleted_no_good);
+            say(j, L" %ls", places);
+        } else if (st.deleted_no_good)
             say(j, TN(st.deleted_no_good, L" %lld of the deleted files has no good copy left: each was found damaged, missing or unreadable.",
                       L" %lld of the deleted files have no good copy left: each was found damaged, missing or unreadable."),
                 (long long)st.deleted_no_good);
@@ -9220,7 +9226,12 @@ static DWORD WINAPI worker(LPVOID arg)
         int64_t never = rs.files_no_copy - rs.files_no_good_copy;
         if (never > 0) say(j, TN(never, L" %lld was never backed up.", L" %lld were never backed up."), (long long)never);
         /* Backed up, but every copy is damaged or missing (U71). */
-        if (rs.files_no_good_copy)
+        wchar_t places[900] = L"";
+        if (rs.files_no_good_copy) gone_places_words(places, COUNT_OF(places));
+        if (places[0]) {
+            say(j, TN(rs.files_no_good_copy, L" No good copy of %lld is known so far.", L" No good copies of %lld are known so far."), (long long)rs.files_no_good_copy);
+            say(j, L" %ls", places);
+        } else if (rs.files_no_good_copy)
             say(j, TN(rs.files_no_good_copy, L" %lld has no good copy left: each copy was found damaged, missing or unreadable.",
                       L" %lld have no good copy left: each copy was found damaged, missing or unreadable."),
                 (long long)rs.files_no_good_copy);
@@ -9475,6 +9486,7 @@ static DWORD WINAPI worker(LPVOID arg)
          * asked about by the drives job (WM_APP_DONE). */
         j->look_again = bd_media_look_all(g_cat) > 0 || j->n_went > 0;
         bd_media_seen(g_cat);
+        bd_unlisted_look_all(g_cat, job_log, j); /* for what no good copy is known of since this job */
     }
     /* What the job changed is in the file already; here it is counted, for
      * the copies on the drives, and the disk made sure of. As a database
@@ -12019,8 +12031,8 @@ typedef struct {
 /* A disk that a drive was on before, or that has its ID too (bd_other_disk). */
 typedef struct {
     int64_t id, drive, only_there, last_seen_ms;
-    int connected, maybe, partly, wiped, lost, hide_names;
-    wchar_t label[300], at[400], disk[400];
+    int connected, maybe, partly, wiped, lost, hide_names, known, can_go;
+    wchar_t label[300], at[400], disk[400], also[300];
 } other_snap;
 
 typedef struct figures {
@@ -12035,6 +12047,7 @@ typedef struct figures {
     int64_t n_damaged;                 /* files a bit-rot scan found damaged (Damaged files...) */
     int has_gone;
     int64_t gone_only_lost;            /* of those, with good copies on drives marked lost or broken */
+    wchar_t gone_places[900];          /* the drives that may still have a file no good copy is known of (gone_places_words) */
     int64_t gone_no_copy;              /* deleted files not seen yet that no drive or extra place has a copy of now */
     bd_set_drive sd[96];               /* the drives each full copy is on, and how many files */
     int nsd;
@@ -12381,6 +12394,30 @@ static void disk_said(const bd_other_disk *o, wchar_t *out, size_t cap)
     free(serial);
 }
 
+/* The drives, and other disks of drives, that may have what no good copy is known
+ * of, and were not gone through for it yet: a sentence that names them; "" none. */
+static void gone_places_words(wchar_t *out, size_t cap)
+{
+    char names[600];
+    out[0] = 0;
+    if (!g_cat || !bd_gone_places(g_cat, 0, names, sizeof(names))) return;
+    wchar_t *w = widen(names);
+    swprintf(out, cap, T(L"It may still be on these, which were not looked through for it yet: %ls. Plug each of them in, and check one that is plugged in, before you give up a file."), w ? w : L"?");
+    free(w);
+}
+
+/* Of an other disk that nothing is known to be on alone: whether it can go. Only
+ * when that is certain; else what is not known, and what to do. As the command line
+ * says it. */
+static const wchar_t *other_disk_goes(const other_snap *o)
+{
+    return o->can_go ? o->connected ? T(L"What is on it is on your drives too.") : T(L"What was on it then is on your drives too.")
+         : o->partly ? T(L"Keep it: it was only seen beside the other one, and what else is on it was not looked at. Before you erase it, plug it in by itself and check it.")
+         : !o->known && o->connected ? T(L"Keep it: not all that is on it is known here yet.")
+         : !o->known ? T(L"Keep it: it may have been backed up to since this database knew all that is on it. Before you erase it, plug it in and look here again.")
+                     : T(L"Keep it: some of what is on it is on no drive that counts now. Check your drives first.");
+}
+
 static int fig_other_cb(void *ctx, const bd_other_disk *o)
 {
     figures *f = ctx;
@@ -12397,6 +12434,11 @@ static int fig_other_cb(void *ctx, const bd_other_disk *o)
     s->wiped = o->wiped;
     s->lost = o->lost;
     s->hide_names = o->hide_names;
+    s->known = o->known;
+    s->can_go = bd_other_disk_can_go(o);
+    wchar_t *also = widen(o->also);
+    swprintf(s->also, COUNT_OF(s->also), L"%.299ls", also ? also : L"");
+    free(also);
     wchar_t *l = widen(o->label), *at = widen(o->last_root);
     swprintf(s->label, COUNT_OF(s->label), L"%.299ls", l ? l : L"");
     swprintf(s->at, COUNT_OF(s->at), L"%.399ls", at ? at : L"");
@@ -12556,6 +12598,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
         f->has_gone = bd_list_deleted(g_cat, 0, 1, gone_no_copy_cb, none, NULL) == BD_OK;
         f->gone_no_copy = none[0];
         f->gone_only_lost = none[3];
+        if (none[2]) gone_places_words(f->gone_places, COUNT_OF(f->gone_places));
     }
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
     f->keyless = bd_catalog_has_passphrase(g_cat) && !bd_catalog_has_recovery_key(g_cat);
@@ -14291,7 +14334,8 @@ static void drive_form(HWND lv, const drive_snap *d)
         else if (o->only_there > 0)
             kv_row(lv, KV_FACT, L"", TN(o->only_there, L"%lld version of a file is on it alone: do not erase it or give it away.",
                                         L"%lld versions of files are on it alone: do not erase it or give it away."), (long long)o->only_there);
-        else kv_row(lv, KV_FACT, L"", L"%ls", T(L"What was recorded on it is on your drives too."));
+        else if (o->also[0]) kv_row(lv, KV_FACT, L"", T(L"Keep it: your drive %ls is on the same disk."), o->also);
+        else kv_row(lv, KV_FACT, L"", L"%ls", other_disk_goes(o));
     }
     if (!d->secondary && d->drive_test != BD_DRIVE_TEST_NONE && g_cat && !g_busy) {
         bd_drive_test_info ti;
@@ -15241,6 +15285,7 @@ static void update_drives_label(void)
                 long long n = (long long)g_gone_new,
                           none = (long long)(g_figs && g_figs->has_gone ? g_figs->gone_no_copy : g_gone_no_copy),
                           lost = (long long)(g_figs && g_figs->has_gone ? g_figs->gone_only_lost : g_gone_only_lost);
+                const wchar_t *places = g_figs && g_figs->has_gone ? g_figs->gone_places : L"";
                 if (none > n) none = n;
                 if (lost > none) lost = none;
                 swprintf(w->title, 200, TN(n, L"%lld file was deleted from your backup roots", L"%lld files were deleted from your backup roots"), n);
@@ -15260,13 +15305,23 @@ static void update_drives_label(void)
                                 L"%lld of them have copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it."),
                              lost);
                     size_t len = wcslen(w->text);
-                    if (none > lost)
+                    if (none > lost && places[0]) swprintf(w->text + len, 900 - len, L" %ls %ls", T(L"No good copy of the others is known so far."), places);
+                    else if (none > lost)
                         swprintf(w->text + len, 900 - len,
                                  TN(none - lost, L" %lld of them has no good copy on any drive and cannot be brought back.",
                                     L" %lld of them have no good copy on any drive and cannot be brought back."),
                                  none - lost);
                     len = wcslen(w->text);
                     if (n > none) swprintf(w->text + len, 900 - len, L" %ls", T(L"You can restore the others."));
+                }
+                else if (g_gone_no_good > 0 && places[0]) {
+                    swprintf(w->text, 900, TN(none, L"No good copy of %lld of them is known so far.", L"No good copies of %lld of them are known so far."), none);
+                    size_t len = wcslen(w->text);
+                    swprintf(w->text + len, 900 - len, L" %ls", places);
+                    if (n > none) {
+                        len = wcslen(w->text);
+                        swprintf(w->text + len, 900 - len, L" %ls", T(L"You can restore the others."));
+                    }
                 }
                 else if (g_gone_no_good > 0 && none == n)
                     swprintf(w->text, 900, L"%ls",
@@ -24293,7 +24348,13 @@ static void add_short_words(wtext *t, const bd_restore_counts *rc, int older, in
         f = TN(none, L"\n%lld file has no copy on any drive.\n", L"\n%lld files have no copy on any drive.\n");
         wadd(t, f + (skip && *f == L'\n'), (long long)none);
     }
-    if (rc->files_no_good_copy) {
+    wchar_t places[900] = L"";
+    if (rc->files_no_good_copy) gone_places_words(places, COUNT_OF(places));
+    if (places[0]) {
+        f = TN(rc->files_no_good_copy, L"\nNo good copy of %lld file is known so far.\n", L"\nNo good copies of %lld files are known so far.\n");
+        wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_no_good_copy);
+        wadd(t, L"%ls\n", places);
+    } else if (rc->files_no_good_copy) {
         f = TN(rc->files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged, missing or unreadable.\n",
                L"\n%lld files have no good copy left: each copy was found damaged, missing or unreadable.\n");
         wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_no_good_copy);
@@ -25166,7 +25227,7 @@ static void cmd_restore(void)
 static int confirm_checked(HWND owner, const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check);
 
 /* The list's rows, by row; and what the user chose to restore. */
-typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out, backed_up, copies_bad, only_lost, only_other; } del_row; /* only_lost: its copies are on drives marked lost or broken */
+typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out, backed_up, copies_bad, unsure, only_lost, only_other; } del_row; /* unsure: a drive that was not looked through yet may have it; only_lost: its copies are on drives marked lost or broken */
 static int64_t g_del_left_out; /* rows left out by a skip rule, not deleted (U142) */
 static del_row *g_del, *g_del_pick;
 static int g_del_n, g_del_npick;
@@ -25286,6 +25347,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].root = xstrdup(d->source_name);
     g_del[g_del_n].left_out = d->left_out;
     g_del[g_del_n].copies_bad = d->copies_bad;
+    g_del[g_del_n].unsure = d->copies_bad && d->maybe_on[0];
     g_del[g_del_n].only_lost = d->lost_drives[0] && !d->same_as[0];
     int older = !d->drives[0] && d->older_drives[0] != 0;
     g_del[g_del_n].backed_up = d->restorable && !g_del[g_del_n].only_lost; /* W16 */
@@ -25343,7 +25405,11 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
             free(w);
             free(to);
         }
-        if (!r.is) wcscpy(on, T(L"No good copy left"));
+        if (!r.is && d->maybe_on[0]) {
+            wchar_t *w = widen(d->maybe_on);
+            swprintf(on, 600, T(L"No good copy known so far. Not looked for yet on %ls"), w ? w : L"?");
+            free(w);
+        } else if (!r.is) wcscpy(on, T(L"No good copy left"));
         free(r.is);
     }
     else wcscpy(on, T(L"No copy on any drive")); /* never backed up, or its copies went with a drive */
@@ -25643,16 +25709,24 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             /* None of them was ever backed up, or no good copy is left: no
              * copies to promise (critique 0.25.0, W16; 0.26.0, 60; U101). */
-            int with_copies = 0, bad = 0, only_lost = 0, only_other = 0;
+            int with_copies = 0, bad = 0, unsure = 0, only_lost = 0, only_other = 0;
             for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
                 int row = lv_index(lv, pos);
                 if (row >= 0 && row < g_del_n && g_del[row].only_other) only_other++;
+                if (row >= 0 && row < g_del_n && g_del[row].unsure) unsure++;
                 if (row >= 0 && row < g_del_n && g_del[row].backed_up) with_copies++;
                 else if (row >= 0 && row < g_del_n && g_del[row].only_lost) only_lost++;
                 else if (row >= 0 && row < g_del_n && g_del[row].copies_bad) bad++;
             }
-            wchar_t q[700];
-            if (only_other)
+            wchar_t q[1400], places[900] = L"";
+            if (unsure) gone_places_words(places, COUNT_OF(places));
+            if (places[0] && !only_other) {
+                swprintf(q, 1400, TN(sel, L"Forget %d deleted file?\n\nNo good copy of it is known so far. Forgotten, BRODALF does not restore it from wherever it may turn up. This cannot be undone.",
+                                     L"Forget %d deleted files?\n\nNo good copy of some of them is known so far. Forgotten, BRODALF does not restore them from wherever they may turn up. This cannot be undone."),
+                         sel);
+                size_t len = wcslen(q);
+                swprintf(q + len, 1400 - len, L"\n\n%ls", places);
+            } else if (only_other)
                 swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nIts only good copy is on the disk that a drive of yours was on before: plug that disk in, "
                                          L"and the file can be restored. Forgotten, BRODALF can no longer restore it. This cannot be undone.",
                                     L"Forget %d deleted files?\n\nSome have their only good copy on the disk that a drive of yours was on before: plug that "
@@ -28541,6 +28615,25 @@ static int newer_away_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* The disk a drive was on before that is another one now, or a second one with its
+ * ID: it may have been backed up to after that copy of the database was saved. */
+static void away_other_add(newer_away *a, const other_snap *o)
+{
+    if (o->connected || o->lost || o->wiped || o->known || o->maybe) return;
+    size_t len = wcslen(a->names);
+    if (a->n < 5) swprintf(a->names + len, COUNT_OF(a->names) - len, L"%ls%.120ls (%.160ls)", a->n ? L", " : L"", o->label, o->disk);
+    else if (a->n == 5) swprintf(a->names + len, COUNT_OF(a->names) - len, L", ...");
+    a->n++;
+}
+
+static int newer_other_cb(void *ctx, const bd_other_disk *o)
+{
+    figures *f = calloc(1, sizeof(*f));
+    if (f && fig_other_cb(f, o) == 0 && f->n_others) away_other_add(ctx, &f->others[0]);
+    free(f);
+    return 0;
+}
+
 static void away_newer_words(const newer_away *a, wchar_t *out, size_t cap)
 {
     out[0] = 0;
@@ -28609,6 +28702,7 @@ static void recovered_words(wchar_t *out, size_t cap)
         free(w);
         a.n++;
     }
+    for (int i = 0; i < f->n_others; i++) away_other_add(&a, &f->others[i]);
     wchar_t more[1200];
     away_newer_words(&a, more, COUNT_OF(more));
     n = wcslen(out);
@@ -28916,6 +29010,7 @@ static void after_scan(job *j)
         newer_away a;
         memset(&a, 0, sizeof(a));
         bd_list_media(g_cat, newer_away_cb, &a);
+        bd_list_other_disks(g_cat, 0, newer_other_cb, &a);
         away_newer_words(&a, more, COUNT_OF(more));
         if (more[0]) log_append(more);
         update_drives_label();

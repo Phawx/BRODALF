@@ -385,9 +385,9 @@ static int media_join(taking *k)
     if (sqlite3_prepare_v2(cat->db, "SELECT x.id, x.label, x.disk_id, x.uuid, x.secondary FROM theirs.media x WHERE x.id NOT IN (SELECT t FROM temp.take_media) ORDER BY x.id", -1, &q, NULL) != SQLITE_OK) return -1;
     int rc = sqlite3_prepare_v2(cat->db,
                                 "INSERT INTO main.media(uuid, label, last_root, total_bytes, free_bytes, added_ms, last_seen_ms, encrypted, location, disk_id, standing, retired_ms,"
-                                "  doubt_root, doubt_other, wiped_ms, secondary, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job)"
+                                "  doubt_root, doubt_other, wiped_ms, secondary, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job, known)"
                                 " SELECT ?4, ?2, last_root, total_bytes, free_bytes, added_ms, last_seen_ms, encrypted, location, ?3, standing, retired_ms,"
-                                "  doubt_root, doubt_other, wiped_ms, ?5, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job"
+                                "  doubt_root, doubt_other, wiped_ms, ?5, limit_bytes, hide_names, write_refused, write_refused_ms, setup_ms, through_job, 0"
                                 "  FROM theirs.media WHERE id=?1", -1, &add, NULL) == SQLITE_OK ? 0 : -1;
     if (rc || sqlite3_prepare_v2(cat->db, "INSERT INTO temp.take_media VALUES(?1,?2,1)", -1, &map, NULL) != SQLITE_OK) {
         sqlite3_finalize(q);
@@ -465,15 +465,19 @@ static int media_due(taking *k, int64_t id)
     return 0;
 }
 
-/* Whether the drive is the disk it was is in doubt here alone: theirs knows
- * it on the disk it is on now. */
+/* Whether the drive is the disk it was is in doubt here alone: theirs has no
+ * doubt of the disk it is on now, and that is the one it was on, formatted since.
+ * With two disks what is on this one is known once a check read every copy. */
 static void disk_settled(taking *k)
 {
     char sql[96];
     bd_disk_ident now;
     if (!bd_drive_stands(k->cat, k->drive, BD_STAND_OTHER_DISK) || bd_drive_stands(k->cat, k->drive, BD_STAND_HIT | BD_STAND_TWICE | BD_STAND_OLDER) || !bd_disk_last(k->cat, k->drive, &now)) return;
     snprintf(sql, sizeof(sql), "SELECT t FROM temp.take_media WHERE m=%lld", (long long)k->drive);
-    if (bd_disk_read_by(k->cat->db, "theirs", one(k->cat, sql), &now)) bd_drive_doubt_over(k->cat, k->drive);
+    int64_t there = one(k->cat, sql);
+    if (!bd_disk_read_by(k->cat->db, "theirs", there, &now) || bd_other_disk_formatted(k->cat, k->drive, &now) != 0) return;
+    snprintf(sql, sizeof(sql), "SELECT drive_doubt(standing) FROM theirs.media WHERE id=%lld", (long long)there);
+    if (one(k->cat, sql) == 0) bd_drive_doubt_over(k->cat, k->drive);
 }
 
 static int media_facts(bd_catalog *cat)
@@ -489,8 +493,9 @@ static int media_facts(bd_catalog *cat)
              "  encrypted=MAX(encrypted, (SELECT x.encrypted FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id))),"
              "  hide_names=MAX(hide_names, (SELECT x.hide_names FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)))"
              "  WHERE id IN (SELECT m FROM temp.take_media WHERE NOT added);"
-             /* Broken, hit by ransomware, smaller than it says: whoever found
-              * that, until it was looked at here again. Lost: when it was not
+             /* Broken, hit by ransomware, smaller than it says, a disk whose
+              * copies no check read: whoever found that, until it was looked
+              * at here again. Lost: when it was not
               * seen here since. */
              " UPDATE main.media SET standing=standing|x.bits, retired_ms=CASE WHEN x.bits&3 THEN COALESCE(media.retired_ms, x.retired_ms) ELSE media.retired_ms END"
              "  FROM (SELECT t.m AS id, x.retired_ms, x.standing & (%d | CASE WHEN x.retired_ms>COALESCE(m.last_seen_ms,0) AND t.m NOT IN (SELECT media_id FROM temp.connected) THEN 1 ELSE 0 END) AS bits"
@@ -498,7 +503,7 @@ static int media_facts(bd_catalog *cat)
              " INSERT OR IGNORE INTO main.media_hardware SELECT t.m, h.read_ms, h.vendor, h.model, h.serial, h.firmware, h.bus, h.disk_bytes, h.volume_name, h.volume_serial, h.filesystem,"
              "  h.smart, h.health, h.temperature_c, h.power_on_hours, h.power_cycles, h.reallocated, h.pending, h.uncorrectable, h.percent_used, h.note, h.table_id"
              "  FROM temp.take_media t JOIN theirs.media_hardware h ON h.media_id=t.t WHERE t.added;",
-             BD_STAND_BROKEN | BD_STAND_HIT | BD_STAND_READ_ERRORS);
+             BD_STAND_BROKEN | BD_STAND_HIT | BD_STAND_READ_ERRORS | BD_STAND_DOUBT);
     if (bd_exec(cat, sql) != 0) return -1;
     return bd_exec(cat,
                    " INSERT INTO main.space_log(media_id, at_ms, total_bytes, free_bytes, event) SELECT t.m, x.at_ms, x.total_bytes, x.free_bytes, x.event"
@@ -2376,6 +2381,8 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
             }
             bd_unlisted_due_set(cat, stats->media_id, stats->look_again);
         }
+        /* Whoever has the other copy may use any disk that is not here. */
+        bd_disks_unknown(cat, 0);
         bd_unlisted_look_all(cat, log, log_ctx);
         /* What this one had no list of until now was not looked at yet. */
         char *root = stats->media_id && !bd_media_copy_not_held(cat, stats->media_id) ? bd_connected_root(cat, stats->media_id) : NULL;

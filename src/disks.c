@@ -265,6 +265,13 @@ int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out)
     return got;
 }
 
+int bd_disk_formatted(const bd_disk_ident *a, const bd_disk_ident *b)
+{
+    bd_disk_ident x = *a, y = *b;
+    x.volume[0] = y.volume[0] = '\0';
+    return bd_disk_compare(&x, &y, 1) >= BD_DISK_TABLE;
+}
+
 int bd_disk_read_by(sqlite3 *db, const char *schema, int64_t media_id, const bd_disk_ident *now)
 {
     char sql[160];

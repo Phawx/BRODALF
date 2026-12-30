@@ -1994,15 +1994,15 @@ msgstr "Y en %ls carpetas más de esa unidad."
 
 #, c-format
 msgid ""
-"The only copy of %ls was among them, and it is not on this PC any more: no backup can copy it again."
+"The only copy known of %ls was among them, and it is not on this PC any more: no backup can copy it again."
 msgstr ""
-"Entre ellas estaba la única copia de %ls, que ya no está en este PC: ninguna copia de seguridad puede volver a copiarlo."
+"Entre ellas estaba la única copia conocida de %ls, y el archivo ya no está en este PC: ninguna copia de seguridad puede volver a copiarlo."
 
 #, c-format
 msgid ""
-"The only copy of an older version of %ls (version %ls) was among them: no backup can copy that one again."
+"The only copy known of an older version of %ls (version %ls) was among them: no backup can copy that one again."
 msgstr ""
-"Entre ellas estaba la única copia de una versión anterior de %ls (versión %ls): ninguna copia de seguridad puede volver a copiarla."
+"Entre ellas estaba la única copia conocida de una versión anterior de %ls (versión %ls): ninguna copia de seguridad puede volver a copiarla."
 
 #, c-format
 msgid "And the only copy of %ls more like those."
@@ -2605,9 +2605,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"%ls: version %ls has no good copy left on any drive, so it cannot be restored."
+"%ls: no good copy of version %ls is known so far, so it cannot be restored."
 msgstr ""
-"%ls: de la versión %ls no queda ninguna copia buena en ninguna unidad, así que no se puede restaurar."
+"%ls: por ahora no se conoce ninguna copia buena de la versión %ls, así que no se puede restaurar."
 
 #, c-format
 msgid "%ls file is taken as it was before many files changed."
@@ -4084,13 +4084,13 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now."
+"%ls whole file on %ls was not in this database's list, as when a backup is cut off or files are copied there by hand. It is in it now."
 msgid_plural ""
-"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now."
+"%ls whole files on %ls were not in this database's list, as when a backup is cut off or files are copied there by hand. They are in it now."
 msgstr[0] ""
-"%ls archivo entero en %ls no estaba en la lista de esta base de datos, porque una copia de seguridad en ella se interrumpió. Ahora cuenta como guardado."
+"%ls archivo completo en %ls no estaba en la lista de esta base de datos, como tras una copia de seguridad interrumpida o cuando se copian archivos allí a mano. Ahora ya está."
 msgstr[1] ""
-"%ls archivos enteros en %ls no estaban en la lista de esta base de datos, porque una copia de seguridad en ella se interrumpió. Ahora cuentan como guardados."
+"%ls archivos completos en %ls no estaban en la lista de esta base de datos, como tras una copia de seguridad interrumpida o cuando se copian archivos allí a mano. Ahora ya están."
 
 #, c-format
 msgid ""
@@ -5162,6 +5162,14 @@ msgstr[0] " %lld de los archivos eliminados nunca tuvo copia de seguridad."
 msgstr[1] " %lld de los archivos eliminados nunca tuvieron copia de seguridad."
 
 #, c-format
+msgid " No good copy of %lld of the deleted files is known so far."
+msgid_plural " No good copies of %lld of the deleted files are known so far."
+msgstr[0] ""
+" De %lld de los archivos eliminados no se conoce por ahora ninguna copia buena."
+msgstr[1] ""
+" De %lld de los archivos eliminados no se conoce por ahora ninguna copia buena."
+
+#, c-format
 msgid ""
 " %lld of the deleted files has no good copy left: each was found damaged, missing or unreadable."
 msgid_plural ""
@@ -5954,6 +5962,12 @@ msgid " %lld was never backed up."
 msgid_plural " %lld were never backed up."
 msgstr[0] " %lld nunca se copió."
 msgstr[1] " %lld nunca se copiaron."
+
+#, c-format
+msgid " No good copy of %lld is known so far."
+msgid_plural " No good copies of %lld are known so far."
+msgstr[0] " De %lld no se conoce por ahora ninguna copia buena."
+msgstr[1] " De %lld no se conoce por ahora ninguna copia buena."
 
 #, c-format
 msgid ""
@@ -6828,6 +6842,36 @@ msgstr "volumen"
 
 msgid "a disk that says nothing about itself"
 msgstr "un disco que no dice nada de sí mismo"
+
+#, c-format
+msgid ""
+"It may still be on these, which were not looked through for it yet: %ls. Plug each of them in, and check one that is plugged in, before you give up a file."
+msgstr ""
+"Aún puede estar en estos, donde todavía no se ha buscado: %ls. Conecta cada uno, y comprueba el que ya esté conectado, antes de dar por perdido un archivo."
+
+msgid "What is on it is on your drives too."
+msgstr "Lo que hay en él está también en tus unidades."
+
+msgid "What was on it then is on your drives too."
+msgstr "Lo que había entonces en él está también en tus unidades."
+
+msgid ""
+"Keep it: it was only seen beside the other one, and what else is on it was not looked at. Before you erase it, plug it in by itself and check it."
+msgstr ""
+"Consérvalo: solo se vio junto al otro, y no se miró qué más hay en él. Antes de borrarlo, conéctalo solo y compruébalo."
+
+msgid "Keep it: not all that is on it is known here yet."
+msgstr "Consérvalo: aquí aún no se conoce todo lo que hay en él."
+
+msgid ""
+"Keep it: it may have been backed up to since this database knew all that is on it. Before you erase it, plug it in and look here again."
+msgstr ""
+"Consérvalo: puede que se haya hecho alguna copia de seguridad en él desde que esta base de datos conocía todo lo que tiene. Antes de borrarlo, conéctalo y vuelve a mirar aquí."
+
+msgid ""
+"Keep it: some of what is on it is on no drive that counts now. Check your drives first."
+msgstr ""
+"Consérvalo: parte de lo que hay en él no está en ninguna unidad que cuente ahora. Comprueba primero tus unidades."
 
 #, c-format
 msgid "%ls; plugged in now at %ls"
@@ -7942,8 +7986,9 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld versiones de archivos están solo en él: no lo borres ni lo regales."
 
-msgid "What was recorded on it is on your drives too."
-msgstr "Lo que constaba en él está también en tus unidades."
+#, c-format
+msgid "Keep it: your drive %ls is on the same disk."
+msgstr "Consérvalo: tu unidad %ls está en el mismo disco."
 
 msgid "Drive test"
 msgstr "Prueba de la unidad"
@@ -8659,6 +8704,9 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld de ellos solo tienen copias en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\"."
 
+msgid "No good copy of the others is known so far."
+msgstr "De los demás no se conoce por ahora ninguna copia buena."
+
 #, c-format
 msgid ""
 " %lld of them has no good copy on any drive and cannot be brought back."
@@ -8671,6 +8719,12 @@ msgstr[1] ""
 
 msgid "You can restore the others."
 msgstr "Puedes restaurar los demás."
+
+#, c-format
+msgid "No good copy of %lld of them is known so far."
+msgid_plural "No good copies of %lld of them are known so far."
+msgstr[0] "De %lld de ellos no se conoce por ahora ninguna copia buena."
+msgstr[1] "De %lld de ellos no se conoce por ahora ninguna copia buena."
 
 msgid ""
 "No good copy of it is left: its copies were found damaged, missing or unreadable. If it is still in the Recycle Bin, put it back from there."
@@ -8709,6 +8763,22 @@ msgstr[0] ""
 "%lld de ellos no tiene ninguna copia en tus unidades y no se puede restaurar. Las copias de los demás siguen en tus unidades: puedes restaurarlos, seguir controlándolos u olvidarlos."
 msgstr[1] ""
 "%lld de ellos no tienen ninguna copia en tus unidades y no se pueden restaurar. Las copias de los demás siguen en tus unidades: puedes restaurarlos, seguir controlándolos u olvidarlos."
+
+#, c-format
+msgid "%lld file is gone from your backup roots"
+msgid_plural "%lld files are gone from your backup roots"
+msgstr[0] "Falta %lld archivo en tus carpetas de origen"
+msgstr[1] "Faltan %lld archivos en tus carpetas de origen"
+
+#, c-format
+msgid ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before."
+msgid_plural ""
+" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."
+msgstr[0] ""
+" %lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" lo trae de vuelta como estaba antes."
+msgstr[1] ""
+" %lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" los trae de vuelta como estaban antes."
 
 msgid "Review it..."
 msgid_plural "Review them..."
@@ -12689,6 +12759,20 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "\n"
+"No good copy of %lld file is known so far.\n"
+msgid_plural ""
+"\n"
+"No good copies of %lld files are known so far.\n"
+msgstr[0] ""
+"\n"
+"De %lld archivo no se conoce por ahora ninguna copia buena.\n"
+msgstr[1] ""
+"\n"
+"De %lld archivos no se conoce por ahora ninguna copia buena.\n"
+
+#, c-format
+msgid ""
+"\n"
 "%lld file has no good copy left: each copy was found damaged, missing or unreadable.\n"
 msgid_plural ""
 "\n"
@@ -13217,6 +13301,24 @@ msgstr[1] ""
 "\n"
 "Se eliminaron de sus carpetas después de hacerles copia de seguridad. Vuelven tal como se vieron por última vez."
 
+#, c-format
+msgid ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted it."
+msgid_plural ""
+"\n"
+"\n"
+"%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."
+msgstr[0] ""
+"\n"
+"\n"
+"%lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados, así que quizá no lo eliminaste tú."
+msgstr[1] ""
+"\n"
+"\n"
+"%lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados, así que quizá no los eliminaste tú."
+
 msgid "Only the files there now"
 msgstr "Solo los archivos que hay ahora"
 
@@ -13425,6 +13527,10 @@ msgstr "Solo en %ls, marcada como perdida o averiada"
 msgid "On %ls, in a folder renamed to %ls: give it its old name back"
 msgstr "En %ls, en una carpeta que ahora se llama %ls: devuélvele su nombre"
 
+#, c-format
+msgid "No good copy known so far. Not looked for yet on %ls"
+msgstr "Por ahora sin copia buena conocida. Aún no se ha buscado en %ls"
+
 msgid "No good copy left"
 msgstr "Sin ninguna copia buena"
 
@@ -13564,6 +13670,24 @@ msgstr "No se ha podido registrar eso."
 
 msgid "Select the files to forget first."
 msgstr "Primero selecciona los archivos que quieres olvidar."
+
+#, c-format
+msgid ""
+"Forget %d deleted file?\n"
+"\n"
+"No good copy of it is known so far. Forgotten, BRODALF does not restore it from wherever it may turn up. This cannot be undone."
+msgid_plural ""
+"Forget %d deleted files?\n"
+"\n"
+"No good copy of some of them is known so far. Forgotten, BRODALF does not restore them from wherever they may turn up. This cannot be undone."
+msgstr[0] ""
+"¿Olvidar %d archivo eliminado?\n"
+"\n"
+"Por ahora no se conoce ninguna copia buena de él. Una vez olvidado, BRODALF no lo restaurará aunque aparezca alguna. Esto no se puede deshacer."
+msgstr[1] ""
+"¿Olvidar %d archivos eliminados?\n"
+"\n"
+"De algunos no se conoce por ahora ninguna copia buena. Una vez olvidados, BRODALF no los restaurará aunque aparezca alguna. Esto no se puede deshacer."
 
 #, c-format
 msgid ""
@@ -20027,37 +20151,3 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
-
-#, c-format
-msgid "%lld file is gone from your backup roots"
-msgid_plural "%lld files are gone from your backup roots"
-msgstr[0] "Falta %lld archivo en tus carpetas de origen"
-msgstr[1] "Faltan %lld archivos en tus carpetas de origen"
-
-#, c-format
-msgid ""
-" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings it back as it was before."
-msgid_plural ""
-" %lld of them went as new files came that look encrypted: if that was not you, it can be ransomware. Restore everything... brings them back as they were before."
-msgstr[0] ""
-" %lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" lo trae de vuelta como estaba antes."
-msgstr[1] ""
-" %lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados: si no fuiste tú, puede ser ransomware. \"Restaurar todo...\" los trae de vuelta como estaban antes."
-
-#, c-format
-msgid ""
-"\n"
-"\n"
-"%lld of them went as new files came that look encrypted, so it need not have been you who deleted it."
-msgid_plural ""
-"\n"
-"\n"
-"%lld of them went as new files came that look encrypted, so it need not have been you who deleted them."
-msgstr[0] ""
-"\n"
-"\n"
-"%lld de ellos desapareció cuando llegaron archivos nuevos que parecen cifrados, así que quizá no lo eliminaste tú."
-msgstr[1] ""
-"\n"
-"\n"
-"%lld de ellos desaparecieron cuando llegaron archivos nuevos que parecen cifrados, así que quizá no los eliminaste tú."

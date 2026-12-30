@@ -68,7 +68,7 @@ typedef struct { uint64_t h; size_t first; int64_t no; int sealed; } spot;
 
 /* temp: named like half a copy; suspect: a copy that was found missing had
  * this place (2: that is what the database says there is; its copy of the
- * drive is from before the drive was emptied and filled again); aside: named like a damaged copy that a backup moved aside;
+ * drive is from before the drive was emptied and filled again; 3: a damaged one has it); aside: named like a damaged copy that a backup moved aside;
  * made_ns: when it was made there, 0 not known; late: one of the last (late_pick). */
 typedef struct { char *rel; int64_t size, mtime_ns, made_ns; int temp, suspect, aside, late; } stray;
 
@@ -95,6 +95,8 @@ typedef struct {
     size_t n_known, cap_known;
     uint64_t *gone; /* of them, those marked missing */
     size_t n_gone, cap_gone;
+    uint64_t *odd; /* and those whose copy is damaged, when versions are looked for that no good copy is known of */
+    size_t n_odd, cap_odd;
     stray *s;
     size_t n_s, cap_s;
     ver *v;        /* by file, then number */
@@ -118,6 +120,8 @@ typedef struct {
     struct { int64_t backup, job; } *jobs; /* what the backup read again is recorded in this one */
     size_t n_jobs, cap_jobs;
     int fresh;       /* schema is a database that no scan of this PC followed: a recovery, or a copy taken in */
+    int light;       /* no doubt about the copies recorded: of those marked missing only the ones of versions no good copy is known of are read */
+    int hands_off;   /* another disk of a drive: nothing on it gets another name */
     int broken; /* out of memory, or the database cannot be read */
     int partly; /* not all of the folder could be listed, or stopped */
     bd_unlisted *out;
@@ -210,24 +214,37 @@ static int one_case(const char *dir)
     return one;
 }
 
+static int64_t one_i64(finder *f, const char *fmt, int64_t a, int64_t b);
+
 static void known_read(finder *f)
 {
     sqlite3_stmt *q;
-    if (ask(f, &q, "SELECT path_on_media, state='missing' FROM @copies WHERE media_id=?1 UNION ALL SELECT path_on_media, 0 FROM @forgotten_copies WHERE media_id=?1"
+    if (ask(f, &q, "SELECT path_on_media, CASE state WHEN 'missing' THEN NOT ?3 OR version_id IN (SELECT version_id FROM main.gone_versions) WHEN 'bad' THEN 3*?2 ELSE 0 END FROM @copies WHERE media_id=?1 UNION ALL SELECT path_on_media, 0 FROM @forgotten_copies WHERE media_id=?1"
                    " UNION ALL SELECT path_on_media, 0 FROM @plain_left WHERE media_id=?1") != 0)
         return;
     sqlite3_bind_int64(q, 1, f->media_id);
+    /* A copy that is not as it was written: another file was copied over it,
+     * maybe, and may be the only one of a version of its own. */
+    sqlite3_bind_int(q, 2, strcmp(f->schema, "main") == 0 && one_i64(f, "SELECT EXISTS(SELECT 1 FROM main.gone_versions)", 0, 0) != 0);
+    sqlite3_bind_int(q, 3, f->light);
     while (!f->broken && sqlite3_step(q) == SQLITE_ROW) {
         uint64_t h = path_hash(f, (const char *)sqlite3_column_text(q, 0));
         if (more((void **)&f->known, f->n_known, &f->cap_known, sizeof(*f->known)) != 0) f->broken = 1;
         else f->known[f->n_known++] = h;
-        if (!sqlite3_column_int(q, 1)) continue;
+        int how = sqlite3_column_int(q, 1);
+        if (!how) continue;
+        if (how == 3) {
+            if (more((void **)&f->odd, f->n_odd, &f->cap_odd, sizeof(*f->odd)) != 0) f->broken = 1;
+            else f->odd[f->n_odd++] = h;
+            continue;
+        }
         if (more((void **)&f->gone, f->n_gone, &f->cap_gone, sizeof(*f->gone)) != 0) f->broken = 1;
         else f->gone[f->n_gone++] = h;
     }
     ended(f, q);
     if (f->n_known) qsort(f->known, f->n_known, sizeof(*f->known), by_u64);
     if (f->n_gone) qsort(f->gone, f->n_gone, sizeof(*f->gone), by_u64);
+    if (f->n_odd) qsort(f->odd, f->n_odd, sizeof(*f->odd), by_u64);
 }
 
 /* ---- the drive's folder ----------------------------------------------------- */
@@ -268,6 +285,7 @@ static int folder_cb(void *ctx, bd_walk_folder *w)
         }
         uint64_t h = path_hash(f, rel);
         int suspect = f->n_gone && bsearch(&h, f->gone, f->n_gone, sizeof(h), by_u64) != NULL;
+        if (!suspect && f->n_odd && bsearch(&h, f->odd, f->n_odd, sizeof(h), by_u64)) suspect = 3;
         if (!suspect && f->n_known && bsearch(&h, f->known, f->n_known, sizeof(h), by_u64)) {
             free(rel);
             continue;
@@ -511,7 +529,7 @@ static taken *taken_add(finder *f, stray *s, int64_t node, int sealed, int read_
     t->mtime_ns = s->mtime_ns;
     t->sealed = sealed;
     t->read_back = read_back;
-    t->evict = s->suspect;
+    t->evict = s->suspect == 3 ? 1 : s->suspect;
     /* (A file of the person's own may be named like half a copy.) */
     t->temp = s->temp && !names_file(f, s->rel, node);
     t->rel = s->rel;
@@ -977,7 +995,7 @@ static int by_sum(finder *f, stray *s, int sealed)
     int known = from < f->n_v && size_as(&f->v[f->by_size[from]], sealed) == s->size;
     if (!known && !entry_sized(f, s->size)) return 0;
     if (sealed && !f->key) return -2;
-    if (s->temp && f->cat->reading && strcmp(f->schema, "main") == 0) return -4;
+    if (s->temp && ((f->cat->reading && strcmp(f->schema, "main") == 0) || f->hands_off)) return -4;
     char hash[BD_HASH_HEX_LEN + 1], *path = bd_sprintf("%s/%s", f->dir, s->rel);
     int rc = path ? bd_hash_copy_fresh(path, sealed ? f->key : NULL, hash, NULL) : -1, looks = bd_looks_last();
     free(path);
@@ -1059,7 +1077,7 @@ static char *file_named(finder *f, int64_t node)
 
 static void not_known(finder *f, stray *s)
 {
-    if (s->suspect == 2) return; /* for a check to say */
+    if (s->suspect > 1) return; /* for a check to say, or said */
     size_t place = place_of(f, s);
     /* A damaged copy moved aside, where no file is really named so. */
     if (s->aside && place == f->n_spots) return;
@@ -1306,7 +1324,7 @@ static int evict(finder *f, const taken *t)
     }
     ended(f, q);
     if (!id) return 0;
-    if (ask(f, &u, t->evict == 2 ? "UPDATE OR IGNORE @copies SET path_on_media=?2, state='missing' WHERE id=?1" : "UPDATE OR IGNORE @copies SET path_on_media=?2 WHERE id=?1 AND state='missing'") != 0) return -1;
+    if (ask(f, &u, t->evict == 2 ? "UPDATE OR IGNORE @copies SET path_on_media=?2, state='missing' WHERE id=?1" : "UPDATE OR IGNORE @copies SET path_on_media=?2 WHERE id=?1 AND state<>'ok'") != 0) return -1;
     int moved = 0;
     for (int k = 1; k < 1000 && !moved; k++) {
         char tag[48];
@@ -1597,12 +1615,13 @@ static int drive_read(finder *f)
 {
     sqlite3_stmt *q;
     int there = 0;
-    if (ask(f, &q, "SELECT encrypted, hide_names, substr(uuid,1,36) FROM @media WHERE id=?1") != 0) return -1;
+    if (ask(f, &q, "SELECT encrypted, hide_names, substr(uuid,1,36), secondary FROM @media WHERE id=?1") != 0) return -1;
     sqlite3_bind_int64(q, 1, f->media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         there = 1;
         f->encrypted = sqlite3_column_int(q, 0) != 0;
         f->hide = f->encrypted && sqlite3_column_int(q, 1);
+        f->hands_off = sqlite3_column_int(q, 3) == BD_OTHER_DISK;
         if (f->hide && f->key) bd_names_key(f->key, (const char *)sqlite3_column_text(q, 2), f->names);
     }
     ended(f, q);
@@ -1654,6 +1673,7 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     f.media_id = media_id;
     f.key = key;
     f.out = out;
+    f.light = cat->look_light && strcmp(schema, "main") == 0;
     f.fresh = strcmp(schema, "main") != 0 || cat->recovering;
     out->media_id = media_id;
     snprintf(out->folder, sizeof(out->folder), "%s", dir);
@@ -1702,6 +1722,7 @@ bd_status bd_unlisted_find(bd_catalog *cat, const char *schema, int64_t media_id
     free(f.t);
     free(f.known);
     free(f.gone);
+    free(f.odd);
     free(f.v);
     free(f.by_size);
     free(f.spots);
@@ -1893,20 +1914,22 @@ bd_status bd_unlisted_seen(bd_catalog *cat)
                         " DELETE FROM settings WHERE key GLOB 'unlisted:*'; DELETE FROM unlisted_files") == 0 ? BD_OK : bd_fail_db(cat, "note that the files are dealt with");
 }
 
-void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
+static void look_at(bd_catalog *cat, int64_t media_id, int all, bd_log_fn log, void *log_ctx)
 {
     bd_unlisted u;
-    if (!cat || !cat->db || cat->jobs_open || !sqlite3_get_autocommit(cat->db) || !bd_unlisted_due(cat, media_id) || bd_media_hit(cat, media_id) ||
+    int due = cat && cat->db && bd_unlisted_due(cat, media_id);
+    if (!cat || !cat->db || cat->jobs_open || !sqlite3_get_autocommit(cat->db) || !(due || all || cat->strays_of == media_id || bd_gone_due(cat, media_id)) || bd_media_hit(cat, media_id) ||
         bd_media_suspect(cat, media_id, NULL, NULL) || bd_media_copy_not_held(cat, media_id)) /* that is taken in first */
         return;
     char *root = bd_connected_root(cat, media_id), *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
     char *label = bd_media_label_of(cat, media_id);
     bd_looked_begin(cat);
+    cat->look_light = !due;
     if (dir && bd_unlisted_find(cat, "main", media_id, dir, cat->have_key ? cat->key : NULL, &u) == BD_OK) {
         if (u.taken == 1)
-            bd_logf(log, log_ctx, "1 whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now", label ? label : "?");
+            bd_logf(log, log_ctx, "1 whole file on \"%s\" was not in this database's list, as when a backup is cut off or files are copied there by hand: it is in it now", label ? label : "?");
         else if (u.taken)
-            bd_logf(log, log_ctx, "%lld whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now",
+            bd_logf(log, log_ctx, "%lld whole files on \"%s\" were not in this database's list, as when a backup is cut off or files are copied there by hand: they are in it now",
                     (long long)u.taken, label ? label : "?");
         if (u.unread == 1)
             bd_logf(log, log_ctx, "1 file of them was not read yet, and a drive can lose what it was sent last when the power goes: read it back (verify --unread) to be sure");
@@ -1922,13 +1945,28 @@ void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *lo
         if (u.whole && bd_media_present(cat, media_id)) {
             bd_unlisted_keep(cat, media_id, &u);
             bd_unlisted_due_set(cat, media_id, 0);
+            bd_gone_looked(cat, media_id);
+            bd_strays_looked(cat, media_id, u.taken);
         }
     }
+    cat->look_light = 0;
     if (cat->look_unlisted == media_id) cat->look_unlisted = 0;
     bd_looked_end(cat);
     free(label);
     free(dir);
     free(root);
+}
+
+void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
+{
+    look_at(cat, media_id, 0, log, log_ctx);
+}
+
+void bd_unlisted_checked(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
+{
+    bd_gone_note(cat);
+    look_at(cat, media_id, 1, log, log_ctx);
+    bd_disk_note_known(cat, media_id);
 }
 
 void bd_unlisted_before_removal(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx)
@@ -2050,5 +2088,9 @@ void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx)
     if (!cat || !cat->db || cat->jobs_open || sqlite3_prepare_v2(cat->db, "SELECT media_id FROM temp.connected ORDER BY media_id", -1, &q, NULL) != SQLITE_OK) return;
     while (n < 64 && sqlite3_step(q) == SQLITE_ROW) ids[n++] = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
-    for (int i = 0; i < n; i++) bd_unlisted_look(cat, ids[i], log, log_ctx);
+    bd_gone_note(cat);
+    for (int i = 0; i < n; i++) {
+        bd_unlisted_look(cat, ids[i], log, log_ctx);
+        bd_disk_note_known(cat, ids[i]);
+    }
 }

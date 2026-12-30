@@ -10,6 +10,7 @@
 typedef struct {
     uint64_t *v; /* a number for each file's path and size, in order */
     size_t n, cap;
+    int64_t in_top; /* of them, BRODALF's own: in no folder of that folder */
     int64_t folders;
     int done;    /* gone through to its end: what is not in it is not there, or in a folder that could not be listed */
     int stopped; /* the person asked for it */

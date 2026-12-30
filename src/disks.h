@@ -59,6 +59,10 @@ void bd_disk_forget(bd_catalog *cat, int64_t media_id);
 int bd_serial_shared(bd_catalog *cat, const bd_disk_ident *ident);
 /* The last reading of a drive: 1, 0 when it was never read. */
 int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out);
+/* a, a drive's last reading, and b are one disk that was formatted in between:
+ * another volume, and nothing says that there are two. A disk with no partition
+ * table's ID and no serial number never is surely the same. */
+int bd_disk_formatted(const bd_disk_ident *a, const bd_disk_ident *b);
 /* The database schema of db, another copy of this one, had the drive (its
  * number there) on this very disk at its last reading: 1. */
 int bd_disk_read_by(sqlite3 *db, const char *schema, int64_t media_id, const bd_disk_ident *now);
@@ -114,6 +118,9 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t media_id, const char *root, cons
 int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root);
 /* now is one of the drive's other disks, by its serial number. */
 int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now);
+/* The other disks of the drive that are now, before it was formatted: taken off.
+ * How many others are left. */
+int bd_other_disk_formatted(bd_catalog *cat, int64_t drive, const bd_disk_ident *now);
 /* The drive is at root, and no serial number says on which disk: it has copies there that
  * only another of its disks is on record for, or, back 1, that were gone from it when
  * it was looked at last. So it is another disk than the last one. They are on its

@@ -8299,7 +8299,7 @@ static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_
     if (was) stats->files_no_good_copy++;
     /* One version asked for by its number: said by that number. */
     if (it->version_no > 0)
-        bd_logf(log, log_ctx, was ? "%s: v%lld has no good copy left on any drive, so it cannot be restored"
+        bd_logf(log, log_ctx, was ? "%s: no good copy of v%lld is known so far, so it cannot be restored"
                                   : "%s: v%lld was never backed up to any drive, so it cannot be restored",
                 target, (long long)it->version_no);
     else if (!was && !r->then && !it->version_alone && came_in_change(cat, it->node_id)) {

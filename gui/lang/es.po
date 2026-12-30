@@ -13021,11 +13021,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"Going back to before that takes back a later change too, which encrypted %lld more."
+"Going back to before that takes back what was encrypted with it or later too: %lld more file."
 msgid_plural ""
-"Going back to before that takes back a later change too, which encrypted %lld more."
-msgstr[0] "Eso deshace también un cambio posterior, que cifró %lld archivo más."
-msgstr[1] "Eso deshace también un cambio posterior, que cifró %lld archivos más."
+"Going back to before that takes back what was encrypted with it or later too: %lld more files."
+msgstr[0] "Eso deshace también lo que se cifró con él o después: %lld archivo más."
+msgstr[1] "Eso deshace también lo que se cifró con él o después: %lld archivos más."
 
 #, c-format
 msgid ""

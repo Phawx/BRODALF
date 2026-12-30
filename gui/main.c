@@ -24589,7 +24589,7 @@ static int ask_mass_past(int64_t source_id, const char *rel, int what, int64_t *
         }
         if (p[i].files_back_others) {
             wadd(&t, L" ");
-            wadd(&t, TN(p[i].files_back_others, L"Going back to before that takes back a later change too, which encrypted %lld more.", L"Going back to before that takes back a later change too, which encrypted %lld more."),
+            wadd(&t, TN(p[i].files_back_others, L"Going back to before that takes back what was encrypted with it or later too: %lld more file.", L"Going back to before that takes back what was encrypted with it or later too: %lld more files."),
                  (long long)p[i].files_back_others);
         }
         if (not_held(&p[i])) {

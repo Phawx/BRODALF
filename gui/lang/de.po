@@ -13081,13 +13081,13 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"Going back to before that takes back a later change too, which encrypted %lld more."
+"Going back to before that takes back what was encrypted with it or later too: %lld more file."
 msgid_plural ""
-"Going back to before that takes back a later change too, which encrypted %lld more."
+"Going back to before that takes back what was encrypted with it or later too: %lld more files."
 msgstr[0] ""
-"Damit wird auch eine spätere Änderung zurückgenommen, die %lld weitere Datei verschlüsselt hat."
+"Damit wird auch zurückgenommen, was damit oder später verschlüsselt wurde: %lld weitere Datei."
 msgstr[1] ""
-"Damit wird auch eine spätere Änderung zurückgenommen, die %lld weitere Dateien verschlüsselt hat."
+"Damit wird auch zurückgenommen, was damit oder später verschlüsselt wurde: %lld weitere Dateien."
 
 #, c-format
 msgid ""

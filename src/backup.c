@@ -6486,7 +6486,7 @@ static void then_path_take(const char *then, char **root_name, char **rel)
  * another change left it; beside them comes every file that raised the alarm (RESTORE_WHERE),
  * whatever it looks like. temp.restore_held: what each of those held last before the change: it
  * comes older than that where no backup had it. came: with
- * take 0, the file was new with the change: 1 surely so, 2 it may be the person's; 0 it was there before, which
+ * take 0, the file was new with the change: 1 surely so, 2 it may be the person's, 3 as 2, and gone since; 0 it was there before, which
  * is never to be (restore_net). */
 #define BACK_COLS                                                                                           \
     "id, v, how, v IS NOT NULL AND v IS NOT last, at_ms, "
@@ -6556,14 +6556,15 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
                           " AND (SELECT v.first_job FROM versions v WHERE v.id=restore_back.version_id)<(SELECT h.first_job FROM versions h WHERE h.id=" BACK_HELD ");"
                           " UPDATE temp.restore_back SET came=CASE WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=restore_back.node_id AND v.first_job<" BACK_FROM ")"
                           "   AND NOT EXISTS(SELECT 1 FROM temp.change_ver av WHERE av.node_id=restore_back.node_id AND av.anew) THEN 0"
-                          "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take") != 0;
+                          "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take;"
+                          " UPDATE temp.restore_back SET came=3 WHERE NOT take AND came=2 AND (SELECT n.deleted FROM nodes n WHERE n.id=restore_back.node_id)") != 0;
     if (!rc && mode == 3) rc = bd_exec(cat, "UPDATE temp.restore_back SET came=1 WHERE NOT take") != 0;
-    /* By the history too: there when that began (of the one that waits, its first scan), held by a drive, and not there
-     * now, whatever the change is taken to have done: restore_net names those that do not come. */
-#define BEGAN "(CASE WHEN ?1=3 THEN (SELECT own FROM temp.change_ev WHERE ev=0) ELSE " BACK_FROM " END)"
+    /* By the history too: there when one that is undone began (of the one that waits, its first scan), held by a drive, and
+     * not there now, whatever the change is taken to have done: restore_net names those that do not come. */
+#define BEGAN "(SELECT own AS job FROM temp.change_ev WHERE ev=0 AND ?1=3 UNION ALL SELECT from_job FROM temp.change_pick WHERE ?1<>3)"
     sqlite3_stmt *q;
-    if (!rc && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.restore_gone SELECT n.id FROM nodes n WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND n.since>=" BEGAN
-                                           " AND EXISTS(SELECT 1 FROM versions gv WHERE gv.node_id=n.id AND gv.first_job<" BEGAN " AND " BD_SQL_RESTORABLE_OWN("gv.id") ")"
+    if (!rc && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.restore_gone SELECT n.id FROM nodes n WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0"
+                                           " AND EXISTS(SELECT 1 FROM " BEGAN " b CROSS JOIN versions gv WHERE gv.node_id=n.id AND n.since>=b.job AND gv.first_job<b.job AND " BD_SQL_RESTORABLE_OWN("gv.id") ")"
                                            " AND NOT " BD_SQL_HOLDS_HIT("n"), -1, &q, NULL) != SQLITE_OK) rc = 1;
     if (!rc) {
         sqlite3_bind_int(q, 1, mode);
@@ -6571,17 +6572,9 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
         sqlite3_finalize(q);
     }
 #undef BEGAN
-    /* <name>.<more>, or another ending: all that begins so stands between "<name>." and "<name>/". */
-#define STEM "rtrim(p.rel_path, replace(p.rel_path,'.',''))"
-#define TOOK_PLACE(from) "EXISTS(SELECT 1 FROM temp.change_told t WHERE t.job=p.to_job AND t.src=n.source_id AND t.path>=" from "||'.' AND t.path<" from "||'/')"
     if (!rc && mode == 5)
-        rc = bd_exec(cat, "DELETE FROM temp.change_told; INSERT OR IGNORE INTO temp.change_told SELECT tv.job, n.source_id, COALESCE((SELECT xp.rel_path FROM past xp WHERE xp.node_id=n.id AND xp.to_job>tv.job"
-                          "   AND xp.rel_path IS NOT NULL ORDER BY xp.from_job LIMIT 1), n.rel_path) FROM temp.change_ver tv JOIN temp.change_pick tp ON tp.ev=tv.ev JOIN nodes n ON n.id=tv.node_id WHERE tv.told AND tv.job>=tp.from_job;"
-                          " INSERT OR IGNORE INTO temp.restore_renamed SELECT p.node_id, p.rel_path FROM past p JOIN nodes n ON n.id=p.node_id WHERE p.to_job IN (SELECT job FROM temp.change_told) AND p.rel_path IS NOT NULL"
-                          "  AND n.is_dir=0 AND n.deleted=0 AND n.rel_path<>p.rel_path AND (" TOOK_PLACE("p.rel_path")
-                          "   OR (instr(substr(p.rel_path, length(" STEM ")+1),'/')=0 AND length(" STEM ")>1 AND " TOOK_PLACE("substr(" STEM ", 1, length(" STEM ")-1)") "))") != 0;
-#undef STEM
-#undef TOOK_PLACE
+        rc = bd_exec(cat, "INSERT OR IGNORE INTO temp.restore_renamed SELECT cs.node_id, (SELECT p.rel_path FROM past p WHERE p.node_id=cs.node_id AND p.to_job=cs.job)"
+                          " FROM temp.change_still cs JOIN temp.change_pick sp ON sp.ev=cs.ev WHERE cs.job>=sp.from_job") != 0;
     if (!rc && bd_test_restore_picks_not) {
         char sql[200];
         snprintf(sql, sizeof(sql), "UPDATE temp.restore_back SET take=0, came=0 WHERE node_id=(SELECT node_id FROM temp.restore_back ORDER BY node_id LIMIT 1 OFFSET %lld)", (long long)bd_test_restore_picks_not - 1);
@@ -9606,7 +9599,7 @@ static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_
         " JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"
         " AND CASE WHEN ?7>0 THEN " THEN_THERE " WHEN n.id IN (SELECT node_id FROM temp.restore_gone) THEN 1"
         "  WHEN ?4&7 IN (3,6,7) THEN n.id IN (SELECT node_id FROM temp.restore_back WHERE NOT take AND came=0)" /* none there before that */
-        "  WHEN ?4&7=1 THEN n.deleted<>0 WHEN ?4&7=2 THEN 1 ELSE n.deleted=0 OR n.left_out<>0 END"
+        "  WHEN ?4&7=1 THEN n.deleted<>0 WHEN ?4&7=2 THEN 1 ELSE n.deleted=0 OR n.left_out<>0 OR n.id IN (SELECT node_id FROM temp.restore_back WHERE NOT take AND came=3) END"
         /* What a skip rule leaves out is there as far as a drive has it. */
         " AND (NOT " LEFT_OUT_OF_BACKUPS " OR (?4<" BD_STR(RESTORE_NO_LEFT_OUT) " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id AND ac.state='ok')))"
         " AND (?1=0 OR n.source_id=?1 OR (?7>0 AND ts.source_id=?1)) AND (?2='' OR COALESCE(CASE WHEN ?7>0 THEN ts.rel_path END, n.rel_path)=?2"
@@ -9635,7 +9628,7 @@ static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_
             continue;
         }
         stats->files_came_left_out++;
-        if (came == 2) stats->files_came_unsure++;
+        if (came >= 2) stats->files_came_unsure++;
         bd_logf(log, log_ctx, !sqlite3_column_int(q, 2) ? "%s: came with the change of many files, so it is left out; no drive has it"
                               : came == 1 ? "%s: came with the change of many files, so it is left out; the drives keep it (versions lists it)"
                                           : "%s: was new with the change of many files, so it is left out; if it is yours, get it with restore-version (versions lists it)", file ? file : "?");
@@ -9693,7 +9686,7 @@ static void restore_say_before(const restore_before_file *f, int mode, int told_
 {
     const int undone = (f->hit && mode != 3) || f->taken, unsure = f->taken ? f->taken == CHANGE_UNSURE : f->hit == CHANGE_UNSURE;
     if (!f->placed) {
-        if (!undone && !f->early && !f->at) return;
+        if (!undone && !f->early && !f->at && !(mode == 3 && f->waits)) return; /* 3: every file it goes about is of the change */
         stats->files_before_waits += f->waits;
         stats->files_before_never += f->never;
         if (f->waits)
@@ -10006,7 +9999,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         qsort(run.placed, run.nplaced, sizeof(*run.placed), by_int64);
         for (size_t i = 0; i < n; i++) {
             const item *it = &items[i];
-            if (!it->asked || it->is_dir || !(it->hit || it->taken || it->early || it->burst || it->late)) continue;
+            if (!it->asked || it->is_dir || !(it->hit || it->taken || it->early || it->burst || it->late || (mode == 3 && it->waits))) continue;
             restore_say_before(&(restore_before_file){it->source_name ? it->source_name : "", it->rel, it->burst, it->hit, it->taken, it->early, it->late, it->older, it->waits, it->never,
                                                      bsearch(&it->id, run.placed, run.nplaced, sizeof(*run.placed), by_int64) != NULL},
                                mode, told_by_file, stats, log, log_ctx);

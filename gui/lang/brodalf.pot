@@ -11230,9 +11230,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"Going back to before that takes back a later change too, which encrypted %lld more."
+"Going back to before that takes back what was encrypted with it or later too: %lld more file."
 msgid_plural ""
-"Going back to before that takes back a later change too, which encrypted %lld more."
+"Going back to before that takes back what was encrypted with it or later too: %lld more files."
 msgstr[0] ""
 msgstr[1] ""
 

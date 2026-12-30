@@ -772,6 +772,7 @@ int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no long
  *    was another life of its name), turned (it looks encrypted, and did not before);
  *  temp.change_went: files that went from their folders with one: node_id, job, ev;
  *    paired: others came in their place;
+ *  temp.change_still: files in whose place one put another, while a scan of that time found them under a new name: node_id, job, ev;
  *  temp.change_ev: each change: first and last, the first and the last job of it;
  *    own to core_end the scans that were asked about, scan the one that raised the alarm, core the
  *    first of them that hit files; answered, yours: event.answered and event.yours in changes.c;

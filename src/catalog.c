@@ -1013,8 +1013,7 @@ static bd_status open_db(bd_catalog *cat, int recovered)
                      "CREATE TEMP TABLE IF NOT EXISTS restore_gone(node_id INTEGER PRIMARY KEY);"
                      /* ... and the names that files had then in whose place the change put others, while the files have another now:
                       * copied by the person in the time of one scan, which took that for a new name. */
-                     "CREATE TEMP TABLE IF NOT EXISTS restore_renamed(node_id INTEGER PRIMARY KEY, was TEXT NOT NULL);"
-                     "CREATE TEMP TABLE IF NOT EXISTS change_told(job INTEGER, src INTEGER, path TEXT, PRIMARY KEY(job, src, path)) WITHOUT ROWID;"
+                     "CREATE TEMP TABLE IF NOT EXISTS restore_renamed(node_id INTEGER NOT NULL, was TEXT NOT NULL, PRIMARY KEY(node_id, was)) WITHOUT ROWID;"
                      /* Those that such a restore, into the backup root itself, has the database take so already (bd_behind_before): how as above. */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_undone(node_id INTEGER PRIMARY KEY, how INTEGER NOT NULL);"
                      "CREATE TEMP TABLE IF NOT EXISTS restore_held(node_id INTEGER PRIMARY KEY, version_id INTEGER);"

@@ -2089,7 +2089,7 @@ static void say_way_back(FILE *to, bd_catalog *cat, int64_t source_id, const cha
     else fprintf(to, "  brodalf-cli restore %s <folder to restore to> --before-change --before \"%s\"\n", CATT("<database>"), when);
     g_way_back = 1;
     if (p->files_back_others)
-        fprintf(to, "a later change that encrypted files is undone with it: %s in all come as before\n", count_of(p->files_back, "file", "files"));
+        fprintf(to, "what was encrypted with it or later is undone with it: %s in all come as before\n", count_of(p->files_back, "file", "files"));
     bd_list_change_files(cat, p->before_ms, source_id, rel, BD_CHANGE_TAKEN, NULL, NULL, &taken);
     if (taken) {
         fprintf(to, "whether that change hit %s cannot be told: found with it, %s can still be read, or %s like a vault or a film. So\n"

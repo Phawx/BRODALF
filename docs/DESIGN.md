@@ -467,10 +467,11 @@ apart (`files_came_since`), not as files without a copy.
 
 A mass change that was accepted stays in `alarms` with the jobs that found it
 (`first_job` to `accepted_job`), and accepting one that nothing had looked for
-yet records it first, and `answered_ms` when that was. An answered change in which nothing
-turned or was noise before, and with which no files came that look encrypted, is *theirs* (`change_ev.yours`, `bd_mass_past.yours`,
+yet records it first, and `answered_ms` when that was. An answered change of whose files less than a third look encrypted
+since (`parts_find`, `YOURS_SHARE`) is *theirs* (`change_ev.yours`, `bd_mass_past.yours`,
 `BD_SQL_YOURS`): `bd_change_since` never picks it, `src/behind.c` takes its files like any other, the window's
-first choice leaves it, and only its own date undoes it. Also within a week of a change that encrypted it stays one of its own
+first choice leaves it, and only its own date undoes it. The few in it that do look encrypted are a change of their own beside it
+(`few_find`), named, and at most those are undone without its date. Also within a week of a change that encrypted it stays one of its own
 (`answered_apart`), and its scans are no earlier burst of another change (`BD_SQL_YOURS_JOB`). `bd_list_mass_past` lists them for as long as the drives
 hold 10 or more files as they were before it that are otherwise now (3 where it encrypted): those
 within a week of one another as one, each with the date for a restore
@@ -490,7 +491,8 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   within a week of one another; or within 35 days, unless the first was over: somebody had said that it was right, or a
   scan on a later day had found nothing more of it (`around_give`; `events_join` for two changes, `few_find` below).
   Where new names share an ending of their own (`event.mark`), all that has it is of one hand, however long between (`marks_claim`).
-- Whose hand: files that got an ending which a person's program gives (`bd_ending_usual`: gpg, 7z, age) are never in one
+- Whose hand: files that got an ending which a person's program gives (`bd_ending_usual`: gpg, 7z, age; `bd_ending_person`: also aes, p7m, pcv,
+  and enc where the contents begin as OpenSSL's do, these only behind the whole name) are never in one
   event with files encrypted in place or under an ending of its own, not even where one scan found both
   (`event.mine`, `its_event`); nor where that ending took the place of the old one (`own_in_alarms`). So what the person encrypted stays when an attack after it, or before it, is undone.
 - **Undoing a change skips what came with it, and nothing else.** `temp.change_pick` has what is undone, and every question goes
@@ -501,14 +503,16 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
 - What a file was before is the version that it held last before that, by `past`: a restore may have put an older one
   there since. Names, too, are those it had then.
 - `<name>.<more>` in the place of `<name>` is that file (`PAIR_NAME`), also when the folder was moved in the
-  same scan, and turned whatever it holds, unless a program or a person gives that ending
-  (`bd_ending_usual`) and it holds something.
+  same scan, or the contents of `<name>` are there under another name too (a twin), or that `<name>.<more>` had been there
+  before and was gone (`hit_row.back`); and it turned whatever it holds, unless a program or a person gives that ending
+  (`bd_ending_person`) and it holds something. That a file has an ending that others got (`pairs_by_mark`) is asked last, after
+  the next point: by itself it says of no file that went that it came back so.
 - **Files under quite other names** (`names_find`, `PAIR_SCAN`). Which came for which cannot be told, and need not be: all that went from there
   comes back, and none of the new ones. That the person deleted some and got others is as likely, though, so the scan as a whole has to
   bear it out. Evidence is a new file that looks encrypted, in a folder that others went from (or that came as theirs went), and either
   has an ending that is always text or a known type (`bd_ending_typed`), or a mark, an ending or a kind of name without one, that three or more
-  such files have, or that stands behind the name of one that went (`name_marks`); not a mark that files
-  there had before (`marks_home`: caches, a program's own), nor what programs and people make (`bd_ending_usual`,
+  such files have, or that stands behind the name of one that went (`name_marks`); not an ending that files
+  in that folder had before, nor a kind of name without one that files anywhere had (`marks_home`: caches, a program's own), nor what programs and people make (`bd_ending_usual`,
   `bd_ending_own`, a vault by its folder: `in_vaults`). A scan *stands* when for at least half of its evidence as many files went from the
   same folders, a quarter of them text or of a known type, and, in one folder alone, half of them fit in name or size (`fits`).
   A mark found once in a scan that stands counts everywhere. In a scan that raised an alarm, looking encrypted is enough.
@@ -528,8 +532,12 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named;
   and an untold one that a scan found in which nothing turned, between the first and the last such scan or within a week of
   them. A restore with `UNSURE` or `KEPT` ones ends with 2.
-- Files that went in a scan that found new ones that look encrypted, but without the evidence above, are in
-  `temp.change_gone` (`BD_CHANGE_GONE`): not undone, never called the person's deletion, and named with the way to have them (`--deleted`).
+- Who deleted a file nothing here can tell. So each that was there when a change began, that a drive holds, that went since and that the
+  change did not take by the evidence above is `BD_CHANGE_GONE` (`GONE_SINCE`): not undone, never called the person's work or
+  deletion, and named with the way to have it (`--deleted`).
+- A copy that was made as the change began, while the original got encrypted, looks to the scan like the original under a new name.
+  `still_find` sees that something came in its place all the same (`temp.change_still`): evidence like any other, and the restore names the original with
+  the name that its contents have now (`temp.restore_renamed`).
   `bd_gone_with_change` counts those and the originals of a change, for the lists of what was deleted.
 - A change that encrypted nothing is all that its scans found (`CHANGE_ALL`), and what `past_earlier` finds
   in the week before: scans that rewrote fewer files at once, picked as `bd_list_earlier_burst` picks them, or that
@@ -554,9 +562,11 @@ and the command line ends with 2 unless somebody had said that it was right.
 **The net below every restore** (`restore_net`, `restore_outcomes`) does not trust any of this. Each file that the restore
 goes through has to end as one of the counts of `bd_restore_stats` or on its way there, checked after each file and after each
 group is flushed. And each file that the database has as there in the state asked for, by a condition of its own beside
-`RESTORE_WHERE`, has to have been gone through, or is named as left out: the only reason there is is
-that it was new with the change that is undone, which its versions have to bear out (`restore_back.came`:
-none is older). A file given in an older version than it held when the change began counts as such by `past` alone. Anything
+`RESTORE_WHERE`, has to have been gone through, or is named as left out. There are two reasons for that. It
+was new with the change that is undone, which its versions have to bear out (`restore_back.came`:
+none is older). Or it was there when one that is undone began, a drive holds it, and it is gone since
+(`temp.restore_gone`, by `past` and the copies alone, before anything is restored): `files_gone_since`, exit 2, no green tick, whatever
+the change was told to have done. A file given in an older version than it held when the change began counts as such by `past` alone. Anything
 else is `files_unaccounted`: named, said to be BRODALF's fault, exit 2.
 Tests make the mistakes on purpose (`bd_test_restore_forgets`, `bd_test_restore_picks_not`).
 The window names them in the question and the log. The window asks with that list
@@ -564,6 +574,12 @@ before it restores everything, a root or a folder; `changed`, `restore`,
 `restore-plan` and `backup --accept-changes` print the command. Such a
 restore is kept to continue like any other, as its date says which files it
 is of (`restore_pending`).
+
+**What is said goes by the copies and by the outcome.** What drives hold as before a change is counted over the versions that can
+be restored (`HELD_AS_BEFORE`; a drive marked lost has none): `bd_mass_past.files_held`, older only, on lost drives only, never backed
+up. A way back is offered only where there is something to bring back (`files_back`). In a restore, "as it was before"
+is said of a file, and counted, once it is in its place (`restore_say_before`); one that waits for a drive, or of which no
+drive has it so, is counted as that.
 
 ### What contents look like
 
@@ -634,6 +650,9 @@ before, after and between, and the net;
 lives with every way to restore, and checks that no file is missing or wrong without being named; with `--old` it compares with
 another version of the program. `tests/r13_c2_names.py` has files encrypted under other names and in small pieces, too few for a warning,
 and the ordinary work that looks like it and is to raise nothing; `tests/r13_c2_stories.py` goes through random lives with both.
+`tests/r14_d2_whole.py` and `tests/r14_d2_stories.py` hold what a restore brings, and every number and name that it and `changed` say, against
+what is true: an ending used in two ways, an attack that comes back, twins, folders renamed, files that no drive has, drives away or lost, and
+a big job of the person's with a few files in it that they encrypted.
 
 ## History
 

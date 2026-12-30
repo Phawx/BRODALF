@@ -14410,6 +14410,8 @@ static int run(int argc, char **argv)
             du.n = every.n;
             du.with_copy = every.with_copy;
             du.lost = every.lost;
+            du.bad = every.bad;
+            du.unsure = every.unsure;
             deleted_under_free(&every);
             if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
         }

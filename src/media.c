@@ -1126,7 +1126,7 @@ static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *medi
     bd_disk_ident_of(&hw, &me);
     sqlite3_stmt *q;
     if (bd_serial_tells(me.serial) && !bd_serial_shared(cat, &me)) {
-        if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.retired_ms IS NULL"
+        if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.retired_ms IS NULL AND m.secondary<>" BD_STR(BD_OTHER_DISK)
                                         " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) ORDER BY m.id",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "compare the disk");
@@ -3587,6 +3587,16 @@ static void say_replaced(bd_catalog *cat, int64_t media_id, const bd_check_stats
     free(label);
 }
 
+typedef struct { bd_log_fn log; void *ctx; } log_to;
+
+/* In the same breath: the disk it was on before is not to be given away for it. */
+static int say_only_there(void *ctx, const bd_other_disk *o)
+{
+    const log_to *l = ctx;
+    if (o->only_there > 0) bd_logf(l->log, l->ctx, "\"%s\" has what no drive of yours has: keep that disk", o->label);
+    return 0;
+}
+
 bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_check_stats local;
@@ -3627,6 +3637,10 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
             if (!hit || stats->ok)
                 bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
                                           : "every copy on the drive was checked, so what it holds is known: its copies count again");
+            if (others) {
+                log_to l = {log, log_ctx};
+                bd_list_other_disks(cat, media_id, say_only_there, &l);
+            }
         }
         free(other);
     }

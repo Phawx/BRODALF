@@ -2029,7 +2029,8 @@ some may be whole copies, and the drive stays due. `leftovers --remove`, Check d
 room go through the drive first when it has any, and leave those that are the only whole copy of a
 version there, or of which that cannot be told (no key, a copy of the database not taken in).
 
-It is done when `unlisted_due:<drive>` is set, as the drive is connected and
+It is done when `unlisted_due:<drive>` is set (and, for files copied there by hand,
+as What is said to be gone has it), as the drive is connected and
 before each backup, restore and check:
 
 - in a recovery, for the drive that the copy comes from, before the new database
@@ -2698,12 +2699,14 @@ copies, but they stay in the database and their copies restore.
 
 ## Drive hardware
 
-A disk with no serial number has another volume once it was formatted. When a
-copy of the database on the drive, one that this database does not hold, read
-the drive on the very disk it is on now (its `media_hardware`,
-`bd_disk_read_by`), the drive was set up again there and is no clone: nothing
-is in doubt. (On a clone that copy names the disk it was made from.) A copy
-that wants its passphrase settles it as it is taken in.
+A disk with no serial number has another volume once it was formatted. Where the
+partition table's ID says that it is the same disk (`bd_disk_formatted`), and a copy
+of the database on it, one that this database does not hold, read the drive on it as
+it is now (its `media_hardware`, `bd_disk_read_by`), the drive was set up again there
+and nothing is in doubt. A copy that wants its passphrase settles it as it is taken in
+(`disk_settled`). That such a copy knows the disk says nothing more: the disk the
+drive was on here may be another one, with files of its own, so its row is kept
+like any other's (below), and the drive counts after a check.
 
 `media.location` holds the optional "where it is kept" text, a note only:
 it does not change how places are counted. How a drive stands is one number,
@@ -2808,7 +2811,11 @@ settings. What was recorded on the other is kept in a row of its own
   has was that one's, no copy that this one lost: it leaves the drive's list
   (`bd_other_disks_settle`).
 - **Another copy of the database is taken in**: its rows are matched with those here
-  by disk, not by ID (`bd_other_disks_join`).
+  by disk, not by ID (`bd_other_disks_join`). A doubt it has of a disk (`BD_STAND_DOUBT`)
+  comes along: the disk does not count here either until a check.
+- **Its disk is found without its copies**: it is wiped only when the disk is told from
+  the drive's own (`other_disk_look`, drivefind.c). Of two that say the same, as an image
+  and its original do, either may be the one that was found.
 
 For all that asks where a copy is, such a row is a drive like any other: plugged in
 or not, with a place, a state, a name to plug in. It never counts
@@ -2824,7 +2831,8 @@ that no other drive has is on record as being there, not as gone
 
 A file whose only good copy is on such a disk is not called gone:
 `bd_deleted_info.other_disk_only`, `only_on_another_disk_of_a_drive` in JSON. The
-lists name the disk, say to keep it, and do not suggest to forget the file. A
+lists name the disk, say to keep it, and do not suggest to forget the file.
+That it can go is said only when that is certain (What is said to be gone). A
 person who no longer has the disk marks it lost (`drive-lost "NAME (other disk)"`,
 or the button in the window's warning); plugged in, it is found. One found wiped
 gives nothing back any more. A backup to a drive in doubt ends with 2 and does not
@@ -2832,6 +2840,41 @@ say that a copy of every file is on record there.
 
 `tests/r13_c1_clones.py` has each case, `tests/r13_c1_stories.py` random ones, with
 what is said held against the bytes on all disks.
+
+### What is said to be gone
+
+"No good copy left" makes a person forget a file, and "what is on it is on your
+drives too" makes them erase a disk. Both are said only when nothing speaks against
+it (`src/gone.c`); else what is not known is said, and what to do.
+
+- **`media.known`**, asked of another disk of a drive (`bd_other_disk_can_go`): as it was
+  plugged in here last, no copy of the database on it was unknown here, nothing on
+  it was in no list, and it was in no doubt (`bd_disk_note_known`). It is taken back
+  for every disk that is not plugged in when another copy of the database is met or
+  taken in, and for all in a recovery (`bd_disks_unknown`): whoever has that copy
+  may have used the disk. No clock is asked. A disk that was only seen beside the
+  drive (`BD_STAND_PARTLY`) never is. With it, each version recorded there must have
+  a good copy on a drive that counts, on another disk (`only_there`, `not_counted`),
+  and no other drive may be on the disk (`also`).
+- **`gone_versions`**: the older versions, and those of deleted files, that no usable
+  drive has a good copy of, each with a number that goes up as they come
+  (`bd_gone_note`, from the kinds of `src/facts.c`, so it costs nothing where there are
+  none). `media.gone_looked` is the number up to which a drive was gone through
+  for files that no list names (`src/unlisted.c`). A drive that is behind is gone
+  through as it is plugged in; until all were, `bd_gone_places` names those left,
+  for one file or for any.
+- **`media.strays`**: how many files a drive's folders list that no list here names, as
+  it was last gone through. A look that lists the folders (drivelook.c) and finds
+  more has the drive gone through again. So has the end of each check.
+
+Going through a drive for these is lighter than for one that is due
+(`unlisted_due`): copies marked missing are read only if they are of such a version,
+and so are files at the place of a damaged copy, as another version may have been
+copied over it. On another disk of a drive no file gets another name.
+
+`tests/r14_d1_certain.py` has each case; in `tests/r14_d1_stories.py` two PCs use one set
+of drives, PCs are lost, drives are copied onto each other, and disks are erased on
+the program's word.
 
 ### Which disk a drive is on
 

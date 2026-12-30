@@ -1187,6 +1187,14 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r13_c1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r13_c1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r13-c1-stories 0 12)
+            # What a person gives a disk away for, or a file up: said only when
+            # it is certain.
+            add_test(NAME r14_d1_certain
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r14_d1_certain.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r14-d1-certain)
+            add_test(NAME r14_d1_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r14_d1_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r14-d1-stories 0 10)
             # A drive is looked for once Windows has given it its letter.
             add_test(NAME r12_a2_letters
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r12_a2_letters.py ${CMAKE_CURRENT_SOURCE_DIR}

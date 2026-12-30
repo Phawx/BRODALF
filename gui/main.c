@@ -4796,7 +4796,7 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
        CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED, CL_REVIVED_TOO, CL_READ_RIGHT,
-       CL_UNLISTED, CL_NAMED, CL_TEMPS };
+       CL_UNLISTED, CL_BY_HAND, CL_NAMED, CL_TEMPS };
 #ifdef __GNUC__ /* a line without plural has 0 there, as C says */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
@@ -5463,6 +5463,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Its copies count again once every copy on it is checked: enter the passphrase and check it again.")},
     {"the drive is still plugged in at %p too: unplug the one you do not keep as this drive, then check this one again",
      N_(L"The drive is still plugged in at %ls too: unplug the one you do not keep as this drive, then check this one again.")},
+    {"\"%s\" has what no drive of yours has: keep that disk", N_(L"%ls has what no drive of yours has: keep that disk.")},
     {"every copy on the drive was checked, so what it holds is known: its copies count again",
      N_(L"Every copy on the drive was checked, so what it holds is known: its copies count again.")},
     {"%n copy on \"%s\" has a full path there of more than 259 characters: File Explorer and some other programs may not open or "
@@ -5483,8 +5484,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n copies marked missing or unreadable are there again as they were, so they count again", NULL, CL_REVIVED_TOO},
     {"%n copy found missing, damaged or unreadable before is there now and reads right: it counts again", NULL, CL_READ_RIGHT},
     {"%n copies found missing, damaged or unreadable before are there now and read right: they count again", NULL, CL_READ_RIGHT},
-    {"%n whole file on \"%s\" was not in this database's list, as when a backup is cut off or files are copied there by hand: it is in it now", NULL, CL_UNLISTED},
-    {"%n whole files on \"%s\" were not in this database's list, as when a backup is cut off or files are copied there by hand: they are in it now", NULL, CL_UNLISTED},
+    {"%n whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now", NULL, CL_UNLISTED},
+    {"%n whole file on \"%s\" was not in this database's list, as when files are copied there by hand: it is in it now", NULL, CL_BY_HAND},
+    {"%n whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now", NULL, CL_UNLISTED},
+    {"%n whole files on \"%s\" were not in this database's list, as when files are copied there by hand: they are in it now", NULL, CL_BY_HAND},
     {"%n whole copy on the drive that still had the temp name of a backup cut off has its own name now", NULL, CL_NAMED},
     {"%n whole copies on the drive that still had the temp names of a backup cut off have their own names now", NULL, CL_NAMED},
     {"%n file on \"%s\" still has the temp name a backup that was cut off gave it, and may be a whole copy: the next backup, check or restore looks", NULL, CL_TEMPS},
@@ -6319,8 +6322,11 @@ static const wchar_t *core_plural(int which, long long n)
         return TN(n, L"%ls copy found missing, damaged or unreadable before is there now and reads right, so it counts again.",
                   L"%ls copies found missing, damaged or unreadable before are there now and read right, so they count again.");
     case CL_UNLISTED:
-        return TN(n, L"%ls whole file on %ls was not in this database's list, as when a backup is cut off or files are copied there by hand. It is in it now.",
-                  L"%ls whole files on %ls were not in this database's list, as when a backup is cut off or files are copied there by hand. They are in it now.");
+        return TN(n, L"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now.",
+                  L"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now.");
+    case CL_BY_HAND:
+        return TN(n, L"%ls whole file on %ls was not in this database's list, as when files are copied there by hand. It is in it now.",
+                  L"%ls whole files on %ls were not in this database's list, as when files are copied there by hand. They are in it now.");
     case CL_NAMED:
         return TN(n, L"%ls whole copy on the drive still had the temp name of a backup that was cut off. It has its own name now.",
                   L"%ls whole copies on the drive still had the temp names of a backup that was cut off. They have their own names now.");
@@ -12464,8 +12470,22 @@ static void other_disk_warnings(void)
     for (int i = 0; g_figs && i < g_figs->n_others; i++) {
         const other_snap *o = &g_figs->others[i];
         const drive_snap *d = find_drive(&g_figs->dl, o->drive);
-        if (o->only_there <= 0 || !d) continue;
-        wchar_t key[80], where[600], *name = widen(d->label);
+        if (!d) continue;
+        wchar_t key[80], where[600];
+        /* As after a recovery from a spare copy: the disk that was in use is away. */
+        if (o->only_there <= 0 && !o->known && !o->connected && !o->maybe && !o->partly && !o->wiped && !o->lost) {
+            raw_swprintf(key, 80, L"otherdisk-unknown:%lld", (long long)o->id);
+            warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+            wchar_t *drive = widen(d->label);
+            if (w) {
+                other_disk_where(o, where, COUNT_OF(where));
+                swprintf(w->title, 200, T(L"Keep the disk that %.80ls was on before"), drive ? drive : L"");
+                swprintf(w->text, 900, L"%ls. %ls", where, other_disk_goes(o));
+            }
+            free(drive);
+        }
+        if (o->only_there <= 0) continue;
+        wchar_t *name = widen(d->label);
         raw_swprintf(key, 80, L"otherdisk:%lld:%lld:%d", (long long)o->id, (long long)o->only_there, o->connected);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {

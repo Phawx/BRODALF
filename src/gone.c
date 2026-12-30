@@ -116,7 +116,7 @@ void bd_gone_note(bd_catalog *cat)
         if (own >= 0) bd_txn_end(cat, own, rc == 0);
     }
     free(kinds);
-    if (!changed || rc) bd_catalog_noted(cat, before);
+    if (!changed || rc || !cat->reading) bd_catalog_noted(cat, before);
     bd_db_unlock(cat);
     bd_looked_end(cat);
 }
@@ -128,8 +128,7 @@ int bd_gone_due(bd_catalog *cat, int64_t media_id)
 
 void bd_gone_looked(bd_catalog *cat, int64_t media_id)
 {
-    run(cat, "UPDATE media SET gone_looked=MAX(gone_looked, (SELECT COALESCE(MAX(seq),0) FROM gone_versions)) WHERE id=?1"
-             " AND gone_looked<(SELECT COALESCE(MAX(seq),0) FROM gone_versions)", media_id, 0);
+    if (bd_gone_due(cat, media_id)) run(cat, "UPDATE media SET gone_looked=(SELECT MAX(seq) FROM gone_versions) WHERE id=?1", media_id, 0);
 }
 
 /* A drive that has files no list names, or may have: what nobody can be told is not
@@ -196,12 +195,15 @@ void bd_strays_looked(bd_catalog *cat, int64_t media_id, int64_t taken)
 
 void bd_disks_unknown(bd_catalog *cat, int all)
 {
-    run(cat, all ? "UPDATE media SET known=0 WHERE known<>0" : "UPDATE media SET known=0 WHERE known<>0 AND id NOT IN (SELECT media_id FROM temp.connected)", 0, 0);
+    /* (A statement that changes nothing would count as a change.) */
+    if (number(cat, "SELECT EXISTS(SELECT 1 FROM media WHERE known<>0 AND (?1 OR id NOT IN (SELECT media_id FROM temp.connected)))", all, 0) == 0) return;
+    run(cat, "UPDATE media SET known=0 WHERE known<>0 AND (?1 OR id NOT IN (SELECT media_id FROM temp.connected))", all, 0);
 }
 
 void bd_disk_note_known(bd_catalog *cat, int64_t media_id)
 {
     if (!cat || !cat->db || cat->read_only || number(cat, "SELECT EXISTS(SELECT 1 FROM temp.connected WHERE media_id=?1)", media_id, 0) == 0) return;
+    bd_looked_begin(cat);
     int64_t before = cat->changes;
     int apart = bd_media_copy_not_held(cat, media_id);
     int known = !apart && !bd_drive_stands(cat, media_id, BD_STAND_PARTLY | BD_STAND_HIT) && !bd_media_suspect(cat, media_id, NULL, NULL) && !bd_unlisted_due(cat, media_id) && cat->strays_of != media_id &&
@@ -209,6 +211,7 @@ void bd_disk_note_known(bd_catalog *cat, int64_t media_id)
     /* Another copy of the database is in use, and may have been with any disk
      * that is not here. */
     if (apart) bd_disks_unknown(cat, 0);
-    run(cat, "UPDATE media SET known=?2 WHERE id=?1 AND known<>?2", media_id, known);
+    if (number(cat, "SELECT known FROM media WHERE id=?1", media_id, 0) != known) run(cat, "UPDATE media SET known=?2 WHERE id=?1", media_id, known);
     if (cat->changes != before && !cat->reading) bd_catalog_noted(cat, before);
+    bd_looked_end(cat);
 }

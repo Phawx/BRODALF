@@ -330,21 +330,34 @@ class Story:
         if not others:
             return
         n = r.choice(others)
-        if not w.disks[n].at:
-            w.plug(n, self.free()[0])
-        self.told()
+        # As it says: plugged in here once more, what it knows brought in, and then the
+        # drive checked with that disk unplugged.
+        if r.random() < 0.7:
+            if not w.disks[n].at:
+                w.plug(n, self.free()[0])
+            self.told()
+        if w.disks[n].at:
+            w.unplug(n)
+        up = [d.name for d in w.plugged() if w.ids(d.name) == w.ids(n)]
+        for d in up:
+            w.cli("check", w.db, w.top(d))
         drives, others = self.known()
         o = others.get(n)
         if not o or not o["nothing_lost_with_it"]:
             return
         on = set().union(*[w.contents(d) for d in drives if not drives[d]["lost"] and d != n])
-        rest = set(w.contents(n)) - on
+        rest = (set(w.contents(n)) if n not in w.snap[w.who] else w.has(n)) - on
         if rest:
             raise Wrong("LOST: %s is erased as told, with %s" % (n, sorted(t[:12] for t in rest)))
         self.erased += 1
         w.format(n)
-        if r.random() < 0.5:
-            w.unplug(n)
+
+    def accident(self):
+        """A disk fails, or is formatted by mistake: what only it had is gone."""
+        w, r = self.w, self.r
+        if len(self.used()) > 1:
+            w.format(r.choice(self.used()))
+            self.told()
 
     def give_up(self):
         """A drive marked lost, and found."""
@@ -376,7 +389,7 @@ class Story:
         self.start()
         self.check()
         steps = [(self.life, 6), (self.plug, 6), (self.clone, 3), (self.merge, 1.5), (self.told, 5), (self.check_drive, 2), (self.pc_lost, 1), (self.other_pc, 2), (self.erase, 3),
-                 (self.give_up, 0.3), (self.second, 0.7)]
+                 (self.give_up, 0.3), (self.accident, 0.7), (self.second, 0.7)]
         acts, weights = zip(*steps)
         for _ in range(r.randint(10, 20)):
             act = r.choices(acts, weights)[0]

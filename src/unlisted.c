@@ -74,7 +74,7 @@ typedef struct { char *rel; int64_t size, mtime_ns, made_ns; int temp, suspect, 
 
 /* no, node: whose it is. entry: the contents of f->e[entry - 1], a version
  * once they are recorded. */
-typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp; size_t entry; } taken;
+typedef struct { int64_t version, node, no, size, mtime_ns; char *rel; int sealed, read_back, evict, temp, back; size_t entry; } taken;
 
 /* Contents a backup read again (reread.c). node: the file that had the name
  * then. version: its version with these contents, 0 not one yet. seen: the
@@ -551,6 +551,7 @@ static void take(finder *f, stray *s, ver *v, int sealed, int read_back)
     taken *t = taken_add(f, s, v->node, sealed, read_back);
     if (!t) return;
     t->version = v->id;
+    t->back = v->row != 0;
     t->no = v->no;
     v->row = 'T';
 }
@@ -1601,11 +1602,16 @@ static int record(finder *f)
         f->out->taken++;
         f->out->taken_bytes += t->size;
         f->out->unread += !t->read_back;
+        if (t->back && !f->out->back++) {
+            char *name = file_named(f, t->node);
+            snprintf(f->out->back_one, sizeof(f->out->back_one), "%s", name ? name : "");
+            free(name);
+        }
     }
     sqlite3_finalize(left);
     sqlite3_finalize(u);
     if (own >= 0 && bd_txn_end(f->cat, own, rc == 0) != 0) rc = -1;
-    if (rc) f->out->taken = f->out->taken_bytes = f->out->newer = f->out->unread = 0;
+    if (rc) f->out->taken = f->out->taken_bytes = f->out->newer = f->out->unread = f->out->back = 0;
     return rc;
 }
 
@@ -1926,11 +1932,17 @@ static void look_at(bd_catalog *cat, int64_t media_id, int all, bd_log_fn log, v
     bd_looked_begin(cat);
     cat->look_light = !due;
     if (dir && bd_unlisted_find(cat, "main", media_id, dir, cat->have_key ? cat->key : NULL, &u) == BD_OK) {
-        if (u.taken == 1)
-            bd_logf(log, log_ctx, "1 whole file on \"%s\" was not in this database's list, as when a backup is cut off or files are copied there by hand: it is in it now", label ? label : "?");
-        else if (u.taken)
-            bd_logf(log, log_ctx, "%lld whole files on \"%s\" were not in this database's list, as when a backup is cut off or files are copied there by hand: they are in it now",
-                    (long long)u.taken, label ? label : "?");
+        /* Those that were marked missing or damaged here are no news to the list. */
+        int64_t fresh = u.taken - u.back;
+        if (u.back == 1) bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", u.back_one);
+        else if (u.back) bd_logf(log, log_ctx, "%lld copies marked missing are there again as they were, so they count again", (long long)u.back);
+        if (fresh == 1)
+            bd_logf(log, log_ctx, due ? "1 whole file on \"%s\" was not in this database's list, as a backup to it was cut off: it counts as backed up now"
+                                      : "1 whole file on \"%s\" was not in this database's list, as when files are copied there by hand: it is in it now", label ? label : "?");
+        else if (fresh)
+            bd_logf(log, log_ctx, due ? "%lld whole files on \"%s\" were not in this database's list, as a backup to it was cut off: they count as backed up now"
+                                      : "%lld whole files on \"%s\" were not in this database's list, as when files are copied there by hand: they are in it now",
+                    (long long)fresh, label ? label : "?");
         if (u.unread == 1)
             bd_logf(log, log_ctx, "1 file of them was not read yet, and a drive can lose what it was sent last when the power goes: read it back (verify --unread) to be sure");
         else if (u.unread)

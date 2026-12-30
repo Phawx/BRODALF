@@ -1057,8 +1057,13 @@ BRODALF says so once and its copies stop counting, as the two may differ.
 What was on the disk it was on before is not forgotten: that disk is listed
 under the drive as its other disk ("Blue WD (other disk)", with its model,
 serial number and when it was plugged in last), and what only it has is said
-to be there, not lost. **Do not erase it or give it away** while BRODALF says
-that files are on it alone. Plug it in to get them back: with both plugged in
+to be there, not lost. **Do not erase it or give it away** until BRODALF says that
+what is on it is on your drives too. It says so only when it is certain: this
+database knew all that was on the disk when it was plugged in here last, nothing
+tells that it was used with another copy of the database since, and a drive that
+counts holds every version. After a PC was lost and the database recovered, or
+when another PC works with it too, that is not known until you plug the disk in
+again, and BRODALF says to keep it. Plug it in to get files back from it: with both plugged in
 a restore looks for each file on both, and `--drive X:\` reads that folder.
 It does not count as a second copy, and nothing is backed up to it, until you
 make it a drive of its own (below). If you no longer have it, say so in the
@@ -1364,7 +1369,12 @@ Each file is read back from the first good copy that checks out: a copy
 that does not is marked damaged and the next drive's copy is tried. Copies
 marked missing, damaged or unreadable before are tried again, on the drives
 plugged in, before BRODALF falls back to an older version, asks for another
-drive or says that no good copy is left; those that read right count again. When a
+drive or says that no good copy is left; those that read right count again. That
+no good copy is left, of a deleted file or an older version, is said only once every
+drive was gone through for it, also for files that are in no list, as when you
+copied one drive's files onto another by hand. Until then the drives not looked
+through are named: plug them in before you give the file up. A check looks for such
+files too, and takes them into the list. When a
 file's newest contents were never backed up (after ransomware, say), the
 newest version that was is restored, and the summary counts those files.
 So it does when the newest is only on a drive marked lost or broken. When no

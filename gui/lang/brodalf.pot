@@ -1856,6 +1856,10 @@ msgid ""
 "The drive is still plugged in at %ls too: unplug the one you do not keep as this drive, then check this one again."
 msgstr ""
 
+#, c-format
+msgid "%ls has what no drive of yours has: keep that disk."
+msgstr ""
+
 msgid ""
 "Every copy on the drive was checked, so what it holds is known: its copies count again."
 msgstr ""
@@ -3560,9 +3564,17 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%ls whole file on %ls was not in this database's list, as when a backup is cut off or files are copied there by hand. It is in it now."
+"%ls whole file on %ls was not in this database's list, as a backup to it was cut off. It counts as backed up now."
 msgid_plural ""
-"%ls whole files on %ls were not in this database's list, as when a backup is cut off or files are copied there by hand. They are in it now."
+"%ls whole files on %ls were not in this database's list, as a backup to it was cut off. They count as backed up now."
+msgstr[0] ""
+msgstr[1] ""
+
+#, c-format
+msgid ""
+"%ls whole file on %ls was not in this database's list, as when files are copied there by hand. It is in it now."
+msgid_plural ""
+"%ls whole files on %ls were not in this database's list, as when files are copied there by hand. They are in it now."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5994,6 +6006,10 @@ msgstr ""
 
 #, c-format
 msgid "%ls; last plugged in %ls"
+msgstr ""
+
+#, c-format
+msgid "Keep the disk that %.80ls was on before"
 msgstr ""
 
 #, c-format

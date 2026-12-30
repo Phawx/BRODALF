@@ -252,6 +252,8 @@ bd_status bd_recover_lacks_done(bd_catalog *cat);
 typedef struct {
     int64_t media_id;
     int64_t taken, taken_bytes;     /* recorded as copies now */
+    int64_t back;                   /* of them, those whose copy there was marked missing or damaged; back_one: one of them */
+    char back_one[1024];
     int64_t named;                  /* of them, those that had a temp name still and got their own */
     int64_t unread;                 /* of them, those told by place, size and date alone: not read back yet. The last ones
                                        written are read, up to 128 MiB of them */

@@ -181,8 +181,8 @@ def only_copy():
     pc.run("backup", pc.db, "Red", "--scan")
     shutil.rmtree(pc.on(pc.red, "docs/y1/d1"))
     out = pc.run("backup", pc.db, "Red")
-    has(out, 'the only copy of "docs/y1/d1/old.txt" was among them, and it is not on this PC any more',
-        'the only copy of an older version of "docs/y1/d1/plan.txt" (version 1) was among them',
+    has(out, 'the only copy known of "docs/y1/d1/old.txt" was among them, and it is not on this PC any more',
+        'the only copy known of an older version of "docs/y1/d1/plan.txt" (version 1) was among them',
         "1 of them is an older version, or of a file not on this PC any more", "9 copied")
     lacks(out, "f1.txt")
     whole(pc, pc.red)

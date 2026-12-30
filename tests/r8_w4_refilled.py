@@ -99,10 +99,11 @@ class PC:
                     raise Wrong("%s says: %s" % (args[0], word))
         return out
 
-    def red_is(self, serial, volume):
-        """What the disk of Red says of itself."""
+    def red_is(self, serial, volume, table="gpt:stick-1/1000000000000"):
+        """What the disk of Red says of itself: formatted, a disk keeps its partition
+        table's ID."""
         parts = [x for x in self.env["BRODALF_TEST_HW"].split(";") if not x.startswith(self.red + "=")]
-        self.env["BRODALF_TEST_HW"] = ";".join(parts + ["%s=Stick|%s|1000000000000|%s|sRed|" % (self.red, serial, volume)])
+        self.env["BRODALF_TEST_HW"] = ";".join(parts + ["%s=Stick|%s|1000000000000|%s|sRed|%s" % (self.red, serial, volume, table)])
 
     def away(self, drive):
         os.rename(self.p(drive), self.p("off", drive))
@@ -330,8 +331,23 @@ def cloned_stick(pc):
     """A copy of the refilled disk on another one is told as before."""
     pc.red_is("", "2222-BBBB")
     pc.lost_pc()
-    pc.red_is("", "3333-CCCC")
+    pc.red_is("", "3333-CCCC", "gpt:stick-2/1000000000000")
     says(pc.run("need", pc.db), "do not count until")
+
+
+def nameless_stick(pc):
+    """Nothing at all says that the formatted disk is the one it was: it may be another one,
+    and what was on that is kept on record until a check."""
+    pc.red_is("", "1111-AAAA", "")
+    pc.run("need", pc.db)
+    pc.red_is("", "2222-BBBB", "")
+    pc.lost_pc()
+    says(pc.run("need", pc.db), "do not count until")
+    pc.run("take-in", pc.db, pc.red)
+    pc.run("check", pc.db, pc.red, ok=(0, 2))
+    never(pc.run("drives", pc.db), "do not count")
+    pc.take_in()
+    pc.all_there()
 
 
 # ---- what is wrong with one is told
@@ -499,7 +515,8 @@ for f in (take_in_first, look_first, check_first, backup_first, restored_first, 
             continue  # they pick files by their names
         STORIES.append((f, kind, kind if f in (two_pcs, check_first) else "plain"))
 STORIES += [(ransomware_renames, "plain", "plain"), (no_passphrase, "enc", "plain"), (no_passphrase, "hide", "plain"), (no_passphrase_ransomware, "enc", "plain"), (formatted_stick, "plain", "plain"),
-            (formatted_stick, "hide", "plain"), (formatted_stick_locked, "enc", "plain"), (cloned_stick, "plain", "plain")]
+            (formatted_stick, "hide", "plain"), (formatted_stick_locked, "enc", "plain"), (cloned_stick, "plain", "plain"),
+            (nameless_stick, "plain", "plain")]
 
 
 def main():

@@ -58,6 +58,7 @@
 
 typedef struct {
     int64_t id, node, no, size, mtime_ns;
+    uint64_t sum; /* how its checksum begins: many files of one size are told apart by it, without asking the database for each */
     char row; /* its row for a copy on the drive: 0 none, 'o' ok, else the first letter of its state; 'T' taken in this run */
     char now; /* the file's version now */
 } ver;
@@ -310,11 +311,18 @@ static int folder_cb(void *ctx, bd_walk_folder *w)
 
 /* ---- the places ------------------------------------------------------------- */
 
+static uint64_t sum_begins(const char *hash)
+{
+    char b[17];
+    snprintf(b, sizeof(b), "%.16s", hash ? hash : "");
+    return strtoull(b, NULL, 16);
+}
+
 static void versions_read(finder *f)
 {
     sqlite3_stmt *q;
     if (ask(f, &q, "SELECT v.id, v.node_id, v.version_no, v.size, v.mtime_ns, (SELECT substr(c.state,1,1) FROM @copies c WHERE c.version_id=v.id AND c.media_id=?1),"
-                   " n.current_version_id=v.id FROM @versions v JOIN @nodes n ON n.id=v.node_id ORDER BY v.node_id, v.version_no") != 0)
+                   " n.current_version_id=v.id, substr(v.hash,1,16) FROM @versions v JOIN @nodes n ON n.id=v.node_id ORDER BY v.node_id, v.version_no") != 0)
         return;
     sqlite3_bind_int64(q, 1, f->media_id);
     while (sqlite3_step(q) == SQLITE_ROW) {
@@ -331,6 +339,7 @@ static void versions_read(finder *f)
         v->mtime_ns = sqlite3_column_int64(q, 4);
         v->row = row ? row[0] : 0;
         v->now = (char)sqlite3_column_int(q, 6);
+        v->sum = sum_begins((const char *)sqlite3_column_text(q, 7));
     }
     ended(f, q);
     if (f->broken || !f->n_v) return;
@@ -1011,8 +1020,10 @@ static int by_sum(finder *f, stray *s, int sealed)
     ver *best = NULL;
     int most = -1, best_placed = 0;
     size_t place = place_of(f, s);
+    uint64_t sum = sum_begins(hash);
     for (size_t i = from; known && i < f->n_v && size_as(&f->v[f->by_size[i]], sealed) == s->size; i++) {
         ver *v = &f->v[f->by_size[i]];
+        if (v->sum != sum) continue;
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, v->id);
         sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);
@@ -1030,7 +1041,7 @@ static int by_sum(finder *f, stray *s, int sealed)
     entry *e = best_placed && best->now ? NULL : entry_with(f, hash, place, !best || has_copy(f, best));
     /* Which had them before, and has them again. */
     for (size_t i = e ? versions_of(f, e->node) : f->n_v; i < f->n_v && f->v[i].node == e->node; i++) {
-        if (f->v[i].size != e->r.size) continue;
+        if (f->v[i].size != e->r.size || f->v[i].sum != sum) continue;
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, f->v[i].id);
         sqlite3_bind_text(q, 2, hash, -1, SQLITE_STATIC);

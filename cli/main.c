@@ -5861,11 +5861,22 @@ static void mark_drives_sep(const char *where, const char *sep, const char *root
 {
     size_t sl = strlen(sep);
     snprintf(out, cap, "%s", where);
+    if (!where[0]) return;
     failed_test_names f;
     f.n = 0;
     f.root = root;
     if (g_list_cat) list_media_once(g_list_cat, failed_test_cb, &f);
-    if (g_list_cat) bd_list_other_disks(g_list_cat, 0, other_not_counted_cb, &f);
+    if (g_list_cat) {
+        /* Once for all the rows of a list, as list_media_once. */
+        static failed_test_names others;
+        static int have;
+        if (!have) bd_list_other_disks(g_list_cat, 0, other_not_counted_cb, &others);
+        have = 1;
+        for (int i = 0; i < others.n && f.n < (int)(sizeof(f.names) / sizeof(f.names[0])); i++, f.n++) {
+            f.why[f.n] = others.why[i];
+            snprintf(f.names[f.n], sizeof(f.names[0]), "%s", others.names[i]);
+        }
+    }
     if (!f.n) return;
     size_t len = 0;
     out[0] = 0;

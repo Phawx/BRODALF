@@ -5133,6 +5133,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #, c-format
+msgid "Left out, as it cannot be told whether that change left it so: %ls"
+msgstr ""
+
+#, c-format
 msgid "Your own work, in its newest version: %ls"
 msgstr ""
 
@@ -5143,10 +5147,6 @@ msgstr ""
 #, c-format
 msgid ""
 "In its newest version, though it cannot be told whether that change left it so: %ls"
-msgstr ""
-
-#, c-format
-msgid "Left out, as it cannot be told whether that change left it so: %ls"
 msgstr ""
 
 #, c-format

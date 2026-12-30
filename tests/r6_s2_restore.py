@@ -163,7 +163,8 @@ os.remove(p("pc", "docs", "f31.txt"))  # encrypted, so deleted: wanted back
 os.remove(p("pc", "docs", "f56.txt"))  # deleted on purpose
 run("backup", "f.brodalf", p("A"), "--scan", code=0)
 got = past()
-if got != ["back 48 later 4", "later docs/f03.txt", "later docs/f30.txt", "later docs/f55.txt", "later docs/f56.txt", "restored 48"]:
+# Nothing shows who deleted f56.txt: it is not called their work, but said on its own.
+if got != ["back 48 later 3", "later docs/f03.txt", "later docs/f30.txt", "later docs/f55.txt", "gone docs/f56.txt", "restored 48"]:
     bad("after later work: %r" % got)
 want = {"f%02d.txt" % i: clean["f%02d.txt" % i] for i in range(50) if i not in (3, 30)}
 if tree(p("past")) != want:

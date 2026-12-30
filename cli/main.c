@@ -2144,6 +2144,13 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
     if (since >= 0 && bd_mass_past_waits(cat, source_id, rel, p, &waits) != BD_OK) return 0;
     if (bd_list_mass_past(cat, source_id, rel, p + waits, since >= 0 ? 4 * MASS_PAST_SHOWN : MASS_PAST_SHOWN, &n) != BD_OK) return 0;
     n += waits;
+    /* Those that the person said were theirs last: the way back that is offered first is that of the others. */
+    for (int i = 0, at = 0; i < n; i++) {
+        const bd_mass_past x = p[i];
+        if (x.yours) continue;
+        memmove(p + at + 1, p + at, (size_t)(i - at) * sizeof(*p));
+        p[at++] = x;
+    }
     for (int i = 0; i < n; i++) {
         /* Files deleted, or edited: nothing in it is encrypted. Said only where nothing at all was
          * undone, as the person had said that the change was theirs. */

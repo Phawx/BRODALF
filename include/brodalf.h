@@ -2256,7 +2256,7 @@ typedef struct {
     int by_scans;          /* it did not encrypt: which files are of it is not known, so all that its scans found are taken for that,
                               and all that the smaller ones before did, which may have been the person's work */
 } bd_mass_past;
-/* Those there were, newest first, but those that the person said were theirs (yours) last, at most cap; *n: how many. Those within a
+/* Those there were, newest first, at most cap; *n: how many. Those within a
  * week of one another are one. Only those of which files that source_id (0:
  * any) and rel_prefix ("" or NULL: all of it) had then can still be brought
  * back: not one that was undone since. */

@@ -2420,7 +2420,7 @@ static bd_status past_list(bd_catalog *cat, int64_t source_id, const char *rel_p
     int64_t own = bd_own_begin(cat);
     int evs[64], ne = 0;
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT ev FROM temp.change_ev WHERE CASE WHEN ?1<0 THEN ev=0 ELSE ev>0 AND few=?1 END ORDER BY yours, last DESC, ev", -1, &q, NULL) == SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT ev FROM temp.change_ev WHERE CASE WHEN ?1<0 THEN ev=0 ELSE ev>0 AND few=?1 END ORDER BY last DESC, ev", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int(q, 1, few);
         while (ne < 64 && sqlite3_step(q) == SQLITE_ROW) evs[ne++] = sqlite3_column_int(q, 0);
         sqlite3_finalize(q);

@@ -38,6 +38,17 @@ def U():
         _u=Desktop(backend="uia")
     return _u
 class A(App):
+    def __init__(self,db=None):
+        from pywinauto import Application
+        self.p=subprocess.Popen([EXE]+([str(db)] if db else [])); self.app=None
+        for i in range(60):
+            time.sleep(1)
+            try:
+                self.app=self.app or Application(backend="win32").connect(process=self.p.pid,timeout=5)
+                ws=[w for w in self.app.windows() if w.is_visible() and w.class_name()=="BrodalfMain"]
+                if ws: self.win=ws[0]; time.sleep(2); print("window after",i+1,"s",self.win.window_text()); return
+            except Exception as e: pass
+        raise RuntimeError("no window in 60 s; poll "+str(self.p.poll()))
     def tops(self): 
         try: return [w for w in self.app.windows() if w.is_visible() and w.handle!=self.win.handle and w.window_text()!="" and w.is_enabled()]
         except Exception: return []

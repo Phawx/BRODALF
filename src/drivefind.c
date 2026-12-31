@@ -140,8 +140,6 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
         same_table = !new_table && !hw->virtual_file; /* of a virtual disk it is that of the disk that holds the file */
     }
     int serial = was_tells && me_tells && same == BD_DISK_SERIAL;
-    /* In its place, partitioned anew: nothing of what was on it is left. */
-    if (in_place && serial && !shared && new_table) return 2;
     if (!vol && volume_is_anothers(cat, media_id, &me)) return 0;
     if (volume_is_apart(cat, media_id, me.volume)) return 0;
     /* One of the same make and size that says no number, where the numbers
@@ -151,7 +149,10 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
         if (was_tells && me_tells) {
             if (!serial) return same == BD_DISK_CASE ? 2 : 0;
             if (vol) return 2;
-            return shared || (several && !big) ? 1 : 2;
+            /* Only the serial number: the drive partitioned anew, or another
+             * disk. A dock, a USB case or a card reader gives every disk in it
+             * one number, and that disk is new to it or was formatted too. */
+            return !same_table || shared || (several && !big) ? 1 : 2;
         }
         if (same == BD_DISK_OTHER) return alike;
         if (same == BD_DISK_TABLE) return !vol && several && !big ? 1 : 2;
@@ -635,7 +636,7 @@ static void found_set(disk_found *f, int is, char *root, const bd_drive_hw *hw, 
     free(f->root);
     f->is = is;
     f->root = root;
-    f->nothing = is == 1 && (was->bytes <= 0 || hw->disk_bytes <= 0);
+    f->nothing = is == 1 && (was->bytes <= 0 || hw->disk_bytes <= 0) && !(bd_serial_tells(was->serial) && bd_same_serial(was->serial, hw->serial));
     snprintf(f->volume, sizeof(f->volume), "%s", hw->volume_serial);
 }
 
@@ -650,6 +651,15 @@ static int none_of_ours(bd_catalog *cat, const char *root, int64_t *whose)
     *whose = 0;
     if (is == 1) return 1;
     return is == 0 && bd_media_at(cat, root, whose) == 1 && *whose;
+}
+
+char *bd_same_place_on(const char *path, const char *top)
+{
+    char *own = top_of(path);
+    const char *rel = own ? on_volume(path, own) : place_on_its_volume(path);
+    char *there = rel && *rel ? path_in(top, rel) : NULL;
+    free(own);
+    return there;
 }
 
 /* Both are on one disk, as the last reading of each decided it (disks.c; other's

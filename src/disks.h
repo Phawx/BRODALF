@@ -51,6 +51,12 @@ typedef struct {
 } bd_disk_where;
 bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, const char *root, const bd_drive_hw *hw, int write,
                           bd_disk_where *out);
+/* The drive, just set up on a disk that shows hw, is another disk than those whose
+ * serial number it shows, as the person said: a dock, a USB case or a card reader
+ * gives every disk in it one number. Only where the other numbers do not fit one
+ * disk with several partitions; from then on that serial number tells none of
+ * them. */
+void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);
 /* The drive is on no disk known: before its disk is read as if for the
  * first time (set up again). */
 void bd_disk_forget(bd_catalog *cat, int64_t media_id);

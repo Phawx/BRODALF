@@ -501,7 +501,7 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
         if (!moved)
             bd_logf(log, log_ctx, "\"%s\" is in another USB case than last time, or this is a copy of its whole disk: its copies count "
                                   "as long as what was copied to it last is on it", name);
-        else if (bd_serial_tells(was.serial) && bd_serial_tells(now.serial))
+        else if (bd_serial_tells(was.serial) && bd_serial_tells(now.serial) && !bd_same_serial(was.serial, now.serial))
             bd_logf(log, log_ctx, "\"%s\" is on a different disk than last time (serial %s, was %s %s)", name, now.serial, was.model,
                     was.serial);
         else
@@ -645,6 +645,16 @@ static bd_status plugged_in(bd_catalog *cat, int64_t media_id, const char *root,
     }
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "record connected drive");
     return s;
+}
+
+/* A drive of its own from now on, as the person said: not on the disk of
+ * another one that only shows the same serial number. */
+static void disk_of_its_own(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    bd_drive_hw hw;
+    if (bd_test_hw_read) bd_test_hw_read(root, &hw);
+    else bd_drive_hw_identity(root, &hw);
+    bd_disk_apart(cat, media_id, &hw);
 }
 
 static bd_status set_text(bd_catalog *cat, const char *sql, int64_t media_id, const char *text)
@@ -903,6 +913,7 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
     }
     bd_status s = plugged_in(cat, id, root, NULL, NULL);
+    if (s == BD_OK && !secondary) disk_of_its_own(cat, id, root);
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "add drive");
     /* Set up as a new drive: it is no other one that it only looked like. */
     if (s == BD_OK && !secondary) bd_media_note_wiped(cat);
@@ -1043,7 +1054,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.last_root, (?1<>'' AND lower(trim(m.label))=lower(trim(?1))),"
                            " ((?2>0 AND m.total_bytes>0 AND abs(m.total_bytes-?2)*50<=?2) OR (?7>0 AND h.disk_bytes>0 AND h.disk_bytes=?7)),"
-                           " COALESCE(m.last_seen_ms,0)<?3, h.serial, CASE WHEN drive_maybe_wiped(m.standing) THEN m.seen_at END"
+                           " COALESCE(m.last_seen_ms,0)<?3, h.serial, CASE WHEN drive_maybe_wiped(m.standing) THEN m.seen_at END, COALESCE(h.disk_bytes,0)"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
                            " WHERE m.retired_ms IS NULL AND m.secondary=0 AND m.id<>?6"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
@@ -1067,6 +1078,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
         /* A disk that tells itself apart is not a drive that was another disk. */
         const char *serial = (const char *)sqlite3_column_text(q, 5);
         if (tells && serial && bd_serial_tells(serial) && !bd_same_serial(serial, me.serial)) continue;
+        if (!bd_disk_sizes_fit(sqlite3_column_int64(q, 7), me.bytes)) continue;
         const char *seen = (const char *)sqlite3_column_text(q, 6); /* found there as one that may be it (BD_STAND_LIKELY_WIPED) */
         int looks = seen && *seen && bd_one_volume(seen, root); /* or in a folder of it */
         if (!(here || looks || (named && sized) || (away && (named || sized)))) continue;
@@ -1108,7 +1120,12 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
     if (bd_root_locked(root)) return fail_locked(cat, root);
     bd_status s = fail_moved(cat, root, 0); /* its folder renamed or moved: not wiped */
     if (s != BD_OK) return s;
+    /* Its serial number alone does not say so: a dock gives every disk one. */
     s = match_hardware(cat, root, media_id);
+    if (s == BD_OK && bd_wiped_disk_is(cat, *media_id, root) != 2 && bd_media_disk_elsewhere(cat, *media_id, root) != 2) {
+        *media_id = 0;
+        s = BD_ERR_NOT_FOUND;
+    }
     return s == BD_ERR_NOT_FOUND ? match_wiped(cat, root, media_id) : s;
 }
 
@@ -1506,6 +1523,12 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
         snprintf(why, cap, "\"%s\" was last seen at %s", label, last);
         soft = 1;
     }
+    /* Its make and size, or a serial number that every disk in a dock has, and no
+     * more: another disk, as well. */
+    if (wiped && told && bd_wiped_disk_is(cat, media_id, root) != 2 && bd_media_disk_elsewhere(cat, media_id, root) != 2) {
+        snprintf(why, cap, "the disk at %s may as well be another one: what it says of itself does not tell it from \"%s\"", root, label);
+        return 1;
+    }
     if (other[0]) {
         size_t n = strlen(why);
         snprintf(why + n, cap - n, "%sthe drive \"%s\" was last seen at %s", n ? "; " : "", other, root);
@@ -1580,6 +1603,63 @@ int bd_media_id_old(bd_catalog *cat, const char *root)
     int old = bd_media_file_state(path, &mf) == 0 && same_text_nocase(mf.catalog_uuid, cat->uuid) && bd_media_id_stale(cat, &mf);
     free(path);
     return old;
+}
+
+/* fn for root when it holds a drive's folder from before that was set up again,
+ * whose copies count for nothing: not when it is known as another disk of it, or
+ * when the drive is marked lost. */
+typedef struct { bd_catalog *cat; bd_older_fn fn; void *ctx; char **told; int n; } older_look;
+
+static void older_at(older_look *o, const char *root)
+{
+    int64_t id = 0;
+    for (int i = 0; i < o->n; i++)
+        if (bd_same_root(o->told[i], root)) return;
+    if (bd_root_locked(root) || !bd_media_id_old(o->cat, root) || bd_media_at(o->cat, root, &id) != 1 || !id) return;
+    if (bd_drive_stands(o->cat, id, BD_STAND_LOST | BD_STAND_BROKEN) || bd_other_disk_at(o->cat, id, root)) return;
+    char **more = realloc(o->told, (size_t)(o->n + 1) * sizeof(*more));
+    if (!more) return;
+    o->told = more;
+    if ((o->told[o->n] = bd_strdup(root)) != NULL) o->n++;
+    o->fn(o->ctx, id, root);
+}
+
+void bd_media_older_folders(bd_catalog *cat, bd_older_fn fn, void *ctx)
+{
+    older_look o = {cat, fn, ctx, NULL, 0};
+    sqlite3_stmt *q;
+    if (!cat || !cat->db) return;
+    /* Where each drive that was set up again is now, and the same folder on every
+     * volume plugged in. */
+    char **last = NULL, **tops = NULL;
+    int n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT last_root FROM media WHERE setup_ms IS NOT NULL AND secondary=0 AND last_root<>''"
+                                    " UNION SELECT s.value FROM media m JOIN settings s ON s.key='place_before:'||m.id WHERE m.setup_ms IS NOT NULL AND m.secondary=0",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    while (bd_row(cat, q)) {
+        char **more = realloc(last, (size_t)(n + 1) * sizeof(*more));
+        if (!more) break;
+        last = more;
+        if ((last[n] = bd_strdup((const char *)sqlite3_column_text(q, 0))) != NULL) n++;
+    }
+    sqlite3_finalize(q);
+    if (n) tops = bd_volume_tops();
+    for (int i = 0; i < n; i++) older_at(&o, last[i]);
+    for (size_t t = 0; tops && tops[t]; t++) {
+        older_at(&o, tops[t]);
+        for (int i = 0; i < n; i++) {
+            char *there = bd_same_place_on(last[i], tops[t]);
+            if (there) older_at(&o, there);
+            free(there);
+        }
+        free(tops[t]);
+    }
+    free(tops);
+    for (int i = 0; i < n; i++) free(last[i]);
+    free(last);
+    for (int i = 0; i < o.n; i++) free(o.told[i]);
+    free(o.told);
 }
 
 int bd_media_at(bd_catalog *cat, const char *root, int64_t *media_id)
@@ -1809,6 +1889,12 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
                  (long long)now, (long long)media_id, (long long)media_id, (long long)media_id);
         bd_exec(cat, sql);
     }
+    /* Where it was until now: if it was another disk after all, its folder is
+     * looked for there too (bd_media_older_folders). */
+    char *before = bd_media_last_root(cat, media_id), place_key[48];
+    snprintf(place_key, sizeof(place_key), "place_before:%lld", (long long)media_id);
+    if (before && *before) bd_setting_set(cat, place_key, before);
+    free(before);
     /* An ID file of the drive written before now is an old one from now
      * on: on the disk it was before, never taken for it (critique 0.25.0,
      * 3). */
@@ -2659,6 +2745,28 @@ static int64_t give_copies(bd_catalog *cat, int64_t from, int64_t to, const char
     return bd_txn_end(cat, own, n >= 0) == 0 ? n : -1;
 }
 
+/* The folder at root is the drive's from before it was set up again, and its names
+ * are hidden with a key made of the drive's own ID, so it can be no other drive:
+ * the drive is on two disks, that one and the one it was set up on again, and is
+ * known on each as one that turned up on another disk is (otherdisk.c). */
+static bd_status hidden_older_back(bd_catalog *cat, int64_t media_id, const char *root, int64_t created_ms, int64_t *copies)
+{
+    char sql[300];
+    int own = bd_txn_begin(cat);
+    snprintf(sql, sizeof(sql), "UPDATE media SET setup_ms=%lld WHERE id=%lld; DELETE FROM jobs WHERE kind='wiped' AND media_id=%lld;", (long long)created_ms,
+             (long long)media_id, (long long)media_id);
+    int bad = own < 0 || bd_exec(cat, sql) != 0;
+    if (own >= 0 && bd_txn_end(cat, own, !bad) != 0) bad = 1;
+    if (bad) return bd_fail_db(cat, "take the older folder for the drive");
+    int64_t id = 0;
+    bd_status s = bd_media_connect(cat, root, &id, NULL, NULL);
+    if (s != BD_OK) return s;
+    bd_unlisted_due_set(cat, id, 1);
+    bd_unlisted_look(cat, id, NULL, NULL);
+    if (copies) *copies = good_copies(cat, id);
+    return BD_OK;
+}
+
 bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, int64_t *new_id, int64_t *copies)
 {
     if (new_id) *new_id = 0;
@@ -2683,7 +2791,12 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     if (mf.secondary) s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" is an extra place, not a drive", mf.label);
     else if (!older && !at && !bd_media_suspect(cat, from, NULL, NULL))
         s = bd_fail(cat, BD_ERR_INVALID, "%s is the drive \"%s\", and no other disk holds its drive ID; nothing was changed", root, mf.label);
-    else if (mf.hide_names)
+    else if (older && mf.hide_names) {
+        free(at);
+        free(path);
+        if (new_id) *new_id = from;
+        return hidden_older_back(cat, from, root, mf.created_ms, copies);
+    } else if (mf.hide_names)
         s = bd_fail(cat, BD_ERR_INVALID,
                     "\"%s\" hides file names, with a key of its own, so its copies cannot be another drive's: to use the disk at %s as a "
                     "new drive, first move its BRODALF folder off it; nothing was changed", mf.label, root);
@@ -2761,6 +2874,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     free(at);
     s = plugged_in(cat, id, root, NULL, NULL);
     if (s == BD_OK && older) {
+        disk_of_its_own(cat, id, root);
         bd_unlisted_look(cat, id, NULL, NULL);
         if (copies) *copies = good_copies(cat, id);
     }

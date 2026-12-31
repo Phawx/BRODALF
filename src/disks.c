@@ -127,6 +127,7 @@ bd_disk_same bd_disk_compare(const bd_disk_ident *a, const bd_disk_ident *b, int
         if (same_trimmed(a->serial, b->serial)) {
             /* Some USB cases give every disk in them one serial number:
              * then the size, or the case's name, tells. */
+            if (one_drive && table < 0 && volume < 0) return BD_DISK_OTHER; /* its files on another disk in the same case */
             if (one_drive || (size && table > 0)) return BD_DISK_SERIAL;
             return size && same_trimmed(a->model, b->model) ? BD_DISK_SERIAL : BD_DISK_OTHER;
         }
@@ -664,6 +665,77 @@ bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, 
     near_free(&l);
     known_free(&k);
     return BD_OK;
+}
+
+/* Two readings with one serial number that cannot be of one disk as it is now:
+ * two partition tables, or, where those are not told, two volumes that do not
+ * fit on it side by side. total: the size of each volume. */
+static int not_side_by_side(const bd_disk_ident *a, int64_t total_a, const bd_disk_ident *b, int64_t total_b, int partitions)
+{
+    if (a->table[0] && b->table[0]) return !same_table(a->table, b->table);
+    if (!volume_tells(a->volume) || !volume_tells(b->volume) || same_nocase(a->volume, b->volume)) return 0;
+    int64_t bytes = bytes_of(a) > bytes_of(b) ? bytes_of(a) : bytes_of(b);
+    return partitions == 1 || (bytes > 0 && total_a > 0 && total_b > 0 && total_a + total_b > bytes);
+}
+
+void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
+{
+    bd_disk_ident me, it;
+    sqlite3_stmt *q;
+    int64_t row = 0, total = 0;
+    int apart = 0, with = 0;
+    bd_disk_ident_of(hw, &me);
+    if (!bd_serial_tells(me.serial) ||
+        sqlite3_prepare_v2(cat->db, "SELECT o.id=?1, o.disk_id, COALESCE(o.total_bytes,0), EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id),"
+                                    " h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m JOIN media o ON o.disk_id=m.disk_id"
+                                    " LEFT JOIN media_hardware h ON h.media_id=o.id WHERE m.id=?1 ORDER BY o.id=?1 DESC",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    while (bd_row(cat, q)) {
+        row = sqlite3_column_int64(q, 1);
+        if (sqlite3_column_int(q, 0)) {
+            total = sqlite3_column_int64(q, 2);
+            continue;
+        }
+        bd_disk_ident_col(q, 4, &it);
+        /* Known to be on it now: plugged in with it, or beside it by the numbers. */
+        if (!sqlite3_column_int(q, 3) && bd_same_serial(it.serial, me.serial) && not_side_by_side(&it, sqlite3_column_int64(q, 2), &me, total, hw->partitions))
+            apart = 1;
+        else
+            with = 1;
+    }
+    sqlite3_finalize(q);
+    if (!apart || with || bd_exec(cat, "SAVEPOINT apart") != 0) return;
+    bd_disk_ident blank;
+    memset(&blank, 0, sizeof(blank));
+    if (bd_exec(cat, "INSERT INTO disks(sure) VALUES(1)") == 0) {
+        int64_t own = sqlite3_last_insert_rowid(cat->db);
+        put_on(cat, media_id, 0, own);
+        learn(cat, own, &blank, &me);
+        run_ids(cat, "UPDATE disks SET twin=1, sure=1 WHERE id IN (?1,?2)", row, own);
+        run_ids(cat, "UPDATE disks SET maybe=NULL WHERE id=?1 OR maybe=?1", own, 0);
+        /* What the row said last is the new one's: it says again what the one left on it did. */
+        if (sqlite3_prepare_v2(cat->db, "SELECT h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m JOIN media_hardware h ON h.media_id=m.id"
+                                        " WHERE m.disk_id=?1 ORDER BY m.last_seen_ms DESC LIMIT 1", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, row);
+            int got = sqlite3_step(q) == SQLITE_ROW;
+            if (got) bd_disk_ident_col(q, 0, &it);
+            sqlite3_finalize(q);
+            if (got) {
+                known_disks k;
+                if (known_load(cat, &k) == 0) {
+                    disk_row *r = row_of(&k, row);
+                    if (r) learn(cat, row, &r->it, &it);
+                }
+                known_free(&k);
+            }
+        }
+    }
+    if (bd_exec(cat, "RELEASE apart") != 0) {
+        bd_exec(cat, "ROLLBACK TO apart");
+        bd_exec(cat, "RELEASE apart");
+    }
 }
 
 void bd_disk_forget(bd_catalog *cat, int64_t media_id)

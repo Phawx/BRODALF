@@ -2619,6 +2619,12 @@ int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size
  * before the drive was set up again (--wiped, --same) on another disk or
  * this one: it is never taken for that drive (critique 0.25.0, 3). */
 int bd_media_id_old(bd_catalog *cat, const char *root);
+/* Every folder on a volume plugged in that is such an old one, once each: of
+ * drive media_id, at root. That disk was most likely never wiped, and another one
+ * was taken for it. Its copies count again as a drive of its own
+ * (bd_media_split). */
+typedef void (*bd_older_fn)(void *ctx, int64_t media_id, const char *root);
+void bd_media_older_folders(bd_catalog *cat, bd_older_fn fn, void *ctx);
 
 /* A disk at root that is not set up for this catalog, but is the disk of a
  * known drive that is not plugged in now and not marked lost or broken:

@@ -3173,6 +3173,8 @@ typedef struct job {
     int n_damaged_id;
     char *no_id[8]; /* drives: drive letters that hold this database's folder, but no drive ID file */
     int n_no_id;
+    char *older[8]; /* drives: folders of drives from before they were set up again (bd_media_older_folders) */
+    int n_older;
     int id_damaged;     /* backup, drive test: the disk at root was not set up or used, as its drive ID file is damaged */
     int setup_failed;   /* backup, drive test: setting the drive up failed, so nothing was backed up or tested */
     int sheet_after;    /* backup, drive test: an encrypted drive set up with no recovery key yet: the sheet is asked
@@ -4544,7 +4546,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
  * to two buttons. */
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
-       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_SETTINGS, WA_SET_UP_DRIVE,
+       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG, WA_SET_UP_AT, WA_OLDER, WA_SETTINGS, WA_SET_UP_DRIVE,
        WA_TAKE_IN, WA_BEHIND, WA_UNDO_PAST, WA_PAST_MINE, WA_LACKS_DONE, WA_UNLISTED_DONE, WA_UNLISTED_SHOW, WA_UNPLUG, WA_CLEAN,
        WA_OTHER_GONE };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
@@ -4597,6 +4599,13 @@ static int64_t g_behind_asked; /* what ask_behind asks about, as it was asked la
 static struct { char root[1024]; int damaged; } g_unread_id[8];
 static int g_n_unread_id;
 static void unread_id_warnings(void);
+/* Plugged-in disks with the folder of a drive from before it was set up again: not
+ * wiped, another disk was taken for that drive. Its copies do not count, and a bar
+ * says so for as long as that is so. */
+static struct { char root[1024]; int asked; } g_older[8];
+static int g_n_older;
+static void older_warnings(void);
+static int older_first(void);
 static void cut_warning(void);
 static void shadow_left_warning(void);
 static void later_warnings(void);
@@ -4725,6 +4734,7 @@ static void job_free(job *j)
     free_secret(j->take_secret);
     for (int i = 0; i < j->n_damaged_id; i++) free(j->damaged_id[i]);
     for (int i = 0; i < j->n_no_id; i++) free(j->no_id[i]);
+    for (int i = 0; i < j->n_older; i++) free(j->older[i]);
     for (int i = 0; i < j->n_picks; i++) {
         free(j->pick_rel[i]);
         if (j->pick_dest) free(j->pick_dest[i]);
@@ -6255,6 +6265,8 @@ static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
      N_(L"%ls was last seen at %ls; the drive %ls was last seen at %ls")},
     {"the drive \"%s\" was last seen at %p", N_(L"the drive %ls was last seen at %ls")},
     {"\"%s\" was last seen at %p", N_(L"%ls was last seen at %ls")},
+    {"the disk at %p may as well be another one: what it says of itself does not tell it from \"%s\"",
+     N_(L"the disk at %ls may as well be another one: what it says of itself does not tell it from %ls")},
     {"cannot look at %p", N_(L"could not look at %ls")},
     {"cannot create the folder for %p: %e", N_(L"could not create the folder for %ls: %ls")},
     {"cannot create the folder for %p", N_(L"could not create the folder for %ls")},
@@ -7103,6 +7115,13 @@ static void note_damaged_id(job *j, const char *root)
     if (r) j->damaged_id[j->n_damaged_id++] = r;
 }
 
+static void older_found(void *ctx, int64_t media_id, const char *root)
+{
+    job *j = ctx;
+    (void)media_id;
+    if (j->n_older < 8 && (j->older[j->n_older] = xstrdup(root)) != NULL) j->n_older++;
+}
+
 static void run_drives(job *j)
 {
     int found = 0;
@@ -7184,6 +7203,7 @@ static void run_drives(job *j)
     for (int i = 0; i < j->n_no_id; i++) bd_media_note_unnamed(g_cat, j->no_id[i]);
     for (int i = 0; i < j->n_damaged_id; i++) bd_media_note_unnamed(g_cat, j->damaged_id[i]);
     bd_media_note_wiped(g_cat);
+    bd_media_older_folders(g_cat, older_found, j);
     bd_list_media_light(g_cat, connected_drive_cb, &after);
     for (int i = 0; i < after.n && j->n_new < 16; i++)
         if (!id_in(&before, after.ids[i])) j->new_ids[j->n_new++] = after.ids[i];
@@ -7607,8 +7627,8 @@ static void went_next(const job *j, wchar_t *out, size_t cap)
         len = wcslen(out);
     }
     if ((n = went_names(j, BD_DRIVE_MAYBE_WIPED, names, 500)) > 0) {
-        swprintf(out + len, cap - len, T(L"%lsA disk is where %ls was, but without its copies. If it was formatted or emptied, set it "
-                                         L"up again, then back up to it."), len ? L" " : L"", names);
+        swprintf(out + len, cap - len, T(L"%lsA disk is where %ls was, but without its copies: another disk, or that drive, wiped. Set it "
+                                         L"up and say which, then back up to it."), len ? L" " : L"", names);
         len = wcslen(out);
     }
     if ((n = went_names(j, BD_DRIVE_NO_ID, names, 500)) > 0)
@@ -8232,7 +8252,7 @@ static DWORD WINAPI worker(LPVOID arg)
         bd_unlisted_look_all(g_cat, job_log, j); /* the passphrase may have come since they were plugged in */
         if (j->plugged_in) bd_list_source_rows(g_cat, root_there_cb, j);
         /* Nothing to read again for the window: the figures stay. */
-        j->unchanged = j->changed_only && !gone && !j->n_new && !j->root_there && bd_catalog_changes(g_cat) == changes;
+        j->unchanged = j->changed_only && !gone && !j->n_new && !j->root_there && j->n_older == g_n_older && bd_catalog_changes(g_cat) == changes;
         if (j->unchanged) j->skip_figures = 1;
         break;
     }
@@ -13074,8 +13094,8 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     }
     if (d->uncounted == 8) {
         wchar_t *at = widen(d->maybe_at);
-        swprintf(buf, n, T(L"Its copies do not count: a disk that looks like it was found at %ls without them, so it may be wiped. If that is "
-                           L"this drive, set it up again. If not, plug this one in, and they count again."), at ? at : L"");
+        swprintf(buf, n, T(L"Its copies do not count for now: the disk at %ls looks like it and has none of them, so it is this drive, wiped, or "
+                           L"another disk like it (one dock gives every disk the same number). Set that disk up and say which, or plug this one in."), at ? at : L"");
         free(at);
         return buf;
     }
@@ -13107,8 +13127,8 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
         return buf;
     }
     if (d->maybe_wiped == 1)
-        return T(L"Where it was last seen, its copies are gone, and the disk there does not say which it is. If it is this "
-                 L"drive, wiped, set it up again: its copies count until then.");
+        return T(L"The disk where it was last seen has none of its copies, and does not say which it is: another disk, or this "
+                 L"drive, wiped. Set that disk up and say which. The copies of this one count until then.");
     return NULL;
 }
 
@@ -15473,6 +15493,7 @@ static void update_drives_label(void)
             }
         }
         unread_id_warnings();
+        older_warnings();
         other_disk_warnings();
         /* Changed with their size and date as they were, on a disk that keeps
          * no change times: by a program, or because the disk fails. */
@@ -15857,6 +15878,7 @@ static int g_risk_add;
 static int g_risk_readonly;
 #define RISK_END_ADD 2001 /* Files at risk closed to set up a drive */
 #define RISK_END_WIPED 2002 /* or to set the drive that looks wiped up again */
+static int g_risk_unsure;       /* ... that may be another disk */
 static char g_risk_wiped[1024]; /* no drive helps, but one that looks wiped would, set up again: where its disk is; "" none */
 
 /* Good copies or places against the goal: "1 of 2", and over it "4
@@ -15941,7 +15963,7 @@ static void risk_button(HWND dlg)
     int row = lv_index(help, ListView_GetNextItem(help, -1, LVNI_SELECTED));
     wchar_t text[120];
     if (g_risk_add) {
-        SetWindowTextW(b, g_risk_wiped[0] ? T(L"Set it up again...") : T(L"Set up another drive..."));
+        SetWindowTextW(b, g_risk_wiped[0] ? (g_risk_unsure ? T(L"Set that disk up...") : T(L"Set it up again...")) : T(L"Set up another drive..."));
         EnableWindow(b, !g_risk_readonly);
         return;
     }
@@ -16095,6 +16117,7 @@ static void risk_fill(HWND dlg)
             if (wiped_here(d)) {
                 w = d;
                 snprintf(g_risk_wiped, sizeof(g_risk_wiped), "%s", wiped_at(d));
+                g_risk_unsure = d->uncounted == 8;
                 break;
             }
             if (!w) w = d;
@@ -16405,7 +16428,7 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
     if (d->uncounted == 8) {
         wchar_t buf[500], at[180];
         short_path(d->maybe_at, at, 180);
-        swprintf(buf, 500, T(L"it may be wiped: a disk that looks like it was at %ls without its copies, so they do not count until it is plugged in"), at);
+        swprintf(buf, 500, T(L"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"), at);
         problem_add(out, cap, buf);
     }
     if (*d->maybe_same_disk) {
@@ -19690,8 +19713,9 @@ typedef struct {
     bd_restore_counts *rc;
     bd_status s;
     volatile long stop;
-    HANDLE thread;
 } plan_ask;
+
+typedef struct { HANDLE thread; int can_stop; } wait_words;
 
 static DWORD WINAPI plan_ask_thread(LPVOID arg)
 {
@@ -19700,15 +19724,45 @@ static DWORD WINAPI plan_ask_thread(LPVOID arg)
     return 0;
 }
 
-static HRESULT CALLBACK plan_ask_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+static HRESULT CALLBACK wait_words_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
 {
-    plan_ask *a = (plan_ask *)ref;
+    wait_words *a = (wait_words *)ref;
     (void)wp;
     (void)lp;
     if (msg == TDN_CREATED) SetPropW(h, L"BrodalfPlanning", (HANDLE)1);
     else if (msg == TDN_DESTROYED) RemovePropW(h, L"BrodalfPlanning");
     else if (msg == TDN_TIMER && WaitForSingleObject(a->thread, 0) == WAIT_OBJECT_0) PostMessageW(h, TDM_CLICK_BUTTON, IDOK, 0);
+    else if (msg == TDN_BUTTON_CLICKED && !a->can_stop && WaitForSingleObject(a->thread, 0) != WAIT_OBJECT_0) return S_FALSE;
     return S_OK;
+}
+
+/* fn(ctx) on a thread of its own, waited for; past half a second a message says
+ * what goes on. stop: set when Cancel was pressed; NULL when it cannot be stopped. */
+static void wait_with_words(LPTHREAD_START_ROUTINE fn, void *ctx, volatile long *stop, const wchar_t *head, const wchar_t *words)
+{
+    wait_words a = {CreateThread(NULL, 0, fn, ctx, 0, NULL), stop != NULL};
+    if (!a.thread) {
+        fn(ctx);
+        return;
+    }
+    if (WaitForSingleObject(a.thread, 500) == WAIT_TIMEOUT) {
+        TASKDIALOGCONFIG tc;
+        memset(&tc, 0, sizeof(tc));
+        tc.cbSize = sizeof(tc);
+        tc.hwndParent = g_main;
+        tc.hInstance = g_inst;
+        tc.dwFlags = (stop ? TDF_ALLOW_DIALOG_CANCELLATION : 0) | TDF_CALLBACK_TIMER;
+        tc.pszWindowTitle = APP_NAME;
+        tc.pszMainInstruction = head;
+        tc.pszContent = words;
+        tc.dwCommonButtons = stop ? TDCBF_CANCEL_BUTTON : TDCBF_OK_BUTTON;
+        tc.pfCallback = wait_words_cb;
+        tc.lpCallbackData = (LONG_PTR)&a;
+        int pressed = IDOK;
+        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == IDCANCEL && stop) InterlockedExchange(stop, 1);
+        WaitForSingleObject(a.thread, INFINITE);
+    }
+    CloseHandle(a.thread);
 }
 
 static bd_status restore_plan_wait(int64_t source_id, const char *rel, const char *dest, const bd_restore_opts *ro, bd_restore_step_fn fn,
@@ -19724,30 +19778,9 @@ static bd_status restore_plan_wait(int64_t source_id, const char *rel, const cha
     a.fn = fn;
     a.ctx = ctx;
     a.rc = rc;
-    a.thread = CreateThread(NULL, 0, plan_ask_thread, &a, 0, NULL);
-    if (!a.thread) {
-        plan_ask_thread(&a);
-        return a.s;
-    }
-    if (WaitForSingleObject(a.thread, 500) == WAIT_TIMEOUT) {
-        TASKDIALOGCONFIG tc;
-        memset(&tc, 0, sizeof(tc));
-        tc.cbSize = sizeof(tc);
-        tc.hwndParent = g_main;
-        tc.hInstance = g_inst;
-        tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_CALLBACK_TIMER;
-        tc.pszWindowTitle = APP_NAME;
-        tc.pszMainInstruction = T(L"Looking at what this restore needs...");
-        tc.pszContent = T(L"BRODALF works out which drives hold the files and what is already there. With very many files this can take "
-                          L"a while. Nothing is restored yet.");
-        tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
-        tc.pfCallback = plan_ask_cb;
-        tc.lpCallbackData = (LONG_PTR)&a;
-        int pressed = IDOK;
-        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == IDCANCEL) InterlockedExchange(&a.stop, 1);
-        WaitForSingleObject(a.thread, INFINITE);
-    }
-    CloseHandle(a.thread);
+    wait_with_words(plan_ask_thread, &a, &a.stop, T(L"Looking at what this restore needs..."),
+                    T(L"BRODALF works out which drives hold the files and what is already there. With very many files this can take "
+                      L"a while. Nothing is restored yet."));
     return a.s;
 }
 
@@ -19804,7 +19837,7 @@ static int pending_needs(int64_t id)
  * only if some files are only on encrypted ones. */
 static void continue_restore(void)
 {
-    if (!g_pending.active) return;
+    if (!g_pending.active || !older_first()) return;
     if (!restore_room_ok(g_pending.source_id, g_pending.rel, g_pending.dest, &g_pending.ro, 0)) return;
     job *r = new_job(JOB_RESTORE);
     if (!r) return;
@@ -20883,6 +20916,31 @@ static void unread_id_warnings(void)
     }
 }
 
+/* The bars for g_older, less those that count since. */
+static void older_warnings(void)
+{
+    for (int i = 0; i < g_n_older; i++) {
+        const char *root = g_older[i].root;
+        int64_t was = 0;
+        media_one o;
+        if (!bd_media_id_old(g_cat, root) || bd_media_at(g_cat, root, &was) != 1) continue;
+        media_get(was, 0, &o);
+        if (!o.found) continue;
+        wchar_t *w = widen(root), *l = widen(o.label), key[80];
+        raw_swprintf(key, 80, L"older:%.60ls", w ? w : L"");
+        warn_item *it = warn_add(TONE_WARN, GLYPH_BANG, key);
+        if (it) {
+            swprintf(it->title, 200, T(L"The copies on %.110ls do not count"), w ? w : L"");
+            swprintf(it->text, 900, T(L"It holds BRODALF's folder of %ls from before that drive was set up again: this disk was not wiped, and another "
+                                      L"one is %ls now. Nothing on it is lost. Its copies count again once BRODALF keeps it as a drive of its own."),
+                     l ? l : L"", l ? l : L"");
+            warn_button(it, 0, WA_OLDER, i, L"%ls", T(L"Have them count..."));
+        }
+        free(w);
+        free(l);
+    }
+}
+
 /* Places whose damaged drive ID file was said this time BRODALF runs. */
 static char *g_damaged_told[16];
 static int g_n_damaged_told;
@@ -20933,6 +20991,41 @@ static void after_damaged_id(const job *j)
         if (damaged_id_ui(r) > 0) add_disk_at_ex(r, 1);
         else free(r);
     }
+}
+
+/* The places a look for drives found with a drive's folder from before it was set
+ * up again: kept for the bars, and each is asked about, once while it is there;
+ * with a restore that waits, for that to go on. Nothing when ask is 0. */
+static void after_older(const job *j, int ask)
+{
+    char now[COUNT_OF(g_older)][1024];
+    int asked[COUNT_OF(g_older)], n = 0;
+    for (int i = 0; i < j->n_older && n < (int)COUNT_OF(g_older); i++, n++) {
+        const char *root = j->older[i];
+        int bit = root[0] && root[1] == ':' ? (root[0] & 0x1f) - 1 : -1;
+        snprintf(now[n], sizeof(now[n]), "%s", root);
+        asked[n] = 0;
+        for (int k = 0; k < g_n_older; k++)
+            if (_stricmp(g_older[k].root, root) == 0) asked[n] = g_older[k].asked;
+        if (bit >= 0 && bit < 26 && (j->arrived & (1u << bit))) asked[n] = 0;
+    }
+    g_n_older = n;
+    for (int i = 0; i < n; i++) {
+        snprintf(g_older[i].root, sizeof(g_older[i].root), "%s", now[i]);
+        g_older[i].asked = asked[i];
+    }
+    if (!ask || !n) return;
+    if (g_pending.active) {
+        int fresh = 0;
+        for (int i = 0; i < n; i++) fresh |= !g_older[i].asked;
+        if (fresh && older_first() == 2) continue_restore();
+        return;
+    }
+    for (int i = 0; i < n; i++)
+        if (!asked[i] && i < g_n_older) {
+            g_older[i].asked = 1;
+            add_disk_at(xstrdup(now[i]));
+        }
 }
 
 static void mark_found_ui(const drive_snap *d);
@@ -21023,6 +21116,7 @@ static void after_drives(job *j)
     }
     advise_new_drives(j);
     note_unread_ids(j);
+    after_older(j, 0);
     update_drives_label();
     /* Until this PC is clean nothing else is asked about a drive. */
     if (say_hit_drives(j->n_new > 0)) return;
@@ -21076,6 +21170,7 @@ static void after_drives(job *j)
      * with Check, and can be closed. */
     after_locked(j);
     after_damaged_id(j);
+    after_older(j, 1);
     /* Each disk is asked about once while it is plugged in. */
     const wchar_t *fresh[8];
     int n_fresh = 0;
@@ -23517,17 +23612,20 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     for (int i = 0; i < n && g_n_wiped_offered < (int)COUNT_OF(g_wiped_offered); i++) g_wiped_offered[g_n_wiped_offered++] = ids[i];
     int64_t hw_id = 0;
     if (bd_media_match_disk(g_cat, root8, &hw_id) != BD_OK) hw_id = 0;
+    /* Of a whole disk, nothing but its make and size, or a number that a dock gives
+     * every disk in it, says that it is one of them: a new drive comes first. */
+    int unsure = !hw_id && strlen(root8) <= 3;
     media_one o[3];
     wchar_t name[3][600], text[3][1400], *w = widen(root8);
     TASKDIALOG_BUTTON b[4];
-    int nb = 0, def = 4209, counting = 0;
+    int nb = unsure, def = 4209, counting = 0;
     for (int i = 0; i < n; i++) {
         media_get(ids[i], 1, &o[i]);
         if (!o[i].found) continue;
         if (o[i].info.uncounted != 5 && o[i].info.uncounted != 8) counting = 1;
         /* The drive last seen at this very folder, or with this disk's
          * own model, serial number and size, is most likely the one. */
-        if (def == 4209 && (ids[i] == hw_id || (o[i].last_root[0] && same_root8(o[i].last_root, root8)))) def = 4206 + i;
+        if (def == 4209 && !unsure && (ids[i] == hw_id || (o[i].last_root[0] && same_root8(o[i].last_root, root8)))) def = 4206 + i;
         wchar_t seen[96], size[64] = L"", line[400];
         drive_name(o[i].label, o[i].location, name[i], 600);
         format_time_ms(o[i].info.last_seen_ms, seen, 96);
@@ -23544,12 +23642,17 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
         b[nb].pszButtonText = text[i];
         nb++;
     }
-    if (nb == 0) { free(w); return 0; }
-    b[nb].nButtonID = 4209;
-    /* Found wiped, their copies do not count any more (fix check 0.26.0, 20). */
-    b[nb].pszButtonText = counting ? T(L"No, set it up as a new drive\nThe drives above keep counting their copies until you mark one lost.")
-                                   : T(L"No, set it up as a new drive");
-    nb++;
+    if (nb == unsure) { free(w); return 0; }
+    if (unsure) {
+        b[0].nButtonID = 4209;
+        b[0].pszButtonText = T(L"No, set it up as a new drive\nThe drives below are other disks, then: their copies count as before.");
+    } else {
+        b[nb].nButtonID = 4209;
+        /* Found wiped, their copies do not count any more (fix check 0.26.0, 20). */
+        b[nb].pszButtonText = counting ? T(L"No, set it up as a new drive\nThe drives above keep counting their copies until you mark one lost.")
+                                       : T(L"No, set it up as a new drive");
+        nb++;
+    }
     size_t cap;
     wchar_t *content = question_buf(&cap, w);
     if (!content) {
@@ -23557,7 +23660,11 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
         return -1;
     }
     swprintf(content, cap,
-             !counting ? T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
+             unsure ? T(L"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one "
+                        L"make look alike, and a dock or USB case gives every disk in it one number.\n\nChoose a drive below only if you know "
+                        L"that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up "
+                        L"to again. Nothing else on the disk is touched.")
+             : !counting ? T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
                            L"BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and "
                            L"backs up to it again. Nothing else on the disk is touched.")
                        : T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
@@ -24126,34 +24233,84 @@ static void set_up_again(int64_t id)
 /* The folder picked (j->root, j is taken) holds the copies of a drive from
  * before it was set up again as wiped, which it was not: a drive of its own on
  * a yes, so that they count, and each is read. */
-static void older_folder_ui(job *j)
+static int older_ask(const char *root, int restoring, wchar_t *label, size_t cap)
 {
     int64_t was = 0;
-    wchar_t name[600], msg[1600], label[300];
-    bd_media_at(g_cat, j->root, &was);
+    wchar_t name[600], msg[1600];
+    bd_media_at(g_cat, root, &was);
     media_one o;
     media_get(was, 0, &o);
-    if (!o.found) { job_free(j); return; }
-    wchar_t *l = widen(o.label), *r = widen(j->root);
+    if (!o.found) return 0;
+    wchar_t *l = widen(o.label), *r = widen(root);
     drive_name(o.label, o.location, name, 600);
-    swprintf(label, 250, T(L"%.200ls, older copies"), l ? l : L"");
-    label[249] = 0;
-    free_drive_name(label, 256);
+    swprintf(label, cap, T(L"%.200ls, older copies"), l ? l : L"");
+    label[cap - 1] = 0;
+    free_drive_name(label, cap);
     swprintf(msg, 1600,
-             T(L"Have the copies in this folder count again?\n\n%ls holds BRODALF's folder of %ls from before it was set up again, so that drive "
-               L"was not wiped. BRODALF then keeps this folder as a drive of its own, %ls, and reads every copy in it. Nothing in it is changed "
-               L"but its drive ID file."),
+             restoring ? T(L"Take files from this disk too?\n\n%ls holds BRODALF's folder of %ls from before it was set up again, so that drive "
+                           L"was not wiped, and its copies do not count now. BRODALF then keeps this folder as a drive of its own, %ls, its copies count "
+                           L"again, and the restore can use them. Nothing in it is changed but its drive ID file.")
+                       : T(L"Have the copies in this folder count again?\n\n%ls holds BRODALF's folder of %ls from before it was set up again, so that drive "
+                           L"was not wiped. BRODALF then keeps this folder as a drive of its own, %ls, and reads every copy in it. Nothing in it is changed "
+                           L"but its drive ID file."),
              r ? r : L"", name, label);
     free(l);
     free(r);
-    if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Have them count"), T(L"Cancel")) != IDYES ||
-        (o.info.encrypted && !unlock_ui(T(L"This drive is encrypted. Enter the passphrase to read its copies.")))) {
+    return ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Have them count"), restoring ? T(L"Restore without them") : T(L"Not now")) == IDYES &&
+           (!o.info.encrypted || unlock_ui(T(L"This drive is encrypted. Enter the passphrase to read its copies.")));
+}
+
+static void older_folder_ui(job *j)
+{
+    wchar_t label[256];
+    if (!older_ask(j->root, 0, label, 250)) {
         job_free(j);
         return;
     }
     j->kind = JOB_CHECK;
     j->label = narrow(label);
     enqueue(j);
+}
+
+typedef struct { const char *root, *label; bd_status s; } older_split;
+
+static DWORD WINAPI older_split_thread(LPVOID arg)
+{
+    older_split *a = arg;
+    int64_t id = 0;
+    a->s = bd_media_split(g_cat, a->root, a->label, &id, NULL);
+    return 0;
+}
+
+/* Before a restore: a disk that is plugged in has copies that do not count, as another
+ * one was taken for its drive. Asked, and they count at once; they are read back as
+ * the restore takes them. 0 not (it could not be done), 1 go on, 2 go on with them. */
+static int older_first(void)
+{
+    int with = 0;
+    if (g_busy) return 1;
+    for (int i = 0; i < g_n_older; i++) {
+        wchar_t label[256];
+        if (!bd_media_id_old(g_cat, g_older[i].root)) continue;
+        g_older[i].asked = 1;
+        if (!older_ask(g_older[i].root, 1, label, 250)) continue;
+        char *l8 = narrow(label);
+        older_split a = {g_older[i].root, l8 ? l8 : "", BD_ERR_NOMEM};
+        wait_with_words(older_split_thread, &a, NULL, T(L"Looking at the copies on this disk..."),
+                        T(L"BRODALF looks which files are on it. With very many files this can take a while."));
+        free(l8);
+        if (a.s != BD_OK) {
+            wchar_t *e = engine_words(g_cat);
+            MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+            free(e);
+            return 0;
+        }
+        wchar_t line[600];
+        swprintf(line, 600, T(L"%ls is back: its copies count again."), label);
+        if (!save_decision(line)) return 0;
+        with = 1;
+    }
+    return 1 + with;
 }
 
 static void add_disk_at_ex(char *root, int id_aside)
@@ -24997,6 +25154,7 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
     /* Not into a PC that may still encrypt them, nor from drives it would
      * encrypt too: also for files changed at once, until said since. */
     if (changed && !before && !g_ransom.clean ? !clean_ask() : !clean_first()) return 0;
+    if (!older_first()) return 0;
     if (!r) {
         /* Say where the picking is done, and go there. */
         show_tab(TAB_DB);
@@ -26134,7 +26292,7 @@ static void cmd_deleted(void)
     int n = g_del_npick;
     g_del_pick = NULL;
     g_del_npick = 0;
-    if (r != IDOK || n <= 0 || !clean_first()) { del_rows_free(picks, n); return; }
+    if (r != IDOK || n <= 0 || !clean_first() || !older_first()) { del_rows_free(picks, n); return; }
 
     char *dest = NULL, **dests = NULL;
     del_plan *p = calloc(1, sizeof(del_plan));
@@ -26267,7 +26425,7 @@ out:
  * user picks, under the file's own name. */
 static void restore_version(int64_t version_id)
 {
-    if (!clean_first()) return;
+    if (!clean_first() || !older_first()) return;
     char *dest = pick_folder(g_main, T(L"Choose the folder to put this version in. It keeps the file's own name; nothing there is overwritten."));
     if (!dest) return;
     if (!restore_dest_ok(0, dest)) { free(dest); return; }
@@ -35085,7 +35243,7 @@ static void header_refresh(void)
                          T(L"%ls looks wiped: its disk is there, but its copies are gone from it, so they do not count. Set it up "
                            L"again to back up to it."),
                          wiped_name);
-                swprintf(btn, 200, L"%ls", wiped_kind == 7 ? T(L"Put it back...") : T(L"Set it up again..."));
+                swprintf(btn, 200, L"%ls", wiped_kind == 7 ? T(L"Put it back...") : wiped_kind == 8 ? T(L"Set that disk up...") : T(L"Set it up again..."));
                 g_next_kind = NEXT_WIPED;
                 g_next_id = wiped_id;
                 goto verdict_sub_done;
@@ -37035,6 +37193,9 @@ static void warn_action(int row, int k)
     case WA_DISK_PROPS: disk_properties(arg); break;
     case WA_SET_UP_AT:
         if (arg >= 0 && arg < g_n_unread_id) add_disk_at(xstrdup(g_unread_id[arg].root));
+        break;
+    case WA_OLDER:
+        if (arg >= 0 && arg < g_n_older) add_disk_at(xstrdup(g_older[arg].root));
         break;
     case WA_SET_UP_DRIVE: set_up_again(arg); break;
     case WA_IN_USE_SHADOW:

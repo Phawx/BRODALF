@@ -7665,6 +7665,9 @@ msgstr[1] ""
 msgid "You can restore the others."
 msgstr ""
 
+msgid "No good copy of it is known so far."
+msgstr ""
+
 #, c-format
 msgid "No good copy of %lld of them is known so far."
 msgid_plural "No good copies of %lld of them are known so far."

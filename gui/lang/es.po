@@ -8748,6 +8748,9 @@ msgstr[1] ""
 msgid "You can restore the others."
 msgstr "Puedes restaurar los demás."
 
+msgid "No good copy of it is known so far."
+msgstr "Por ahora no se conoce ninguna copia buena de él."
+
 #, c-format
 msgid "No good copy of %lld of them is known so far."
 msgid_plural "No good copies of %lld of them are known so far."

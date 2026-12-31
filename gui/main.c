@@ -15341,7 +15341,8 @@ static void update_drives_label(void)
                     if (n > none) swprintf(w->text + len, 900 - len, L" %ls", T(L"You can restore the others."));
                 }
                 else if (g_gone_no_good > 0 && places[0]) {
-                    swprintf(w->text, 900, TN(none, L"No good copy of %lld of them is known so far.", L"No good copies of %lld of them are known so far."), none);
+                    if (n == 1) swprintf(w->text, 900, L"%ls", T(L"No good copy of it is known so far."));
+                    else swprintf(w->text, 900, TN(none, L"No good copy of %lld of them is known so far.", L"No good copies of %lld of them are known so far."), none);
                     size_t len = wcslen(w->text);
                     swprintf(w->text + len, 900 - len, L" %ls", places);
                     if (n > none) {

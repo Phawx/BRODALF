@@ -9633,6 +9633,21 @@ static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_
     }
     sqlite3_finalize(q);
     if (rc != SQLITE_DONE) return -1;
+    /* Only what a change hit: how many others there are. */
+    if (restore_mode(opts) == 3 || restore_mode(opts) == 6) {
+        if (restore_prepare(cat, t, "SELECT COUNT(*) FROM ", " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
+                            " AND NOT COALESCE((" RESTORE_WHERE "),0) AND n.id NOT IN (SELECT node_id FROM temp.restore_back WHERE NOT take)"
+                            " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id AND ac.state='ok') AND ?3=?3", &q) != 0) return -1;
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 3, 0);
+        sqlite3_bind_int(q, 4, restore_asks(opts));
+        sqlite3_bind_int64(q, 7, restore_before(opts));
+        rc = sqlite3_step(q);
+        if (rc == SQLITE_ROW) stats->files_others = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+        if (rc != SQLITE_ROW) return -1;
+    }
     if (stats->files_gone_since > NO_COPY_NAMED)
         bd_logf(log, log_ctx, "%lld more that were there before the change of many files are gone since and not in this restore: only the first %d are named here, the others in the log file",
                 (long long)(stats->files_gone_since - NO_COPY_NAMED), NO_COPY_NAMED);

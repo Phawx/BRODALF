@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 112
+#define BD_SCHEMA_VERSION 113
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -427,6 +427,14 @@ static const char *SCHEMA_SQL =
     "  first_bad INTEGER,"               /* offset in the test data of the first wrong block; NULL none */
     "  why TEXT);"                       /* failed: 'read' wrong or missing, 'write' refused, 'unreadable' */
     "CREATE INDEX drive_tests_of ON drive_tests(media_id);"
+    /* How many files the user stopped tracking (bd_deleted_forget) that a drive had: from when to when
+     * they were in the folder dir of the root, by the jobs that found them there first and gone, and when they
+     * were forgotten. For a restore to a date when they were there (bd_forgotten_get). sealed: of these, those
+     * with encrypted copies alone. */
+    "CREATE TABLE forgotten("
+    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
+    "  dir TEXT NOT NULL, came_ms INTEGER NOT NULL, gone_ms INTEGER NOT NULL, forgot_ms INTEGER NOT NULL,"
+    "  files INTEGER NOT NULL, sealed INTEGER NOT NULL);"
     /* The copies of files the user stopped tracking (bd_deleted_forget):
      * they stay on the drives, and a backup that finds one where a new
      * file of the same name goes says what it is (U219). */

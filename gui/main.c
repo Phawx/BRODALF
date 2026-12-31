@@ -3232,6 +3232,8 @@ typedef struct job {
     int64_t before_ms;  /* restore: the files as they were then (bd_restore_opts.before_ms) */
     int before_change;  /* restore: only what a change of many files hit is as before it (bd_restore_opts.before_change) */
     int not_sure;       /* restore: with it, only the newer versions of those of which it cannot be told (bd_restore_opts.not_sure) */
+    int64_t others, forgotten; /* restore: files that are not in it: of only what a change hit, those that it did not (bd_restore_stats.files_others);
+                                * of a date, those there then and forgotten since */
     int64_t look;       /* restore: files to look at, as it cannot be told whether a change hit them, or who deleted them */
     int64_t newer, newer_ms; /* ... of which a drive has a newer version than was given, and the change's before_ms */
     wchar_t way_back[500]; /* backup: how to undo that change; the end of summary */
@@ -9186,6 +9188,26 @@ static DWORD WINAPI worker(LPVOID arg)
                 format_time_ms(yours.changed_ms, when, 160);
                 say(j, TN(yours.files, L" %lld file had changed or was gone at once by the scan of %ls, and is as that left it. %ls",
                           L" %lld files had changed or were gone at once by the scan of %ls, and are as that left them. %ls"), (long long)yours.files, when, said_on);
+            }
+            if (j->before_ms && !j->before_change && !j->undo_changes) {
+                bd_forgotten lost;
+                if (bd_forgotten_get(g_cat, j->source_id, j->rel, j->before_ms, &lost) == BD_OK && lost.files) {
+                    wchar_t when[160], *dir = widen(lost.dir);
+                    for (wchar_t *p = dir; p && *p; p++) if (*p == L'/') *p = L'\\';
+                    format_time_ms(lost.last_ms, when, 160);
+                    say(j, TN(lost.files, L" Not in it: %lld file that was there then and was forgotten since (%ls), so BRODALF knows no more of it.",
+                              L" Not in it: %lld files that were there then and were forgotten since (the last on %ls), so BRODALF knows no more of them."), (long long)lost.files, when);
+                    if (lost.sealed < lost.files)
+                        say(j, TN(lost.files, L" Look for its copy in the BRODALF folder of your drives, under %ls, and copy it back by hand.",
+                                  L" Look for their copies in the BRODALF folder of your drives, under %ls, and copy them back by hand."), dir ? dir : L"");
+                    j->forgotten = lost.files;
+                    free(dir);
+                }
+            }
+            if (j->undo_changes && rs.files_others) {
+                j->others = rs.files_others;
+                say(j, TN(rs.files_others, L" Only what the change hit is in this. %lld other file that your drives hold is not: Restore everything... brings all of them.",
+                          L" Only what the change hit is in this. %lld other files that your drives hold are not: Restore everything... brings all of them."), (long long)rs.files_others);
             }
             if (j->not_sure)
                 say(j, T(L" They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right."));
@@ -24487,9 +24509,9 @@ static void add_held(wtext *t, const bd_mass_past *p);
 /* Files gone from what is restored, or changed in place, in a change of many
  * files at once, as ransomware leaves it: a restore of what is there now has
  * not got the first, and brings some of the others back as it left them.
- * 1 restore them as they were instead, 2 restore what is there now, 0 no;
+ * 1 all of it, with those as they were before, 2 restore what is there now, 0 no;
  * 3 there are none, and nothing was asked. */
-static int ask_restore_hit(int64_t source_id, const char *rel)
+static int ask_restore_hit(int64_t source_id, const char *rel, int everything)
 {
     bd_restore_hit h;
     if (bd_restore_hit_get(g_cat, source_id, rel, &h) != BD_OK || (!h.gone && !h.changed && !h.as_now)) return 3;
@@ -24522,7 +24544,8 @@ static int ask_restore_hit(int64_t source_id, const char *rel)
         free(held.p);
     }
     TASKDIALOG_BUTTON b[3] = {
-        {4310, T(L"Restore the files as they were before the change\nEvery file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten.")},
+        {4310, everything ? T(L"Restore everything, with the files of this change as they were before it\nEvery other file comes as it was backed up last. Nothing is overwritten.")
+                          : T(L"Restore it, with the files of this change as they were before it\nEvery other file comes as it was backed up last. Nothing is overwritten.")},
         {4311, h.gone ? T(L"Restore what is in the folders now\nWithout the files that are gone.")
                : h.as_now ? T(L"Restore what is in the folders now\nThe files that were backed up after they changed come back as they are now.")
                           : T(L"Restore what is in the folders now\nThe files that changed come back as they were backed up last.")},
@@ -24986,9 +25009,15 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
     }
     int one_root = !changed && r->source_id && !*rel; /* a whole backup root */
     if (!changed && (whole || (r->is_dir && r->state != BD_STATE_DELETED))) {
-        int as = ask_restore_hit(r->source_id, rel);
+        int as = ask_restore_hit(r->source_id, rel, whole && !source_id);
         if (!as) return 0;
-        if (as == 1) return restore_selection_as(1, 0, 1, 0);
+        if (as == 1) {
+            /* All that was asked for, the files of the change that waits as they were before it. */
+            if (!g_ransom.clean && !clean_ask()) return 0;
+            before = bd_change_since(g_cat);
+            if (before < 0) before = 0;
+            ro.before_change = 1;
+        }
         if (as == 3) {
             const int way = ask_mass_past(r->source_id, rel, whole && !source_id ? 0 : 1, &before);
             if (!way) return 0;
@@ -25883,9 +25912,9 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                          sel);
             else
                 swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nBRODALF stops tracking it and its copies, so it can no longer restore "
-                                         L"it. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone.",
+                                         L"it, not even as it was on an earlier date. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone.",
                                     L"Forget %d deleted files?\n\nBRODALF stops tracking them and their copies, so it can no longer restore "
-                                    L"them. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."),
+                                    L"them, not even as they were on an earlier date. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."),
                          sel);
             /* It cannot be undone: the tick box stays here (UX review
              * 0.19.0, 31). The question is the first paragraph. */
@@ -38048,6 +38077,11 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
             g_jp_act[1] = JA_PAST_MINE;
             SetWindowTextW(g_jp_btn[1], T(L"I made that change"));
         }
+    } else if (j->kind == JOB_RESTORE && (j->others > 0 || j->forgotten > 0) && j->look <= 0 && j->newer <= 0 && !j->n_problems) {
+        /* As it was asked for, and not all there is: that is not to be taken for a whole restore. */
+        const int64_t n = j->others > 0 ? j->others : j->forgotten;
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, TN(n, L"Restored, without %lld other file", L"Restored, without %lld other files"), (long long)n);
     } else if (j->kind == JOB_RESTORE && (j->look > 0 || j->newer > 0) && !j->n_problems) {
         /* Done, but with files that only the person can judge. */
         g_jp_state = JP_PROBLEM;

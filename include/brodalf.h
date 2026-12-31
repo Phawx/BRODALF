@@ -2762,6 +2762,8 @@ typedef struct {
                                  each; no such restore is a plain success */
     int64_t files_other_name; /* ... and files that come under another name than they had when it began, while the change put another
                                  file in their place: a copy made in the time of the same scan was taken for the file. The log names each */
+    int64_t files_others;     /* bd_restore_opts.changed_only: files there now, which drives hold, that are not in this restore: the
+                                 change did not hit them */
     int64_t files_came_left_out; /* bd_restore_opts.before_change: not in it, as they were new with that change; the log names each */
     int64_t files_came_unsure; /* ... of which some may be the person's own: no program that encrypts gave them such a name for certain */
     int64_t files_unaccounted; /* files that were to come back of which nothing else here says what became of them: a fault of BRODALF's,
@@ -3604,6 +3606,15 @@ bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked
  * BRODALF never deletes anything there. node_id 0 forgets every deleted
  * file. BD_ERR_INVALID if the file is not deleted. *forgotten may be NULL. */
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten);
+/* How many files forgotten since, that a drive had, were in source_id (0: any) and rel_prefix at before_ms (as
+ * in bd_restore_opts): a restore to that date does not have them. */
+typedef struct {
+    int64_t files, sealed; /* sealed: of files, those with encrypted copies alone, which nobody finds by hand */
+    int64_t last_ms;       /* when the last of them was forgotten */
+    char dir[600];         /* "<root name>/<path>": the folder most of them were in, */
+    int more_dirs;         /* and whether others were too */
+} bd_forgotten;
+bd_status bd_forgotten_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_forgotten *out);
 /* 1 if the deleted file node_id has good copies, and every one of them
  * (of any version, on a drive not marked lost or broken) is encrypted or on
  * a drive that hides names: once forgotten, nothing names it there, so

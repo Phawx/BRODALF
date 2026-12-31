@@ -78,6 +78,10 @@ int bd_disk_other_numbers(const bd_disk_ident *a, const bd_disk_ident *b);
  * number there) on this very disk at its last reading: 1. */
 int bd_disk_read_by(sqlite3 *db, const char *schema, int64_t media_id, const bd_disk_ident *now);
 
+/* The disk me looks like the drive's, and is known to be another one, or was said to be
+ * (drivefind.c). */
+int bd_told_apart(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me);
+
 /* How a drive stands. Several can hold at once. */
 enum {
     BD_STAND_LOST = 1,        /* marked lost ... */

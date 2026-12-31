@@ -1310,6 +1310,8 @@ int bd_media_moved_folder(bd_catalog *cat, const char *root, int64_t media_id, b
  * again; the copies on each of them count once that drive itself was plugged in.
  * Of how many drives that is news. bd_media_init and bd_media_erased do it too. */
 int bd_media_another_disk(bd_catalog *cat, const char *root, int64_t except);
+/* The volume that the folder path is on, or was, is plugged in there: some volume. */
+int bd_media_place_there(const char *path);
 /* What was found on a disk of the copies recorded on a drive: some by name
  * and size, a few small ones read through. */
 typedef struct {

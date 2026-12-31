@@ -8323,7 +8323,8 @@ static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_
     int was = 0;
     sqlite3_stmt *q = NULL;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT 1 FROM copies c WHERE c.version_id=?1"
+                           "SELECT 1 WHERE EXISTS(SELECT 1 FROM temp.connected k JOIN settings s ON s.key='unlisted_due:'||k.media_id)" /* not all known yet */
+                           " UNION ALL SELECT 1 FROM copies c WHERE c.version_id=?1"
                            " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, it->version_id);

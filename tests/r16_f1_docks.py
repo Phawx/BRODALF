@@ -116,14 +116,17 @@ def open_question(w, name="Red"):
 
 
 def as_new(w, name="Blue"):
+    """Told that it is another disk, Red counts once it was plugged in: that alone shows
+    that the disk was not Red. It is said so, and nothing more."""
     w.set_up(name, "--new")
     want('"Red" is another disk' in " ".join(w.out.split()), "it is not said that Red counts again", w)
-    two = " ".join(w.out.split())
     w.cli("backup", w.db, "--plugged", "--scan", code=0)
     text = w.texts("need", "status", "drives", "deleted")
     for bad in ("wiped", "is gone", "are gone", "nothing comes back", "mark it lost"):
         want(bad not in text, "it says of a drive in the drawer: " + bad, w)
-    return two
+    want(w.drives()["Red"]["uncounted_why"] == "plug_in_once", "Red was not there since, and counts", w)
+    want('plug "Red" in once' in text and 'plug "Red" in first' in text and "set up another drive" not in text, "it is not said to plug Red in", w)
+    w.check("told apart")
 
 
 def right_answer(w, like, folder="", flags=()):
@@ -132,12 +135,12 @@ def right_answer(w, like, folder="", flags=()):
     w.swap("blue")
     open_question(w)
     as_new(w)
-    two_drives(w, "Red", "Blue")
-    w.check("two disks in turn")
-    # The 6 files that did not change are on both.
-    want(w.js("need", w.db)["files_at_risk"] == 1, "the files on both do not have two copies", w)
     want(not w.back() and "1 on drives that are not connected" in w.out, "what is on Red in the drawer is not said to be there", w)
     w.swap("red")
+    # The 6 files that did not change are on both.
+    want(w.js("need", w.db)["files_at_risk"] == 1, "the files on both do not have two copies", w)
+    two_drives(w, "Red", "Blue")
+    w.check("two disks in turn")
     want(w.back(), "Red in the dock again: the deleted file does not come back", w)
     w.cli("backup", w.db, "--plugged", code=0)
     want(w.js("need", w.db)["files_at_risk"] == 0, "both have everything", w)
@@ -148,13 +151,16 @@ def right_answer(w, like, folder="", flags=()):
     want("--new" in text and "wiped, or another disk" in text, "the third is not asked about", w)
     w.set_up("Green", "--new")
     w.cli("backup", w.db, "--plugged", code=0)
+    seen = {"green"}
     for turn in ("blue", "red", "green", "red", "blue"):
+        seen.add(turn)
         w.swap(turn)
         w.cli("backup", w.db, "--plugged", "--scan", code=0)
         w.check("in turn: " + turn)
         for a, b in (("Red", "Blue"), ("Blue", "Green"), ("Red", "Green")):
-            two_drives(w, a, b)
-        want(w.js("need", w.db)["files_at_risk"] == 0, "in turn: not all is backed up twice", w)
+            if a.lower() in seen and b.lower() in seen:
+                two_drives(w, a, b)
+        want(len(seen) < 3 or w.js("need", w.db)["files_at_risk"] == 0, "in turn: not all is backed up twice", w)
 
 
 @case
@@ -341,8 +347,7 @@ def wiped_for_real(w):
             w.check("set up again")
             want("from before" not in w.cli("need", w.db), "an older folder is made up", w)
         elif says == "new":
-            text = as_new(w)
-            want("Should it have been wiped after all" in text and "drive-lost" in text, "it is not said what to do if it was Red", w)
+            as_new(w) # it counts for nothing, for good: no copy is counted twice
 
 
 @case
@@ -405,6 +410,9 @@ def case_swapped(w):
     w.swap("blue")
     w.set_up("Blue", "--new")
     w.cli("backup", w.db, "--plugged", "--scan", code=0)
+    w.swap("red")
+    w.cli("need", w.db)
+    w.swap("blue")
     w.disks["red"].serial, w.disks["red"].model = "CASE-77-1234", "JMicron"
     w.plug("red", "F")
     w.cli("backup", w.db, "--plugged", "--scan", code=0)

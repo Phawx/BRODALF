@@ -264,6 +264,14 @@ static int alike_state(bd_catalog *cat, int64_t media_id, const bd_disk_ident *w
     return state;
 }
 
+int bd_told_apart(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
+{
+    bd_disk_ident was;
+    bd_disk_last(cat, media_id, &was);
+    int state = alike_state(cat, media_id, &was, me);
+    return state == ALIKE_TOLD || state == ALIKE_APART;
+}
+
 /* The disk me, at place, is one that looks like the drive's: what is known of it from
  * now on. A question does not take back what was said. 1 when that is news. */
 static int alike_note(bd_catalog *cat, int64_t media_id, const bd_disk_ident *was, const bd_disk_ident *me, const char *place, int state)
@@ -364,14 +372,34 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
     return state == ALIKE_TOLD || state == ALIKE_APART ? 0 : likeness(cat, media_id, &was, &me, hw, total, in_place);
 }
 
+/* What the disk at root says of itself. */
+static void hw_at(const char *root, bd_drive_hw *hw)
+{
+    if (bd_test_hw_read) bd_test_hw_read(root, hw);
+    else bd_drive_hw_identity(root, hw);
+}
+
 int bd_wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root)
 {
     bd_drive_hw hw;
     int64_t total = 0, freeb = 0;
-    if (bd_test_hw_read) bd_test_hw_read(root, &hw);
-    else bd_drive_hw_identity(root, &hw);
+    hw_at(root, &hw);
     if (bd_disk_space(root, &total, &freeb) != 0) total = 0;
     return disk_is(cat, media_id, &hw, total, 1);
+}
+
+/* A folder of the drive's from before it was set up again is there: the disk at root
+ * is the one it was set up on since, by its volume, which formatting makes anew, and
+ * a folder from before does not come back on. A disk that says no volume: surely it. */
+int bd_volume_of_its_own(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    bd_drive_hw hw;
+    bd_disk_ident me, was;
+    hw_at(root, &hw);
+    bd_disk_ident_of(&hw, &me);
+    bd_disk_last(cat, media_id, &was);
+    int is = bd_wiped_disk_is(cat, media_id, root);
+    return volume_tells(was.volume) && volume_tells(me.volume) ? is && same_nocase(was.volume, me.volume) : is == 2;
 }
 
 /* ---- This database's folder, somewhere else ------------------------------- */
@@ -804,6 +832,16 @@ static const char *place_on_its_volume(const char *last)
     return p ? p : "";
 }
 
+int bd_media_place_there(const char *path)
+{
+    if (is_folder(path)) return 1;
+    const char *rel = place_on_its_volume(path);
+    char *top = *rel ? bd_sprintf("%.*s", (int)(rel - path), path) : NULL;
+    int there = is_folder(top);
+    free(top);
+    return there;
+}
+
 typedef struct {
     int64_t id;
     char *last, *seen_at, *belongs_at;
@@ -1034,13 +1072,6 @@ static void alike_drop(bd_catalog *cat, int64_t media_id, const bd_disk_ident *w
     alike_free(&l);
 }
 
-/* What the disk at root says of itself. */
-static void hw_at(const char *root, bd_drive_hw *hw)
-{
-    if (bd_test_hw_read) bd_test_hw_read(root, hw);
-    else bd_drive_hw_identity(root, hw);
-}
-
 /* The folder found moved before is still there, and still the drive's. */
 static int still_moved(bd_catalog *cat, const away_drive *a, const char *root, bd_moved_folder *out)
 {
@@ -1249,8 +1280,7 @@ int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root)
 {
     bd_drive_hw hw;
     int64_t total = 0, freeb = 0;
-    if (bd_test_hw_read) bd_test_hw_read(root, &hw);
-    else bd_drive_hw_identity(root, &hw);
+    hw_at(root, &hw);
     if (bd_disk_space(root, &total, &freeb) != 0) total = 0;
     return disk_is(cat, media_id, &hw, total, 0);
 }

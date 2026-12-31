@@ -1080,6 +1080,8 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
         const char *serial = (const char *)sqlite3_column_text(q, 5);
         if (tells && serial && bd_serial_tells(serial) && !bd_same_serial(serial, me.serial)) continue;
         if (!bd_disk_sizes_fit(sqlite3_column_int64(q, 7), me.bytes)) continue;
+        /* Said to be another disk before, or known to be: not asked again. */
+        if (bd_told_apart(cat, sqlite3_column_int64(q, 0), &me)) continue;
         const char *seen = (const char *)sqlite3_column_text(q, 6); /* found there as one that may be it (BD_STAND_LIKELY_WIPED) */
         int looks = seen && *seen && bd_one_volume(seen, root); /* or in a folder of it */
         if (!(here || looks || (named && sized) || (away && (named || sized)))) continue;
@@ -2459,7 +2461,7 @@ static int other_folder_back(bd_catalog *cat, const char *root, const bd_media_f
     int older = bd_media_id_stale_since(cat, mf, &setup);
     if (!older && !(setup && mf->created_ms > setup && bd_setting_get(cat, key, v, sizeof(v)))) return 0;
     if (bd_drive_stands(cat, id, BD_STAND_LOST | BD_STAND_BROKEN | BD_STAND_HIT)) return 0;
-    if (older && bd_wiped_disk_is(cat, id, root) != 2) return 0;
+    if (older && !bd_volume_of_its_own(cat, id, root)) return 0;
     char *at = older ? bd_media_find_any(cat, id, root) : NULL, *now = bd_connected_root(cat, id);
     int there = at != NULL || (now && !bd_same_root(now, root) && media_there(cat, id));
     free(at);

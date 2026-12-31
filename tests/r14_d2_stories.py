@@ -363,6 +363,8 @@ class Life:
                 self.live(what)
                 self.while_attack.update({p: 1 for p in was if p not in self.good})
                 self.went.update({p: was[p] for p in was if p not in self.good})
+                for p in [p for p in self.job if self.good.get(p) != was.get(p)]:
+                    del self.job[p]  # found with the attack: it comes as before that, and is named
                 did.append(what)
                 files = [p for p in files if p in self.good]
             folder = kind in ("folder", "mixed") and way in ("add", "replace") and r.random() < .7

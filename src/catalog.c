@@ -61,7 +61,7 @@ static const char *SCHEMA_SQL =
     "  deleted INTEGER NOT NULL DEFAULT 0,"
     "  last_seen_ms INTEGER NOT NULL,"  /* sources.scan_mark of the last scan that saw it; no time to show */
     "  rel_fold TEXT,"                  /* bd_path_key(rel_path): set on Windows only */
-    "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
+    "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* 1: the user has seen that it was deleted; 2: it came with a change that encrypted, and was cleared away (bd_change_clear) */
     "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder (or never brought to this
                                               * PC: unread, look_left_out_of). Like deleted_ack, 0 when deleted is 0 (BD_SQL_IS_THERE) */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */

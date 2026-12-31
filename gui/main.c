@@ -8385,6 +8385,10 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(st.deleted_lost_only, L" %lld of the deleted files is only on a drive marked lost or broken.",
                       L" %lld of the deleted files are only on drives marked lost or broken."),
                 (long long)st.deleted_lost_only);
+        if (st.files_junk)
+            say(j, TN(st.files_junk, L" %lld of the deleted files came with a change of many files at once and looks encrypted: nothing was lost with it.",
+                      L" %lld of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them."), (long long)st.files_junk);
+        if (st.change_over) say(j, T(L" The change of many files at once is undone: no file is as it left it."));
         if (st.skipped) say(j, TN(st.skipped, L" %lld file was left out by the skip lists.", L" %lld files were left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
@@ -8471,7 +8475,7 @@ static DWORD WINAPI worker(LPVOID arg)
         j->in_use = st.files_in_use;
         j->damaged = st.files_damaged;
         j->scan_read = st.files_seen > st.errors ? st.files_seen - st.errors : 0;
-        j->found_deleted = st.files_deleted + st.files_left_out;
+        j->found_deleted = st.files_deleted - st.files_junk + st.files_left_out;
         j->roots_missing = st.roots_missing - st.roots_waiting;
         j->links = st.links_not_followed;
         j->roots_back = st.roots_back;

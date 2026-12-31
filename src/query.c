@@ -1950,7 +1950,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.backed_up = 0;
         for (int i = 0; info.drives[0] && i < f->n_copies; i++)
             info.backed_up |= f->copies[i].ok && f->copies[i].version_id == f->current && bd_pass_counts(w, f, &f->copies[i]);
-        info.acknowledged = f->deleted_ack;
+        info.acknowledged = f->deleted_ack != 0;
         /* An older version where the last one has no copy (U163). */
         info.older_drives = info.drives[0] || !names[2] ? "" : names[2];
         info.left_out = f->left_out;
@@ -2011,7 +2011,7 @@ bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked
     if (sqlite3_prepare_v2(cat->db,
                            "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE id=?1"
                            " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
-                           " UPDATE nodes SET deleted_ack=1 WHERE deleted<>0 AND (?1=0 OR id IN (SELECT id FROM t))",
+                           " UPDATE nodes SET deleted_ack=1 WHERE deleted<>0 AND deleted_ack=0 AND (?1=0 OR id IN (SELECT id FROM t))",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "mark deleted files as seen");
     sqlite3_bind_int64(q, 1, node_id);

@@ -8872,6 +8872,12 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                  * accepts it (U162), so a backup to a drive that holds none
                  * of them does not take them in without a word. */
                 if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
+                    if (bd_change_clear(cat, job, &stats->files_junk, &stats->change_over) != 0 || bd_commit(cat) != 0) {
+                        stats->files_junk = stats->change_over = 0;
+                        bd_exec(cat, "ROLLBACK");
+                    }
+                }
+                if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
                     if (bd_mass_change_hold_scan(cat, job) == BD_OK) bd_commit(cat);
                     else bd_exec(cat, "ROLLBACK");
                 }

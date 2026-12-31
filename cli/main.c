@@ -12856,6 +12856,8 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_no_longer_left_out", st.files_back_left_out);
         j_int("files_same", st.files_same);
         j_int("files_deleted", st.files_deleted);
+        j_int("files_junk", st.files_junk); /* of files_deleted */
+        j_bool("change_over", st.change_over);
         j_int("files_older_here", st.files_older_here);
         j_int("files_missing_here", st.files_missing_here);
         lacks_json(cat);
@@ -12965,6 +12967,13 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         say_lacks(cat, -1);
         /* While the file may still be in the trash: what a restore cannot
          * bring back as it was (critique 0.26.0, 19). */
+        if (st.files_junk)
+            printf(st.files_junk == 1 ? "%s that came with a change of many files at once and looks encrypted is gone from its folder: nothing was lost with it\n"
+                                      : "%s that came with a change of many files at once and look encrypted are gone from their folders: nothing was\nlost with them\n",
+                   count_of(st.files_junk, "file", "files"));
+        if (st.change_over)
+            printf("The change of many files at once is undone: no file is as it left it. The next backup goes ahead as always\n");
+        st.files_deleted -= st.files_junk;
         if (st.files_deleted) {
             int one = st.files_deleted == 1;
             char drives[600];

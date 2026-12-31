@@ -2322,6 +2322,80 @@ bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *re
     return rc == SQLITE_ROW ? BD_OK : bd_fail_db(cat, "look for files gone before the date");
 }
 
+/* ---- A change that is over ------------------------------------------------------ */
+
+/* SQL: contents that can be read from end to end: no encryption left them. */
+#define CAN_BE_READ(v) "(COALESCE(" v ".looks,0) IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_WHOLE) "))"
+/* SQL: node n, there with version cv, is still as the change that waits (alarm al) left it, by the scan ?1: it turned;
+ * or it was found with that and nobody can say that it did not; or it was hit and is something else by now that cannot be
+ * read either. Of a change that encrypted nothing: all that was found since. What this scan is the first to find
+ * is judged by itself after this (bd_mass_change_hold_scan), unless it looks encrypted. */
+#define STILL_HIT                                                                                          \
+    "SELECT 1 FROM temp.change_ev e CROSS JOIN versions cv ON cv.first_job>=al.first_job OR cv.id IN (SELECT id FROM temp.change_ver WHERE ev=0 AND how=" BD_STR(CHANGE_HIT) ")" \
+    " JOIN nodes n ON n.id=cv.node_id AND n.current_version_id=cv.id LEFT JOIN temp.change_ver ch ON ch.id=cv.id AND ch.ev=0"   \
+    " WHERE e.ev=0 AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND (al.source_id IS NULL OR al.source_id=n.source_id) AND " BD_SQL_NOT_FIRST("cv") \
+    " AND (ch.how=" BD_STR(CHANGE_HIT)                                                                      \
+    "  OR (" BD_SQL_HELD("cv", "n") " AND CASE WHEN e.encrypts THEN cv.first_job<=e.scan AND NOT " CAN_BE_READ("cv") " ELSE cv.first_job<?1 END)" \
+    "  OR (e.encrypts AND NOT " CAN_BE_READ("cv") " AND EXISTS(SELECT 1 FROM temp.change_ver wh WHERE wh.node_id=n.id AND wh.ev=0 AND wh.how=" BD_STR(CHANGE_HIT) ")))"
+/* SQL: node n went from its folder with that change, was good, and is not back. One or two that nothing took the place
+ * of are as likely the person's own doing: they are listed with the deleted files (FEW_MIN). */
+#define STILL_GONE                                                                                         \
+    "SELECT 1 FROM temp.change_went w CROSS JOIN temp.change_ev e ON e.ev=0 JOIN nodes n ON n.id=w.node_id" \
+    " WHERE w.ev=0 AND n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND (al.source_id IS NULL OR al.source_id=n.source_id) AND w.job=" BD_SQL_WENT_AT("n") \
+    "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=n.current_version_id AND ch.ev=0 AND ch.how=" BD_STR(CHANGE_HIT) ")" \
+    "  AND EXISTS(SELECT 1 FROM versions gv WHERE gv.node_id=n.id AND " BD_SQL_RESTORABLE_OWN("gv.id") ")"
+
+/* What the scan `scan_job` found of changes of many files that somebody was undoing.
+ *  - Files that came with one that encrypted, look so, and held nothing before, are gone from
+ *    their folders: junk that was cleared away. It is taken as seen (deleted_ack 2), so it counts
+ *    toward no warning and comes with no restore but one of the deleted files. *junk: how many.
+ *  - None of the files of an alarm is as the change left it: the alarm ends, *over 1. Nobody said that
+ *    the change was theirs (answered_ms stays NULL). One that encrypted stays on record, as drives may have
+ *    some of it; of another there is nothing to tell any more, as its files are told by its scans alone.
+ * 0, or -1. In the caller's transaction. */
+int bd_change_clear(bd_catalog *cat, int64_t scan_job, int64_t *junk, int *over)
+{
+    int64_t waits = 0, may = 0, from = 0;
+    sqlite3_stmt *q = NULL;
+    *junk = 0;
+    *over = 0;
+    if (past_ask(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM alarms WHERE accepted_job IS NULL),0), (SELECT COUNT(*) FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id"
+                      " JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND n.deleted_ack=0 AND NOT " CAN_BE_READ("cv") ")"
+                      " WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &waits, &may) != 0) return -1;
+    if (!waits && !may) return 0;
+    bd_db_lock(cat);
+    int rc = bd_change_jobs(cat) < 0 ? -1 : 0;
+    /* First what is to go by the tables as they are. */
+    if (!rc) rc = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_junk(id INTEGER PRIMARY KEY); DELETE FROM temp.change_junk;"
+                               "CREATE TEMP TABLE IF NOT EXISTS change_over(id INTEGER PRIMARY KEY, encrypts INTEGER NOT NULL); DELETE FROM temp.change_over;"
+                               "INSERT INTO temp.change_junk SELECT n.id FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id JOIN temp.change_ver ch ON ch.id=n.current_version_id"
+                               " JOIN temp.change_ev e ON e.ev=ch.ev JOIN versions cv ON cv.id=n.current_version_id"
+                               " WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND n.deleted_ack=0 AND e.encrypts AND NOT e.mine AND NOT e.yours AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")"
+                               " AND NOT " CAN_BE_READ("cv") " AND NOT EXISTS(SELECT 1 FROM versions ov WHERE ov.node_id=n.id AND ov.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) "))") != 0;
+    if (!rc && waits) {
+        rc = sqlite3_prepare_v2(cat->db, "INSERT INTO temp.change_over SELECT al.id, EXISTS(SELECT 1 FROM temp.change_ver hv JOIN nodes n ON n.id=hv.node_id WHERE hv.ev=0 AND hv.how=" BD_STR(CHANGE_HIT) " AND (al.source_id IS NULL OR al.source_id=n.source_id))"
+                                         " FROM alarms al WHERE al.accepted_job IS NULL AND EXISTS(SELECT 1 FROM temp.change_ev WHERE ev=0) AND NOT EXISTS(" STILL_HIT ")"
+                                         " AND NOT EXISTS(" STILL_GONE " AND w.paired) AND (SELECT COUNT(*) FROM (" STILL_GONE " AND w.job<=e.scan LIMIT " BD_STR(FEW_MIN) "))<" BD_STR(FEW_MIN), -1, &q, NULL) != SQLITE_OK;
+        if (!rc) {
+            sqlite3_bind_int64(q, 1, scan_job);
+            rc = sqlite3_step(q) != SQLITE_DONE;
+        }
+        sqlite3_finalize(q);
+    }
+    int64_t ended = 0;
+    if (!rc) rc = past_ask(cat, "SELECT (SELECT COUNT(*) FROM temp.change_junk), (SELECT COUNT(*) FROM temp.change_over) WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, junk, &ended);
+    bd_db_unlock(cat);
+    if (rc) return -1;
+    if (*junk && bd_exec(cat, "UPDATE nodes SET deleted_ack=2 WHERE id IN (SELECT id FROM temp.change_junk); DELETE FROM temp.scan_gone WHERE node_id IN (SELECT id FROM temp.change_junk)") != 0) return -1;
+    if (!ended) return 0;
+    *over = 1;
+    if (past_ask(cat, "SELECT MIN(first_job) FROM alarms WHERE id IN (SELECT id FROM temp.change_over) AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &from, NULL) != 0) return -1;
+    char sql[400];
+    snprintf(sql, sizeof(sql), "UPDATE alarms SET accepted_job=%lld, deletions=0 WHERE id IN (SELECT id FROM temp.change_over WHERE encrypts);"
+                               " DELETE FROM alarms WHERE id IN (SELECT id FROM temp.change_over WHERE NOT encrypts)", (long long)scan_job);
+    return bd_exec(cat, sql) != 0 || bd_alarms_changed(cat, from) != 0 ? -1 : 0;
+}
+
 /* ---- What to say of them ------------------------------------------------------- */
 
 #define IN_SCOPE "(?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"

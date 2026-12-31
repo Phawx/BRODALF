@@ -4747,7 +4747,7 @@ static bd_status backup_to(bd_catalog *cat, const int64_t *media_ids, int n, int
  * accepted. Marking a deletion as seen keeps track of where the file still
  * is; it is no way out of the way back (critique 0.25.0, 14). */
 #define DELETED_IN_HELD_CHANGE(n)                                                                       \
-    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack<>0 AND " BD_SQL_IN_ALARM(n, n ".since") ")"
+    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=1 AND " BD_SQL_IN_ALARM(n, n ".since") ")"
 
 /* SQL: node n is gone from its folder, not marked as seen, and counts
  * toward a mass change for drive m (0: over every drive; bd_gone_counts).

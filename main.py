@@ -1,34 +1,47 @@
 from w import *
-DB=H/"my.brodalf"; roots=[DOC,PIC]; a=None
+roots=[DOC,PIC]; a=None
+RE=("Restore everything as it was backed up last","Restore them as","Restore everything","Restore all","Put them back where they were","Restore to","Restore","Continue","Yes","OK","Close")
 def big():
     for c in a.win.descendants(class_name="Button"):
-        if c.control_id()==125 and c.is_visible(): print("BIG BUTTON:",c.window_text(),c.is_enabled()); return
-def show(t): a.snap(t,0); a.head(); big()
-OK=("Restore everything as it was backed up last","Restore them as","Restore everything","Restore all","Put them back where they were","Restore","Continue","Yes","OK","Close")
-@step("wrong answer, then real Red back, then Set up another drive > Red")
+        if c.control_id()==125 and c.is_visible(): print("BIG BUTTON:",c.window_text(),c.is_enabled())
+def warn():
+    for c in a.win.descendants(class_name="Button"):
+        if "warning" in c.window_text() and c.is_visible(): print("WARN",c.window_text()); c.click(); time.sleep(1); break
+def show(t):
+    warn(); a.snap(t,0); a.head(); big()
+def start(db,name,twin,wrong):
+    global a,R,T
+    cli("new",db,DOC,PIC,quiet=True); R=Drive(name,mb=1500); cli("drive",db,R.root,name,"--new",quiet=True); cli("backup",db,"--plugged","--scan",quiet=True); R.unplug()
+    a=A(db); a.drain(("OK",),tag="open"); T=Drive(twin,mb=1500); time.sleep(4)
+    a.drain(("Set it up as a backup drive",)+((name,) if wrong else ("No, set it up as a new drive",))+("Set up drive","Back up now","Set it up again","OK","Close"),tag=twin,quiet=6); show("after-"+twin); check([T],roots)
+mk(3,150,60)
+@step("1 wrong answer; the real Red back; not now; restore everything")
 def _():
-    global R,T,a
-    mk(3,150,60); cli("new",DB,DOC,PIC,quiet=True); R=Drive("Red",mb=1500); cli("drive",DB,R.root,"Red",quiet=True); cli("backup",DB,"--plugged","--scan",quiet=True); R.unplug()
-    a=A(DB); a.drain(("OK",),tag="open"); T=Drive("Twin",mb=1500); time.sleep(4); a.drain(("Set it up as a backup drive","Red","Set up drive","Back up now","Set it up again","OK","Close"),tag="twin",quiet=6); check([T],roots)
-    T.unplug(); time.sleep(3); R.plug(); time.sleep(5); a.drain(("OK","Close"),tag="redback",quiet=6); show("redback"); check([R],roots)
-@step("menu")
+    db=H/"one.brodalf"; start(db,"Red","Twin",1)
+    (DOC/"Taxes/doc 008.txt").unlink()
+    T.unplug(); time.sleep(3); R.plug(); time.sleep(5); a.drain(("Not now",),tag="redback",quiet=6); show("redback")
+    a.keys("^3"); time.sleep(1); a.shot("local1"); a.keys("^6"); time.sleep(1); a.button("Restore everything"); a.drain(("Have them count",)+RE,tag="r1",folder="C:\\r1",quiet=5); show("r1")
+    same(DOC,"C:/r1/Documents"); same(PIC,"C:/r1/Pictures"); show("after-r1")
+    a.keys("^1"); T.plug(); time.sleep(5); a.drain(("Not now","OK","Close"),tag="both",quiet=6); show("both"); a.keys("^3"); time.sleep(1); a.shot("local2")
+    a.close(); cli("status",db); cli("drives",db); cli("need",db); R.unplug(); T.unplug()
+@step("2 wrong answer; a restore waits; the real one is plugged in; German")
 def _():
-    print(a.menus()[:3000])
-    a.keys("^3"); time.sleep(1); a.shot("lb0"); a.keys("^1")
-    b=[c for c in a.win.descendants(class_name="Button") if c.is_visible() and c.window_text().replace("&","").startswith("Set up another drive")]
-    print("buttons",[x.window_text() for x in b])
-    if b: b[0].click()
-    time.sleep(1.5); a.shot("popup")
-    try:
-        for c in U().window(class_name="#32768").descendants(): print("ITEM",c.element_info.control_type,c.window_text())
-    except Exception as e: print("no popup",e)
-@step("pick Red (Z:)")
+    db=H/"two.brodalf"; start(db,"Blue","Other",1)
+    a.menu("View->Language->Deutsch"); time.sleep(2); a.drain(("Jetzt nicht","OK","Schließen"),tag="lang",quiet=3)
+    T.unplug(); time.sleep(4); a.keys("^6"); time.sleep(1); a.button("Alles wiederherstellen"); a.drain(("Alles wieder","Wiederherstellen","Ja","OK","Schließen"),tag="r2",folder="C:\\r2",quiet=5); show("waits")
+    R.plug(); time.sleep(5); a.drain(("Mitzählen","Wiederherstellen","Ja","OK","Schließen"),tag="blueback",folder="C:\\r2",quiet=6); show("blueback"); same(DOC,"C:/r2/Documents"); same(PIC,"C:/r2/Pictures")
+    a.menu("Ansicht->Sprache->English"); time.sleep(2); a.close(); R.unplug()
+@step("3 wrong answer; opened with the real one there; have them count")
 def _():
-    L=R.letters[0]
-    try:
-        for c in U().window(class_name="#32768").descendants():
-            if f"{L}:" in c.window_text(): print("pick",c.window_text()); c.click_input(); break
-    except Exception as e: print(e)
-    time.sleep(2); a.drain(("Have them count","Count them","Yes","OK","Close"),tag="count",quiet=6); show("after"); a.keys("^3"); time.sleep(1); a.shot("lb1"); a.keys("^1")
-    a.keys("^6"); time.sleep(1); a.button("Restore everything"); a.drain(OK,tag="r1",folder="C:\\r1",quiet=5); show("r1"); same(DOC,"C:/r1/Documents"); same(PIC,"C:/r1/Pictures")
-    a.keys("^1"); T.plug(); time.sleep(5); a.drain(("OK","Close"),tag="both",quiet=6); show("both"); a.close(); cli("status",DB); cli("drives",DB); cli("need",DB)
+    global a
+    db=H/"three.brodalf"; start(db,"Green","Third",1); a.close(); T.unplug(); time.sleep(2); R.plug(); time.sleep(2)
+    cli("need",db); a=A(db); a.drain(("Have them count","OK","Close"),tag="greenopen",quiet=6); show("greenopen"); a.close(); cli("drives",db); T.plug(); cli("backup",db,"--plugged","--scan"); cli("need",db); R.unplug(); T.unplug()
+@step("4 right answer")
+def _():
+    db=H/"four.brodalf"; start(db,"Black","Fourth",0); show("right"); a.keys("^3"); time.sleep(1); a.shot("local4")
+    T.unplug(); time.sleep(2); R.plug(); time.sleep(4); a.drain(("Not now","OK","Close"),tag="blackback",quiet=6); show("blackback"); a.close(); cli("status",db); cli("need",db); R.unplug()
+@step("5 a drive really formatted, in place")
+def _():
+    global a
+    db=H/"five.brodalf"; cli("new",db,DOC,PIC,quiet=True); R=Drive("White",mb=1500); cli("drive",db,R.root,"White","--new",quiet=True); cli("backup",db,"--plugged","--scan",quiet=True)
+    a=A(db); a.drain(("OK",),tag="o5"); print(ps(f"Format-Volume -DriveLetter {R.letters[0]} -FileSystem NTFS -NewFileSystemLabel WHITE -Force -Confirm:$false")); time.sleep(4); a.drain(("Yes, it was wiped","White","Set it up again","Back up now","OK","Close"),tag="fmt",quiet=8); show("fmt"); check([R],roots); a.close(); cli("status",db); R.unplug()

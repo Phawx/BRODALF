@@ -767,14 +767,23 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
     bd_disk_where w;
     if (bd_disk_resolve(cat, 0, 0, root, &hw, 0, &w) != BD_OK) return 0;
     sqlite3_stmt *q;
-    int64_t id = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, label FROM media WHERE secondary=0 AND retired_ms IS NULL"
-                                    " AND (disk_id=?1 OR id=?2) ORDER BY id LIMIT 1",
+    int64_t id = 0, total = 0, freeb = 0;
+    bd_disk_ident me, it;
+    bd_disk_ident_of(&hw, &me);
+    if (bd_disk_space(root, &total, &freeb) != 0) total = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.id, m.label, m.id=?2 OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id), COALESCE(m.total_bytes,0),"
+                                    " h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
+                                    " WHERE m.secondary=0 AND m.retired_ms IS NULL AND (m.disk_id=?1 OR m.id=?2) ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     if (w.disk) sqlite3_bind_int64(q, 1, w.disk);
     sqlite3_bind_int64(q, 2, w.beside);
-    if (sqlite3_step(q) == SQLITE_ROW) {
+    while (!id && bd_row(cat, q)) {
+        /* Another disk in the same dock, once it is a drive (bd_disk_apart). */
+        bd_disk_ident_col(q, 4, &it);
+        if (!sqlite3_column_int(q, 2) && bd_serial_tells(me.serial) && bd_same_serial(it.serial, me.serial) &&
+            not_side_by_side(&it, sqlite3_column_int64(q, 3), &me, total, hw.partitions))
+            continue;
         id = sqlite3_column_int64(q, 0);
         if (label && cap) snprintf(label, cap, "%s", (const char *)sqlite3_column_text(q, 1));
     }

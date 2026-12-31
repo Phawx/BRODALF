@@ -11406,10 +11406,10 @@ msgstr "Die Kopien auf %.110ls zählen nicht"
 #, c-format
 msgid ""
 "It holds BRODALF's folder of %ls from before that drive was set up again: this disk was not wiped, and another one is %ls now. Nothing on it is lost. Its copies count again once BRODALF keeps it as a drive of its own."
-msgstr "Dort liegt BRODALFs Ordner von %ls aus der Zeit, bevor das Laufwerk wieder eingerichtet wurde: Dieser Datenträger wurde nicht geleert, und ein anderer ist jetzt %ls. Nichts darauf ist verloren. Seine Kopien zählen wieder, sobald BRODALF ihn als eigenes Laufwerk führt."
+msgstr "Er enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten: Dieser Datenträger wurde nicht geleert, und ein anderer ist jetzt %ls. Nichts darauf ist verloren. Seine Kopien zählen wieder, sobald BRODALF ihn als eigenes Laufwerk führt."
 
 msgid "Have them count..."
-msgstr "Mitzählen lassen..."
+msgstr "Zählen lassen..."
 
 #, c-format
 msgid ""
@@ -12910,7 +12910,7 @@ msgid ""
 msgstr ""
 "Sollen die Kopien in diesem Ordner wieder zählen?\n"
 "\n"
-"Auf %ls liegt BRODALFs Ordner von %ls aus der Zeit, bevor es wieder eingerichtet wurde. Das Laufwerk wurde also nicht geleert. Die Dateinamen darauf sind verborgen, deshalb kann es kein anderes Laufwerk werden: BRODALF hält es wieder für %ls und merkt sich den seither eingerichteten Datenträger als weiteren davon. Seine Kopien zählen, sobald eine Prüfung sie gelesen hat."
+"%ls enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert. Die Dateinamen darauf sind verborgen, deshalb kann es kein anderes Laufwerk werden: BRODALF hält es wieder für %ls und merkt sich den seither eingerichteten Datenträger als weiteren davon. Seine Kopien zählen, sobald eine Prüfung sie gelesen hat."
 
 #, c-format
 msgid ""
@@ -12920,7 +12920,7 @@ msgid ""
 msgstr ""
 "Auch von diesem Datenträger Dateien nehmen?\n"
 "\n"
-"Auf %ls liegt BRODALFs Ordner von %ls aus der Zeit, bevor es wieder eingerichtet wurde. Das Laufwerk wurde also nicht geleert, und seine Kopien zählen jetzt nicht. BRODALF führt diesen Ordner dann als eigenes Laufwerk, %ls, seine Kopien zählen wieder, und die Wiederherstellung kann sie nutzen. Geändert wird darin nur die Laufwerkskennung."
+"%ls enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert, und seine Kopien zählen jetzt nicht. BRODALF führt diesen Ordner dann als eigenes Laufwerk, %ls, seine Kopien zählen wieder, und die Wiederherstellung kann sie nutzen. Geändert wird darin nur die Laufwerkskennung."
 
 #, c-format
 msgid ""

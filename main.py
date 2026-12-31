@@ -1,18 +1,22 @@
 from ui import *
+import ui
+def lt(d):
+    for _ in range(20):
+        o=ps(f"(Get-DiskImage -ImagePath '{d.vhd}' | Get-Disk | Get-Partition | ? DriveLetter | select -First 1).DriveLetter").strip()
+        if len(o)==1: break
+        time.sleep(.5)
+    d.letters[0]=o; print("Windows gave it",d.root)
+def plug(n,d): diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(1); lt(d); plugged[n]=d
+def unplug(n): snap(); d=plugged[n]; diskpart([f'select vdisk file="{d.vhd}"',"detach vdisk"]); plugged[n]=None; time.sleep(1); os.system("mountvol /R"); print("unplugged",n)
 setup(); app=Ui(DB,wait=4); Y="Yes, it was wiped"
-L="Y"
-def new(label):
-    d=Drive(label,mb=1500); 
-    if d.letters[0]!=L: letter(d,L)
-    return d
 # both disks made beforehand and given one letter, as in one dock
-app.close(); red=new("Red"); red.unplug(); time.sleep(1); blue=new("Blue"); blue.unplug(); app=Ui(DB,wait=4)
+app.close(); red=Drive("Red",mb=1500); plugged["red"]=red; unplug("red"); blue=Drive("Blue",mb=1500); plugged["blue"]=blue; unplug("blue"); truth.clear(); app=Ui(DB,wait=4)
 def s1():
     step("Red, then alike Blue at the same letter: both set up rightly"); plug("red",red); app.settle(pol("Red"),"r",10); edit(2); unplug("red"); app.settle(pol("?"),"x",4); plug("blue",blue); app.settle(pol("Blue"),"b",12); app.main("h1")
 def s2():
     global app
     step("Blue partitioned anew; the person picks the wrong one: Red"); unplug("blue"); app.settle(pol("?"),"x",4); app.close(); says("two drives"); app=Ui(DB,wait=4); app.settle(pol("?"),"x",4)
-    blue.vhd.exists(); diskpart([f'select vdisk file="{blue.vhd}"',"attach vdisk","clean","create partition primary",'format fs=ntfs quick label="Blue"',f"assign letter={L}"]); plugged["blue"]=blue; app.settle(pol("?","Red",Y),"mix",12); app.main("h2")
+    blue.vhd.exists(); diskpart([f'select vdisk file="{blue.vhd}"',"attach vdisk","clean","create partition primary",'format fs=ntfs quick label="Blue"',"assign"]); lt(blue); plugged["blue"]=blue; app.settle(pol("?","Red",Y),"mix",12); app.main("h2")
 def s3():
     global app
     step("both away"); unplug("blue"); app.settle(pol("?"),"x",6); app.main("h3"); app.close(); says("mixed up"); cli("need",DB)

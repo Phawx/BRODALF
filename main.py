@@ -55,7 +55,7 @@ def spare():     # j: spare copy in a drawer, drive used on, PC lost, recovered 
     sp.plug(); cli("recover",sp.root,db); cli("restore",db,h); cli("scan",db)
     a=App(db,wait=10); dlgs(a,"j1"); press(a,"Check it now"); time.sleep(6); dlgs(a,"j2"); show(a,"j3"); a.close()
     cli("need",db); cli("drives",db); cli("status",db); cli("deleted",db)
-    red.plug(); a=App(db,wait=12); dlgs(a,"j4"); through(a,"j5","Not now","Bring in"); show(a,"j6"); a.close(); cli("drives",db); print("thesis on red:",[p for p in copies(red) if "thesis" in p]); red.delete(); sp.delete()
+    red.plug(); a=App(db,wait=12); dlgs(a,"j4"); through(a,"j5","Bring in","Not now"); show(a,"j6"); a.close(); cli("drives",db); print("thesis on red:",[p for p in copies(red) if "thesis" in p]); red.delete(); sp.delete()
 def twopcs():    # k
     h,db=base("k"); old=Drive("OldWD",mb=1200); new=Drive("NewSG",mb=2400); lap=W/"k"/"laptop.brodalf"; hl=W/"k"/"Laptop"/"Home"
     cli("drive",db,old.root,"Red"); cli("backup",db,old.root); rob(old.root,new.root); old.unplug()
@@ -77,4 +77,4 @@ def merged():
     except Exception as e: print(e); dlgs(a,"m2")
     a.close(); cli("deleted",db)
     big.plug(); a=App(db,wait=10); show(a,"m3"); a.close(); cli("deleted",db); cli("restore",db,W/"m-out","--deleted"); red.delete(); big.delete()
-for f in (spare,twopcs,merged): step(f)
+for f in (spare,): step(f)

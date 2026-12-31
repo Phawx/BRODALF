@@ -27,10 +27,11 @@ def _():
 @step("2 wrong answer; a restore waits; the real one is plugged in; German")
 def _():
     db=H/"two.brodalf"; start(db,"Blue","Other",1)
-    a.menu("View->Language->Deutsch"); time.sleep(2); a.drain(("Jetzt nicht","OK","Schließen"),tag="lang",quiet=3)
+    a.menu("View->Language->Deutsch"); time.sleep(2); a.drain(("Später",),tag="lang",quiet=3); a.close(); globals()["a"]=A(db); a.drain(("Jetzt nicht",),tag="de",quiet=3)
     T.unplug(); time.sleep(4); a.keys("^6"); time.sleep(1); a.button("Alles wiederherstellen"); a.drain(("Alles wieder","Wiederherstellen","Ja","OK","Schließen"),tag="r2",folder="C:\\r2",quiet=5); show("waits")
     R.plug(); time.sleep(5); a.drain(("Mitzählen","Wiederherstellen","Ja","OK","Schließen"),tag="blueback",folder="C:\\r2",quiet=6); show("blueback"); same(DOC,"C:/r2/Documents"); same(PIC,"C:/r2/Pictures")
-    a.menu("Ansicht->Sprache->English"); time.sleep(2); a.close(); R.unplug()
+    a.keys("^1"); a.menu("Ansicht->Sprache->Español"); time.sleep(2); a.drain(("Später",),tag="es",quiet=3); a.close(); R.unplug()
+    X=Drive("Tercero",mb=1500); globals()["a"]=A(db); a.drain(("Configurarla como","Configurar como"),tag="es2",quiet=5,cap=3); show("es-maybe"); a.close(); a_=A(db); globals()["a"]=a_; a.menu("Ver->Idioma->English"); time.sleep(2); a.drain(("Más tarde",),tag="en",quiet=3); a.close(); X.unplug()
 @step("3 wrong answer; opened with the real one there; have them count")
 def _():
     global a

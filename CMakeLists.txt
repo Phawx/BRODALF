@@ -1155,6 +1155,9 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r16_f1_docks
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r16_f1_docks.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r16-f1-docks)
+            add_test(NAME r16_f1_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r16_f1_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r16-f1-stories 0 8)
             add_test(NAME r15_e1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r15_e1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r15-e1-stories 1-8 59 63 65 79 89 112 120)

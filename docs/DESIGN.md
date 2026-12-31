@@ -532,7 +532,7 @@ and fills TEMP tables: `change_ver` (versions that came with a change, and how),
   nothing of the files it encrypts (`event.by_all` and not `by_parts`): stays as it is, and is named;
   and an untold one that a scan found in which nothing turned, between the first and the last such scan or within a week of
   them. A restore with `UNSURE` or `KEPT` ones ends with 2.
-- Who deleted a file nothing here can tell. So each that was there when a change began, that a drive holds, that went since and that the
+- Who deleted a file nothing here can tell. So each that was there when a change began or while it went on, that a drive holds, that went since and that the
   change did not take by the evidence above is `BD_CHANGE_GONE` (`GONE_SINCE`): not undone, never called the person's work or
   deletion, and named with the way to have it (`--deleted`).
 - A copy that was made as the change began, while the original got encrypted, looks to the scan like the original under a new name.
@@ -564,7 +564,7 @@ goes through has to end as one of the counts of `bd_restore_stats` or on its way
 group is flushed. And each file that the database has as there in the state asked for, by a condition of its own beside
 `RESTORE_WHERE`, has to have been gone through, or is named as left out. There are two reasons for that. It
 was new with the change that is undone, which its versions have to bear out (`restore_back.came`:
-none is older). Or it was there when one that is undone began, a drive holds it, and it is gone since
+none is older). Or it was there when one that is undone began, or came while that went on, a drive holds it, and it is gone since
 (`temp.restore_gone`, by `past` and the copies alone, before anything is restored): `files_gone_since`, exit 2, no green tick, whatever
 the change was told to have done. A file given in an older version than it held when the change began counts as such by `past` alone. Anything
 else is `files_unaccounted`: named, said to be BRODALF's fault, exit 2.

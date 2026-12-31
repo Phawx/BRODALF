@@ -820,6 +820,11 @@ int bd_change_pick(bd_catalog *cat, int64_t since_ms);
     "(CASE WHEN " n ".deleted THEN " n ".left_out=0 AND (EXISTS(SELECT 1 FROM temp.change_went cw JOIN temp.change_pick cp ON cp.ev=cw.ev WHERE cw.node_id=" n ".id" \
     "  AND cw.job>=cp.from_job AND cw.job=" BD_SQL_WENT_AT(n) ") OR " BD_SQL_HOLDS_HIT(n) ") ELSE " BD_SQL_HOLDS_HIT(n) " END)"
 #define BD_SQL_HOLDS_HIT(n) BD_SQL_HIT_ID(n ".current_version_id")
+/* SQL: node n went since a change in from (ev, from_job) began, was there before that or while it went on, and a drive
+ * holds it. By the history alone, whatever the change is told to have done. */
+#define BD_SQL_GONE_SINCE(n, from)                                                                                 \
+    "EXISTS(SELECT 1 FROM " from " gp JOIN temp.change_ev ge ON ge.ev=gp.ev CROSS JOIN versions gv WHERE gv.node_id=" n ".id" \
+    " AND " n ".since>=gp.from_job AND gv.first_job<ge.last AND " BD_SQL_RESTORABLE_OWN("gv.id") ")"
 /* SQL: ... and it cannot be told of node n, or of a version it held in between. */
 #define BD_SQL_UNSURE_IN(n)                                                                                         \
     "EXISTS(SELECT 1 FROM temp.change_ver uv JOIN temp.change_pick up ON up.ev=uv.ev WHERE uv.node_id=" n ".id AND uv.job>=up.from_job AND uv.how=" BD_STR(CHANGE_UNSURE) ")"

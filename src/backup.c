@@ -6559,19 +6559,17 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
                           "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take;"
                           " UPDATE temp.restore_back SET came=3 WHERE NOT take AND came=2 AND (SELECT n.deleted FROM nodes n WHERE n.id=restore_back.node_id)") != 0;
     if (!rc && mode == 3) rc = bd_exec(cat, "UPDATE temp.restore_back SET came=1 WHERE NOT take") != 0;
-    /* By the history too: there when one that is undone began (of the one that waits, its first scan), held by a drive, and
-     * not there now, whatever the change is taken to have done: restore_net names those that do not come. */
-#define BEGAN "(SELECT own AS job FROM temp.change_ev WHERE ev=0 AND ?1=3 UNION ALL SELECT from_job FROM temp.change_pick WHERE ?1<>3)"
+    /* Of the one that waits, from its first scan on. restore_net names those that do not come. */
+#define UNDONE "(SELECT ev, own AS from_job FROM temp.change_ev WHERE ev=0 AND ?1=3 UNION ALL SELECT ev, from_job FROM temp.change_pick WHERE ?1<>3)"
     sqlite3_stmt *q;
     if (!rc && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.restore_gone SELECT n.id FROM nodes n WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0"
-                                           " AND EXISTS(SELECT 1 FROM " BEGAN " b CROSS JOIN versions gv WHERE gv.node_id=n.id AND n.since>=b.job AND gv.first_job<b.job AND " BD_SQL_RESTORABLE_OWN("gv.id") ")"
-                                           " AND NOT " BD_SQL_HOLDS_HIT("n"), -1, &q, NULL) != SQLITE_OK) rc = 1;
+                                           " AND " BD_SQL_GONE_SINCE("n", UNDONE) " AND NOT " BD_SQL_HOLDS_HIT("n"), -1, &q, NULL) != SQLITE_OK) rc = 1;
     if (!rc) {
         sqlite3_bind_int(q, 1, mode);
         rc = sqlite3_step(q) != SQLITE_DONE;
         sqlite3_finalize(q);
     }
-#undef BEGAN
+#undef UNDONE
     if (!rc)
         rc = bd_exec(cat, "INSERT OR IGNORE INTO temp.restore_renamed SELECT cs.node_id, (SELECT p.rel_path FROM past p WHERE p.node_id=cs.node_id AND p.to_job=cs.job)"
                           " FROM temp.change_still cs JOIN temp.change_pick sp ON sp.ev=cs.ev WHERE cs.job>=sp.from_job") != 0;

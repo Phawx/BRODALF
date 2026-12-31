@@ -338,17 +338,26 @@ def a_copy_made_as_it_began(name):
     return pc
 
 
-@story("with-it", "later")
+@story("with-it", "later", "new-between")
 def deleted_since(name, when):
     """Who deleted a file nobody can tell: it is named, and never called the person's work."""
     pc = begun(name)
     good = tree(pc.docs)
     files = [p for p in sorted(good) if p[:2] in ("d1", "d2", "d3")]
     turn(pc, files[:12], "name")
-    if when == "later":
+    if when != "with-it":
         backup(pc)
         pc.days(3)
     gone = sorted(p for p in good if p.startswith("d7/"))[:2]
+    if when == "new-between":  # there only since the first files were encrypted, and before the last
+        gone = ["d7/new%d.txt" % i for i in range(2)]
+        for p in gone:
+            pc.write(p, contents(pc.r, "txt"))
+        backup(pc)
+        pc.days(1)
+        turn(pc, files[12:20], "name")
+        backup(pc)
+        pc.days(1)
     for p in gone:
         os.remove(os.path.join(pc.docs, p))
     backup(pc)

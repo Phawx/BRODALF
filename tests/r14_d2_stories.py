@@ -246,6 +246,8 @@ class Life:
                 continue  # as at that time: what is newer is not in it, and that is said
             if p in theirs and self.named(p, words):
                 continue
+            if alone and p in got and b not in held and self.named(p, words):
+                continue  # edited while it ran, and no drive had that: as before it, and named
             if p not in self.hit and p not in got and b not in here and code == 2:
                 continue  # on a drive that is not here, or on none: how many is said
             if not self.named(p, words):

@@ -5360,8 +5360,8 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
         d->maybe_wiped++;
         if (d->tell)
             fprintf(msg_out(), CATF("note: a disk that was at %s may be drive \"%s\", wiped, or another disk: it looked like it and held none\n"
-                                    "of its copies. Until \"%s\" is plugged in, or that disk is and it is said which it is, the copies of\n"
-                                    "\"%s\" do not count, which does not mean that they are gone.\n"),
+                                    "of its copies. Is \"%s\" at hand? Plug it in: that settles it. Or plug that disk in and say what it is.\n"
+                                    "Until then the copies of \"%s\" do not count, which does not mean that they are gone.\n"),
                     m->maybe_at, m->label, m->label, m->label);
     } else if (m->maybe_wiped == 2) {
         d->maybe_wiped++;

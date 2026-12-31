@@ -8,7 +8,7 @@ at times not at all. What need says is done, sooner or later.
 After every step the program's word is held against the bytes on all disks:
 
  - no file has more copies than there are disks that have it, as far as the program
-   could see, or the person has told it;
+   could see, whatever the person has told it;
  - no drive whose copies are all there is called wiped, only that it may be;
  - a drive's folder that is plugged in and counts for nothing is said, with the way
    to have it count;
@@ -72,7 +72,6 @@ class Story:
         self.older = {}    # a disk with the folder of a drive that another one was taken for: that drive
         self.same = {}     # hidden names: a disk that is one of several of a drive: that drive
         self.wiped = {}    # a disk that was a drive and has nothing now: its name and what it had
-        self.ghosts = 0
         self.hist = {}     # path: its content as scanned last
         self.n = {"asked": 0, "wrong": 0, "back": 0}
 
@@ -203,11 +202,6 @@ class Story:
             elif self.empty_disk(d.name) and r.random() < 0.8:
                 self.answer(d.name)
 
-    def ghost(self, content):
-        """Told that it is another disk, the program goes by that."""
-        self.ghosts += 1
-        self.w.truth["ghost%d" % self.ghosts] = set(content)
-
     def answer(self, disk):
         """An empty disk: a new drive, or the one it was, set up again."""
         w, r = self.w, self.r
@@ -215,7 +209,7 @@ class Story:
         root = self.at(disk)
         os.makedirs(root, exist_ok=True)
         free = [n for n in NAMES if n not in self.drive]
-        was, had = self.wiped.get(disk, (None, ()))
+        was = self.wiped.get(disk, (None, ()))[0]
         away = [n for n, d in self.drive.items() if not d or not w.disks[d].at]
         if was and self.drive.get(was):
             was = None  # that name is on another disk by now
@@ -239,11 +233,7 @@ class Story:
             for d in [d for d, n in self.same.items() if n == say]:
                 self.older[d] = self.same.pop(d)
             self.drive[say] = disk
-        # What the person said of the others is taken for true.
-        if self.wiped.get(disk):
-            name, had = self.wiped.pop(disk)
-            if name != say:
-                self.ghost(had)
+        self.wiped.pop(disk, None)
         w.look()
         self.backup()
 

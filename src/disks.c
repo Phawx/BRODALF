@@ -718,6 +718,10 @@ void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
         int there = sqlite3_column_int(q, 3) || (*last && bd_holds_media_id(cat, last, (const char *)sqlite3_column_text(q, 12)));
         int two = !there && not_side_by_side(&it, sqlite3_column_int64(q, 2), &me, total, hw->partitions);
         if (only_may) {
+            /* With one volume's number they are no two partitions: the disk that was
+             * emptied and set up, or a copy of it, and the other drive's copies count
+             * only once that was there (drivefind.c). */
+            two |= !there && volume_tells(it.volume) && same_nocase(it.volume, me.volume);
             unsure |= !two;
             continue;
         }

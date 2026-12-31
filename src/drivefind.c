@@ -1216,18 +1216,17 @@ void bd_media_found_there(bd_catalog *cat, int64_t media_id, const bd_drive_hw *
     alike_settle(cat, media_id, &me);
 }
 
-/* The drive was just set up, on the disk that hw was read of: every disk that looks
- * like one of the others, seen without copies, is not it either. */
-static void alike_begin(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
+void bd_media_told_begin(bd_catalog *cat, int64_t media_id, const char *root)
 {
+    bd_drive_hw hw;
     sqlite3_stmt *q;
     int64_t *ids = NULL;
     int n = 0;
     alike_list all = {NULL, 0, 0};
     bd_disk_ident me;
-    bd_disk_ident_of(hw, &me);
-    if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.secondary=0 AND m.id<>?1 ORDER BY m.id", -1, &q, NULL) != SQLITE_OK) return;
-    sqlite3_bind_int64(q, 1, media_id);
+    hw_at(root, &hw);
+    bd_disk_ident_of(&hw, &me);
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.secondary=0 ORDER BY m.id", -1, &q, NULL) != SQLITE_OK) return;
     while (bd_row(cat, q)) {
         int64_t *more = realloc(ids, (size_t)(n + 1) * sizeof(*ids));
         if (!more) break;
@@ -1291,7 +1290,6 @@ int bd_media_another_disk(bd_catalog *cat, const char *root, int64_t except)
         if (last[n]) n++;
     }
     sqlite3_finalize(q);
-    if (except) alike_begin(cat, except, &hw);
     for (int i = 0; i < n; i++) {
         bd_disk_last(cat, ids[i], &was);
         int state = alike_state(cat, ids[i], &was, &me), here = last[i][0] && bd_one_volume(last[i], root);

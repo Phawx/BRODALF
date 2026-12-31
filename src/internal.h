@@ -611,6 +611,9 @@ int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id, const char *root);
 int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root);
 /* The drive is plugged in with its ID file, on the disk that hw was read of. */
 void bd_media_found_there(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);
+/* The drive was just set up at root: every disk that looks like one of the drives and was
+ * seen without copies is not it either. */
+void bd_media_told_begin(bd_catalog *cat, int64_t media_id, const char *root);
 /* The database was recovered from copy: the drive that is on is where the copy
  * is, in whatever folder that is; or, where it cannot be used like that, it
  * stands as moved. */

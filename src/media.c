@@ -915,7 +915,10 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     /* A drive of its own: it is none of those that it looks like. */
     if (!secondary) bd_media_another_disk(cat, root, id);
     bd_status s = plugged_in(cat, id, root, NULL, NULL);
-    if (s == BD_OK && !secondary) disk_of_its_own(cat, id, root);
+    if (s == BD_OK && !secondary) {
+        bd_media_told_begin(cat, id, root);
+        disk_of_its_own(cat, id, root);
+    }
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "add drive");
     if (s == BD_OK && !secondary) bd_media_note_wiped(cat);
     if (s == BD_OK && out_media_id) *out_media_id = id;
@@ -1445,6 +1448,8 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
     /* Another serial number, but its own partition table: the same disk in
      * another USB case. */
     int other_case = bd_disk_compare(&was, &me, 1) == BD_DISK_CASE;
+    /* Formatted there, its volume is new too: as unsure as it is said to be. */
+    if (wiped && !other_case) other_case = bd_wiped_disk_is(cat, media_id, root) || bd_media_disk_elsewhere(cat, media_id, root);
     if (!other_case && bd_serial_tells(was_serial) && bd_serial_tells(hw.serial) && !bd_same_serial(was_serial, hw.serial)) {
         snprintf(why, cap, "the disk at %s says serial number %s, and \"%s\" was on a disk with serial number %s%s%s", root, hw.serial,
                  label, was_serial, was_model[0] ? ", " : "", was_model);
@@ -1937,7 +1942,9 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies stay marked missing", root);
     }
     free(path);
-    return plugged_in(cat, media_id, root, NULL, NULL);
+    s = plugged_in(cat, media_id, root, NULL, NULL);
+    if (s == BD_OK) bd_media_told_begin(cat, media_id, root);
+    return s;
 }
 
 bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *root)
@@ -2891,7 +2898,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     free(at);
     s = plugged_in(cat, id, root, NULL, NULL);
     if (s == BD_OK && older) {
-        bd_media_another_disk(cat, root, id);
+        bd_media_told_begin(cat, id, root);
         disk_of_its_own(cat, id, root);
         bd_unlisted_look(cat, id, NULL, NULL);
         if (copies) *copies = good_copies(cat, id);

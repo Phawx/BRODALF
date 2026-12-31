@@ -609,8 +609,8 @@ static void test_more(void)
     bd_catalog_close(cat);
 
     /* A clone of a clone: the first two are told apart, and their number
-     * tells no third one. It is not taken for either, and said to be in doubt
-     * until it is seen beside the one it may be. */
+     * tells no third one. It is not taken for either, and each of them counts
+     * again once it was there. */
     snprintf(g_case, sizeof(g_case), "a third disk with a number two have");
     cat = begin(PC);
     a = set_up(cat, "A", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB);
@@ -619,7 +619,8 @@ static void test_more(void)
     unplug(cat, a, "A");
     unplug(cat, b, "B");
     int64_t c = set_up(cat, "C", "||" TB "|VOL-A|blk:8:32|gpt:a/" TB);
-    CHECK(of(cat, c).disk != of(cat, a).disk && of(cat, c).disk != of(cat, b).disk && !strcmp(of(cat, c).maybe, "A"));
+    CHECK(of(cat, c).disk != of(cat, a).disk && of(cat, c).disk != of(cat, b).disk);
+    CHECK(of(cat, a).maybe_wiped == 3 && of(cat, b).maybe_wiped == 3 && places(cat) == 1); /* said to be a drive of its own: they are to be seen */
     plug(cat, "A", NULL);
     CHECK(!of(cat, c).maybe[0] && places(cat) == 2); /* C may be B, wiped, as well: B was not there since */
     plug(cat, "B", NULL);

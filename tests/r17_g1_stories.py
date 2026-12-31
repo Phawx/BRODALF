@@ -43,9 +43,6 @@ class Story(f1.Story):
         self.films = set()
         self.n["films"] = self.n["unsure"] = 0
 
-    def ghost(self, content):
-        """There are none: a copy counts only if it is there, whatever was answered."""
-
     def add_disk(self):
         r, i = self.r, len(self.w.disks)
         like = self.like if self.like != "mixed" else r.choice(["bare", "own", "dock"])

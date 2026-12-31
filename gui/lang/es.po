@@ -1694,6 +1694,16 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: went from its folder in the days of the change of many files, which is undone, and is not back. If that was not you, your drives hold it: it is among the deleted files."
+msgstr "%ls: desapareció de su carpeta en los días del cambio de muchos archivos, que está deshecho, y no ha vuelto. Si no fuiste tú, tus unidades lo tienen: está entre los archivos eliminados."
+
+#, c-format
+msgid ""
+"%ls: was changed in the days of the change of many files, which is undone, and is not back as it was. If that was not you, your drives hold it as before."
+msgstr "%ls: cambió en los días del cambio de muchos archivos, que está deshecho, y no ha vuelto a estar como antes. Si no fuiste tú, tus unidades lo tienen como estaba antes."
+
+#, c-format
+msgid ""
 "%ls: was new with the change of many files, so it is left out. If it is yours, find it on the Files tab and restore it on its own."
 msgstr ""
 "%ls: era nuevo con el cambio de muchos archivos, así que no se incluye. Si es tuyo, búscalo en la pestaña \"Archivos\" y restáuralo por separado."
@@ -5265,6 +5275,14 @@ msgstr[1] " %lld de los archivos eliminados llegaron con un cambio de muchos arc
 msgid ""
 " The change of many files at once is undone: no file is as it left it."
 msgstr " El cambio de muchos archivos a la vez está deshecho: ningún archivo sigue como lo dejó."
+
+#, c-format
+msgid ""
+" The change of many files at once is undone, but for %lld file changed or deleted in the same days (the log names it): if that was not you, your drives hold it as before."
+msgid_plural ""
+" The change of many files at once is undone, but for %lld files changed or deleted in the same days (the log names them): if that was not you, your drives hold them as before."
+msgstr[0] " El cambio de muchos archivos a la vez está deshecho, salvo %lld archivo cambiado o eliminado en esos mismos días (el registro lo nombra): si no fuiste tú, tus unidades lo tienen como estaba antes."
+msgstr[1] " El cambio de muchos archivos a la vez está deshecho, salvo %lld archivos cambiados o eliminados en esos mismos días (el registro los nombra): si no fuiste tú, tus unidades los tienen como estaban antes."
 
 #, c-format
 msgid " %lld file was left out by the skip lists."
@@ -20389,27 +20407,3 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 
 msgid "Add it"
 msgstr "Añadir"
-
-#~ msgid ""
-#~ "Restore the files as they were before the change\n"
-#~ "Every file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten."
-#~ msgstr ""
-#~ "Restaurar los archivos como estaban antes del cambio\n"
-#~ "Cada archivo que cambió o ya no está, desde las unidades, en una carpeta que elijas. Allí no se sobrescribe nada."
-
-#~ msgid ""
-#~ "Forget %d deleted file?\n"
-#~ "\n"
-#~ "BRODALF stops tracking it and its copies, so it can no longer restore it. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."
-#~ msgid_plural ""
-#~ "Forget %d deleted files?\n"
-#~ "\n"
-#~ "BRODALF stops tracking them and their copies, so it can no longer restore them. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."
-#~ msgstr[0] ""
-#~ "¿Olvidar %d archivo eliminado?\n"
-#~ "\n"
-#~ "BRODALF deja de controlarlo a él y a sus copias, así que ya no podrá restaurarlo. Las copias se quedan en tus unidades: BRODALF nunca elimina nada de ellas. Esto no se puede deshacer."
-#~ msgstr[1] ""
-#~ "¿Olvidar %d archivos eliminados?\n"
-#~ "\n"
-#~ "BRODALF deja de controlarlos a ellos y a sus copias, así que ya no podrá restaurarlos. Las copias se quedan en tus unidades: BRODALF nunca elimina nada de ellas. Esto no se puede deshacer."

@@ -1483,6 +1483,16 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: went from its folder in the days of the change of many files, which is undone, and is not back. If that was not you, your drives hold it: it is among the deleted files."
+msgstr ""
+
+#, c-format
+msgid ""
+"%ls: was changed in the days of the change of many files, which is undone, and is not back as it was. If that was not you, your drives hold it as before."
+msgstr ""
+
+#, c-format
+msgid ""
 "%ls: was new with the change of many files, so it is left out. If it is yours, find it on the Files tab and restore it on its own."
 msgstr ""
 
@@ -4585,6 +4595,14 @@ msgstr[1] ""
 msgid ""
 " The change of many files at once is undone: no file is as it left it."
 msgstr ""
+
+#, c-format
+msgid ""
+" The change of many files at once is undone, but for %lld file changed or deleted in the same days (the log names it): if that was not you, your drives hold it as before."
+msgid_plural ""
+" The change of many files at once is undone, but for %lld files changed or deleted in the same days (the log names them): if that was not you, your drives hold them as before."
+msgstr[0] ""
+msgstr[1] ""
 
 #, c-format
 msgid " %lld file was left out by the skip lists."

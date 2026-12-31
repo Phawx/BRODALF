@@ -790,7 +790,9 @@ typedef struct {
     int64_t files_deleted;   /* in the catalog but no longer on disk */
     int64_t files_junk;      /* of these, files that came with a change of many and look encrypted: nothing was lost with them,
                               * and they count as seen (bd_deleted_ack) */
-    int change_over;         /* 1: a change of many files that waited for the user's word is undone: no file is as it left it */
+    int change_over;         /* 1: a change of many files that waited for the user's word is undone, as nothing is left of it, or
+                              * only change_rest files: too few to say whose doing that is */
+    int64_t change_rest;
     int64_t files_older_here, files_missing_here; /* neither changed nor deleted: not brought up to date yet (bd_list_behind) */
     int64_t files_moved;     /* moved or renamed: recognised by checksum, keeping their versions and copies */
     int64_t deleted_no_copy; /* of the files this scan found deleted, those no drive holds */

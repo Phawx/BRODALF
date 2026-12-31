@@ -12880,6 +12880,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_deleted", st.files_deleted);
         j_int("files_junk", st.files_junk); /* of files_deleted */
         j_bool("change_over", st.change_over);
+        if (st.change_over) j_int("files_left_of_change", st.change_rest);
         j_int("files_older_here", st.files_older_here);
         j_int("files_missing_here", st.files_missing_here);
         lacks_json(cat);
@@ -12994,7 +12995,9 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                                       : "%s that came with a change of many files at once and look encrypted are gone from their folders: nothing was\nlost with them\n",
                    count_of(st.files_junk, "file", "files"));
         if (st.change_over)
-            printf("The change of many files at once is undone: no file is as it left it. The next backup goes ahead as always\n");
+            printf(!st.change_rest ? "The change of many files at once is undone: no file is as it left it. The next backup goes ahead as always\n"
+                                   : "The change of many files at once is undone, but for %s changed or deleted in the same days (named above): if\nthat was not you, your drives hold them as before. The next backup goes ahead as always\n",
+                   count_of(st.change_rest, "file", "files"));
         st.files_deleted -= st.files_junk;
         if (st.files_deleted) {
             int one = st.files_deleted == 1;

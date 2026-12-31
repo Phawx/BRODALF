@@ -30,7 +30,7 @@ KEEP, LOUD, COUNT = "--keep" in sys.argv, "-v" in sys.argv, "--count" in sys.arg
 CLI, WORK = os.path.abspath(ARGS[0]), os.path.abspath(ARGS[1])
 KINDS = ("txt", "jpg", "docx", "pdf", "mp3", "png", "csv", "xlsx")
 CRY = re.compile(r"WARNING|ransomware|change of many files|many files changed|smaller burst|look encrypted|looks encrypted")
-OVER = "is undone: no file is as it left it"
+OVER = re.compile(r"^The change of many files at once is undone.*|^ *\S.*in the days of the change of many files, which is undone.*", re.M)
 JUNK = re.compile(r"^\d+ files? that came with a change of many files.*\n?(?:lost with them)?", re.M)
 
 
@@ -109,6 +109,7 @@ class Person:
     def big_job(self):
         """All photos tagged anew, a folder cleared out, everything saved in a new version: theirs."""
         r, pc = self.r, self.pc
+        self.backup()  # else what they did in the days before is mixed with it: as many files as the job itself, in a small collection
         was, names = tree(pc.docs), self.names()
         how = r.choice(("tags", "clear", "convert"))
         some = [p for p in names if p.startswith(("Photos", "Letters"))] or names
@@ -140,8 +141,7 @@ class Person:
         """A command as the person types it: what is not as on an ordinary day is counted."""
         full = said = self.pc.run(*a, ok=None)
         said = JUNK.sub("", said)
-        for fine in ("The change of many files at once " + OVER, "nothing in it looks encrypted"):
-            said = said.replace(fine, "")
+        said = OVER.sub("", said).replace("nothing in it looks encrypted", "")
         cries = [x for x in CRY.findall(said) if x]
         if self.pc.code or cries:
             self.codes += self.pc.code != 0
@@ -255,6 +255,8 @@ class Person:
         got, said = pc.restored("--before-change", ok=(0, 2))
         bad = [p for p in good if got.get(p) != good[p]]
         for p in bad:
+            if not any(shot.get(p) == good[p] for _, shot in self.shots):
+                continue  # their work of the last days, which no scan has seen: nobody knows of it
             if os.path.basename(p) not in said and not (pc.code == 2 and self.taken.get(p) != good[p]):
                 raise Wrong("--before-change: %s is not as before, and is not named (exit %d)" % (p, pc.code))
         if bad and pc.code != 2 and any(self.taken.get(p) == good[p] for p in bad):
@@ -276,7 +278,7 @@ class Person:
                     self.edit(2, [p for p in good if p not in hit] or None)
                 pc.days(1)
                 said = self.see("scan", pc.db, quiet=False)
-                if OVER in said:
+                if OVER.search(said):
                     raise Wrong("%d of %d files put right, and the change is said to be undone" % (len(hit) * (s + 1) // steps, len(hit)))
         clear = r.random() < .8
         for p in tree(pc.docs):
@@ -286,7 +288,7 @@ class Person:
             self.edit(3)
         pc.days(1)
         said = self.see("scan", pc.db, quiet=clear)
-        if waits and OVER not in said:
+        if waits and not OVER.search(said):
             raise Wrong("all is put right, and the alarm goes on")
         for d in off:
             if r.random() < .5:

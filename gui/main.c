@@ -5286,6 +5286,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: came with the change of many files, so it is left out; no drive has it", N_(L"%ls: came with the change of many files, so it is left out. No drive has it."), 0},
     {"%p: came with the change of many files, so it is left out; the drives keep it (versions lists it)", N_(L"%ls: came with the change of many files, so it is left out. The drives keep it."), 0},
     {"%p: came with the change of many files, so it is left out; the drives keep it (deleted lists it)", N_(L"%ls: came with the change of many files, so it is left out. The drives keep it, and it is among the deleted files."), 0},
+    {"%p: went from its folder in the days of the change of many files, which is undone, and is not back; if that was not you, the drives hold it (deleted lists it)",
+     N_(L"%ls: went from its folder in the days of the change of many files, which is undone, and is not back. If that was not you, your drives hold it: it is among the deleted files."), 0},
+    {"%p: was changed in the days of the change of many files, which is undone, and is not back as it was; if that was not you, the drives hold it as before (versions lists it)",
+     N_(L"%ls: was changed in the days of the change of many files, which is undone, and is not back as it was. If that was not you, your drives hold it as before."), 0},
     {"%p: was new with the change of many files, so it is left out; if it is yours, get it with restore-version (versions lists it)",
      N_(L"%ls: was new with the change of many files, so it is left out. If it is yours, find it on the Files tab and restore it on its own."), 0},
     {"%p is in the database as there, and was left out of this restore, for no reason that BRODALF can say: take it as not restored",
@@ -8390,7 +8394,11 @@ static DWORD WINAPI worker(LPVOID arg)
         if (st.files_junk)
             say(j, TN(st.files_junk, L" %lld of the deleted files came with a change of many files at once and looks encrypted: nothing was lost with it.",
                       L" %lld of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them."), (long long)st.files_junk);
-        if (st.change_over) say(j, T(L" The change of many files at once is undone: no file is as it left it."));
+        if (st.change_over && !st.change_rest) say(j, T(L" The change of many files at once is undone: no file is as it left it."));
+        else if (st.change_over)
+            say(j, TN(st.change_rest, L" The change of many files at once is undone, but for %lld file changed or deleted in the same days (the log names it): if that was not you, your drives hold it as before.",
+                      L" The change of many files at once is undone, but for %lld files changed or deleted in the same days (the log names them): if that was not you, your drives hold them as before."),
+                (long long)st.change_rest);
         if (st.skipped) say(j, TN(st.skipped, L" %lld file was left out by the skip lists.", L" %lld files were left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",

@@ -112,9 +112,11 @@ def stands(pc, what):
     pc.run("backup", pc.db, "--plugged", ok=(5,))
 
 
-def ends(pc, what):
+def ends(pc, what, rest=0):
+    """rest: so many files that nobody can say who changed or deleted; each is named."""
     said = pc.run("scan", pc.db)
-    says("%s: the scan says that it is over" % what, "is undone: no file is as it left it" in said)
+    says("%s: the scan says that it is over" % what, ("is undone, but for %d files" % rest if rest else "is undone: no file is as it left it") in said)
+    says("%s: it names those" % what, len(re.findall(r"in the days of the change of many files, which is undone", said)) == rest)
     expect("%s: and warns of nothing" % what, "WARNING" not in said)
     expect("%s: nobody is said to have made it" % what, not re.search(r"yours|you made", said))
 
@@ -297,7 +299,7 @@ def two_of_forty_deletions_kept(name):
     pc.run("scan", pc.db)
     put(pc, {p: good[p] for p in some[2:]})
     pc.days(1)
-    ends(pc, "taken back but for two")
+    ends(pc, "taken back but for two", rest=2)
     for i in range(2):
         pc.days(9)
         edit(pc, some[5:8])

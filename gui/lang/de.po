@@ -1703,6 +1703,16 @@ msgstr ""
 
 #, c-format
 msgid ""
+"%ls: went from its folder in the days of the change of many files, which is undone, and is not back. If that was not you, your drives hold it: it is among the deleted files."
+msgstr "%ls: verschwand aus ihrem Ordner in den Tagen der Änderung vieler Dateien, die rückgängig gemacht ist, und ist nicht zurück. Waren Sie das nicht, haben Ihre Laufwerke sie: Sie ist unter den gelöschten Dateien."
+
+#, c-format
+msgid ""
+"%ls: was changed in the days of the change of many files, which is undone, and is not back as it was. If that was not you, your drives hold it as before."
+msgstr "%ls: wurde in den Tagen der Änderung vieler Dateien geändert, die rückgängig gemacht ist, und ist nicht wieder wie davor. Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor war."
+
+#, c-format
+msgid ""
 "%ls: was new with the change of many files, so it is left out. If it is yours, find it on the Files tab and restore it on its own."
 msgstr ""
 "%ls: War mit der Änderung vieler Dateien neu und wird daher weggelassen. Wenn die Datei von Ihnen ist, suchen Sie sie auf der Registerkarte „Dateien“ und stellen Sie sie einzeln wieder her."
@@ -5306,6 +5316,14 @@ msgstr[1] " %lld der gelöschten Dateien kamen mit einer Änderung vieler Dateie
 msgid ""
 " The change of many files at once is undone: no file is as it left it."
 msgstr " Die Änderung vieler Dateien auf einmal ist rückgängig gemacht: Keine Datei ist mehr so, wie sie sie hinterlassen hat."
+
+#, c-format
+msgid ""
+" The change of many files at once is undone, but for %lld file changed or deleted in the same days (the log names it): if that was not you, your drives hold it as before."
+msgid_plural ""
+" The change of many files at once is undone, but for %lld files changed or deleted in the same days (the log names them): if that was not you, your drives hold them as before."
+msgstr[0] " Die Änderung vieler Dateien auf einmal ist rückgängig gemacht, bis auf %lld Datei, die in denselben Tagen geändert oder gelöscht wurde (das Protokoll nennt sie): Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor war."
+msgstr[1] " Die Änderung vieler Dateien auf einmal ist rückgängig gemacht, bis auf %lld Dateien, die in denselben Tagen geändert oder gelöscht wurden (das Protokoll nennt sie): Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor waren."
 
 #, c-format
 msgid " %lld file was left out by the skip lists."
@@ -20454,27 +20472,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#~ msgid ""
-#~ "Restore the files as they were before the change\n"
-#~ "Every file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten."
-#~ msgstr ""
-#~ "Die Dateien so wiederherstellen, wie sie vor der Änderung waren\n"
-#~ "Jede Datei, die geändert wurde oder verschwunden ist, von den Laufwerken in einen Ordner, den Sie wählen. Dort wird nichts überschrieben."
-
-#~ msgid ""
-#~ "Forget %d deleted file?\n"
-#~ "\n"
-#~ "BRODALF stops tracking it and its copies, so it can no longer restore it. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."
-#~ msgid_plural ""
-#~ "Forget %d deleted files?\n"
-#~ "\n"
-#~ "BRODALF stops tracking them and their copies, so it can no longer restore them. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."
-#~ msgstr[0] ""
-#~ "%d gelöschte Datei vergessen?\n"
-#~ "\n"
-#~ "BRODALF verfolgt die Datei und ihre Kopien nicht mehr und kann sie daher nicht mehr wiederherstellen. Die Kopien bleiben auf Ihren Laufwerken: BRODALF löscht dort nie etwas. Dies kann nicht rückgängig gemacht werden."
-#~ msgstr[1] ""
-#~ "%d gelöschte Dateien vergessen?\n"
-#~ "\n"
-#~ "BRODALF verfolgt die Dateien und ihre Kopien nicht mehr und kann sie daher nicht mehr wiederherstellen. Die Kopien bleiben auf Ihren Laufwerken: BRODALF löscht dort nie etwas. Dies kann nicht rückgängig gemacht werden."

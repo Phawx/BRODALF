@@ -87,14 +87,21 @@ class A(App):
                 if c.is_visible() and c.window_text().replace("&","") in("Stop","Stopping..."): return True
         except Exception: pass
         return False
-    def drain(self,prefer=(),quiet=4,limit=240,tag=""):
+    def drain(self,prefer=(),quiet=4,limit=240,tag="",folder=None,cap=14):
         """answer dialogs with the first of `prefer` that fits; stop when none for `quiet` s and no job"""
         t0=time.time(); last=time.time(); said=[]
         while time.time()-t0<limit:
             if not self.alive(): print("!!! APP DIED",self.p.poll()); return
             ds=self.tops()
             if ds:
-                w=ds[-1]; txt,b=self.text(w); N[0]+=1
+                w=ds[-1]; txt,b=self.text(w); N[0]+=1; said.append(1)
+                if len(said)>cap: print("drain: too many dialogs"); return
+                if any(x.startswith("Choose this folder") for x in b):
+                    print("FOLDER DIALOG", [t for t in txt if len(t)>40][:4], "->", folder); self.shot(f"{N[0]:03d}-{tag}-folder")
+                    if folder:
+                        os.makedirs(folder,exist_ok=True); folder_dialog(self,folder)
+                    else: self.press(w,"Cancel")
+                    last=time.time(); continue
                 self.shot(f"{N[0]:03d}-{tag or 'dlg'}")
                 print(f"DIALOG {N[0]:03d} [{w.window_text()}] {' / '.join(txt)[:2500]}\n   BUTTONS {b}")
                 for p in prefer:
@@ -109,8 +116,24 @@ class A(App):
             elif time.time()-last>quiet: return
             time.sleep(.3)
         print("drain: time limit")
+    def head(self):
+        """verdict area by UIA"""
+        try:
+            L=[]
+            for c in U().window(handle=self.win.handle).descendants():
+                t=(c.window_text() or "").strip().replace("\r\n"," / ")
+                if t and t not in L and c.element_info.control_type in ("Text","Custom","Pane","Group","Hyperlink","Image","ProgressBar","StatusBar"): L.append(t[:700])
+            print("HEAD:",*L[:30],sep="\n   : ")
+        except Exception as e: print("head",e)
+    def log(self,n=14):
+        try:
+            t=[c for c in self.win.descendants(class_name="Edit") if c.control_id()==102][0].window_text(); print("LOG:",*t.split("\r\n")[-n:],sep="\n   . ")
+        except Exception as e: print("log",e)
     def snap(self,tag,maxn=25):
-        N[0]+=1; self.shot(f"{N[0]:03d}-{tag}"); self.main(maxn)
+        N[0]+=1; self.shot(f"{N[0]:03d}-{tag}"); (self.main(maxn) if maxn else None); self.log()
+def same(a,b,tag=""):
+    a,b=tree(a),tree(b); dk=lambda d:{k:v for k,v in d.items() if not k.lower().endswith("desktop.ini")}
+    a,b=dk(a),dk(b); print(f"COMPARE {tag}: want {len(a)} got {len(b)} missing {[k for k in a if k not in b][:6]} wrong {[k for k in a if k in b and a[k]!=b[k]][:6]} extra {[k for k in b if k not in a][:6]}")
 def days(n): print(ps(f"Set-Date (Get-Date).AddDays({n})").strip())
 def check(drives,roots):
     for d in drives:

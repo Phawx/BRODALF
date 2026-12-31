@@ -1002,9 +1002,10 @@ since is not known before the next look.
 
 A folder on the drive that cannot be listed says nothing about the copies in
 it: they stay as they were, and BRODALF names the folder. Files you renamed or
-moved on the drive count as gone from their place and are copied there again;
-yours stay where you put them. For a whole folder BRODALF says what it is
-called now, so that you can give it its old name back. The newest copy of the database on the drive is
+moved on the drive are found by their contents and count again where they are;
+nothing you put there is moved. Where they cannot be read (an encrypted drive with
+no passphrase given) BRODALF says what a whole folder is called now, so that you
+can give it its old name back. The newest copy of the database on the drive is
 looked at too: when it is gone or was written over, BRODALF says so, and a
 backup puts a new one there.
 What a look finds stays in the database, also

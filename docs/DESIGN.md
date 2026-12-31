@@ -2870,7 +2870,10 @@ it (`src/gone.c`); else what is not known is said, and what to do.
 Going through a drive for these is lighter than for one that is due
 (`unlisted_due`): copies marked missing are read only if they are of such a version,
 and so are files at the place of a damaged copy, as another version may have been
-copied over it. On another disk of a drive no file gets another name.
+copied over it. On another disk of a drive no file gets another name. Copies
+that are there under other names or in renamed folders are found by their contents,
+and count again where they are; `beside_moved` then has nothing to advise. Files of
+one size are told apart by the start of their checksum in memory (`ver.sum`).
 
 `tests/r14_d1_certain.py` has each case; in `tests/r14_d1_stories.py` two PCs use one set
 of drives, PCs are lost, drives are copied onto each other, and disks are erased on

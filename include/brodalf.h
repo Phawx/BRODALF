@@ -3607,6 +3607,10 @@ bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked
  * catalog stops tracking it and its copies. The copies stay on the drives;
  * BRODALF never deletes anything there. node_id 0 forgets every deleted
  * file. BD_ERR_INVALID if the file is not deleted. *forgotten may be NULL. */
+/* How many of the deleted files of source_id (0: any) and rel_prefix that a drive has came encrypted with a change of many files,
+ * and were cleared away since (bd_scan_stats.files_junk): no restore but one of the deleted files has them, and none
+ * asks about them. */
+bd_status bd_deleted_junk(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t *files);
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten);
 /* How many files forgotten since, that a drive had, were in source_id (0: any) and rel_prefix at before_ms (as
  * in bd_restore_opts): a restore to that date does not have them. */

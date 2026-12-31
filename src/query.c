@@ -2037,6 +2037,28 @@ int bd_deleted_sealed_only(bd_catalog *cat, int64_t node_id)
     return only;
 }
 
+bd_status bd_deleted_junk(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t *files)
+{
+    *files = 0;
+    char *in = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!in) return BD_ERR_NOMEM;
+    for (char *p = in; *p; p++) if (*p == '\\') *p = '/';
+    for (size_t n = strlen(in); n > 0 && in[n - 1] == '/'; n--) in[n - 1] = '\0';
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.deleted<>0 AND n.deleted_ack=2 AND n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND (?1=0 OR n.source_id=?1)"
+                                    " AND (?2='' OR substr(n.rel_path,1,length(?2)+1)=?2||'/') AND EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=n.id AND c.state='ok')",
+                           -1, &q, NULL) != SQLITE_OK) {
+        free(in);
+        return bd_fail_db(cat, "count the files of an attack that were cleared away");
+    }
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) *files = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    free(in);
+    return BD_OK;
+}
+
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten)
 {
     if (forgotten) *forgotten = 0;

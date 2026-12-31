@@ -25050,7 +25050,9 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
         int64_t gone = 0;
         bd_status gs = restore_plan_wait(r->source_id, rel, NULL, &gone_only, NULL, NULL, &dc);
         if (gs == BD_ERR_CANCELLED) return 0;
-        if (gs == BD_OK) gone = dc.files - dc.files_no_copy;
+        int64_t junk = 0; /* what an attack left, and was cleared away: nobody wants that back */
+        if (bd_deleted_junk(g_cat, r->source_id, rel, &junk) != BD_OK) junk = 0;
+        if (gs == BD_OK) gone = dc.files - dc.files_no_copy - junk;
         /* Those that the choice before brings are not asked about again. */
         int64_t with_change = 0;
         if (ro.before_change) bd_list_change_files(g_cat, before, r->source_id, rel, BD_CHANGE_HIT, less_deleted_cb, &gone, NULL);

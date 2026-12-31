@@ -6224,7 +6224,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * that cannot come back is counted and named, as the lists of deleted files
  * have it. Not one a skip rule leaves out (nobody waits for a copy of it), nor
  * a folder. */
-/* 3 (changed_only): only the files a mass change counts, changed (their
+/* 2 (with_deleted): but for what an attack left and somebody cleared away, unless it is asked for by its own name.
+ * 3 (changed_only): only the files a mass change counts, changed (their
  * contents now never backed up) or deleted and not yet seen, those deleted
  * before it too (GONE_COMES_BACK). ?7 (before_ms > 0): every file and
  * folder there after the job of that date (then_fill), one never backed up
@@ -6236,6 +6237,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
  * (changed_only and before_ms): of these, only the files that it hit. Which they
  * are is in temp.restore_back. 7 (not_sure): of the files that 5 gives as before though it cannot be
  * told whether the change hit them, the newest version that came with it. */
+#define CLEARED_JUNK(n) "(" n ".deleted<>0 AND " n ".deleted_ack=2 AND " n ".rel_path<>?2)"
 #define RESTORE_WHERE                                                                                       \
     " (CASE WHEN ?7>0 THEN " THEN_THERE                                                                    \
     "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COMES_BACK("n") " OR " DELETED_IN_HELD_CHANGE("n") \
@@ -6249,7 +6251,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     BD_SQL_BRINGS_FROM(BD_SQL_RESTORE_VERSION("n"), "n.current_version_id", "", "")                          \
     "  WHEN ?4&7 IN (6,7) THEN n.id IN (SELECT node_id FROM temp.restore_back WHERE take)"                   \
     "  WHEN ?4&7=5 THEN COALESCE((SELECT b.take FROM temp.restore_back b WHERE b.node_id=n.id), n.deleted=0 OR n.left_out<>0)" \
-    "  WHEN ?4&2 THEN 1 WHEN ?4&1 THEN n.deleted<>0 ELSE n.deleted=0 OR n.left_out<>0 END)"                   \
+    "  WHEN ?4&2 THEN NOT " CLEARED_JUNK("n") " WHEN ?4&1 THEN n.deleted<>0 ELSE n.deleted=0 OR n.left_out<>0 END)"                   \
     " AND ((?7<=0 AND n.deleted=0) OR (NOT " LEFT_OUT_OF_BACKUPS " AND (?7>0 OR n.is_dir=0))"               \
     "  OR (?4<" BD_STR(RESTORE_NO_LEFT_OUT) " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id" \
     "   WHERE av.node_id=n.id AND ac.state='ok')))"                                                         \
@@ -9592,7 +9594,7 @@ static int restore_waits_note(bd_catalog *cat, const restore_tables *t, int64_t 
 static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_id, const char *in, const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
     static const char THERE[] =
-        "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path), COALESCE((SELECT b.came FROM temp.restore_back b WHERE b.node_id=n.id AND NOT b.take),0),"
+        "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path), COALESCE((SELECT b.came FROM temp.restore_back b WHERE b.node_id=n.id AND NOT b.take), ?4&7=2 AND " CLEARED_JUNK("n") ", 0),"
         " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok'), n.id IN (SELECT node_id FROM temp.restore_gone) FROM ";
     static const char rest[] =
         " JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"

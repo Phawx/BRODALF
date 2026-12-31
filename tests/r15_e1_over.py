@@ -440,6 +440,8 @@ def junk(name, how):
     same("--before-change brings none of it", good, got)
     got, said = pc.restored("--deleted")
     expect("--deleted has it", len(got) == n and all(p.endswith(".locked") for p in got))
+    got, said = pc.restored(ok=(0,))
+    expect("a restore of everything does not ask about it: " + said, "deleted from their folders before" not in said)
     quiet(pc, "junk cleared")
 
 

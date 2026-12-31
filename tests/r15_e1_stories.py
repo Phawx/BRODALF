@@ -51,7 +51,7 @@ class Person:
         self.warned = self.codes = self.asked = 0
         self.known = None                   # what all drives plugged in at the last backup had
         self.taken = {}                     # path -> contents that some drive had last
-        self.edited_since = set()
+        self.attacks = 0
 
     def third(self):
         pc = self.pc
@@ -226,6 +226,7 @@ class Person:
     def attack(self):
         r, pc = self.r, self.pc
         good = tree(pc.docs)
+        self.attacks += 1
         names = sorted(good)
         r.shuffle(names)
         hit = names[:max(4, int(len(names) * r.choice((.3, .5, .9, 1))))]
@@ -280,7 +281,8 @@ class Person:
                 said = self.see("scan", pc.db, quiet=False)
                 if OVER.search(said):
                     raise Wrong("%d of %d files put right, and the change is said to be undone" % (len(hit) * (s + 1) // steps, len(hit)))
-        clear = r.random() < .8
+        # Left lying, they are files like others: then they were seen to come as others went, and never before under those names.
+        clear = r.random() < .8 or self.attacks > 1 or not waits
         for p in tree(pc.docs):
             if clear and p.endswith(".zqx"):
                 os.remove(os.path.join(pc.docs, p))

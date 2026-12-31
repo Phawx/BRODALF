@@ -9866,7 +9866,9 @@ static void say_not_followed(bd_catalog *cat, int64_t source_id, const char *rel
     gone.n_picks = ro->n_picks;
     int64_t deleted = 0, went = 0, since = 0; /* went: as files came that look encrypted; since: after the change that is undone began */
     if ((!ro->before_ms || ro->before_change) && !ro->changed_only && !ro->with_deleted && !ro->deleted_only && bd_restore_plan_counts(cat, source_id, rel, NULL, &gone, NULL, NULL, &dc) == BD_OK) {
-        deleted = dc.files - dc.files_no_copy;
+        int64_t junk = 0;
+        if (bd_deleted_junk(cat, source_id, rel, &junk) != BD_OK) junk = 0;
+        deleted = dc.files - dc.files_no_copy - junk;
         const int64_t change = !ro->before_change ? 0 : !plan ? g_rs_since : ro->before_ms > 0 ? ro->before_ms : bd_change_since(cat);
         if (ro->before_change) bd_list_change_files(cat, ro->before_ms, source_id, rel, BD_CHANGE_HIT, not_deleted_cb, &deleted, NULL);
         else if (bd_restore_hit_get(cat, source_id, rel, &h) == BD_OK) deleted -= h.gone;

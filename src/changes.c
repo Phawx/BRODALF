@@ -2626,7 +2626,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     if (e[4] && left >= FEW_MIN && !x[8]) {
         /* None that turned is left: then what was found with those, and can be read from end to end, is nothing to speak of. */
         int64_t plain = 0;
-        if (scope_ask(cat, "SELECT COUNT(*) FROM temp.change_ver ch JOIN nodes n ON n.id=ch.node_id AND n.current_version_id=ch.id JOIN versions cv ON cv.id=ch.id WHERE ch.ev=?4 AND ch.how=" BD_STR(CHANGE_UNSURE)
+        if (scope_ask(cat, "SELECT COUNT(*) FROM temp.change_ver ch JOIN nodes n ON n.id=ch.node_id AND n.current_version_id=ch.id JOIN versions cv ON cv.id=ch.id WHERE EXISTS(SELECT 1 FROM temp.change_ver oh WHERE oh.node_id=n.id AND oh.ev=?4) AND ch.how=" BD_STR(CHANGE_UNSURE)
                            " AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND " CAN_BE_READ("cv") " AND " BD_SQL_NOT_FIRST("cv")
                            " AND (SELECT " BD_SQL_RESTORABLE_OWN("gv.id") " FROM versions gv WHERE gv.id=" BD_SQL_BEFORE_CHANGE("n") ") IS TRUE", 0, "", 0, ev, &plain, 1) != 0) return -1;
         left -= plain;

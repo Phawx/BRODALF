@@ -196,7 +196,7 @@ def own_work_on_the_same_pc(name, way):
     got, said = pc.restored("--before-change")
     same("restore --before-change", was, got)
     named("the person's work", mine, said)
-    expect("and where its newer version is", pc.code == 2 and "No drive has the newer version" in said)
+    expect("and where its newer version is", pc.code == 2 and "newer version" in said and "versions shows whether a drive has it" in said)
 
 
 def accepted(name):

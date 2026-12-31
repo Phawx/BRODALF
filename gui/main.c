@@ -9232,8 +9232,8 @@ static DWORD WINAPI worker(LPVOID arg)
                     if (bd_restore_plan_counts(g_cat, j->source_id, j->rel ? j->rel : "", NULL, &newer, NULL, NULL, &nc) == BD_OK) j->newer = nc.files;
                     j->newer_ms = since;
                     if (j->newer < rs.files_unsure)
-                        say(j, TN(rs.files_unsure - j->newer, L" No drive has the newer version of %lld of them: it is only where the file is, on this PC, if it is still there.",
-                                  L" No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."),
+                        say(j, TN(rs.files_unsure - j->newer, L" The newer version of %lld of them does not come with that: its list of versions shows whether a drive has it, or only this PC.",
+                                  L" The newer versions of %lld of them do not come with that: their lists of versions show whether a drive has them, or only this PC."),
                             (long long)(rs.files_unsure - j->newer));
                 }
                 j->look = kept + gone + rs.files_other_name + rs.files_unsure + rs.files_came_unsure + (j->undo_changes ? own : 0) + rs.files_burst_unsure;
@@ -12460,7 +12460,7 @@ static void gone_places_words(wchar_t *out, size_t cap)
  * says it. */
 static const wchar_t *other_disk_goes(const other_snap *o)
 {
-    return o->can_go ? o->connected ? T(L"What is on it is on your drives too.") : T(L"What was on it then is on your drives too.")
+    return o->can_go ? o->connected ? T(L"What BRODALF put on it is on your drives too. It does not look at other files there.") : T(L"What BRODALF had put on it then is on your drives too. It does not look at other files there.")
          : o->partly ? T(L"Keep it: it was only seen beside the other one, and what else is on it was not looked at. Before you erase it, plug it in by itself and check it.")
          : !o->known && o->connected ? T(L"Keep it: not all that is on it is known here yet.")
          : !o->known ? T(L"Keep it: it may have been backed up to since this database knew all that is on it. Before you erase it, plug it in and look here again.")

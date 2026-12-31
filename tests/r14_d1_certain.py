@@ -263,7 +263,7 @@ def can_go(w):
     want(other(w)[0]["versions_on_no_drive_that_counts"] == 5 and not other(w)[0]["nothing_lost_with_it"], "a copy not checked is taken for one", w)
     w.cli("check", w.db, w.p("mnt/G"), code=0)
     w.cli("drives", w.db)
-    says(w, "what was on it then", CLEAR)
+    says(w, "what BRODALF had put on it then", CLEAR)
     want(other(w)[0]["nothing_lost_with_it"], "it can go, and that is not said", w)
     # Another PC has a copy of the database, and uses the new disk.
     w.unplug("sg")

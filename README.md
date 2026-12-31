@@ -1059,7 +1059,7 @@ What was on the disk it was on before is not forgotten: that disk is listed
 under the drive as its other disk ("Blue WD (other disk)", with its model,
 serial number and when it was plugged in last), and what only it has is said
 to be there, not lost. **Do not erase it or give it away** until BRODALF says that
-what is on it is on your drives too. It says so only when it is certain: this
+what it put on it is on your drives too (it does not look at your other files there). It says so only when it is certain: this
 database knew all that was on the disk when it was plugged in here last, nothing
 tells that it was used with another copy of the database since, and a drive that
 counts holds every version. After a PC was lost and the database recovered, or

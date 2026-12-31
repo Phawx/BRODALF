@@ -5867,13 +5867,13 @@ msgstr "No incluido, porque no se puede saber si ese cambio lo dejó así: %ls"
 
 #, c-format
 msgid ""
-" No drive has the newer version of %lld of them: it is only where the file is, on this PC, if it is still there."
+" The newer version of %lld of them does not come with that: its list of versions shows whether a drive has it, or only this PC."
 msgid_plural ""
-" No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."
+" The newer versions of %lld of them do not come with that: their lists of versions show whether a drive has them, or only this PC."
 msgstr[0] ""
-" De %lld de ellos ninguna unidad tiene la versión más nueva: solo está donde está el archivo, en este PC, si sigue ahí."
+" La versión más nueva de %lld de ellos no viene con eso: su lista de versiones muestra si la tiene una unidad o solo este PC."
 msgstr[1] ""
-" De %lld de ellos ninguna unidad tiene la versión más nueva: solo está donde están los archivos, en este PC, si siguen ahí."
+" Las versiones más nuevas de %lld de ellos no vienen con eso: sus listas de versiones muestran si las tiene una unidad o solo este PC."
 
 #, c-format
 msgid ""
@@ -6834,11 +6834,11 @@ msgid ""
 msgstr ""
 "Aún puede estar en estos, donde todavía no se ha buscado: %ls. Conecta cada uno, y comprueba el que ya esté conectado, antes de dar por perdido un archivo."
 
-msgid "What is on it is on your drives too."
-msgstr "Lo que hay en él está también en tus unidades."
+msgid "What BRODALF put on it is on your drives too. It does not look at other files there."
+msgstr "Lo que BRODALF puso en él está también en tus unidades. No mira otros archivos que haya ahí."
 
-msgid "What was on it then is on your drives too."
-msgstr "Lo que había entonces en él está también en tus unidades."
+msgid "What BRODALF had put on it then is on your drives too. It does not look at other files there."
+msgstr "Lo que BRODALF había puesto en él hasta entonces está también en tus unidades. No mira otros archivos que haya ahí."
 
 msgid ""
 "Keep it: it was only seen beside the other one, and what else is on it was not looked at. Before you erase it, plug it in by itself and check it."

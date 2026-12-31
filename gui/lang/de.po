@@ -5913,13 +5913,13 @@ msgstr ""
 
 #, c-format
 msgid ""
-" No drive has the newer version of %lld of them: it is only where the file is, on this PC, if it is still there."
+" The newer version of %lld of them does not come with that: its list of versions shows whether a drive has it, or only this PC."
 msgid_plural ""
-" No drive has the newer version of %lld of them: it is only where the files are, on this PC, if they are still there."
+" The newer versions of %lld of them do not come with that: their lists of versions show whether a drive has them, or only this PC."
 msgstr[0] ""
-" Von %lld davon hat kein Laufwerk die neuere Version: Es gibt sie nur dort, wo die Datei ist, auf diesem PC, falls sie noch da ist."
+" Die neuere Version von %lld davon ist nicht dabei: Ihre Versionsliste zeigt, ob ein Laufwerk sie hat oder nur dieser PC."
 msgstr[1] ""
-" Von %lld davon hat kein Laufwerk die neuere Version: Es gibt sie nur dort, wo die Dateien sind, auf diesem PC, falls sie noch da sind."
+" Die neueren Versionen von %lld davon sind nicht dabei: Ihre Versionslisten zeigen, ob ein Laufwerk sie hat oder nur dieser PC."
 
 #, c-format
 msgid ""
@@ -6888,11 +6888,11 @@ msgid ""
 msgstr ""
 "Sie kann noch hier liegen, wo noch nicht danach gesucht wurde: %ls. Schließen Sie jedes davon an, und prüfen Sie eines, das schon angeschlossen ist, bevor Sie eine Datei aufgeben."
 
-msgid "What is on it is on your drives too."
-msgstr "Was darauf ist, ist auch auf Ihren Laufwerken."
+msgid "What BRODALF put on it is on your drives too. It does not look at other files there."
+msgstr "Was BRODALF darauf gespeichert hat, ist auch auf Ihren Laufwerken. Andere Dateien darauf sieht es nicht an."
 
-msgid "What was on it then is on your drives too."
-msgstr "Was damals darauf war, ist auch auf Ihren Laufwerken."
+msgid "What BRODALF had put on it then is on your drives too. It does not look at other files there."
+msgstr "Was BRODALF bis dahin darauf gespeichert hatte, ist auch auf Ihren Laufwerken. Andere Dateien darauf sieht es nicht an."
 
 msgid ""
 "Keep it: it was only seen beside the other one, and what else is on it was not looked at. Before you erase it, plug it in by itself and check it."

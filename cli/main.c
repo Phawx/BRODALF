@@ -2287,7 +2287,7 @@ static void say_newer_ones(bd_catalog *cat, int64_t source_id, const char *rel, 
         char which[64];
         if (c.files) snprintf(which, sizeof(which), n - c.files == 1 ? "the other one" : "the other %lld", (long long)(n - c.files));
         else snprintf(which, sizeof(which), n == 1 ? "it" : "them");
-        printf("No drive has the newer version of %s: it is only where the file is, on this PC, if it is still there\n", which);
+        printf("The newer version of %s does not come with that: versions shows whether a drive has it, or only this PC\n", which);
     }
 }
 
@@ -3492,8 +3492,8 @@ static void other_unsure(const bd_other_disk *o, int in, const char *when)
     else if (o->not_counted > 0)
         printf("  %*skeep it: %s on it and on no drive that counts now. Check your drives first\n", in, "",
                count_of(o->not_counted, "version of a file is", "versions of files are"));
-    else if (o->copies > 0 && o->connected) printf("  %*swhat is on it is on your drives too\n", in, "");
-    else if (o->copies > 0) printf("  %*swhat was on it then (%s) is on your drives too\n", in, "", when);
+    else if (o->copies > 0 && o->connected) printf("  %*swhat BRODALF put on it is on your drives too (it does not look at other files there)\n", in, "");
+    else if (o->copies > 0) printf("  %*swhat BRODALF had put on it then (%s) is on your drives too (it does not look at other files there)\n", in, "", when);
 }
 
 static int print_other_cb(void *ctx, const bd_other_disk *o)

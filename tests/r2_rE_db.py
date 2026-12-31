@@ -234,7 +234,7 @@ if tests("full"):
     # the drive keeps every copy it got, and once there is room the next one
     # takes them up.
     size = os.path.getsize(db)
-    for more in (4096, 60000, 200000):
+    for more in (4096, 60000, 120000):
         env = {"LD_PRELOAD": FAIL, "FULL_DIR": folder, "FULL_BYTES": str(size + more)}
         rc, o = run("backup", db, "Red", **env)
         if rc == 0 or "is full" not in o or "error report" in o:

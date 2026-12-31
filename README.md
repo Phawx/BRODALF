@@ -695,7 +695,15 @@ each file as it was just before that. A backup root whose files are all gone, wi
 other files in their place, is not among them: the list and the restore
 name it, before and after, and it is restored on its own. When some of them are on a
 drive that is not plugged in, plug it in and choose it again, into the same
-folder: this restore is not kept to continue. **Back up
+folder: this restore is not kept to continue. It says how many other files your drives hold that
+are not in it.
+
+The question is over when you answer it, or by itself when a scan finds that the change was undone: every file is
+back as it was, has been changed again by you, or was thrown away. The scan says so, and nobody is said to have
+made the change. One or two files deleted in those days and not put back, or one in ten of those that a change which encrypted
+nothing had hit, do not keep it open: they are named. While a single file looks as an attack
+left it, it stays. Encrypted files that came with an attack and that you clear away afterwards count for nothing: no scan warns of
+them and no backup stops, and only `restore --deleted` brings them. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
@@ -1206,7 +1214,9 @@ copy goes back to its usual place.
 When a scan finds files gone from your backup roots, BRODALF says so and
 offers **View > Deleted files**, where you can keep tracking them (they
 stay in the database, with the drives that still hold them) or forget them.
-Forgetting changes the database only; their copies stay on the drives.
+Forgetting changes the database only; their copies stay on the drives. No restore has
+them any more, also none to a date when they were still there: that one says how many
+were forgotten since and in which folder of the drives to look for their copies, and ends with 2.
 Nothing is ever dropped from the database without your say. A deleted file
 put back where it was is not counted as new at the next scan, which says
 it is back; nor is a file kept beside another with **Keep both**: the scan
@@ -1397,9 +1407,10 @@ ends with 2. Right-clicking a version restores just that one.
 After many files changed at once, as when ransomware renamed what it
 encrypted, the files that are gone are not in a restore of what is in the
 folders now. And files that were encrypted a few at first, and backed up like
-that before there were many, would come back encrypted. Restore says so first,
-and **Restore the changed files as they were...** on the **Restore** tab brings
-all of them back as they were.
+that before there were many, would come back encrypted. Restore says so first, and **Restore
+everything...** (or a backup root or folder, also one that cannot be found any more) offers all of it, with the files of that
+change as they were before it and every other file as it was last (`restore --before-change`). **Restore the changed files as they were...** on the **Restore** tab brings
+back those alone, and says how many others are not in it.
 
 It can still be undone after such a change was backed up, as the drives keep
 the older versions. The backup that took it in says how. **Restore
@@ -1868,7 +1879,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files of which it cannot be told whether such a change hit them, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, a backup to a drive whose copies do not count until a check, as its ID is on two disks or it is an older copy of itself, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), files restored as a change of many at once left them that nobody said was theirs, three or more restored files that look encrypted though an earlier version of each does not, files of which it cannot be told whether such a change hit them, files that such a change keeps `catch-up` from bringing, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, a backup to a drive whose copies do not count until a check, as its ID is on two disks or it is an older copy of itself, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`), a `restore-plan` whose restore will leave files or bring some back only as an older version, `--before` a date from before the first scan, or from before files were forgotten that were there then |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), the database is open elsewhere, or the disk or share the database is on is not there |
 | 5 | many files changed at once, before the backup or while it ran, and nothing more was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

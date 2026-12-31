@@ -397,6 +397,9 @@ too. Any other folder gets a folder of the root's name in it, so two roots
 never mix. After it, the window scans the root at its old place by itself, or
 asks whether to back it up from the new one and scans it there. A root whose
 files were replaced goes into a new folder beside the old one.
+Files that were forgotten since (`bd_deleted_forget`) are in no restore. The table `forgotten` has
+how many there were that a drive had, by folder and by the days on which they were there, so a restore or plan to such a day says how many, when they were
+forgotten and where to look for the copies (`bd_forgotten_get`), and ends with 2.
 With `changed_only` (`--changed`)
 the files a mass change counts come back as they were before it, also
 files found deleted while the change waits for the user's word and marked
@@ -461,7 +464,8 @@ While a mass change waits for the user's word, a restore of what is in the
 folders now, its plan and the Restore tab say first how many files are gone in that
 change and on the drives, how many it changed in place, and how many such a
 restore brings back as they are now, since a backup copied them so: those of an
-earlier, smaller burst above all. They point to `--changed`, or the button
+earlier, smaller burst above all. They point to `--changed` and `--before-change`; in the window
+the first choice is all of what was asked for, with `before_change` (`ask_restore_hit`)
 (`bd_restore_hit_get`). Files that came in it (`*.locked`) are counted
 apart (`files_came_since`), not as files without a copy.
 
@@ -479,6 +483,22 @@ within a week of one another as one, each with the date for a restore
 `bd_restore_went_get` counts the files that went in the week
 before that date and are not back by then, and gives the date from before the first went; files
 moved, or whose contents another file has, never (`WENT_CTE`, over `past`).
+
+**When a change is over** without the user's word is told at the end of each scan, before it looks for a new one
+(`bd_change_clear` in `src/changes.c`). For each alarm that waits, `left_find` puts into `temp.change_left` the files that are still as the change left them, by
+`temp.change_ver`, `temp.change_went` and what they look like now. *Sure* ones keep the alarm, be it a single one: files that turned, that were found by the scan that raised it or were
+hit before and look encrypted, or that others are in the place of; of a change that encrypted nothing, files that cannot be read from end to end. The *rest* is what
+nothing can be told of: files that went by that scan with nothing in their place, those of a type of which a part could be encrypted unseen, and
+readable ones where nothing was encrypted. Fewer than `FEW_MIN` of them, or in a change that encrypted nothing one in ten of its files, do not keep it (`is_over`); the log names
+each. What the very scan is the first to find is not of the old change unless it looks encrypted: right after, it is weighed by itself like after any other scan.
+Encrypted files left beside their originals do not keep it either, as no backup stops for new files; the row stays, so a restore still tells them.
+The row of a change that encrypted gets `accepted_job` with no `answered_ms` and `deletions` 0, so it is nobody's and settles no deletion; the row of another goes, as its scans tell nothing of its files.
+An alarm raised later begins where the files changed last (`mass_first_job` goes by `past`), not at the one before.
+Such an old change is spoken of (`past_of`) only for files that turned, or three that cannot be read from end to end.
+
+Files that came with a change that encrypted, by a hand that is not the person's, look encrypted and never held anything else are junk when they
+are gone from their folder: the scan sets `nodes.deleted_ack` to 2. So they count toward no mass change (`GONE_COUNTS`, `DELETED_IN_HELD_CHANGE`), ask nothing,
+and no restore but one of the deleted files has them.
 
 **Which files a change hit** is told in one place, `src/changes.c`, for restores, catch-up, `changed`,
 the lists and the window. `bd_change_jobs` goes through the versions once per state of the database
@@ -567,7 +587,8 @@ was new with the change that is undone, which its versions have to bear out (`re
 none is older). Or it was there when one that is undone began, or came while that went on, a drive holds it, and it is gone since
 (`temp.restore_gone`, by `past` and the copies alone, before anything is restored): `files_gone_since`, exit 2, no green tick, whatever
 the change was told to have done. A file given in an older version than it held when the change began counts as such by `past` alone. Anything
-else is `files_unaccounted`: named, said to be BRODALF's fault, exit 2.
+else is `files_unaccounted`: named, said to be BRODALF's fault, exit 2. A restore of the changed files alone counts the
+others that are there and on a drive (`files_others`): it says so, and gets no green tick.
 Tests make the mistakes on purpose (`bd_test_restore_forgets`, `bd_test_restore_picks_not`).
 The window names them in the question and the log. The window asks with that list
 before it restores everything, a root or a folder; `changed`, `restore`,

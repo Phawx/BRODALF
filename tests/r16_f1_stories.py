@@ -70,6 +70,7 @@ class Story:
         self.right = r.choice([0.9, 0.7, 0.4])  # how often the person answers right
         self.drive = {}    # a drive's name: the disk it is on
         self.older = {}    # a disk with the folder of a drive that another one was taken for: that drive
+        self.same = {}     # hidden names: a disk that is one of several of a drive: that drive
         self.wiped = {}    # a disk that was a drive and has nothing now: its name and what it had
         self.ghosts = 0
         self.hist = {}     # path: its content as scanned last
@@ -107,7 +108,7 @@ class Story:
         return {"plain": [], "sealed": ["--encrypt"], "hidden": ["--encrypt", "--hide-names"]}[self.w.kind]
 
     def empty_disk(self, name):
-        return name not in self.drive.values() and name not in self.older
+        return name not in self.drive.values() and name not in self.older and name not in self.same
 
     # ---- what is said, against what is there
 
@@ -129,7 +130,7 @@ class Story:
         for disk, name in self.older.items():
             if w.disks[disk].at and "from before it was set up again" not in text:
                 raise Wrong("need: %s has the copies of %s that count for nothing, and it is not said" % (disk, name))
-        if not self.older and "from before it was set up again" in text:
+        if not self.older and not self.same and "from before it was set up again" in text:
             raise Wrong("need speaks of an older folder, and there is none")
 
     # ---- what happens
@@ -235,6 +236,8 @@ class Story:
                 return
             if self.drive[say]:
                 self.older[self.drive[say]] = say
+            for d in [d for d, n in self.same.items() if n == say]:
+                self.older[d] = self.same.pop(d)
             self.drive[say] = disk
         # What the person said of the others is taken for true.
         if self.wiped.get(disk):
@@ -253,21 +256,33 @@ class Story:
                 return
             root, name = m.group(1).strip('"'), m.group(2).strip('"')
             disk = w.at(root.split("/")[1])
-            if disk not in self.older:
+            if disk not in self.older and disk not in self.same:
                 raise Wrong("need says that %s has an older folder" % disk)
             w.cli("drive", w.db, w.p(root), name, "--new", code=0)
             self.back(disk, name)
 
     def back(self, disk, name):
-        was = self.older.pop(disk)
+        was = self.older.pop(disk, None) or self.same[disk]
         self.n["back"] += 1
         if self.w.kind == "hidden":
-            # That drive again; the other disk is one more of it.
-            other = self.drive[was]
+            # That drive again; the other disks are more of it, and count once checked.
+            for d in [disk, self.drive[was]] + [d for d, n in self.older.items() if n == was]:
+                if d:
+                    self.older.pop(d, None)
+                    self.same[d] = was
             self.drive[was] = None
-            self.twice = getattr(self, "twice", set()) | {disk, other}
+            if self.r.random() < 0.6:
+                self.checked()
         else:
             self.drive[name] = disk
+
+    def checked(self):
+        """Every copy is read, where need says that they do not count until then."""
+        w = self.w
+        w.cli("need", w.db)
+        if "do not count until a check reads every copy" in " ".join(w.out.split()):
+            for d in w.plugged():
+                w.cli("check", w.db, self.at(d.name))
 
     def restore(self, *args):
         """No file that a disk has is said to be never backed up."""
@@ -336,6 +351,7 @@ class Story:
             w.plug(disk, "D" if self.folder else r.choice("DE"))
             self.check()
             self.count_again()
+            self.checked()
             self.check()
             on = {t.encode() for t in w.contents(disk)}
             got = self.restore()

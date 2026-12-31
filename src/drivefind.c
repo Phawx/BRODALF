@@ -140,8 +140,6 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
         same_table = !new_table && !hw->virtual_file; /* of a virtual disk it is that of the disk that holds the file */
     }
     int serial = was_tells && me_tells && same == BD_DISK_SERIAL;
-    /* In its place, partitioned anew: nothing of what was on it is left. */
-    if (in_place && serial && !shared && new_table) return 2;
     if (!vol && volume_is_anothers(cat, media_id, &me)) return 0;
     if (volume_is_apart(cat, media_id, me.volume)) return 0;
     /* One of the same make and size that says no number, where the numbers
@@ -151,7 +149,9 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
         if (was_tells && me_tells) {
             if (!serial) return same == BD_DISK_CASE ? 2 : 0;
             if (vol) return 2;
-            return shared || (several && !big) ? 1 : 2;
+            /* Only the serial number, and other ones besides: the drive
+             * partitioned anew, or another disk in the same dock. */
+            return bd_disk_other_numbers(&was, &me) || shared || (several && !big) ? 1 : 2;
         }
         if (same == BD_DISK_OTHER) return alike;
         if (same == BD_DISK_TABLE) return !vol && several && !big ? 1 : 2;
@@ -622,7 +622,8 @@ typedef struct {
     int hold;     /* it cannot be told now: it stays as it stands */
     int unread;   /* what is where it was last cannot be told */
     char *root;   /* where its BRODALF folder belongs */
-    char volume[64];
+    char volume[64], table[96];
+    int64_t bytes;
     char *itself; /* it is there, with its ID file, in the folder it was set up in on another volume */
 } disk_found;
 
@@ -635,8 +636,10 @@ static void found_set(disk_found *f, int is, char *root, const bd_drive_hw *hw, 
     free(f->root);
     f->is = is;
     f->root = root;
-    f->nothing = is == 1 && (was->bytes <= 0 || hw->disk_bytes <= 0);
+    f->nothing = is == 1 && (was->bytes <= 0 || hw->disk_bytes <= 0) && !(bd_serial_tells(was->serial) && bd_same_serial(was->serial, hw->serial));
     snprintf(f->volume, sizeof(f->volume), "%s", hw->volume_serial);
+    snprintf(f->table, sizeof(f->table), "%s", hw->disk_id);
+    f->bytes = hw->disk_bytes;
 }
 
 /* No folder of this database's is in root: 1; it is another drive's by its ID
@@ -650,6 +653,15 @@ static int none_of_ours(bd_catalog *cat, const char *root, int64_t *whose)
     *whose = 0;
     if (is == 1) return 1;
     return is == 0 && bd_media_at(cat, root, whose) == 1 && *whose;
+}
+
+char *bd_same_place_on(const char *path, const char *top)
+{
+    char *own = top_of(path);
+    const char *rel = own ? on_volume(path, own) : place_on_its_volume(path);
+    char *there = rel && *rel ? path_in(top, rel) : NULL;
+    free(own);
+    return there;
 }
 
 /* Both are on one disk, as the last reading of each decided it (disks.c; other's
@@ -789,6 +801,116 @@ static void likely_key(char key[48], int64_t media_id)
     snprintf(key, 48, "likely_its_disk:%lld", (long long)media_id);
 }
 
+/* Every disk that was taken for the drive, wiped, and not told apart from it since,
+ * the last one at the end: as many as were in the dock in turn. One of them is known to
+ * be another disk, and the others may be the drive still. A line for each:
+ * "<volume>|<partition table>|<bytes>|<place>". */
+#define TAKEN_CAP 6000
+
+static void taken_key(char key[48], int64_t media_id)
+{
+    snprintf(key, 48, "taken_for_it:%lld", (long long)media_id);
+}
+
+typedef struct { char volume[64], table[96]; int64_t bytes; const char *place; int place_len; } taken_disk;
+
+/* The next line of *at; 0 at the end. */
+static int taken_next(const char **at, taken_disk *t)
+{
+    while (**at) {
+        const char *line = *at, *end = strchr(line, '\n');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        *at = line + len + (end != NULL);
+        const char *a = memchr(line, '|', len), *b = a ? memchr(a + 1, '|', len - (size_t)(a + 1 - line)) : NULL;
+        const char *c = b ? memchr(b + 1, '|', len - (size_t)(b + 1 - line)) : NULL;
+        if (!c || (size_t)(a - line) >= sizeof(t->volume) || (size_t)(b - a - 1) >= sizeof(t->table)) continue;
+        snprintf(t->volume, sizeof(t->volume), "%.*s", (int)(a - line), line);
+        snprintf(t->table, sizeof(t->table), "%.*s", (int)(b - a - 1), a + 1);
+        t->bytes = strtoll(b + 1, NULL, 10);
+        t->place = c + 1;
+        t->place_len = (int)(line + len - c - 1);
+        return 1;
+    }
+    return 0;
+}
+
+/* The list without the disk that says volume and table of itself (formatted since, it
+ * has another volume in the same partitions), and without those that are another
+ * drive's by now or known not to be this one. */
+static char *taken_without(bd_catalog *cat, int64_t media_id, const char *volume, const char *table)
+{
+    char key[48], *all = malloc(TAKEN_CAP), *out = calloc(1, TAKEN_CAP);
+    const char *at = all;
+    taken_disk t;
+    size_t n = 0;
+    taken_key(key, media_id);
+    if (!all || !out || !bd_setting_get(cat, key, all, TAKEN_CAP)) {
+        free(all);
+        return out;
+    }
+    while (taken_next(&at, &t)) {
+        bd_disk_ident it;
+        memset(&it, 0, sizeof(it));
+        snprintf(it.volume, sizeof(it.volume), "%s", t.volume);
+        it.bytes = t.bytes;
+        if (same_nocase(t.volume, volume) || (t.table[0] && same_nocase(t.table, table))) continue;
+        if (volume_is_apart(cat, media_id, t.volume) || volume_is_anothers(cat, media_id, &it)) continue;
+        n += (size_t)snprintf(out + n, TAKEN_CAP - n, "%s|%s|%lld|%.*s\n", t.volume, t.table, (long long)t.bytes, t.place_len, t.place);
+    }
+    free(all);
+    return out;
+}
+
+static void taken_set(bd_catalog *cat, int64_t media_id, const char *list)
+{
+    char key[48], *was = calloc(1, TAKEN_CAP);
+    taken_key(key, media_id);
+    int is = was && bd_setting_get(cat, key, was, TAKEN_CAP);
+    if (list && *list) {
+        if (!is || strcmp(was, list) != 0) bd_setting_set(cat, key, list);
+    } else if (is) bd_setting_del(cat, key);
+    free(was);
+}
+
+/* The disk in f is taken for the drive, wiped: the last one from now on. */
+static void taken_add(bd_catalog *cat, int64_t media_id, const disk_found *f)
+{
+    char key[48], *list = volume_tells(f->volume) && !strpbrk(f->volume, "|\n") && !strpbrk(f->table, "|\n") && !strchr(f->root, '\n')
+                              ? taken_without(cat, media_id, f->volume, "")
+                              : NULL;
+    size_t n = list ? strlen(list) : 0;
+    if (list && n + strlen(f->root) + 200 < TAKEN_CAP) {
+        snprintf(list + n, TAKEN_CAP - n, "%s|%s|%lld|%s\n", f->volume, f->table, (long long)f->bytes, f->root);
+        taken_set(cat, media_id, list);
+    }
+    free(list);
+    likely_key(key, media_id);
+    bd_setting_set(cat, key, f->volume);
+}
+
+/* The disk that was taken for the drive last is another one: 1 when one before it may
+ * be the drive still, which is what is said of the drive then. */
+static int taken_before(bd_catalog *cat, int64_t media_id, const char *volume, const char *table)
+{
+    char key[48], *list = taken_without(cat, media_id, volume, table), *place = NULL;
+    const char *at = list ? list : "";
+    taken_disk t;
+    memset(&t, 0, sizeof(t));
+    while (taken_next(&at, &t)) {
+        free(place);
+        place = bd_sprintf("%.*s", t.place_len, t.place);
+    }
+    taken_set(cat, media_id, list);
+    likely_key(key, media_id);
+    if (place) {
+        bd_setting_set(cat, key, t.volume);
+        places_set(cat, media_id, place, NULL);
+    } else bd_setting_del(cat, key);
+    free(place);
+    free(list);
+    return place != NULL;
+}
+
 /* The volume that was taken for the drive, wiped, is there, and was just looked
  * at: it is not the drive's any more. Where it was then, though the drive's
  * folder is not on it (another drive was set up at its top); at another letter
@@ -865,8 +987,10 @@ static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
         places_set(cat, a->id, m.from, m.to);
     } else if (f.is) {
         /* Looked for once for each disk that may be it. */
+        int unsaid = f.is == 1 && f.nothing && (a->standing & BD_STAND_LIKELY_WIPED); /* it takes nothing back of what was found */
         int before = (a->standing & (BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED)) && bd_same_root(a->seen_at, f.root);
-        if (!before && moved_folder(cat, f.root, a->id, MOVED_MS, &m)) {
+        if (unsaid) {
+        } else if (!before && moved_folder(cat, f.root, a->id, MOVED_MS, &m)) {
             changed |= bd_drive_stand(cat, a->id, BD_STAND_MOVED, BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED);
             places_set(cat, a->id, m.from, m.to);
         } else if (f.is == 2) {
@@ -877,14 +1001,15 @@ static int drive_look(bd_catalog *cat, const away_drive *a, volumes *l)
             int bit = f.nothing ? BD_STAND_MAYBE_WIPED : BD_STAND_LIKELY_WIPED;
             changed |= bd_drive_stand(cat, a->id, bit, (BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED | BD_STAND_MOVED) & ~bit) && !f.nothing;
             places_set(cat, a->id, f.root, NULL);
-            char key[48];
-            likely_key(key, a->id);
-            if (!f.nothing) bd_setting_set(cat, key, f.volume);
+            if (!f.nothing) taken_add(cat, a->id, &f);
         }
     } else if (!f.hold && (a->standing & (FOUND_BITS & ~BD_STAND_WIPED))) {
         /* What was seen where it was seen is another disk, or as it should be:
          * nothing is said any more. With that disk away it stays said. */
         int there = !a->seen_at[0] || taken_is_another(cat, a, l, &f);
+        char key[48], was[64] = "";
+        likely_key(key, a->id);
+        if (there && !at && (a->standing & BD_STAND_LIKELY_WIPED) && bd_setting_get(cat, key, was, sizeof(was)) && taken_before(cat, a->id, was, "")) there = 0;
         int off = BD_STAND_MAYBE_WIPED | (there || at ? BD_STAND_LIKELY_WIPED : 0);
         if (at) off |= BD_STAND_MOVED;
         int left = a->standing & (FOUND_BITS & ~BD_STAND_WIPED) & ~off;
@@ -946,6 +1071,12 @@ void bd_media_found_there(bd_catalog *cat, int64_t media_id, const char *volume)
     bd_drive_stand(cat, media_id, 0, FOUND_BITS);
     places_set(cat, media_id, NULL, NULL);
     likely_key(key, media_id);
+    char *list = volume_tells(volume) ? taken_without(cat, media_id, volume, "") : NULL;
+    const char *at = list ? list : "";
+    taken_disk t;
+    while (taken_next(&at, &t)) volume_apart_add(cat, media_id, t.volume);
+    free(list);
+    taken_set(cat, media_id, NULL);
     if (!bd_setting_get(cat, key, other, sizeof(other))) return;
     if (volume_tells(volume) && !same_nocase(volume, other)) volume_apart_add(cat, media_id, other);
     bd_setting_del(cat, key);
@@ -959,6 +1090,7 @@ void bd_media_not_its_disk(bd_catalog *cat, int64_t media_id, const char *root)
     if (bd_test_hw_read) bd_test_hw_read(root, &hw);
     else bd_drive_hw_identity(root, &hw);
     volume_apart_add(cat, media_id, hw.volume_serial);
+    if (bd_drive_stands(cat, media_id, BD_STAND_LIKELY_WIPED) && taken_before(cat, media_id, hw.volume_serial, hw.disk_id)) return;
     likely_key(key, media_id);
     bd_setting_del(cat, key);
     if (bd_drive_stand(cat, media_id, 0, BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED)) places_set(cat, media_id, NULL, NULL);

@@ -54,7 +54,7 @@ static const struct { const char *name, *cols; } SMALL[] = {
 
 /* Settings of one drive: "<name>:<its number>". */
 static const char *const KEYS[] = {"looked", "look_due", "renamed_inside", "unlisted", "unlisted_due", "unlisted_seen", "unlisted_apart",
-                                   "older_folder", "put_back", "likely_its_disk", "not_its_disk"};
+                                   "older_folder", "put_back", "likely_its_disk", "taken_for_it", "not_its_disk"};
 #define N_KEYS ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
 
 /* key: room for 40 characters. */

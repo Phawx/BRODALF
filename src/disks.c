@@ -127,6 +127,7 @@ bd_disk_same bd_disk_compare(const bd_disk_ident *a, const bd_disk_ident *b, int
         if (same_trimmed(a->serial, b->serial)) {
             /* Some USB cases give every disk in them one serial number:
              * then the size, or the case's name, tells. */
+            if (one_drive && table < 0 && volume < 0) return BD_DISK_OTHER; /* its files on another disk in the same case */
             if (one_drive || (size && table > 0)) return BD_DISK_SERIAL;
             return size && same_trimmed(a->model, b->model) ? BD_DISK_SERIAL : BD_DISK_OTHER;
         }
@@ -263,6 +264,12 @@ int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out)
     }
     sqlite3_finalize(q);
     return got;
+}
+
+int bd_disk_other_numbers(const bd_disk_ident *a, const bd_disk_ident *b)
+{
+    if (a->table[0] && b->table[0]) return !same_table(a->table, b->table);
+    return volume_tells(a->volume) && volume_tells(b->volume) && !same_nocase(a->volume, b->volume);
 }
 
 int bd_disk_formatted(const bd_disk_ident *a, const bd_disk_ident *b)
@@ -666,6 +673,77 @@ bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, 
     return BD_OK;
 }
 
+/* Two readings with one serial number that cannot be of one disk as it is now:
+ * two partition tables, or, where those are not told, two volumes that do not
+ * fit on it side by side. total: the size of each volume. */
+static int not_side_by_side(const bd_disk_ident *a, int64_t total_a, const bd_disk_ident *b, int64_t total_b, int partitions)
+{
+    if (a->table[0] && b->table[0]) return !same_table(a->table, b->table);
+    if (!volume_tells(a->volume) || !volume_tells(b->volume) || same_nocase(a->volume, b->volume)) return 0;
+    int64_t bytes = bytes_of(a) > bytes_of(b) ? bytes_of(a) : bytes_of(b);
+    return partitions == 1 || (bytes > 0 && total_a > 0 && total_b > 0 && total_a + total_b > bytes);
+}
+
+void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
+{
+    bd_disk_ident me, it;
+    sqlite3_stmt *q;
+    int64_t row = 0, total = 0;
+    int apart = 0, with = 0;
+    bd_disk_ident_of(hw, &me);
+    if (!bd_serial_tells(me.serial) ||
+        sqlite3_prepare_v2(cat->db, "SELECT o.id=?1, o.disk_id, COALESCE(o.total_bytes,0), EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id),"
+                                    " h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m JOIN media o ON o.disk_id=m.disk_id"
+                                    " LEFT JOIN media_hardware h ON h.media_id=o.id WHERE m.id=?1 ORDER BY o.id=?1 DESC",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    while (bd_row(cat, q)) {
+        row = sqlite3_column_int64(q, 1);
+        if (sqlite3_column_int(q, 0)) {
+            total = sqlite3_column_int64(q, 2);
+            continue;
+        }
+        bd_disk_ident_col(q, 4, &it);
+        /* Known to be on it now: plugged in with it, or beside it by the numbers. */
+        if (!sqlite3_column_int(q, 3) && bd_same_serial(it.serial, me.serial) && not_side_by_side(&it, sqlite3_column_int64(q, 2), &me, total, hw->partitions))
+            apart = 1;
+        else
+            with = 1;
+    }
+    sqlite3_finalize(q);
+    if (!apart || with || bd_exec(cat, "SAVEPOINT apart") != 0) return;
+    bd_disk_ident blank;
+    memset(&blank, 0, sizeof(blank));
+    if (bd_exec(cat, "INSERT INTO disks(sure) VALUES(1)") == 0) {
+        int64_t own = sqlite3_last_insert_rowid(cat->db);
+        put_on(cat, media_id, 0, own);
+        learn(cat, own, &blank, &me);
+        run_ids(cat, "UPDATE disks SET twin=1, sure=1 WHERE id IN (?1,?2)", row, own);
+        run_ids(cat, "UPDATE disks SET maybe=NULL WHERE id=?1 OR maybe=?1", own, 0);
+        /* What the row said last is the new one's: it says again what the one left on it did. */
+        if (sqlite3_prepare_v2(cat->db, "SELECT h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m JOIN media_hardware h ON h.media_id=m.id"
+                                        " WHERE m.disk_id=?1 ORDER BY m.last_seen_ms DESC LIMIT 1", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, row);
+            int got = sqlite3_step(q) == SQLITE_ROW;
+            if (got) bd_disk_ident_col(q, 0, &it);
+            sqlite3_finalize(q);
+            if (got) {
+                known_disks k;
+                if (known_load(cat, &k) == 0) {
+                    disk_row *r = row_of(&k, row);
+                    if (r) learn(cat, row, &r->it, &it);
+                }
+                known_free(&k);
+            }
+        }
+    }
+    if (bd_exec(cat, "RELEASE apart") != 0) {
+        bd_exec(cat, "ROLLBACK TO apart");
+        bd_exec(cat, "RELEASE apart");
+    }
+}
+
 void bd_disk_forget(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;
@@ -689,14 +767,23 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
     bd_disk_where w;
     if (bd_disk_resolve(cat, 0, 0, root, &hw, 0, &w) != BD_OK) return 0;
     sqlite3_stmt *q;
-    int64_t id = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, label FROM media WHERE secondary=0 AND retired_ms IS NULL"
-                                    " AND (disk_id=?1 OR id=?2) ORDER BY id LIMIT 1",
+    int64_t id = 0, total = 0, freeb = 0;
+    bd_disk_ident me, it;
+    bd_disk_ident_of(&hw, &me);
+    if (bd_disk_space(root, &total, &freeb) != 0) total = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.id, m.label, m.id=?2 OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id), COALESCE(m.total_bytes,0),"
+                                    " h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
+                                    " WHERE m.secondary=0 AND m.retired_ms IS NULL AND (m.disk_id=?1 OR m.id=?2) ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     if (w.disk) sqlite3_bind_int64(q, 1, w.disk);
     sqlite3_bind_int64(q, 2, w.beside);
-    if (sqlite3_step(q) == SQLITE_ROW) {
+    while (!id && bd_row(cat, q)) {
+        /* Another disk in the same dock, once it is a drive (bd_disk_apart). */
+        bd_disk_ident_col(q, 4, &it);
+        if (!sqlite3_column_int(q, 2) && bd_serial_tells(me.serial) && bd_same_serial(it.serial, me.serial) &&
+            not_side_by_side(&it, sqlite3_column_int64(q, 3), &me, total, hw.partitions))
+            continue;
         id = sqlite3_column_int64(q, 0);
         if (label && cap) snprintf(label, cap, "%s", (const char *)sqlite3_column_text(q, 1));
     }

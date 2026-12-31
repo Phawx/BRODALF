@@ -1704,12 +1704,14 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls: went from its folder in the days of the change of many files, which is undone, and is not back. If that was not you, your drives hold it: it is among the deleted files."
-msgstr "%ls: verschwand aus ihrem Ordner in den Tagen der Änderung vieler Dateien, die rückgängig gemacht ist, und ist nicht zurück. Waren Sie das nicht, haben Ihre Laufwerke sie: Sie ist unter den gelöschten Dateien."
+msgstr ""
+"%ls: verschwand aus ihrem Ordner in den Tagen der Änderung vieler Dateien, die rückgängig gemacht ist, und ist nicht zurück. Waren Sie das nicht, haben Ihre Laufwerke sie: Sie ist unter den gelöschten Dateien."
 
 #, c-format
 msgid ""
 "%ls: was changed in the days of the change of many files, which is undone, and is not back as it was. If that was not you, your drives hold it as before."
-msgstr "%ls: wurde in den Tagen der Änderung vieler Dateien geändert, die rückgängig gemacht ist, und ist nicht wieder wie davor. Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor war."
+msgstr ""
+"%ls: wurde in den Tagen der Änderung vieler Dateien geändert, die rückgängig gemacht ist, und ist nicht wieder wie davor. Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor war."
 
 #, c-format
 msgid ""
@@ -2478,9 +2480,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk at %ls, where %ls was, is there without its copies. If it was formatted or emptied, set it up again, then back up to it."
+"The disk at %ls, where %ls was, has none of its copies: it is another disk, or that drive, wiped. Set it up and say which, then back up to it."
 msgstr ""
-"Der Datenträger unter %ls, wo %ls war, ist da, aber ohne die Kopien. Wenn er formatiert oder geleert wurde, richten Sie das Laufwerk wieder ein und sichern Sie dann darauf."
+"Der Datenträger bei %ls, wo %ls war, hat keine der Kopien: Es ist ein anderer oder dieses Laufwerk, geleert. Richten Sie ihn ein und sagen Sie, welcher es ist, und sichern Sie dann darauf."
 
 #, c-format
 msgid ""
@@ -3910,6 +3912,12 @@ msgid "%ls was last seen at %ls"
 msgstr "%ls wurde zuletzt unter %ls gesehen"
 
 #, c-format
+msgid ""
+"the disk at %ls may as well be another one: what it says of itself does not tell it from %ls"
+msgstr ""
+"der Datenträger bei %ls kann ebenso gut ein anderer sein: Was er über sich sagt, unterscheidet ihn nicht von %ls"
+
+#, c-format
 msgid "could not look at %ls"
 msgstr "auf %ls konnte nicht zugegriffen werden"
 
@@ -4638,9 +4646,9 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lsA disk is where %ls was, but without its copies. If it was formatted or emptied, set it up again, then back up to it."
+"%lsA disk is where %ls was, but without its copies: another disk, or that drive, wiped. Set it up and say which, then back up to it."
 msgstr ""
-"%lsWo %ls war, ist ein Datenträger, aber ohne die Kopien. Wenn er formatiert oder geleert wurde, richten Sie das Laufwerk wieder ein und sichern Sie dann darauf."
+"%lsWo %ls war, ist ein Datenträger, aber ohne die Kopien: ein anderer oder dieses Laufwerk, geleert. Richten Sie ihn ein und sagen Sie, welcher es ist, und sichern Sie dann darauf."
 
 #, c-format
 msgid ""
@@ -5310,20 +5318,25 @@ msgid ""
 " %lld of the deleted files came with a change of many files at once and looks encrypted: nothing was lost with it."
 msgid_plural ""
 " %lld of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them."
-msgstr[0] " %lld der gelöschten Dateien kam mit einer Änderung vieler Dateien auf einmal und sieht verschlüsselt aus: Mit ihr ging nichts verloren."
-msgstr[1] " %lld der gelöschten Dateien kamen mit einer Änderung vieler Dateien auf einmal und sehen verschlüsselt aus: Mit ihnen ging nichts verloren."
+msgstr[0] ""
+" %lld der gelöschten Dateien kam mit einer Änderung vieler Dateien auf einmal und sieht verschlüsselt aus: Mit ihr ging nichts verloren."
+msgstr[1] ""
+" %lld der gelöschten Dateien kamen mit einer Änderung vieler Dateien auf einmal und sehen verschlüsselt aus: Mit ihnen ging nichts verloren."
 
 msgid ""
 " The change of many files at once is undone: no file is as it left it."
-msgstr " Die Änderung vieler Dateien auf einmal ist rückgängig gemacht: Keine Datei ist mehr so, wie sie sie hinterlassen hat."
+msgstr ""
+" Die Änderung vieler Dateien auf einmal ist rückgängig gemacht: Keine Datei ist mehr so, wie sie sie hinterlassen hat."
 
 #, c-format
 msgid ""
 " The change of many files at once is undone, but for %lld file changed or deleted in the same days (the log names it): if that was not you, your drives hold it as before."
 msgid_plural ""
 " The change of many files at once is undone, but for %lld files changed or deleted in the same days (the log names them): if that was not you, your drives hold them as before."
-msgstr[0] " Die Änderung vieler Dateien auf einmal ist rückgängig gemacht, bis auf %lld Datei, die in denselben Tagen geändert oder gelöscht wurde (das Protokoll nennt sie): Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor war."
-msgstr[1] " Die Änderung vieler Dateien auf einmal ist rückgängig gemacht, bis auf %lld Dateien, die in denselben Tagen geändert oder gelöscht wurden (das Protokoll nennt sie): Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor waren."
+msgstr[0] ""
+" Die Änderung vieler Dateien auf einmal ist rückgängig gemacht, bis auf %lld Datei, die in denselben Tagen geändert oder gelöscht wurde (das Protokoll nennt sie): Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor war."
+msgstr[1] ""
+" Die Änderung vieler Dateien auf einmal ist rückgängig gemacht, bis auf %lld Dateien, die in denselben Tagen geändert oder gelöscht wurden (das Protokoll nennt sie): Waren Sie das nicht, haben Ihre Laufwerke sie, wie sie davor waren."
 
 #, c-format
 msgid " %lld file was left out by the skip lists."
@@ -5963,24 +5976,30 @@ msgid ""
 " Not in it: %lld file that was there then and was forgotten since (%ls), so BRODALF knows no more of it."
 msgid_plural ""
 " Not in it: %lld files that were there then and were forgotten since (the last on %ls), so BRODALF knows no more of them."
-msgstr[0] " Nicht dabei: %lld Datei, die damals da war und seither vergessen wurde (%ls), sodass BRODALF nichts mehr von ihr weiß."
-msgstr[1] " Nicht dabei: %lld Dateien, die damals da waren und seither vergessen wurden (die letzte am %ls), sodass BRODALF nichts mehr von ihnen weiß."
+msgstr[0] ""
+" Nicht dabei: %lld Datei, die damals da war und seither vergessen wurde (%ls), sodass BRODALF nichts mehr von ihr weiß."
+msgstr[1] ""
+" Nicht dabei: %lld Dateien, die damals da waren und seither vergessen wurden (die letzte am %ls), sodass BRODALF nichts mehr von ihnen weiß."
 
 #, c-format
 msgid ""
 " Look for its copy in the BRODALF folder of your drives, under %ls, and copy it back by hand."
 msgid_plural ""
 " Look for their copies in the BRODALF folder of your drives, under %ls, and copy them back by hand."
-msgstr[0] " Suchen Sie ihre Kopie im BRODALF-Ordner Ihrer Laufwerke unter %ls, und kopieren Sie sie von Hand zurück."
-msgstr[1] " Suchen Sie ihre Kopien im BRODALF-Ordner Ihrer Laufwerke unter %ls, und kopieren Sie sie von Hand zurück."
+msgstr[0] ""
+" Suchen Sie ihre Kopie im BRODALF-Ordner Ihrer Laufwerke unter %ls, und kopieren Sie sie von Hand zurück."
+msgstr[1] ""
+" Suchen Sie ihre Kopien im BRODALF-Ordner Ihrer Laufwerke unter %ls, und kopieren Sie sie von Hand zurück."
 
 #, c-format
 msgid ""
 " Only what the change hit is in this. %lld other file that your drives hold is not: Restore everything... brings all of them."
 msgid_plural ""
 " Only what the change hit is in this. %lld other files that your drives hold are not: Restore everything... brings all of them."
-msgstr[0] " Nur was die Änderung getroffen hat, ist dabei. %lld andere Datei, die Ihre Laufwerke haben, ist es nicht: „Alles wiederherstellen...“ bringt alle."
-msgstr[1] " Nur was die Änderung getroffen hat, ist dabei. %lld andere Dateien, die Ihre Laufwerke haben, sind es nicht: „Alles wiederherstellen...“ bringt alle."
+msgstr[0] ""
+" Nur was die Änderung getroffen hat, ist dabei. %lld andere Datei, die Ihre Laufwerke haben, ist es nicht: „Alles wiederherstellen...“ bringt alle."
+msgstr[1] ""
+" Nur was die Änderung getroffen hat, ist dabei. %lld andere Dateien, die Ihre Laufwerke haben, sind es nicht: „Alles wiederherstellen...“ bringt alle."
 
 msgid ""
 " They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right."
@@ -7342,9 +7361,14 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Its copies do not count: a disk that looks like it was found at %ls without them, so it may be wiped. If that is this drive, set it up again. If not, plug this one in, and they count again."
+"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or another disk. Plug this drive in, or plug that disk in and say which it is."
+msgstr "Seine Kopien zählen vorerst nicht: Ein Datenträger, der bei %ls war, sah aus wie dieses Laufwerk und hatte keine davon. Er ist dieses Laufwerk, geleert, oder ein anderer. Schließen Sie dieses Laufwerk an, oder jenen Datenträger, und sagen Sie, welcher es ist."
+
+#, c-format
+msgid ""
+"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."
 msgstr ""
-"Seine Kopien zählen nicht: Bei %ls wurde ein Datenträger ohne sie gefunden, der so aussieht wie dieses Laufwerk. Es ist also vielleicht geleert. Ist er dieses Laufwerk, richten Sie es wieder ein. Wenn nicht, schließen Sie dieses an, dann zählen sie wieder."
+"Seine Kopien zählen vorerst nicht: Der Datenträger bei %ls sieht aus wie dieses Laufwerk und hat keine davon. Er ist dieses Laufwerk, geleert, oder ein anderer: Eine Dockingstation gibt jedem Datenträger dieselbe Nummer. Richten Sie ihn ein und sagen Sie, welcher es ist, oder schließen Sie dieses Laufwerk an."
 
 msgid ""
 "Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written to it. Nothing more is backed up to it until it passes the test again."
@@ -7369,9 +7393,9 @@ msgstr ""
 "Es liegt vielleicht auf demselben Datenträger wie %ls: Ihre Datenträger haben dieselbe Kennung, wie ein Datenträger in zwei USB-Gehäusen oder ein Datenträger und sein Klon. Schließen Sie beide gleichzeitig an, um es zu klären. Bis dahin zählen Kopien auf den beiden als zwei Orte."
 
 msgid ""
-"Where it was last seen, its copies are gone, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
+"The disk where it was last seen has none of its copies, and does not say which it is: another disk, or this drive, wiped. Set that disk up and say which. The copies of this one count until then."
 msgstr ""
-"Wo es zuletzt gesehen wurde, fehlen seine Kopien, und der Datenträger dort sagt nicht, welcher er ist. Wenn er dieses Laufwerk ist, geleert, richten Sie es wieder ein: Bis dahin zählen seine Kopien."
+"Der Datenträger dort, wo es zuletzt gesehen wurde, hat keine seiner Kopien und sagt nicht, welcher er ist: ein anderer oder dieses Laufwerk, geleert. Richten Sie ihn ein und sagen Sie, welcher es ist. Bis dahin zählen die Kopien dieses Laufwerks."
 
 msgid " (encrypted, names hidden)"
 msgstr " (verschlüsselt, Namen verborgen)"
@@ -9221,6 +9245,9 @@ msgstr "(nicht festgelegt)"
 msgid " (location: "
 msgstr " (Standort: "
 
+msgid "Set that disk up..."
+msgstr "Datenträger einrichten..."
+
 msgid "Set up another drive..."
 msgstr "Weiteres Laufwerk einrichten..."
 
@@ -9423,9 +9450,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"it may be wiped: a disk that looks like it was at %ls without its copies, so they do not count until it is plugged in"
+"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"
 msgstr ""
-"es ist vielleicht geleert: Ein Datenträger, der so aussieht, war bei %ls ohne seine Kopien, daher zählen sie nicht, bis es angeschlossen wird"
+"ein Datenträger, der so aussieht, war bei %ls ohne seine Kopien: dieser, geleert, oder ein anderer. Sie zählen nicht, bis es angeschlossen oder jener Datenträger eingerichtet wird"
 
 #, c-format
 msgid "it may be on the same disk as %ls: plug both in at once to tell"
@@ -11384,6 +11411,19 @@ msgstr ""
 "BRODALF kann nicht erkennen, welches Ihrer Laufwerke das ist, und verwendet es daher nicht; das Laufwerk erscheint als nicht angeschlossen. Richten Sie es wieder ein und geben Sie an, welches Laufwerk es ist: Seine Kopien sind noch darauf."
 
 #, c-format
+msgid "The copies on %.110ls do not count"
+msgstr "Die Kopien auf %.110ls zählen nicht"
+
+#, c-format
+msgid ""
+"It holds BRODALF's folder of %ls from before that drive was set up again: this disk was not wiped, and another one is %ls now. Nothing on it is lost. Its copies count again once BRODALF keeps it as a drive of its own."
+msgstr ""
+"Er enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten: Dieser Datenträger wurde nicht geleert, und ein anderer ist jetzt %ls. Nichts darauf ist verloren. Seine Kopien zählen wieder, sobald BRODALF ihn als eigenes Laufwerk führt."
+
+msgid "Have them count..."
+msgstr "Zählen lassen..."
+
+#, c-format
 msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it."
 msgstr ""
@@ -12568,6 +12608,13 @@ msgstr[1] ""
 
 msgid ""
 "No, set it up as a new drive\n"
+"The drives below are other disks, then: their copies count as before."
+msgstr ""
+"Nein, als neues Laufwerk einrichten\n"
+"Die Laufwerke unten sind dann andere Datenträger: Ihre Kopien zählen wie zuvor."
+
+msgid ""
+"No, set it up as a new drive\n"
 "The drives above keep counting their copies until you mark one lost."
 msgstr ""
 "Nein, als neues Laufwerk einrichten\n"
@@ -12575,6 +12622,16 @@ msgstr ""
 
 msgid "No, set it up as a new drive"
 msgstr "Nein, als neues Laufwerk einrichten"
+
+#, c-format
+msgid ""
+"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.\n"
+"\n"
+"Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
+msgstr ""
+"Der Datenträger bei %ls hat keinen BRODALF-Ordner. Was er über sich sagt, verrät nicht, ob er eines Ihrer Laufwerke ist: Datenträger einer Marke sehen gleich aus, und eine Dockingstation oder ein USB-Gehäuse gibt jedem darin dieselbe Nummer.\n"
+"\n"
+"Wählen Sie unten nur dann ein Laufwerk, wenn Sie wissen, dass dieser Datenträger dieses Laufwerk ist, neu formatiert oder gelöscht: Dann sind die Kopien weg, die BRODALF darauf verzeichnet hat, und es wird wieder darauf gesichert. Sonst wird auf dem Datenträger nichts angerührt."
 
 #, c-format
 msgid ""
@@ -12861,6 +12918,26 @@ msgstr "%.200ls, ältere Kopien"
 msgid ""
 "Have the copies in this folder count again?\n"
 "\n"
+"%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped. File names on it are hidden, so it can be no other drive: BRODALF takes it for %ls again, and keeps the disk that was set up since on record as another disk of it. Its copies count once a check read them."
+msgstr ""
+"Sollen die Kopien in diesem Ordner wieder zählen?\n"
+"\n"
+"%ls enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert. Die Dateinamen darauf sind verborgen, deshalb kann es kein anderes Laufwerk werden: BRODALF hält es wieder für %ls und merkt sich den seither eingerichteten Datenträger als weiteren davon. Seine Kopien zählen, sobald eine Prüfung sie gelesen hat."
+
+#, c-format
+msgid ""
+"Take files from this disk too?\n"
+"\n"
+"%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped, and its copies do not count now. BRODALF then keeps this folder as a drive of its own, %ls, its copies count again, and the restore can use them. Nothing in it is changed but its drive ID file."
+msgstr ""
+"Auch von diesem Datenträger Dateien nehmen?\n"
+"\n"
+"%ls enthält den BRODALF-Ordner von %ls aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert, und seine Kopien zählen jetzt nicht. BRODALF führt diesen Ordner dann als eigenes Laufwerk, %ls, seine Kopien zählen wieder, und die Wiederherstellung kann sie nutzen. Geändert wird darin nur die Laufwerkskennung."
+
+#, c-format
+msgid ""
+"Have the copies in this folder count again?\n"
+"\n"
 "%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, %ls, and reads every copy in it. Nothing in it is changed but its drive ID file."
 msgstr ""
 "Sollen die Kopien in diesem Ordner wieder zählen?\n"
@@ -12869,6 +12946,17 @@ msgstr ""
 
 msgid "Have them count"
 msgstr "Zählen lassen"
+
+msgid "Restore without them"
+msgstr "Ohne sie wiederherstellen"
+
+msgid "Looking at the copies on this disk..."
+msgstr "Die Kopien auf diesem Datenträger werden angesehen..."
+
+msgid ""
+"BRODALF looks which files are on it. With very many files this can take a while."
+msgstr ""
+"BRODALF sieht nach, welche Dateien darauf sind. Bei sehr vielen Dateien kann das eine Weile dauern."
 
 msgid "This folder cannot be a backup drive."
 msgstr "Dieser Ordner kann kein Sicherungslaufwerk sein."

@@ -2141,7 +2141,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk at %ls, where %ls was, is there without its copies. If it was formatted or emptied, set it up again, then back up to it."
+"The disk at %ls, where %ls was, has none of its copies: it is another disk, or that drive, wiped. Set it up and say which, then back up to it."
 msgstr ""
 
 #, c-format
@@ -3373,6 +3373,11 @@ msgid "%ls was last seen at %ls"
 msgstr ""
 
 #, c-format
+msgid ""
+"the disk at %ls may as well be another one: what it says of itself does not tell it from %ls"
+msgstr ""
+
+#, c-format
 msgid "could not look at %ls"
 msgstr ""
 
@@ -4018,7 +4023,7 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
-"%lsA disk is where %ls was, but without its copies. If it was formatted or emptied, set it up again, then back up to it."
+"%lsA disk is where %ls was, but without its copies: another disk, or that drive, wiped. Set it up and say which, then back up to it."
 msgstr ""
 
 #, c-format
@@ -6351,7 +6356,12 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Its copies do not count: a disk that looks like it was found at %ls without them, so it may be wiped. If that is this drive, set it up again. If not, plug this one in, and they count again."
+"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or another disk. Plug this drive in, or plug that disk in and say which it is."
+msgstr ""
+
+#, c-format
+msgid ""
+"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."
 msgstr ""
 
 msgid ""
@@ -6373,7 +6383,7 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Where it was last seen, its copies are gone, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
+"The disk where it was last seen has none of its copies, and does not say which it is: another disk, or this drive, wiped. Set that disk up and say which. The copies of this one count until then."
 msgstr ""
 
 msgid " (encrypted, names hidden)"
@@ -8042,6 +8052,9 @@ msgstr ""
 msgid " (location: "
 msgstr ""
 
+msgid "Set that disk up..."
+msgstr ""
+
 msgid "Set up another drive..."
 msgstr ""
 
@@ -8221,7 +8234,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"it may be wiped: a disk that looks like it was at %ls without its copies, so they do not count until it is plugged in"
+"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"
 msgstr ""
 
 #, c-format
@@ -9854,6 +9867,18 @@ msgid ""
 msgstr ""
 
 #, c-format
+msgid "The copies on %.110ls do not count"
+msgstr ""
+
+#, c-format
+msgid ""
+"It holds BRODALF's folder of %ls from before that drive was set up again: this disk was not wiped, and another one is %ls now. Nothing on it is lost. Its copies count again once BRODALF keeps it as a drive of its own."
+msgstr ""
+
+msgid "Have them count..."
+msgstr ""
+
+#, c-format
 msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it."
 msgstr ""
@@ -10841,10 +10866,22 @@ msgstr[1] ""
 
 msgid ""
 "No, set it up as a new drive\n"
+"The drives below are other disks, then: their copies count as before."
+msgstr ""
+
+msgid ""
+"No, set it up as a new drive\n"
 "The drives above keep counting their copies until you mark one lost."
 msgstr ""
 
 msgid "No, set it up as a new drive"
+msgstr ""
+
+#, c-format
+msgid ""
+"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.\n"
+"\n"
+"Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
 msgstr ""
 
 #, c-format
@@ -11066,10 +11103,34 @@ msgstr ""
 msgid ""
 "Have the copies in this folder count again?\n"
 "\n"
+"%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped. File names on it are hidden, so it can be no other drive: BRODALF takes it for %ls again, and keeps the disk that was set up since on record as another disk of it. Its copies count once a check read them."
+msgstr ""
+
+#, c-format
+msgid ""
+"Take files from this disk too?\n"
+"\n"
+"%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped, and its copies do not count now. BRODALF then keeps this folder as a drive of its own, %ls, its copies count again, and the restore can use them. Nothing in it is changed but its drive ID file."
+msgstr ""
+
+#, c-format
+msgid ""
+"Have the copies in this folder count again?\n"
+"\n"
 "%ls holds BRODALF's folder of %ls from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, %ls, and reads every copy in it. Nothing in it is changed but its drive ID file."
 msgstr ""
 
 msgid "Have them count"
+msgstr ""
+
+msgid "Restore without them"
+msgstr ""
+
+msgid "Looking at the copies on this disk..."
+msgstr ""
+
+msgid ""
+"BRODALF looks which files are on it. With very many files this can take a while."
 msgstr ""
 
 msgid "This folder cannot be a backup drive."

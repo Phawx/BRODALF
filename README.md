@@ -866,9 +866,11 @@ GPT disk GUID, with the disk's size), else by the serial number of the
 volume, so two of its partitions count once also when they were never
 plugged in together, and a drive on the same disk as your files does not
 count for them. In doubt two are taken for one, as a copy too few is safer
-than one too many: a disk and its sector-by-sector copy, or two disks used
-one after the other in a USB case that gives every disk the same number,
-count once until both are plugged in at once. A disk with the same
+than one too many: a disk and its sector-by-sector copy count once until both
+are plugged in at once. Two disks used one after the other in a dock or USB case
+that gives every disk in it the same number are asked about (below), and are two
+once you said that the second is a new drive, if their partition tables differ,
+as they do unless one is a copy of the other. A disk with the same
 partition table ID but another serial number (one disk in two USB cases, or
 a disk and its clone) counts as another one, and the window's headline,
 `need`, `at-risk`, `status` and `drives` say that the two may be one
@@ -960,8 +962,12 @@ with none of its copies left on the disk as they were written, only
 "wiped" is offered, and with some left only "with its copies". Once a drive is set up again, an older ID file of it
 (on the disk it was on before, or on a copy of it) is never taken for it,
 and its copies are not counted again. In the window app the wiped question
-comes before the name, with the drive last seen at that folder as the
-default, and says that the old copies went with the wipe. A drive plugged in while
+comes before the name, and says that the old copies went with the wipe. Its
+default is the drive that the disk is by its own numbers. Where nothing but its
+make and size, or a number that a dock gives every disk in it, speaks for one of
+your drives, **No, set it up as a new drive** comes first and is the default. Of several such
+disks used in turn, the answer for one says nothing of the others: until each is answered for,
+or the drive itself is plugged in, its copies do not count. A drive plugged in while
 BitLocker keeps it locked is not taken for a wiped one, nor for a new disk:
 nothing on it can be read, so the window says "Blue WD is locked by
 BitLocker: unlock it in Explorer", watches for the unlock while that
@@ -1099,8 +1105,8 @@ wiped or reformatted drive) says which drive that was and gives the
 another drive has, and a drive named by its name whose last folder is
 there with no drive ID of this database.
 A drive whose own disk is found so, by its serial number, its partition
-table's ID, or its size with its volume's serial number, without its
-BRODALF folder or with the folder and none of its copies in it, **looks
+table's ID, or its size with its volume's serial number, with nothing on it that
+says it is another one, without its BRODALF folder or with the folder and none of its copies in it, **looks
 wiped**:
 its copies stop counting, the window offers **Set it up again...**, and
 `need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
@@ -1114,9 +1120,14 @@ so, with **Set it up again...**.
 It makes no difference at which letter or folder the disk turns up, whether
 the drive was set up in a folder that is gone now, or whether another drive's
 BRODALF folder was copied over its own. When the disk looks like the drive's
-but says too little to be sure (no serial number, partitioned anew), the drive
-**may be wiped**: its copies do not count until it is plugged in, or
-until you say that it is another disk. Where the disk there says nothing at
+but does not say for sure that it is, it may be the drive, wiped, or another
+disk: one of the same make and size that says no serial number, or one with the
+same serial number and another partition table, as a second disk in the same dock,
+USB case or card reader has. The drive then **may be wiped**: its copies do not
+count for now, and both ways on are said, `drive ... <name> --new` for another
+disk and `drive ... --wiped NAME` for the drive itself (**Set that disk up...** in
+the window asks which). Once you said that it is a new drive, the two are two disks,
+and the first counts again as before; so it does when it is plugged in. Where the disk there says nothing at
 all of itself, such as a folder nothing is mounted at, BRODALF only asks, and
 the copies count. A drive that turns up again with its
 BRODALF folder counts again, as it did before.
@@ -1129,10 +1140,18 @@ you moved it back, and the drive is not set up again meanwhile. A folder
 renamed inside it is named too, with its old name: give it that name again, and
 the copies in it count again. On the command line a folder moved as a
 whole can also be used where it is (`restore ... --drive "E:\Backups"`).
-If a drive was set up again as wiped and its old folder turns up after all,
-put it back in place of the new one, or choose the folder it is in with **Set
-up a drive...** (`restore`, `take-in` or `drive ... --new` on the command
-line): the copies in it count again. Nothing in either folder is overwritten.
+If a drive was set up again as wiped and its old folder turns up after all, as
+when another disk was taken for it, that disk is known as soon as it is plugged in:
+the window asks at once whether its copies are to count again (**Have them
+count**), says so in a bar above the tabs until they do, and asks before a restore
+too, so that it can use them; a restore that waits for the drive then goes on. On
+the command line `need`, `status`, `drives` and `backup` say it with the command
+(`drive ... --new`), and `restore` and `take-in` use the folder without being
+asked. It is a drive of its own from then on ("Red, older copies"), beside the
+one that was set up in its place; a drive that hides file names becomes that
+drive again instead, and the other disk one that is known besides, whose copies
+count after a check. The folder can also be put back in place of the new one on
+the same disk. Nothing in either folder is overwritten.
 Nothing waits for a drive that looks wiped: a restore, `restore-plan`,
 `tree`, `search` and `versions` say which files were only on it instead of
 asking for it, and `preview` says that a backup copies its files again once
@@ -3267,9 +3286,12 @@ limits of the new work:
   table's ID. A sector-by-sector copy of a partitioned disk has the same
   one, and so has a volume copied with its serial number: they count once
   until both are plugged in at once, and from then on apart. Two disks used
-  in turn in a USB case that gives each the same serial number count once
-  too, until both are plugged in at once or the first is back with its own
-  partition table ID. A disk with no partition table (most "superfloppy"
+  in turn in a dock or USB case that gives each the same serial number are two
+  once the second was set up as a new drive and its partition table's ID is
+  another; where no such ID is read, they count once until both are plugged in at
+  once. A drive that was partitioned anew looks the same as a second disk there:
+  set up as a new drive, what was on it goes on counting until you mark the old
+  drive lost. A disk with no partition table (most "superfloppy"
   sticks) and no serial number is told only while plugged in with another
   drive, as `drives` says. Windows reads the partition table without
   administrator rights; on Linux it comes from udev's database

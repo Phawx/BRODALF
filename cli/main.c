@@ -2076,6 +2076,7 @@ static void answered_day(const bd_mass_past *p, char *out, size_t cap)
 }
 
 static int g_way_back; /* a way back was offered (say_way_back) */
+static int g_past_doubt; /* of a change that nobody said was theirs, or that encrypted (say_mass_past) */
 /* The command that brings the files that a change of many hit back as they were
  * before it, and all else as it was last; and what it does with the files that
  * the change did not hit, or of which that cannot be told (all: each by name). */
@@ -2171,6 +2172,7 @@ static int say_mass_past_but(bd_catalog *cat, int64_t source_id, const char *rel
         if (unasked) *unasked |= p[i].unasked || i < waits || theirs;
         files += p[i].files_its ? p[i].files_its : p[i].files_back;
         said++;
+        g_past_doubt |= !p[i].yours || p[i].files_turned;
         if (g_json) continue;
         if (since >= 0 && said == 1) printf("NOTE: a change is not undone in this:\n");
         char day[48];
@@ -17384,7 +17386,9 @@ static int run(int argc, char **argv)
             printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }
         /* The files may be back as a change of many of them left them. */
-        if (past && !nothing)
+        if (past && !nothing && !g_past_doubt) {
+            /* Theirs, as said above. */
+        } else if (past && !nothing)
             printf(g_way_back ? "among them are files as a change of many at once left them, perhaps ransomware: see above for how to get\n"
                                 "them as they were before it, into another folder\n"
                               : "among them may be files as a change of many at once left them, perhaps ransomware: see above\n");

@@ -2326,37 +2326,60 @@ bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *re
 
 /* SQL: contents that can be read from end to end: no encryption left them. */
 #define CAN_BE_READ(v) "(COALESCE(" v ".looks,0) IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_WHOLE) "))"
-/* SQL: node n, there with version cv, is still as the change that waits (alarm al) left it, by the scan ?1: it turned;
- * or it was found with that and nobody can say that it did not; or it was hit and is something else by now that looks
- * encrypted too. Of a change that encrypted nothing: all that was found since. What this scan is the first to find
- * is judged by itself after this (bd_mass_change_hold_scan), unless it looks encrypted. */
-#define STILL_HIT                                                                                          \
-    "SELECT 1 FROM temp.change_ev e CROSS JOIN versions cv ON cv.first_job>=al.first_job OR cv.id IN (SELECT id FROM temp.change_ver WHERE ev=0 AND how=" BD_STR(CHANGE_HIT) ")" \
-    " JOIN nodes n ON n.id=cv.node_id AND n.current_version_id=cv.id LEFT JOIN temp.change_ver ch ON ch.id=cv.id AND ch.ev=0"   \
-    " WHERE e.ev=0 AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND (al.source_id IS NULL OR al.source_id=n.source_id) AND " BD_SQL_NOT_FIRST("cv") \
-    " AND (ch.how=" BD_STR(CHANGE_HIT)                                                                      \
-    "  OR (" BD_SQL_HELD("cv", "n") " AND CASE WHEN e.encrypts THEN cv.first_job<=e.scan AND NOT " CAN_BE_READ("cv") " ELSE cv.first_job<?1 END)" \
-    "  OR (e.encrypts AND (cv.looks IS NULL OR cv.looks IN " LOOKS_NOT_TOLD " OR cv.looks=" BD_STR(LOOKS_WEAK) ") AND EXISTS(SELECT 1 FROM temp.change_ver wh WHERE wh.node_id=n.id AND wh.ev=0 AND wh.how=" BD_STR(CHANGE_HIT) ")))"
-/* SQL: node n went from its folder with that change, was good, and is not back. One or two that nothing took the place
- * of are as likely the person's own doing: they are listed with the deleted files (FEW_MIN). */
-#define STILL_GONE                                                                                         \
-    "SELECT 1 FROM temp.change_went w CROSS JOIN temp.change_ev e ON e.ev=0 JOIN nodes n ON n.id=w.node_id" \
-    " WHERE w.ev=0 AND n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND (al.source_id IS NULL OR al.source_id=n.source_id) AND w.job=" BD_SQL_WENT_AT("n") \
-    "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=n.current_version_id AND ch.ev=0 AND ch.how=" BD_STR(CHANGE_HIT) ")" \
-    "  AND EXISTS(SELECT 1 FROM versions gv WHERE gv.node_id=n.id AND " BD_SQL_RESTORABLE_OWN("gv.id") ")"
+#define ITS_ROOT "(?2=0 OR n.source_id=?2)"
+#define IS_HIT "ch.how=" BD_STR(CHANGE_HIT)
+
+/* What is left of the change that waits, for the alarm over root src (0: every one) from job
+ * first on, by the scan scan_job. sure: files as it left them for certain: they turned, or were found with it and cannot
+ * be read from end to end, or were hit and are something else by now that looks encrypted too; or others are in their
+ * place. rest: found with it, and nothing shows what they are: of one that encrypted, files that went; of
+ * another, each file that changed or went. hits: how many files it had hit. What this scan is
+ * the first to find is judged by itself after this (bd_mass_change_hold_scan), unless it looks encrypted. */
+typedef struct { int64_t sure, rest, hits; int encrypts; } left_of_it;
+static int left_find(bd_catalog *cat, int64_t src, int64_t first, int64_t scan_job, left_of_it *l)
+{
+    static const char *const ASK[] = {
+        "SELECT COALESCE(SUM(hit OR (held AND CASE WHEN encrypts THEN job<=scan AND NOT readable ELSE job<?1 AND NOT readable END) OR again),0),"
+        " COALESCE(SUM(NOT encrypts AND held AND readable AND job<?1),0) FROM ("
+        "SELECT COALESCE(" IS_HIT ",0) AS hit, " BD_SQL_HELD("cv", "n") " AS held, " CAN_BE_READ("cv") " AS readable, cv.first_job AS job, e.encrypts AS encrypts, e.scan AS scan,"
+        "  e.encrypts AND (cv.looks IS NULL OR cv.looks IN " LOOKS_NOT_TOLD " OR cv.looks=" BD_STR(LOOKS_WEAK) ") AND EXISTS(SELECT 1 FROM temp.change_ver wh WHERE wh.node_id=n.id AND wh.ev=0 AND wh.how=" BD_STR(CHANGE_HIT) ") AS again"
+        " FROM (SELECT id FROM versions WHERE first_job>=?3 UNION SELECT id FROM temp.change_ver WHERE ev=0) c CROSS JOIN versions cv ON cv.id=c.id"
+        " JOIN nodes n ON n.id=cv.node_id AND n.current_version_id=cv.id JOIN temp.change_ev e ON e.ev=0 LEFT JOIN temp.change_ver ch ON ch.id=cv.id AND ch.ev=0"
+        " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND " ITS_ROOT " AND " BD_SQL_NOT_FIRST("cv") ")",
+        /* Gone, was good, and a drive has it. */
+        "SELECT COALESCE(SUM(w.paired),0), COALESCE(SUM(NOT w.paired AND w.job<=e.scan),0) FROM temp.change_went w CROSS JOIN temp.change_ev e ON e.ev=0 JOIN nodes n ON n.id=w.node_id"
+        " WHERE w.ev=0 AND ?1=?1 AND ?3=?3 AND n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " ITS_ROOT " AND w.job=" BD_SQL_WENT_AT("n")
+        "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=n.current_version_id AND ch.ev=0 AND " IS_HIT ")"
+        "  AND EXISTS(SELECT 1 FROM versions gv WHERE gv.node_id=n.id AND " BD_SQL_RESTORABLE_OWN("gv.id") ")",
+        "SELECT COALESCE(SUM(hit),0)>0, COUNT(*) FROM (SELECT cv.node_id AS id, MAX(cv.how=" BD_STR(CHANGE_HIT) ") AS hit FROM temp.change_ver cv WHERE cv.ev=0 GROUP BY 1 UNION ALL"
+        "  SELECT node_id, 0 FROM temp.change_went WHERE ev=0 AND node_id NOT IN (SELECT node_id FROM temp.change_ver WHERE ev=0)) h JOIN nodes n ON n.id=h.id WHERE " ITS_ROOT " AND ?1=?1 AND ?3=?3",
+    };
+    int64_t x[3][2];
+    for (int i = 0; i < 3; i++) if (past_ask(cat, ASK[i], scan_job, src, first, &x[i][0], &x[i][1]) != 0) return -1;
+    l->sure = x[0][0] + x[1][0];
+    l->rest = x[0][1] + x[1][1];
+    l->encrypts = x[2][0] != 0;
+    l->hits = x[2][1];
+    return 0;
+}
+
+/* Over: nothing is left for certain, and of the rest one or two, or of a change that encrypted nothing one in ten:
+ * those are as likely what the person did in the days when they took the others back. */
+static int is_over(const left_of_it *l) { return !l->sure && (l->rest < FEW_MIN || (!l->encrypts && l->rest * 10 <= l->hits)); }
 
 /* What the scan `scan_job` found of changes of many files that somebody was undoing.
  *  - Files that came with one that encrypted, look so, and held nothing before, are gone from
  *    their folders: junk that was cleared away. It is taken as seen (deleted_ack 2), so it counts
  *    toward no warning and comes with no restore but one of the deleted files. *junk: how many.
- *  - None of the files of an alarm is as the change left it: the alarm ends, *over 1. Nobody said that
- *    the change was theirs (answered_ms stays NULL). One that encrypted stays on record, as drives may have
- *    some of it; of another there is nothing to tell any more, as its files are told by its scans alone.
+ *  - Nothing is left of an alarm (is_over): it ends, *over 1. Nobody said that the change was
+ *    theirs (answered_ms stays NULL). One that encrypted stays on record, as drives may have some of it; of
+ *    another there is nothing to tell any more, as its files are told by its scans alone.
  * 0, or -1. In the caller's transaction. */
 int bd_change_clear(bd_catalog *cat, int64_t scan_job, int64_t *junk, int *over)
 {
     int64_t waits = 0, may = 0, from = 0;
-    sqlite3_stmt *q = NULL;
+    sqlite3_stmt *q;
+    char sql[400];
     *junk = 0;
     *over = 0;
     if (past_ask(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM alarms WHERE accepted_job IS NULL),0), (SELECT COUNT(*) FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id"
@@ -2367,33 +2390,35 @@ int bd_change_clear(bd_catalog *cat, int64_t scan_job, int64_t *junk, int *over)
     int rc = bd_change_jobs(cat) < 0 ? -1 : 0;
     /* First what is to go by the tables as they are. */
     if (!rc) rc = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_junk(id INTEGER PRIMARY KEY); DELETE FROM temp.change_junk;"
-                               "CREATE TEMP TABLE IF NOT EXISTS change_over(id INTEGER PRIMARY KEY, encrypts INTEGER NOT NULL); DELETE FROM temp.change_over;"
                                "INSERT INTO temp.change_junk SELECT n.id FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id JOIN temp.change_ver ch ON ch.id=n.current_version_id"
                                " JOIN temp.change_ev e ON e.ev=ch.ev JOIN versions cv ON cv.id=n.current_version_id"
                                " WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND n.deleted_ack=0 AND e.encrypts AND NOT e.mine AND NOT e.yours AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")"
                                " AND NOT " CAN_BE_READ("cv") " AND NOT EXISTS(SELECT 1 FROM versions ov WHERE ov.node_id=n.id AND ov.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) "))") != 0;
+    if (!rc) rc = past_ask(cat, "SELECT COUNT(*) FROM temp.change_junk WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, junk, NULL);
+    struct { int64_t id, src, first; left_of_it left; } al[32];
+    int n = 0;
     if (!rc && waits) {
-        rc = sqlite3_prepare_v2(cat->db, "INSERT INTO temp.change_over SELECT al.id, EXISTS(SELECT 1 FROM temp.change_ver hv JOIN nodes n ON n.id=hv.node_id WHERE hv.ev=0 AND hv.how=" BD_STR(CHANGE_HIT) " AND (al.source_id IS NULL OR al.source_id=n.source_id))"
-                                         " FROM alarms al WHERE al.accepted_job IS NULL AND EXISTS(SELECT 1 FROM temp.change_ev WHERE ev=0) AND NOT EXISTS(" STILL_HIT ")"
-                                         " AND NOT EXISTS(" STILL_GONE " AND w.paired) AND (SELECT COUNT(*) FROM (" STILL_GONE " AND w.job<=e.scan LIMIT " BD_STR(FEW_MIN) "))<" BD_STR(FEW_MIN), -1, &q, NULL) != SQLITE_OK;
-        if (!rc) {
-            sqlite3_bind_int64(q, 1, scan_job);
-            rc = sqlite3_step(q) != SQLITE_DONE;
+        rc = sqlite3_prepare_v2(cat->db, "SELECT id, COALESCE(source_id,0), first_job FROM alarms WHERE accepted_job IS NULL", -1, &q, NULL) != SQLITE_OK;
+        while (!rc && n < 32 && sqlite3_step(q) == SQLITE_ROW) {
+            al[n].id = sqlite3_column_int64(q, 0);
+            al[n].src = sqlite3_column_int64(q, 1);
+            al[n++].first = sqlite3_column_int64(q, 2);
         }
-        sqlite3_finalize(q);
+        if (!rc) sqlite3_finalize(q);
+        for (int i = 0; i < n && !rc; i++) rc = left_find(cat, al[i].src, al[i].first, scan_job, &al[i].left);
     }
-    int64_t ended = 0;
-    if (!rc) rc = past_ask(cat, "SELECT (SELECT COUNT(*) FROM temp.change_junk), (SELECT COUNT(*) FROM temp.change_over) WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, junk, &ended);
     bd_db_unlock(cat);
     if (rc) return -1;
     if (*junk && bd_exec(cat, "UPDATE nodes SET deleted_ack=2 WHERE id IN (SELECT id FROM temp.change_junk); DELETE FROM temp.scan_gone WHERE node_id IN (SELECT id FROM temp.change_junk)") != 0) return -1;
-    if (!ended) return 0;
-    *over = 1;
-    if (past_ask(cat, "SELECT MIN(first_job) FROM alarms WHERE id IN (SELECT id FROM temp.change_over) AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &from, NULL) != 0) return -1;
-    char sql[400];
-    snprintf(sql, sizeof(sql), "UPDATE alarms SET accepted_job=%lld, deletions=0 WHERE id IN (SELECT id FROM temp.change_over WHERE encrypts);"
-                               " DELETE FROM alarms WHERE id IN (SELECT id FROM temp.change_over WHERE NOT encrypts)", (long long)scan_job);
-    return bd_exec(cat, sql) != 0 || bd_alarms_changed(cat, from) != 0 ? -1 : 0;
+    for (int i = 0; i < n; i++) {
+        if (!is_over(&al[i].left)) continue;
+        *over = 1;
+        if (!from || al[i].first < from) from = al[i].first;
+        if (al[i].left.encrypts) snprintf(sql, sizeof(sql), "UPDATE alarms SET accepted_job=%lld, deletions=0 WHERE id=%lld", (long long)scan_job, (long long)al[i].id);
+        else snprintf(sql, sizeof(sql), "DELETE FROM alarms WHERE id=%lld", (long long)al[i].id);
+        if (bd_exec(cat, sql) != 0) return -1;
+    }
+    return *over && bd_alarms_changed(cat, from) != 0 ? -1 : 0;
 }
 
 /* ---- What to say of them ------------------------------------------------------- */

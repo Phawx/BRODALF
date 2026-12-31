@@ -1,0 +1,120 @@
+$ brodalf-cli new C:\Users\Public\family.brodalf C:\Users\Public\Family
+will back up C:\Users\Public\Family
+created C:\Users\Public\family.brodalf (database d880b93c-30a0-4c15-ba76-d7aab9a6e69a)
+scan it next:  brodalf-cli scan C:\Users\Public\family.brodalf
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+
+######## 1. Red new, backed up; p20 then deleted on the PC   [22:41:05]
+shot 01-r-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      Red (Z:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Set it up as a backup drive
+shot 01-r-2
+  -- dialog 'Name this drive':
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Encrypt the files on this drive (needs a passphrase)
+      Also hide the names of the files and folders on it
+      Neither choice can be changed later for this drive.
+      Set up drive
+      Cancel
+      Close
+  -> press Set up drive
+shot 01-r-3
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Back up to Red (Z:\) now, or test it first?
+      Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+      Back up now
+      Test it first
+      Cancel
+      Close
+  -> press Back up now
+unplugged red
+
+######## 2. Red partitioned anew, to be used as the second drive Photos 2; answered: No, set it up as a new drive (the default)   [22:41:31]
+formatted Z:\ Photos 2 clean
+shot 02-new-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      Photos 2 (Z:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Set it up as a backup drive
+shot 02-new-2
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Is this disk your drive below, wiped?
+      The disk at Z:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.
+      
+      Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+      No, set it up as a new drive
+      Red
+      Cancel
+      Close
+  -> press No, set it up as a new drive
+shot 02-new-3
+  -- dialog 'Name this drive':
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Encrypt the files on this drive (needs a passphrase)
+      Also hide the names of the files and folders on it
+      Neither choice can be changed later for this drive.
+      Set up drive
+      Cancel
+      Close
+  -> press Set up drive
+shot 02-new-4
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Back up to Photos 2 (Z:\) now, or test it first?
+      Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+      Back up now
+      Test it first
+      Cancel
+      Close
+  -> press Back up now
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Check Photos 2 | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Check what was just &written | Hide the log | Close | 10:41:02 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 10:41:02 PM   No backup drive is plugged in. / 10:41:02 PM   Scanning C:\Users\Public\Family / 10:41:02 PM   Scan done: 22 files. Since the last scan: 2 | Database: family.brodalf
+shot k1
+
+######## 3. away, app started again: what does it say   [22:41:58]
+unplugged red
+== only one disk exists: said>real 21 [('Docs/diary.txt', 2, ['red']), ('Docs/tax.txt', 2, ['red'])] | said<real 0 []
+   drives: {'Photos 2': 'counts', 'Red': 'counts'}
+$ brodalf-cli need C:\Users\Public\family.brodalf
+0 of 21 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli deleted C:\Users\Public\family.brodalf
+* Family/Photos/p20.jpg (26 KB), last seen 2026-12-31 22:41: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 10:42:04 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 10:42:04 PM   No backup drive is plugged in. / 10:42:04 PM   Scanning C:\Users\Public\Family / 10:42:05 PM   Scan done: 21 files. Since the last scan: 0 | Database: family.brodalf
+shot k2
+
+######## 4. restore the deleted file   [22:42:10]
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Check Photos 2 | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 10:42:04 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 10:42:04 PM   No backup drive is plugged in. / 10:42:04 PM   Scanning C:\Users\Public\Family / 10:42:05 PM   Scan done: 21 files. Since the last scan: 0 | Database: family.brodalf
+shot k3
+shot 04-rest-1
+  -- dialog 'BRODALF':
+      Where should the 1 deleted file go?
+      Put it back where it was
+      Choose another folder...
+      Cancel
+      Close
+  -> press Close
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Check Photos 2 | Change... | Add another drive... | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 10:42:04 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 10:42:04 PM   No backup drive is plugged in. / 10:42:04 PM   Scanning C:\Users\Public\Family / 10:42:05 PM   Scan done: 21 files. Since the last scan: 0 | Database: family.brodalf
+shot k4

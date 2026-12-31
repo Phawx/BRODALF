@@ -15200,7 +15200,7 @@ static int run(int argc, char **argv)
         if (aside) fprintf(msg_out(), "moved the damaged drive ID file aside as %s\n", aside);
         free(aside);
         /* Those that it may have been, wiped: told once they count again. */
-        bd_media_note_wiped(cat);
+        if (is_folder(pos[0])) bd_media_note_wiped(cat);
         unsure_drives may;
         memset(&may, 0, sizeof(may));
         bd_list_media_light(cat, unsure_cb, &may);

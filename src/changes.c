@@ -2337,9 +2337,9 @@ bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *re
 #define LATER                                                                                               \
     " FROM nodes n JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.left_out=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE \
     " AND " BD_SQL_NOT_FIRST("cv") " AND cv.first_job>=?3 AND NOT " BD_SQL_ANEW("n")                          \
-    " AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=cv.id AND (ch.how<>" BD_STR(CHANGE_ALL) " OR ch.ev IN (SELECT ev FROM temp.change_pick UNION ALL SELECT ev FROM temp.change_ev WHERE yours)))" \
+    " AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=cv.id AND (ch.how<>" BD_STR(CHANGE_ALL) " OR ch.ev IN (SELECT ev FROM temp.change_pick)))" \
     " AND EXISTS(SELECT 1 FROM versions fv WHERE fv.node_id=n.id AND fv.first_job<?3)"
-#define OWN_SINCE LATER " AND NOT " LIKE_NOISE
+#define OWN_SINCE LATER " AND NOT EXISTS(SELECT 1 FROM temp.change_ver yh JOIN temp.change_ev ye ON ye.ev=yh.ev WHERE yh.id=cv.id AND ye.yours) AND NOT " LIKE_NOISE
 #define UNTOLD_SINCE LATER " AND " LIKE_NOISE
 /* SQL: node n, there before job ?3, went later, and the change picked did not take it as far as can be told: it
  * is not in a restore that undoes that. Nothing shows who deleted a file, so it is never called the person's

@@ -48,7 +48,7 @@ def says(what):
             if s<min(2,len(real)): less.append((k,s,real))
         print(f"== {what}: said>real {len(more)} {more[:2]} | said<real {len(less)} {less[:2]}")
         print("   drives:",{x["label"]:("counts" if not x["uncounted_why"] and not x["lost"] else x["uncounted_why"] or "lost") for x in dr})
-    except Exception as e: print("says failed",repr(e)); traceback.print_exc()
+    except Exception as e: print("says failed",repr(e)); print(o[:600])
 class Ui(App):
     def ctl(s,w):
         """(type,name,wrapper) of a dialog by UI Automation"""
@@ -103,3 +103,15 @@ class Ui(App):
 def tryit(f,*a):
     try: return f(*a)
     except Exception: print("!!! STEP FAILED"); traceback.print_exc()
+
+def pol(name,which="No, set it up as a new drive",wiped="Not now",extra=()):
+    """right or wrong answers: which = the button to press at 'Is this disk one of your drives', wiped = at 'Is this Red, wiped?'"""
+    return list(extra)+[(r"Set this disk up again as","Set it up again"),(r"Yes, it was wiped",wiped),(r"Is this disk",which),
+            (r"Give the drive a name","Set up drive",name),(r"Never ask about","Set it up as a backup drive"),(r"You can test the drive later","Back up now"),
+            (r"Have them count","Have them count"),(r"Back up now","Back up now"),(r"Not now","Not now"),(r"\bOK\b","OK"),(r"","Close")]
+def big(app):
+    """press the main button whose words say to back up"""
+    for c in app.win.descendants(class_name="Button"):
+        t=c.window_text().replace("&","")
+        if c.is_visible() and c.is_enabled() and t.startswith("Back up to "): print("  press",t); c.click(); time.sleep(1); return
+    print("  no big back-up button:",[c.window_text() for c in app.win.descendants(class_name="Button") if c.is_visible()][:14])

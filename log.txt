@@ -1,0 +1,320 @@
+$ brodalf-cli new C:\Users\Public\family.brodalf C:\Users\Public\Family
+will back up C:\Users\Public\Family
+created C:\Users\Public\family.brodalf (database c7a4b6ef-2534-415e-96c4-6bdff82df93d)
+scan it next:  brodalf-cli scan C:\Users\Public\family.brodalf
+[exit 0]
+
+Windows gave it E:\ True
+unplugged blue
+Windows gave it E:\ True
+unplugged red
+
+Number FriendlyName      SerialNumber Signature          Size
+------ ------------      ------------ ---------          ----
+     0 Msft Virtual Disk                         161061273600
+     1 Msft Virtual Disk              1147351260 161061273600
+
+
+
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+
+######## 1. Red new   [23:45:55]
+Windows gave it E:\ True
+shot 01-red-new-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      STICK (E:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Set it up as a backup drive
+shot 01-red-new-2
+  -- dialog 'Name this drive':
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Encrypt the files on this drive (needs a passphrase)
+      Also hide the names of the files and folders on it
+      Neither choice can be changed later for this drive.
+      Set up drive
+      Cancel
+      Close
+  -> press Set up drive
+shot 01-red-new-3
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Back up to Red (E:\) now, or test it first?
+      Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+      Back up now
+      Test it first
+      Cancel
+      Close
+  -> press Back up now
+
+######## 2. p20 deleted on the PC, week 2; Red out, the second stick in, nothing answered   [23:46:14]
+unplugged red
+Windows gave it E:\ True
+shot 02-second-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      STICK (E:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Not now
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (24)... | Say what that disk is... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:45:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:45:51 PM   No backup drive is plugged in. / 11:45:51 PM   Scanning C:\Users\Public\Family / 11:45:52 PM   Scan done: 22 files. Since the last scan: 2 | Database: family.brodalf
+shot a2-not-answered
+$ brodalf-cli deleted C:\Users\Public\family.brodalf
+brodalf: C:\Users\Public\family.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+$ brodalf-cli need C:\Users\Public\family.brodalf
+brodalf: C:\Users\Public\family.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+
+######## 3. WRONG answer: it is Red, wiped   [23:46:41]
+shot a3-drives
+shot 03-wiped-1
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Is this disk your drive below, wiped?
+      The disk at E:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make, or in one dock, can look the same.
+      
+      Is such a drive at hand? Choose Cancel and plug it in: that settles it. Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+      No, set it up as a new drive
+      No, it is another disk, not for backups
+      Red
+      Cancel
+      Close
+  -> press Red
+shot 03-wiped-2
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Set this disk up again as Red?
+      Its 22 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+      
+      Note: The disk at E:\ may as well be another one: what it says of itself does not tell it from Red.
+      Set it up again
+      Cancel
+      Close
+  -> press Set it up again
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (24)... | Set up another drive... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Check what was just &written | Hide the log | Close | 11:45:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:45:51 PM   No backup drive is plugged in. / 11:45:51 PM   Scanning C:\Users\Public\Family / 11:45:52 PM   Scan done: 22 files. Since the last scan: 2 | Database: family.brodalf
+shot a3-said-wiped
+
+######## 4. true Red back   [23:47:03]
+unplugged blue
+Windows gave it E:\ True
+shot 04-red-back-1
+  -- dialog 'BRODALF':
+      Have the copies in this folder count again?
+      E:\ holds BRODALF's folder of Red from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, Red, older copies, and reads every copy in it. Nothing in it is changed but its drive ID file.
+      Have them count
+      Not now
+      Close
+  -> left open
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (24)... | Set up another drive... | Change... | Add another drive... | -	gone:1
+-	older:E:\ | 2 warnings: show them | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:45:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:45:51 PM   No backup drive is plugged in. / 11:45:51 PM   Scanning C:\Users\Public\Family / 11:45:52 PM   Scan done: 22 files. Since the last scan: 2 | Database: family.brodalf
+shot a4-red-back
+shot 04-count-1
+  -- dialog 'BRODALF':
+      Have the copies in this folder count again?
+      E:\ holds BRODALF's folder of Red from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, Red, older copies, and reads every copy in it. Nothing in it is changed but its drive ID file.
+      Have them count
+      Not now
+      Close
+  -> press Have them count
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (4)... | Back up to Red, older copies | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:45:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:45:51 PM   No backup drive is plugged in. / 11:45:51 PM   Scanning C:\Users\Public\Family / 11:45:52 PM   Scan done: 22 files. Since the last scan: 2 | Database: family.brodalf
+shot a4-counts
+== the real Red, after a wrong answer: said>real 0 [] | said<real 0 []
+   drives: {'Red': 'counts', 'Red, older copies': 'counts'}
+$ brodalf-cli deleted C:\Users\Public\family.brodalf
+* Family/Photos/p20.jpg (26 KB), last seen 2026-12-31 23:46: Red, older copies
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli restore C:\Users\Public\family.brodalf C:/lab-out --deleted
+"Red, older copies" is plugged in at E:\
+restoring into C:/lab-out (the files go straight in, in their folders)
+restore: 1 restored (26 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+on the stick: ['E:\\BRODALF\\c7a4b6ef-2534-415e-96c4-6bdff82df93d\\Family\\Photos\\p20.jpg']
+$ brodalf-cli need C:\Users\Public\family.brodalf
+4 of 24 files (23 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Red, older copies: would help 4 files (23 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\Users\Public\family.brodalf "Red, older copies"
+which files: brodalf-cli at-risk C:\Users\Public\family.brodalf
+[exit 2]
+
+unplugged red
+$ brodalf-cli new C:\Users\Public\two.brodalf C:\Users\Public\Family
+will back up C:\Users\Public\Family
+created C:\Users\Public\two.brodalf (database ec915a5d-27a6-4628-a057-3fca63b62abb)
+scan it next:  brodalf-cli scan C:\Users\Public\two.brodalf
+[exit 0]
+
+windows: [('two.brodalf - BRODALF', 'BrodalfMain')]
+
+######## 5. Red new   [23:47:55]
+Windows gave it E:\ True
+shot 05-r-red-new-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      STICK (E:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Set it up as a backup drive
+shot 05-r-red-new-2
+  -- dialog 'Name this drive':
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Encrypt the files on this drive (needs a passphrase)
+      Also hide the names of the files and folders on it
+      Neither choice can be changed later for this drive.
+      Set up drive
+      Cancel
+      Close
+  -> press Set up drive
+shot 05-r-red-new-3
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Back up to Red (E:\) now, or test it first?
+      Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+      Back up now
+      Test it first
+      Cancel
+      Close
+  -> press Back up now
+unplugged red
+
+######## 6. RIGHT answer: a new drive   [23:48:19]
+Windows gave it E:\ True
+shot 06-r-blue-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      STICK (E:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Set it up as a backup drive
+shot 06-r-blue-2
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Is this disk your drive below, wiped?
+      The disk at E:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make, or in one dock, can look the same.
+      
+      Is such a drive at hand? Choose Cancel and plug it in: that settles it. Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+      No, set it up as a new drive
+      No, it is another disk, not for backups
+      Red
+      Cancel
+      Close
+  -> press No, set it up as a new drive
+shot 06-r-blue-3
+  -- dialog 'Name this drive':
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Give the drive a name you will recognise on its label, like "Blue WD 4TB".
+      Encrypt the files on this drive (needs a passphrase)
+      Also hide the names of the files and folders on it
+      Neither choice can be changed later for this drive.
+      Set up drive
+      Cancel
+      Close
+  -> press Set up drive
+shot 06-r-blue-4
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Back up to Blue (E:\) now, or test it first?
+      Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+      Back up now
+      Test it first
+      Cancel
+      Close
+  -> press Back up now
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (23)... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Check what was just &written | Hide the log | Close | 11:47:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:47:52 PM   No backup drive is plugged in. / 11:47:52 PM   Scanning C:\Users\Public\Family / 11:47:52 PM   Scan done: 24 files. Since the last scan: 2 | Database: two.brodalf
+shot b2-new-drive
+shot b2-drives
+says failed KeyError('files')
+brodalf: C:\Users\Public\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+{"error":{"exit_code":4,"kind":"not_available","message":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."},"not_available":true,"why":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."}
+
+$ brodalf-cli deleted C:\Users\Public\two.brodalf
+brodalf: C:\Users\Public\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+
+######## 7. away; Red in once   [23:48:50]
+unplugged blue
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (23)... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:47:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:47:52 PM   No backup drive is plugged in. / 11:47:52 PM   Scanning C:\Users\Public\Family / 11:47:52 PM   Scan done: 24 files. Since the last scan: 2 | Database: two.brodalf
+shot b3-both-away
+Windows gave it E:\ True
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Check Red | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:47:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:47:52 PM   No backup drive is plugged in. / 11:47:52 PM   Scanning C:\Users\Public\Family / 11:47:52 PM   Scan done: 24 files. Since the last scan: 2 | Database: two.brodalf
+shot b3-red-in
+unplugged red
+says failed KeyError('files')
+brodalf: C:\Users\Public\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+{"error":{"exit_code":4,"kind":"not_available","message":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."},"not_available":true,"why":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."}
+
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:47:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:47:52 PM   No backup drive is plugged in. / 11:47:52 PM   Scanning C:\Users\Public\Family / 11:47:52 PM   Scan done: 24 files. Since the last scan: 2 | Database: two.brodalf
+shot b3-settled
+
+######## 8. a stick for films, set up by mistake: not for backups   [23:49:15]
+Windows gave it E:\ True
+shot 08-r-film-1
+  -- dialog 'BRODALF':
+      Use this drive for backups?
+      STICK (E:\) holds 1.5 GB, of which 18 MB is used. BRODALF does not know it as one of your backup drives.
+      Set it up as a backup drive
+      Not now
+      Never ask about this drive
+      Close
+  -> press Set it up as a backup drive
+shot 08-r-film-2
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Is this disk one of your drives below, wiped?
+      The disk at E:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make, or in one dock, can look the same.
+      
+      Is such a drive at hand? Choose Cancel and plug it in: that settles it. Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+      No, set it up as a new drive
+      No, it is another disk, not for backups
+      Red
+      Blue
+      Cancel
+      Close
+  -> press No, it is another disk, not for backups
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (23)... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:47:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:47:52 PM   No backup drive is plugged in. / 11:47:52 PM   Scanning C:\Users\Public\Family / 11:47:52 PM   Scan done: 24 files. Since the last scan: 2 | Database: two.brodalf
+shot b4-films
+says failed KeyError('files')
+brodalf: C:\Users\Public\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+{"error":{"exit_code":4,"kind":"not_available","message":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."},"not_available":true,"why":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."}
+
+
+######## 9. each drive in once, then the films again   [23:49:33]
+unplugged film
+Windows gave it E:\ True
+unplugged red
+Windows gave it E:\ True
+unplugged blue
+Windows gave it E:\ True
+  main window: &Scan now | &Back up... | &Check drive... | &Restore... | &Drives... | Settin&gs... | Files at ris&k (none)... | Change... | Add another drive... | -	gone:1 | 1 warning: show it | Add backup root... | Star it | Encrypt it... | What to leave out... | More ▾ | C:\Users\Public\Family | 2 items | Hide the log | Close | 11:47:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up. / 11:47:52 PM   No backup drive is plugged in. / 11:47:52 PM   Scanning C:\Users\Public\Family / 11:47:52 PM   Scan done: 24 files. Since the last scan: 2 | Database: two.brodalf
+shot b5-films-again
+says failed KeyError('files')
+brodalf: C:\Users\Public\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+{"error":{"exit_code":4,"kind":"not_available","message":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."},"not_available":true,"why":"C:\\Users\\Public\\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again."}
+
+$ brodalf-cli need C:\Users\Public\two.brodalf
+brodalf: C:\Users\Public\two.brodalf is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.
+[exit 4]
+
+== end: said>real 0 [] | said<real 0 []
+   drives: {'Blue': 'counts', 'Red': 'counts'}

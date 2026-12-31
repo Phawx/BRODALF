@@ -2345,11 +2345,11 @@ static int left_find(bd_catalog *cat, int64_t src, int64_t first, int64_t scan_j
         "  (cv.looks IS NULL OR cv.looks IN " LOOKS_NOT_TOLD " OR cv.looks=" BD_STR(LOOKS_WEAK) ") AS noise, e.encrypts AND EXISTS(SELECT 1 FROM temp.change_ver wh WHERE wh.node_id=n.id AND wh.ev=0 AND wh.how=" BD_STR(CHANGE_HIT) ") AS was_hit"
         " FROM (SELECT id FROM versions WHERE first_job>=?3 UNION SELECT id FROM temp.change_ver WHERE ev=0) c CROSS JOIN versions cv ON cv.id=c.id"
         " JOIN nodes n ON n.id=cv.node_id AND n.current_version_id=cv.id JOIN temp.change_ev e ON e.ev=0 LEFT JOIN temp.change_ver ch ON ch.id=cv.id AND ch.ev=0"
-        " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND " ITS_ROOT " AND " BD_SQL_NOT_FIRST("cv") ")"
+        " WHERE n.is_dir=0 AND n.deleted=0 AND " ITS_ROOT " AND " BD_SQL_NOT_FIRST("cv") ")"
         " WHERE hit OR (noise AND was_hit) OR (held AND NOT (encrypts AND readable))",
         /* Gone, was good, and a drive has it. */
         "INSERT INTO temp.change_left SELECT n.id, w.paired FROM temp.change_went w CROSS JOIN temp.change_ev e ON e.ev=0 JOIN nodes n ON n.id=w.node_id"
-        " WHERE w.ev=0 AND (w.paired OR w.job<=e.scan) AND ?1=?1 AND ?3=?3 AND n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " ITS_ROOT " AND w.job=" BD_SQL_WENT_AT("n")
+        " WHERE w.ev=0 AND (w.paired OR w.job<=e.scan) AND ?1=?1 AND ?3=?3 AND n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND " ITS_ROOT " AND w.job=" BD_SQL_WENT_AT("n")
         "  AND NOT EXISTS(SELECT 1 FROM temp.change_ver ch WHERE ch.id=n.current_version_id AND ch.ev=0 AND " IS_HIT ")"
         "  AND EXISTS(SELECT 1 FROM versions gv WHERE gv.node_id=n.id AND " BD_SQL_RESTORABLE_OWN("gv.id") ")",
     };
@@ -2399,28 +2399,47 @@ static int rest_name(bd_catalog *cat, bd_log_fn log, void *log_ctx)
  *    theirs (answered_ms stays NULL). One that encrypted stays on record, as drives may have some of it; of
  *    another there is nothing to tell any more, as its files are told by its scans alone.
  * 0, or -1. In the caller's transaction. */
+static int gone_unseen(void *ctx, const bd_facts *t, const bd_held *h)
+{
+    (void)ctx;
+    (void)t;
+    return h->f.deleted && !h->f.left_out && !h->f.deleted_ack;
+}
+
 int bd_change_clear(bd_catalog *cat, int64_t scan_job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     int64_t waits = 0, may = 0, from = 0;
     sqlite3_stmt *q;
     char sql[400];
-    if (past_ask(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM alarms WHERE accepted_job IS NULL),0), (SELECT COUNT(*) FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id"
-                      " JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND n.deleted_ack=0 AND NOT " CAN_BE_READ("cv") ")"
-                      " WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &waits, &may) != 0) return -1;
+    /* Also those that a scan found gone which was stopped, or cut off, before it came to this. */
+    bd_facts *t = bd_facts_get(cat);
+    char *kinds = t ? bd_kinds_json(t, gone_unseen, NULL) : NULL;
+    bd_facts_done(cat, t);
+    int rc = !kinds || bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_junk(id INTEGER PRIMARY KEY); DELETE FROM temp.change_junk") != 0 ||
+             sqlite3_prepare_v2(cat->db, "INSERT INTO temp.change_junk SELECT n.id FROM json_each(?1) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value JOIN versions cv ON cv.id=n.current_version_id"
+                                         " WHERE n.is_dir=0 AND NOT " CAN_BE_READ("cv"), -1, &q, NULL) != SQLITE_OK ? -1 : 0;
+    if (!rc) {
+        sqlite3_bind_text(q, 1, kinds, -1, SQLITE_STATIC);
+        rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
+        sqlite3_finalize(q);
+    }
+    free(kinds);
+    if (rc || past_ask(cat, "SELECT COALESCE((SELECT MIN(first_job) FROM alarms WHERE accepted_job IS NULL),0), (SELECT COUNT(*) FROM temp.change_junk) WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &waits, &may) != 0) return -1;
     if (!waits && !may) return 0;
     bd_db_lock(cat);
-    int rc = bd_change_jobs(cat) < 0 ? -1 : 0;
+    rc = bd_change_jobs(cat) < 0 ? -1 : 0;
     /* First what is to go by the tables as they are. */
-    if (!rc) rc = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS change_junk(id INTEGER PRIMARY KEY); DELETE FROM temp.change_junk;"
-                               "INSERT INTO temp.change_junk SELECT n.id FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id JOIN temp.change_ver ch ON ch.id=n.current_version_id"
-                               " JOIN temp.change_ev e ON e.ev=ch.ev JOIN versions cv ON cv.id=n.current_version_id"
-                               " WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0 AND n.deleted_ack=0 AND e.encrypts AND NOT e.mine AND NOT e.yours AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) ")"
-                               " AND NOT " CAN_BE_READ("cv") " AND NOT EXISTS(SELECT 1 FROM versions ov WHERE ov.node_id=n.id AND ov.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) "))") != 0;
-    if (!rc) rc = past_ask(cat, "SELECT COUNT(*) FROM temp.change_junk WHERE ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &stats->files_junk, NULL);
+    if (!rc) rc = bd_exec(cat, "DELETE FROM temp.change_junk WHERE NOT EXISTS(SELECT 1 FROM nodes n JOIN temp.change_ver ch ON ch.id=n.current_version_id JOIN temp.change_ev e ON e.ev=ch.ev"
+                               " WHERE n.id=change_junk.id AND e.encrypts AND NOT e.mine AND NOT e.yours AND ch.how IN (" BD_STR(CHANGE_HIT) "," BD_STR(CHANGE_UNSURE) "))"
+                               " OR EXISTS(SELECT 1 FROM versions ov WHERE ov.node_id=change_junk.id AND ov.id NOT IN (SELECT id FROM temp.change_ver WHERE how<>" BD_STR(CHANGE_KEPT) "))") != 0;
+    if (!rc) rc = past_ask(cat, "SELECT COUNT(*), (SELECT COUNT(*) FROM temp.change_junk) FROM temp.change_junk WHERE id IN (SELECT node_id FROM temp.scan_gone WHERE NOT before) AND ?1=?1 AND ?2=?2 AND ?3=?3", 0, 0, 0, &stats->files_junk, &may);
     struct { int64_t id, src, first; left_of_it left; } al[32];
     int n = 0;
     if (!rc && waits) {
-        rc = sqlite3_prepare_v2(cat->db, "SELECT id, COALESCE(source_id,0), first_job FROM alarms WHERE accepted_job IS NULL", -1, &q, NULL) != SQLITE_OK;
+        rc = sqlite3_prepare_v2(cat->db, "SELECT id, COALESCE(source_id,0), first_job FROM alarms WHERE accepted_job IS NULL "
+                                         /* Not one over a root that nobody looks into now. */
+                                         " AND NOT EXISTS(SELECT 1 FROM sources s WHERE s.active=0 AND (s.id=alarms.source_id OR (alarms.source_id IS NULL AND EXISTS(SELECT 1 FROM root_scans r"
+                                         "  WHERE r.source_id=s.id AND r.job_id>=alarms.first_job))))", -1, &q, NULL) != SQLITE_OK;
         while (!rc && n < 32 && sqlite3_step(q) == SQLITE_ROW) {
             al[n].id = sqlite3_column_int64(q, 0);
             al[n].src = sqlite3_column_int64(q, 1);
@@ -2434,7 +2453,7 @@ int bd_change_clear(bd_catalog *cat, int64_t scan_job, bd_scan_stats *stats, bd_
     }
     bd_db_unlock(cat);
     if (rc) return -1;
-    if (stats->files_junk && bd_exec(cat, "UPDATE nodes SET deleted_ack=2 WHERE id IN (SELECT id FROM temp.change_junk); DELETE FROM temp.scan_gone WHERE node_id IN (SELECT id FROM temp.change_junk)") != 0) return -1;
+    if (may && bd_exec(cat, "UPDATE nodes SET deleted_ack=2 WHERE id IN (SELECT id FROM temp.change_junk); DELETE FROM temp.scan_gone WHERE node_id IN (SELECT id FROM temp.change_junk)") != 0) return -1;
     for (int i = 0; i < n; i++) {
         if (!is_over(&al[i].left)) continue;
         stats->change_over = 1;

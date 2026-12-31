@@ -356,6 +356,29 @@ def not_over(name, how):
     quiet(pc, "all back")
 
 
+@story("inplace", "rename")
+def in_a_folder_not_backed_up_now(name, way):
+    """A backup root that is stopped with an attack in it: that is not undone."""
+    pc = begun(name)
+    good = tree(pc.docs)
+    more = pc.p("pc/More")
+    os.makedirs(more)
+    with open(os.path.join(more, "a.txt"), "wb") as f:
+        f.write(contents(pc.r, "txt"))
+    pc.run("add", pc.db, more)
+    backup(pc)
+    pc.days(3)
+    attack(pc, files_of(pc)[:40], way)
+    pc.run("root-stop", pc.db, "Docs")
+    expect("stopped is not undone", "is undone" not in pc.run("scan", pc.db))
+    pc.days(3)
+    pc.run("root-resume", pc.db, "Docs", ok=None)
+    stands(pc, "backed up again")
+    put(pc, good)
+    clear(pc)
+    ends(pc, "undone")
+
+
 @story()
 def a_new_one_is_seen(name):
     """The next attack after one that is over is warned of like the first."""

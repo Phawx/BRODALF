@@ -1087,7 +1087,8 @@ backed up to it, and its copies still restore if it is plugged in.
 
 The GUI offers to set up a disk it does not know when one is plugged in
 (not the system disk); "Never ask about this disk" keeps the volume serial
-under `HKCU\Software\BRODALF\IgnoredDisks`.
+under `HKCU\Software\BRODALF\IgnoredDisks`, and is the answer for every drive
+that the disk may be ("A disk that looks like a drive").
 
 A disk the user says is a known drive, wiped or reformatted
 (`bd_media_erased`), has every copy recorded on it marked missing and the
@@ -1125,23 +1126,21 @@ catalog, as a setup cut short leaves, is set up as before.
 (`bd_media_note_wiped` before and after every job and command). Its disk is
 looked for where the drive was last (`last_root`, or for a drive in a folder the
 volume that folder was on) and on every other volume plugged in, also where
-another drive's ID file stands. `disk_is` says how sure it is:
+another drive's ID file stands. `likeness` says how sure it is:
 
-- **2, surely**: at its own place as `bd_disk_compare` has it, unless only the serial
-  number is the same and what partitioning and formatting gave is not
-  (`bd_disk_other_numbers`: another partition table's ID, or another volume where no
-  table is told); elsewhere only
-  with the drive's own serial number, shared with no other drive, and the same
-  volume serial, or the same partition table on a disk with one partition.
-- **1, maybe**: the same make and size, and nothing that says it is another
-  disk: no serial number, or the same one with another table (partitioned anew, or a
-  second disk in one dock, USB case or card reader, which gives every disk in it
-  its own number).
+- **2, surely**: two numbers that do not come from one another agree, and none
+  speaks against it: the drive's own serial number, shared with no other drive, and
+  the same partition table's ID (formatted; elsewhere than at its own place only on a
+  disk with one partition) or the same volume serial (emptied). The table's ID and the
+  volume serial without the serial number are not two: an image written to two disks
+  brings both along, and so do cheap sticks from one factory image.
+- **1, maybe**: one number, or the same make and size, and nothing that says it is
+  another disk: the same serial number with another table (partitioned anew, or a
+  second disk in one dock, USB case or card reader, which gives every disk in it its
+  own number); the same table's ID alone, also with another serial number (formatted in
+  another case, or a twin); no serial number on either.
 - **0**: another size, model or serial number; the volume of another drive or
-  of a backup root; a volume known not to be this drive (`not_its_disk:<id>`,
-  noted when the drive itself turned up after one was taken for it, when the two
-  were plugged in at once (`seen_together`), or when the person said so:
-  `bd_media_not_its_disk`); a volume whose size is not known.
+  of a backup root; a volume whose size is not known.
 
 A volume that is locked (BitLocker) on such a disk changes nothing, a card
 reader without a card is passed over, and the drive's ID file found anywhere
@@ -1161,27 +1160,58 @@ this catalog and that drive, as last set up. The drive then stands as one of:
   that was moved) is, `belongs_at` where it belongs. Setting the disk up, as new
   or as wiped, is refused with both (`bd_fail_moved`).
 - `BD_STAND_WIPED`: surely its disk, and no folder.
-- `BD_STAND_LIKELY_WIPED`: likely its disk (`seen_at`), and no folder. It stays
-  so when that disk is unplugged. It ends when that volume (its serial number is
-  kept: `likely_its_disk:<id>`) is plugged in and is another drive's by now, at
-  any letter, but not when only files of the PC are backed up from it; `seen_at` itself need not be there (the folder of that volume, for a
-  drive set up in one). Before another drive is made anywhere on that volume, it
-  is asked whether it is this one (`bd_media_maybe_erased`). `bd_media_match_disk`
-  names the drive only where it is sure; else the question has the new drive first.
-  Set up as a new drive (`bd_media_init`), the disk is told from those with its serial
-  number (`bd_disk_apart`), and the drive counts again.
-  Every disk taken for the drive so is kept (`taken_for_it:<id>`): one of them told
-  apart, the one before it may be the drive still, and `seen_at` is that one again.
+- `BD_STAND_LIKELY_WIPED`: a disk may be it (`seen_at`; `belongs_at` too while that
+  disk is plugged in), and has no folder. With `BD_STAND_TOLD_APART` the person said of
+  each such disk that it is another one.
 - `BD_STAND_MAYBE_WIPED`: at its own place, on a disk that says nothing of
   itself at all.
 
 Only the last still counts. The drive plugged in with its ID file ends each.
+
+#### A disk that looks like a drive
+
+One table decides what a disk without copies means for a drive that is away, at the
+command line, in the window and in every hint (`src/drivefind.c`, "The disks that look
+like a drive's"; each row in `tests/r17_g1_alike.py`):
+
+| How alike | Said of the disk | Drive plugged in since | The drive's copies |
+|---|---|---|---|
+| other | - | - | count; nothing is said |
+| may be | nothing yet | no | do not count, "not sure", never "gone"; it is asked what the disk is |
+| may be | another disk: a new drive, some other drive wiped, or not for backups | no | do not count until the drive was plugged in once; nothing is asked again |
+| may be, surely | anything but "that drive, wiped" | yes | count; that disk is never taken for the drive again |
+| may be, surely | that drive, wiped | no | are gone; the disk is the drive, and for every other drive it may be it is another disk |
+| may be, surely | that drive, wiped | yes | the answer was wrong: found on the disk that turned up (below) |
+| surely | nothing, or another disk | no | are gone (`BD_STAND_WIPED`) |
+
+What was said never makes copies count: only the drive itself does. So a wrong answer
+leaves a copy too few, never one too many, and costs one plugging in. "May be" is one
+row whether a number or only make and size agree: a dock's number is no more than make
+and size, and a drive with no serial number, partitioned anew and set up as a new one,
+would else be counted twice for good.
+
+The disks are kept for each drive with all their numbers and what is known of each
+(`alike_disks:<id>`: asked, told, apart). A disk is known again by any number that is
+not the drive's own too, so also formatted; a disk with the drive's own volume serial
+only when all its numbers are the same. `alike_settle` makes them all "apart" when the drive is
+plugged in (`bd_media_found_there`); one seen beside the drive is apart at once
+(`seen_together`); a drive just set up starts with the disks known for the others
+(`bd_media_told_begin`). `bd_media_another_disk` is the one place where the person's
+answer goes in: `bd_media_init` and `bd_media_erased` (for all drives but the one set up
+again), `drive ... --not-for-backups`, and the window's answers. `alike_stand` puts the drive's standing
+in accord with the list. `bd_media_maybe_erased` leaves out the drives a disk was told
+apart from; `bd_media_match_disk` names a drive only where it is sure, else the question
+has the new drive first. Set up as a new drive, the disk is told from those that it shares a number
+with (`bd_disk_apart`). While a drive is asked about or to be plugged in, that is the
+first advice, before another drive is set up.
+
 With 200,000 files or many folders on a drive nothing of this grows but the
 look for a moved folder, which is bounded, and is made once for each disk that
 turns up.
 
 A drive set up again as wiped although it was not: its old ID file is stale
-(`media.setup_ms`). Put back in its place on the drive's own disk, with the
+(`media.setup_ms`). Put back in its place on the volume it was set up on again
+(`bd_volume_of_its_own`), with the
 newer folder nowhere in place, the drive takes it back (`other_folder_back`):
 the records of its copies go, and those in the folder are found as on a drive
 whose backup was cut off (`bd_unlisted_look`: by place, size and date, else by
@@ -1195,8 +1225,9 @@ own (`bd_media_split`, "*name*, older copies"), on a disk of its own
 (`bd_disk_apart`). With hidden names, whose key is made of the drive's ID, it is that
 drive again (`hidden_older_back`), which is then on two disks as after a copy of the
 whole disk (`src/otherdisk.c`). No file on the drive is written over in any of these;
-the ID file is set aside. `tests/r16_f1_docks.py` has the cases,
-`tests/r16_f1_stories.py` random ones.
+the ID file is set aside. No restore says "never backed up" while what is on a drive
+plugged in is not all known (`unlisted_due`). `tests/r16_f1_docks.py` has the cases,
+`tests/r16_f1_stories.py` and `tests/r17_g1_stories.py` random ones, held against the bytes.
 
 Recover looks at the top of each drive (`bd_find_catalog_copies`) and, only where
 that finds nothing, for a moved folder (`bd_find_moved_catalog_copies`). The
@@ -2771,7 +2802,7 @@ it does not change how places are counted. How a drive stands is one number,
 first one it was on stays in `doubt_other` and stays the one used while both
 are plugged in), on another disk than before, an older copy of itself,
 failing, failed the drive test, hit by ransomware, its BRODALF folder moved,
-likely wiped, maybe wiped (which counts; "A drive that is not where it was").
+likely wiped, told apart from the disk that looked like it, maybe wiped (which counts; "A drive that is not where it was").
 Only
 `src/disks.c` says what they mean: `bd_drive_counts` in C, and for SQL the
 functions `drive_counts`, `drive_gone`, `drive_uncounted`, `drive_doubt`,

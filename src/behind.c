@@ -1608,9 +1608,8 @@ bd_status bd_behind_before(bd_catalog *cat, int64_t source_id, const char *rel_p
     if (change_undo(cat, source_id, rel_prefix ? rel_prefix : "", before_ms, &n, &left, &not_sure) != 0) return bd_fail_db(cat, "take the files as they were before the change");
     change_undone(cat, n, left, not_sure, stats != NULL, log, log_ctx);
     if (stats) {
-        const int64_t back = one(cat, "SELECT COUNT(*) FROM temp.undo WHERE unsure AND v IS NOT NULL AND ?1=0", 0);
-        stats->files_as_before += n - back;
-        stats->files_unsure += back;
+        /* Those that come as before count once they are there. */
+        bd_exec(cat, "INSERT OR REPLACE INTO temp.restore_undone SELECT id, CASE WHEN unsure THEN " BD_STR(CHANGE_UNSURE) " ELSE " BD_STR(CHANGE_HIT) " END FROM temp.undo WHERE v IS NOT NULL");
         stats->files_came_left_out += left;
         stats->files_came_unsure += one(cat, "SELECT COUNT(*) FROM temp.undo WHERE v IS NULL AND (unsure OR NOT told) AND ?1=0", 0);
     }

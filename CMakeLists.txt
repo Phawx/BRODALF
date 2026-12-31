@@ -1139,6 +1139,16 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r13_c2_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r13_c2_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r13-c2-stories 1-20 2515 3026 3246 3385 3565 4179 5077 6010)
+            # What a restore after an attack leaves out it names, and what it says is
+            # so: an ending used in two ways, an attack that comes back, twins, files
+            # that no drive has, and the person's own big job; then random lives.
+            add_test(NAME r14_d2_whole
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r14_d2_whole.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r14-d2-whole)
+            add_test(NAME r14_d2_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r14_d2_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r14-d2-stories
+                             1-16 310 398 641 1001 1040 1451 2589 2812 2987)
             add_test(NAME r7_u3_lines
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r7_u3_lines.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r7-u3-lines)

@@ -1,7 +1,7 @@
 /* What the window restores after a change of many files was backed up: the
  * files that changed again after it are left out, and named. Run by
  * r6_s2_restore.py: <database> <folder to restore to> <drive>...
- * Prints "back <n> later <n>", a line "later <root>/<path>" for each left
+ * Prints "back <n> later <n>", a line "later <root>/<path>" (or "gone ...") for each left
  * out, and "restored <n>". */
 #include "brodalf.h"
 
@@ -11,7 +11,7 @@
 static int later(void *ctx, const bd_changed_info *c)
 {
     (void)ctx;
-    printf("later %s/%s\n", c->source_name, c->rel_path);
+    printf("%s %s/%s\n", c->deleted ? "gone" : "later", c->source_name, c->rel_path);
     return 0;
 }
 
@@ -29,6 +29,7 @@ int main(int argc, char **argv)
     if (bd_list_mass_past(cat, 0, NULL, p, 4, &n) != BD_OK || !n) return 3;
     printf("back %lld later %lld\n", (long long)p[n - 1].files_back, (long long)p[n - 1].files_later);
     if (bd_list_change_files(cat, p[n - 1].before_ms, 0, NULL, BD_CHANGE_OWN, later, NULL, &count) != BD_OK || count != p[n - 1].files_later) return 4;
+    if (bd_list_change_files(cat, p[n - 1].before_ms, 0, NULL, BD_CHANGE_GONE, later, NULL, &count) != BD_OK || count != p[n - 1].files_gone) return 4;
     bd_restore_opts ro;
     bd_restore_stats rs;
     bd_restore_counts rc;

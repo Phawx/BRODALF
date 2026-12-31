@@ -256,7 +256,7 @@ def by_oneself(name, n):
         pc.run("catch-up", pc.db, "--accept-changes", ok=(0, 2))
         got, said = pc.restored()
         same("still what was there last", now, got)
-        expect("said to be one's own, it is not spoken of again", "encrypted" not in said and pc.code == 0)
+        expect("said to be one's own, it is not asked about again", "NOTE" not in said and "You said on" in said and pc.code == 0)
 
 
 def main():

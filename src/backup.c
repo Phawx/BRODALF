@@ -6241,7 +6241,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     "  OR n.id IN (SELECT node_id FROM temp.restore_back WHERE take)"                                         \
     "  OR (n.deleted=0 AND NOT "                                                                        \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
-    "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok'))"                      \
+    "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok')"                       \
+    "   AND NOT EXISTS(SELECT 1 FROM temp.change_ver av WHERE av.id=n.current_version_id AND av.anew))"        \
     "  OR (n.deleted=0 AND " FROM_EARLIER_BURST("n") "))"                                                  \
     "  WHEN ?4=4 THEN n.is_dir=0 AND n.deleted=0 AND " BD_SQL_BEHIND("n") " AND n.id NOT IN (SELECT node_id FROM temp.behind_leave) AND " \
     BD_SQL_BRINGS_FROM(BD_SQL_RESTORE_VERSION("n"), "n.current_version_id", "", "")                          \
@@ -6485,11 +6486,11 @@ static void then_path_take(const char *then, char **root_name, char **rel)
  * another change left it; beside them comes every file that raised the alarm (RESTORE_WHERE),
  * whatever it looks like. temp.restore_held: what each of those held last before the change: it
  * comes older than that where no backup had it. came: with
- * take 0, the file was new with the change: 1 surely so, 2 it may be the person's; 0 it was there before, which
+ * take 0, the file was new with the change: 1 surely so, 2 it may be the person's, 3 as 2, and gone since; 0 it was there before, which
  * is never to be (restore_net). */
 #define BACK_COLS                                                                                           \
     "id, v, how, v IS NOT NULL AND v IS NOT last, at_ms, "
-#define BACK_LAST "(SELECT lv.id FROM versions lv WHERE lv.node_id=n.id AND NOT " BD_SQL_HIT("lv") " ORDER BY " BD_SQL_LAST_BEFORE_CHANGE("lv") " LIMIT 1)"
+#define BACK_LAST BD_SQL_JUST_BEFORE_CHANGE("n")
 static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
 {
     /* What a file of CHANGE_KEPT held just before: the last one a drive has. */
@@ -6532,7 +6533,7 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
         "   JOIN versions v ON v.id=uv.id WHERE uv.node_id=n.id AND uv.job>=up.from_job AND (uv.how=" BD_STR(CHANGE_UNSURE) " OR (uv.how=" BD_STR(CHANGE_KEPT) " AND uv.ev=0 AND " BD_SQL_NOT_FIRST("v") ")) AND " BD_SQL_RESTORABLE_OWN("v.id")
         "   ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1) AS v FROM " BD_CHANGE_FROM " WHERE n.is_dir=0 AND n.left_out=0 AND (n.deleted=0 OR EXISTS(SELECT 1 FROM temp.change_went nw JOIN temp.change_pick np ON np.ev=nw.ev WHERE nw.node_id=n.id AND nw.job>=np.from_job)) AND " BD_SQL_BEFORE_CHANGE("n") " IS NOT NULL) WHERE v IS NOT NULL";
     int mode = restore_mode(opts), rc = 0;
-    if (bd_exec(cat, "DELETE FROM temp.restore_back; DELETE FROM temp.restore_held") != 0) return -1;
+    if (bd_exec(cat, "DELETE FROM temp.restore_back; DELETE FROM temp.restore_held; DELETE FROM temp.restore_gone; DELETE FROM temp.restore_renamed") != 0) return -1;
     if (mode != 3 && mode < 5) return bd_change_jobs(cat) < 0 ? -1 : 0; /* BD_SQL_RESTORE_VERSION */
     if (mode == 3) {
         if ((rc = bd_change_jobs(cat)) <= 0) return rc;
@@ -6553,9 +6554,25 @@ static int restore_back_fill(bd_catalog *cat, const bd_restore_opts *opts)
     if (!rc && mode >= 5)
         rc = bd_exec(cat, "UPDATE temp.restore_back SET older=1 WHERE take AND NOT older AND version_id<>" BACK_HELD
                           " AND (SELECT v.first_job FROM versions v WHERE v.id=restore_back.version_id)<(SELECT h.first_job FROM versions h WHERE h.id=" BACK_HELD ");"
-                          " UPDATE temp.restore_back SET came=CASE WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=restore_back.node_id AND v.first_job<" BACK_FROM ") THEN 0"
-                          "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take") != 0;
+                          " UPDATE temp.restore_back SET came=CASE WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=restore_back.node_id AND v.first_job<" BACK_FROM ")"
+                          "   AND NOT EXISTS(SELECT 1 FROM temp.change_ver av WHERE av.node_id=restore_back.node_id AND av.anew) THEN 0"
+                          "  WHEN EXISTS(SELECT 1 FROM temp.change_ver cv WHERE cv.node_id=restore_back.node_id AND cv.told) THEN 1 ELSE 2 END WHERE NOT take;"
+                          " UPDATE temp.restore_back SET came=3 WHERE NOT take AND came=2 AND (SELECT n.deleted FROM nodes n WHERE n.id=restore_back.node_id)") != 0;
     if (!rc && mode == 3) rc = bd_exec(cat, "UPDATE temp.restore_back SET came=1 WHERE NOT take") != 0;
+    /* Of the one that waits, from its first scan on. restore_net names those that do not come. */
+#define UNDONE "(SELECT ev, own AS from_job FROM temp.change_ev WHERE ev=0 AND ?1=3 UNION ALL SELECT ev, from_job FROM temp.change_pick WHERE ?1<>3)"
+    sqlite3_stmt *q;
+    if (!rc && sqlite3_prepare_v2(cat->db, "INSERT INTO temp.restore_gone SELECT n.id FROM nodes n WHERE n.is_dir=0 AND n.deleted<>0 AND n.left_out=0"
+                                           " AND " BD_SQL_GONE_SINCE("n", UNDONE) " AND NOT " BD_SQL_HOLDS_HIT("n"), -1, &q, NULL) != SQLITE_OK) rc = 1;
+    if (!rc) {
+        sqlite3_bind_int(q, 1, mode);
+        rc = sqlite3_step(q) != SQLITE_DONE;
+        sqlite3_finalize(q);
+    }
+#undef UNDONE
+    if (!rc)
+        rc = bd_exec(cat, "INSERT OR IGNORE INTO temp.restore_renamed SELECT cs.node_id, (SELECT p.rel_path FROM past p WHERE p.node_id=cs.node_id AND p.to_job=cs.job)"
+                          " FROM temp.change_still cs JOIN temp.change_pick sp ON sp.ev=cs.ev WHERE cs.job>=sp.from_job") != 0;
     if (!rc && bd_test_restore_picks_not) {
         char sql[200];
         snprintf(sql, sizeof(sql), "UPDATE temp.restore_back SET take=0, came=0 WHERE node_id=(SELECT node_id FROM temp.restore_back ORDER BY node_id LIMIT 1 OFFSET %lld)", (long long)bd_test_restore_picks_not - 1);
@@ -6634,7 +6651,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
                            " AND (" FROM_EARLIER_BURST("n") " OR n.id IN (SELECT node_id FROM temp.restore_back WHERE take)) AND v.id<>cv.id ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
         free(kinds);
-        bd_exec(cat, "DELETE FROM temp.restore_burst; DELETE FROM temp.restore_late; DELETE FROM temp.restore_back; DELETE FROM temp.restore_held");
+        bd_exec(cat, "DELETE FROM temp.restore_burst; DELETE FROM temp.restore_late; DELETE FROM temp.restore_back; DELETE FROM temp.restore_held; DELETE FROM temp.restore_gone; DELETE FROM temp.restore_renamed");
         restore_tables_end(cat, &t);
         return bd_fail_db(cat, "list the files of an earlier burst");
     }
@@ -6660,7 +6677,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     }
     sqlite3_finalize(q);
     free(kinds);
-    bd_exec(cat, "DELETE FROM temp.restore_burst; DELETE FROM temp.restore_late; DELETE FROM temp.restore_back; DELETE FROM temp.restore_held");
+    bd_exec(cat, "DELETE FROM temp.restore_burst; DELETE FROM temp.restore_late; DELETE FROM temp.restore_back; DELETE FROM temp.restore_held; DELETE FROM temp.restore_gone; DELETE FROM temp.restore_renamed");
     restore_tables_end(cat, &t);
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
 }
@@ -6916,6 +6933,8 @@ typedef struct {
     size_t nwriting, read_bytes, write_bytes;
     int64_t nqueued;           /* files with the writers (restore_small_put) */
     int over;                  /* what restore_file gave for one tried again, not 0 */
+    int64_t *placed;           /* the files (nodes) of the group that are in their places now (restore_placed); NULL: not noted */
+    size_t nplaced, capplaced;
     char *link_free;           /* a folder with no link on the way to it, the last looked at */
     restore_there *there;      /* found already there, waiting for their group's flush */
     size_t nthere, capthere;
@@ -7431,11 +7450,24 @@ static void restore_say_older(int wiped, int older, int newer_had_copies, const 
                                   : "was never backed up");
 }
 
+/* The file is where it goes, and on the disk: what is said of it goes by this alone. */
+static void restore_placed(restore_run *r, int64_t node_id)
+{
+    if (r->nplaced < r->capplaced) r->placed[r->nplaced++] = node_id;
+}
+
+static int by_int64(const void *a, const void *b)
+{
+    const int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+    return (x > y) - (x < y);
+}
+
 /* Count a file restored: it has its own name now, on the disk. */
 static void restore_count(restore_run *r, const restore_pending *p, const bd_settle_item *known, bd_restore_stats *stats,
                           bd_log_fn log, void *log_ctx)
 {
     stats->files_restored++;
+    restore_placed(r, p->node_id);
     stats->bytes_restored += p->bytes;
     /* Read-only, hidden, executable as the file was: last, as a read-only
      * file cannot be flushed by its name. */
@@ -7613,6 +7645,7 @@ static void there_settle(restore_run *r, bd_restore_stats *stats, bd_log_fn log,
         }
         if (!e || as_is) {
             stats->files_already_there++;
+            restore_placed(r, t->node_id);
             if (t->note) {
                 restore_file_item it;
                 memset(&it, 0, sizeof(it));
@@ -7834,8 +7867,7 @@ bd_status bd_restore_hit_get(bd_catalog *cat, int64_t source_id, const char *rel
                            "SELECT COUNT(*), COALESCE(SUM(EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok')),0)"
                            " FROM nodes n JOIN versions cv ON cv.id=n.current_version_id WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n")
                            " AND " IN_SCOPE("n") " AND " BD_SQL_IN_ALARM("n", "cv.first_job") " AND NOT " CURRENT_BACKED_UP("n")
-                           " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id WHERE ov.node_id=n.id AND ov.id<>cv.id"
-                           "  AND oc.state='ok')", -1, &q, NULL) != SQLITE_OK) {
+                           " AND EXISTS(SELECT 1 FROM versions ov WHERE ov.node_id=n.id AND ov.id<>cv.id AND " BD_SQL_RESTORABLE_OWN("ov.id") ")", -1, &q, NULL) != SQLITE_OK) {
         free(prefix);
         return bd_fail_db(cat, "count the files of the change");
     }
@@ -7869,7 +7901,7 @@ bd_status bd_restore_hit_get(bd_catalog *cat, int64_t source_id, const char *rel
                            "SELECT COALESCE(SUM(gone),0), COALESCE(SUM(NOT gone),0) FROM (SELECT n.deleted<>0 AS gone FROM nodes n WHERE n.is_dir=0"
                            " AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE("n")
                            " AND CASE WHEN n.deleted THEN n.since>" BD_SQL_ACCEPTED_JOB " AND " BD_SQL_IN_ALARM("n", "n.since")
-                           "  AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id AND ac.state='ok')"
+                           "  AND EXISTS(SELECT 1 FROM versions av WHERE av.node_id=n.id AND " BD_SQL_RESTORABLE_OWN("av.id") ")"
                            "  ELSE " CAME_IN_CHANGE("n") " AND NOT EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id"
                            "   WHERE av.node_id=n.id) END)", -1, &q, NULL) != SQLITE_OK) {
         free(prefix);
@@ -8443,6 +8475,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
              * it: on the disk already (noted only once flushed). */
             if (checked_has(r, it, dest, &dst)) {
                 stats->files_already_there++;
+                restore_placed(r, it->node_id);
                 restore_say_older(r->wiped, it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 return 0;
             }
@@ -9550,19 +9583,21 @@ static int restore_waits_note(bd_catalog *cat, const restore_tables *t, int64_t 
 /* The net below every restore of more than one version: each file that was there in the
  * state asked for, by the database alone and not by what picks the files (RESTORE_WHERE),
  * is one of those that the restore went through, or is named here with why it is not. The
- * only reason there is: it came with the change that is undone. A file that is left out
+ * only reasons there are: it came with the change that is undone; or it was there when that
+ * began, a drive holds it, and it went since, of which nothing here knows more, however the
+ * change was told (files_gone_since). A file that is left out
  * otherwise is BRODALF's own mistake; it counts in files_unaccounted, and the
  * restore is no success. 0, or -1. */
 static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_id, const char *in, const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
     static const char THERE[] =
         "SELECT COALESCE(" THEN_PATH ", s.name||'/'||n.rel_path), COALESCE((SELECT b.came FROM temp.restore_back b WHERE b.node_id=n.id AND NOT b.take),0),"
-        " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok') FROM ";
+        " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok'), n.id IN (SELECT node_id FROM temp.restore_gone) FROM ";
     static const char rest[] =
         " JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"
-        " AND CASE WHEN ?7>0 THEN " THEN_THERE
+        " AND CASE WHEN ?7>0 THEN " THEN_THERE " WHEN n.id IN (SELECT node_id FROM temp.restore_gone) THEN 1"
         "  WHEN ?4&7 IN (3,6,7) THEN n.id IN (SELECT node_id FROM temp.restore_back WHERE NOT take AND came=0)" /* none there before that */
-        "  WHEN ?4&7=1 THEN n.deleted<>0 WHEN ?4&7=2 THEN 1 ELSE n.deleted=0 OR n.left_out<>0 END"
+        "  WHEN ?4&7=1 THEN n.deleted<>0 WHEN ?4&7=2 THEN 1 ELSE n.deleted=0 OR n.left_out<>0 OR n.id IN (SELECT node_id FROM temp.restore_back WHERE NOT take AND came=3) END"
         /* What a skip rule leaves out is there as far as a drive has it. */
         " AND (NOT " LEFT_OUT_OF_BACKUPS " OR (?4<" BD_STR(RESTORE_NO_LEFT_OUT) " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id AND ac.state='ok')))"
         " AND (?1=0 OR n.source_id=?1 OR (?7>0 AND ts.source_id=?1)) AND (?2='' OR COALESCE(CASE WHEN ?7>0 THEN ts.rel_path END, n.rel_path)=?2"
@@ -9580,16 +9615,39 @@ static int restore_net(bd_catalog *cat, const restore_tables *t, int64_t source_
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
         const char *file = (const char *)sqlite3_column_text(q, 0);
         const int came = sqlite3_column_int(q, 1);
+        if (sqlite3_column_int(q, 3)) {
+            if (++stats->files_gone_since > NO_COPY_NAMED) bd_applog("there before the change of many files, gone since, and not in this restore: %s", file ? file : "?");
+            else bd_logf(log, log_ctx, "%s: it was there before the change of many files and is gone from its folder since, and nothing shows that the change took it: it is not in this restore; the drives hold it (deleted lists it)", file ? file : "?");
+            continue;
+        }
         if (!came) {
             stats->files_unaccounted++;
             bd_logf(log, log_ctx, "%s is in the database as there, and was left out of this restore, for no reason that BRODALF can say: take it as not restored", file ? file : "?");
             continue;
         }
         stats->files_came_left_out++;
-        if (came == 2) stats->files_came_unsure++;
+        if (came >= 2) stats->files_came_unsure++;
         bd_logf(log, log_ctx, !sqlite3_column_int(q, 2) ? "%s: came with the change of many files, so it is left out; no drive has it"
                               : came == 1 ? "%s: came with the change of many files, so it is left out; the drives keep it (versions lists it)"
                                           : "%s: was new with the change of many files, so it is left out; if it is yours, get it with restore-version (versions lists it)", file ? file : "?");
+    }
+    sqlite3_finalize(q);
+    if (rc != SQLITE_DONE) return -1;
+    if (stats->files_gone_since > NO_COPY_NAMED)
+        bd_logf(log, log_ctx, "%lld more that were there before the change of many files are gone since and not in this restore: only the first %d are named here, the others in the log file",
+                (long long)(stats->files_gone_since - NO_COPY_NAMED), NO_COPY_NAMED);
+    if (restore_prepare(cat, t, "SELECT s.name, r.was, n.rel_path, COALESCE((" RESTORE_WHERE "),0) FROM ", " JOIN sources s ON s.id=n.source_id JOIN temp.restore_renamed r ON r.node_id=n.id"
+                        " WHERE (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/') AND ?3=?3 ORDER BY n.id", &q) != 0) return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, 0);
+    sqlite3_bind_int(q, 4, restore_asks(opts));
+    sqlite3_bind_int64(q, 7, restore_before(opts));
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        stats->files_other_name++;
+        bd_logf(log, log_ctx, sqlite3_column_int(q, 3) ? "%s/%s: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one: it is in this restore as %s"
+                                                       : "%s/%s: the scan that found an encrypted file in its place found its contents under another name too, and took that for its new one, which is not in this restore: %s",
+                (const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 1), (const char *)sqlite3_column_text(q, 2));
     }
     sqlite3_finalize(q);
     return rc == SQLITE_DONE ? 0 : -1;
@@ -9621,6 +9679,46 @@ static bd_status restore_before_here(bd_catalog *cat, int64_t source_id, const c
     return s;
 }
 
+/* What a restore says of a file that it was to bring as it was before a change of many files, and how it counts: by
+ * whether the file is in its place now (placed), never by what was to come. */
+typedef struct { const char *root, *rel, *at; int hit, taken, early, late, older, waits, never, placed; } restore_before_file;
+static void restore_say_before(const restore_before_file *f, int mode, int told_by_file, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    const int undone = (f->hit && mode != 3) || f->taken, unsure = f->taken ? f->taken == CHANGE_UNSURE : f->hit == CHANGE_UNSURE;
+    if (!f->placed) {
+        if (!undone && !f->early && !f->at && !(mode == 3 && f->waits)) return; /* 3: every file it goes about is of the change */
+        stats->files_before_waits += f->waits;
+        stats->files_before_never += f->never;
+        if (f->waits)
+            bd_logf(log, log_ctx, "%s/%s: not here yet: a change of many files hit it, and as it was before that it is only on a drive that is not plugged in, or is marked lost", f->root, f->rel);
+        return;
+    }
+    if (undone && unsure) stats->files_unsure++;
+    else if (undone && !f->older) stats->files_as_before++;
+    else if (!undone && f->early) stats->files_unsure++;
+    if (f->taken) return; /* named as the database took it so */
+    if (f->hit == CHANGE_UNSURE) {
+        bd_logf(log, log_ctx, "%s/%s: whether the change of many files hit it cannot be told from its contents: brought back as it was before %s; what it held "
+                "after that is kept (versions lists it)", f->root, f->rel, f->at);
+    } else if (undone) {
+        bd_logf(log, log_ctx, "%s/%s: brought back as it was before %s, when a scan found it encrypted or gone with the change of many files; "
+                "what that left is kept (versions lists it)", f->root, f->rel, f->at);
+    } else if (f->at) {
+        /* Not the latest backed-up contents: those are from an
+         * earlier burst of the change (U111). */
+        stats->files_before_burst++;
+        if (told_by_file) stats->files_burst_unsure++;
+        bd_logf(log, log_ctx, "%s/%s: brought back as it was before %s, when a scan found it and many of the "
+                "other changed files rewritten at once; what it found then is kept (versions lists it)", f->root, f->rel, f->at);
+    }
+    if (f->late) {
+        stats->files_burst_unsure++;
+        stats->files_after_burst++;
+        bd_logf(log, log_ctx, "%s/%s: it had changed with many others in a scan of the week before too, and was backed up like that: it comes as that scan found it; "
+                "if that was not you, versions lists the ones before", f->root, f->rel);
+    }
+}
+
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -9631,7 +9729,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
     bd_unlisted_look_all(cat, log, log_ctx);
-    bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
+    bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room; DELETE FROM temp.restore_undone");
     if (!rel_prefix) rel_prefix = "";
     char *prefix = bd_strdup(rel_prefix);
     if (!prefix) return BD_ERR_NOMEM;
@@ -9696,7 +9794,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                                 /* It comes as an earlier burst left it. */
                                 " (SELECT " BD_SQL_JOB_MS("rl.job") " FROM temp.restore_late rl WHERE ?4=3 AND rl.job=v.first_job),"
                                 /* Of the change that waits: of which it cannot be told, from a scan before its warning, so that a drive may have the newer. */
-                                " ?4=3 AND EXISTS(SELECT 1 FROM temp.restore_back b JOIN temp.change_ev e ON e.ev=0 WHERE b.node_id=n.id AND b.take AND b.how=" BD_STR(CHANGE_UNSURE) " AND b.at_ms<e.core_ms) FROM ";
+                                " ?4=3 AND EXISTS(SELECT 1 FROM temp.restore_back b JOIN temp.change_ev e ON e.ev=0 WHERE b.node_id=n.id AND b.take AND b.how=" BD_STR(CHANGE_UNSURE) " AND b.at_ms<e.core_ms),"
+                                " COALESCE((SELECT u.how FROM temp.restore_undone u WHERE u.node_id=n.id),0) FROM ";
     static const char where[] =
                                 " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                                 " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT ?8";
@@ -9733,10 +9832,18 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     typedef struct {
         int64_t id, version_id, size, mtime, btime, attrs;
         int is_dir, older, newer_had_copies, left_out, hit, late, early;
+        int taken; /* a change that hit it is undone in the database already (bd_behind_before): as hit */
+        int asked, waits, never; /* it was gone about; it is on no drive that is here; no drive has that version */
         char *rel, *source_name, *hash, *when, *burst;
         restore_small *small; /* read ahead */
     } item;
     item *items = calloc((size_t)group_files(), sizeof(*items));
+    run.placed = malloc((size_t)group_files() * sizeof(*run.placed));
+    run.capplaced = run.placed ? (size_t)group_files() : 0;
+    if (!run.placed) {
+        free(items);
+        items = NULL;
+    }
     if (items) restore_small_begin(cat, &run);
     size_t top = strlen(run.dest_root);
     while (top > 0 && (run.dest_root[top - 1] == '/' || run.dest_root[top - 1] == '\\')) top--;
@@ -9745,6 +9852,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (!items) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     while (items && !cancelled && !gone && !full && !unread) {
         size_t n = 0, ahead = 0;
+        run.nplaced = 0;
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
@@ -9774,6 +9882,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             it->hit = sqlite3_column_int(q, 16);
             it->late = sqlite3_column_type(q, 18) != SQLITE_NULL;
             it->early = sqlite3_column_int(q, 19);
+            it->taken = sqlite3_column_int(q, 20);
+            it->asked = it->waits = it->never = 0;
             if (it->hit && !it->burst) it->burst = sqlite3_column_type(q, 17) == SQLITE_NULL ? bd_strdup("?") : bd_strdup((const char *)sqlite3_column_text(q, 17));
             it->small = NULL;
         }
@@ -9796,7 +9906,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                     item *a = &items[ahead];
                     if (a->is_dir || !a->rel || !a->version_id || !a->hash) continue;
                     restore_file_item rf = {a->version_id, a->size, a->mtime, a->btime, a->hash, a->source_name, a->rel,
-                                            a->id, run.then, a->older, a->newer_had_copies, a->when, 0, a->attrs, a->left_out, NULL};
+                                            a->id, run.then || a->hit || a->taken, a->older, a->newer_had_copies, a->when, 0, a->attrs, a->left_out, NULL};
                     if (!(a->small = restore_small_of(cat, &run, &rf))) continue;
                     if (a->source_name && bd_stored_path_safe(a->rel) && (flat || bd_stored_name_safe(a->source_name))) {
                         char *at = restore_dest(dest_root, flat, a->source_name, a->rel);
@@ -9843,34 +9953,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                 free(dest);
                 continue;
             }
-            if (it->hit && mode != 3) {
-                if (it->hit == CHANGE_UNSURE) stats->files_unsure++;
-                else stats->files_as_before++;
-            } else if (it->early) {
-                stats->files_unsure++;
-            }
-            if (it->hit == CHANGE_UNSURE) {
-                bd_logf(log, log_ctx, "%s/%s: whether the change of many files hit it cannot be told from its contents: brought back as it was before %s; what it held "
-                        "after that is kept (versions lists it)", it->source_name ? it->source_name : "", it->rel, it->burst);
-            } else if (it->hit && mode != 3) {
-                bd_logf(log, log_ctx, "%s/%s: brought back as it was before %s, when a scan found it encrypted or gone with the change of many files; "
-                        "what that left is kept (versions lists it)", it->source_name ? it->source_name : "", it->rel, it->burst);
-            } else if (it->burst) {
-                /* Not the latest backed-up contents: those are from an
-                 * earlier burst of the change (U111). */
-                stats->files_before_burst++;
-                if (told_by_file) stats->files_burst_unsure++;
-                bd_logf(log, log_ctx, "%s/%s: brought back as it was before %s, when a scan found it and many of the "
-                        "other changed files rewritten at once; what it found then is kept (versions lists it)", it->source_name ? it->source_name : "", it->rel, it->burst);
-            }
-            if (it->late) {
-                stats->files_burst_unsure++;
-                stats->files_after_burst++;
-                bd_logf(log, log_ctx, "%s/%s: it had changed with many others in a scan of the week before too, and was backed up like that: it comes as that scan found it; "
-                        "if that was not you, versions lists the ones before", it->source_name ? it->source_name : "", it->rel);
-            }
             restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel,
-                                    it->id, run.then, it->older, it->newer_had_copies, it->when, 0, it->attrs, it->left_out, NULL};
+                                    it->id, run.then || it->hit || it->taken, it->older, it->newer_had_copies, it->when, 0, it->attrs, it->left_out, NULL};
             /* A file named like a temp file may have the name that a file
              * waiting in the group took as its temp: the group is flushed
              * before it, and it is flushed on its own. */
@@ -9881,7 +9965,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                 break;
             }
             int r;
-            const int64_t told = restore_outcomes(stats) + restore_waiting(&run);
+            const int64_t told = restore_outcomes(stats) + restore_waiting(&run), waits = stats->files_offline, never = stats->files_no_copy;
             if (bd_test_restore_forgets && files_seen == bd_test_restore_forgets) {
                 r = 0;
             } else if (it->small && strlen(dest) > top && restore_small_put(&run, it->small, dest + top + 1, dest)) {
@@ -9896,6 +9980,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             else if (r == 2) gone = 1;
             else if (r == 3) full = 1;
             else if (restore_outcomes(stats) + restore_waiting(&run) != told + 1) restore_unaccounted(dest, stats, log, log_ctx);
+            it->asked = 1;
+            it->waits = stats->files_offline > waits;
+            it->never = stats->files_no_copy > never;
             free(dest);
             if (!full && (pending_full(&run) || tmp_named) && restore_settle(cat, &run, stats, log, log_ctx) == 3) full = 1;
             if (run.over == 1) cancelled = 1;
@@ -9908,6 +9995,15 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         if (run.over == 1) cancelled = 1;
         else if (run.over == 2) gone = 1;
         else if (run.over == 3) full = 1;
+        /* As it was before a change: said now that it is known what became of each file. */
+        qsort(run.placed, run.nplaced, sizeof(*run.placed), by_int64);
+        for (size_t i = 0; i < n; i++) {
+            const item *it = &items[i];
+            if (!it->asked || it->is_dir || !(it->hit || it->taken || it->early || it->burst || it->late || (mode == 3 && it->waits))) continue;
+            restore_say_before(&(restore_before_file){it->source_name ? it->source_name : "", it->rel, it->burst, it->hit, it->taken, it->early, it->late, it->older, it->waits, it->never,
+                                                     bsearch(&it->id, run.placed, run.nplaced, sizeof(*run.placed), by_int64) != NULL},
+                               mode, told_by_file, stats, log, log_ctx);
+        }
         for (size_t i = 0; i < n; i++) {
             restore_small_drop(&run, items[i].small);
             free(items[i].rel);
@@ -9919,6 +10015,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         checked_flush(cat, &run);
     }
     free(items);
+    free(run.placed);
+    run.placed = NULL;
+    run.capplaced = 0;
     if (stats->files_conflict)
         bd_logf(log, log_ctx, "%lld %s left alone because something else was already there",
                 (long long)stats->files_conflict, stats->files_conflict == 1 ? "file was" : "files were");
@@ -10511,7 +10610,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
                            "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH ","
                            /* Comes back as an older version, as the restore
                             * counts it (critique 0.25.0, 42). */
-                           " " RESTORE_OLDER ", " LEFT_OUT_OF_BACKUPS " FROM ",
+                           " " RESTORE_OLDER ", " LEFT_OUT_OF_BACKUPS ", " GIVEN_BACK " FROM ",
                            " JOIN sources s ON s.id=n.source_id"
                            " LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND (?7>0 OR v.id IS NOT NULL) AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",
@@ -10614,7 +10713,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
                     }
                 }
                 /* No copy anywhere: never backed up, whatever is there (U139). */
-                if (same_size && aq && !has_copy(aq, sqlite3_column_int64(fq, 4), then ? 0 : sqlite3_column_int64(fq, 0))) {
+                if (same_size && aq && !has_copy(aq, sqlite3_column_int64(fq, 4), then || sqlite3_column_int(fq, 8) ? 0 : sqlite3_column_int64(fq, 0))) {
                     counts->files++;
                     counts->files_no_copy++;
                     continue;
@@ -10683,7 +10782,7 @@ static bd_status plan_each(bd_catalog *cat, int64_t source_id, const char *rel_p
              * would be on a drive that is lost, broken or wiped. */
             sqlite3_reset(wq);
             sqlite3_bind_int64(wq, 1, sqlite3_column_int64(fq, 4));
-            sqlite3_bind_int64(wq, 2, then ? 0 : sqlite3_column_int64(fq, 0));
+            sqlite3_bind_int64(wq, 2, then || sqlite3_column_int(fq, 8) ? 0 : sqlite3_column_int64(fq, 0));
             if (sqlite3_step(wq) == SQLITE_ROW) {
                 if (sqlite3_column_int(wq, 0)) counts->files_retired++;
                 else counts->files_no_good_copy++;

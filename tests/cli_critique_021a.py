@@ -169,7 +169,8 @@ try:
         expect(5, "6: every drive stops: exit 5", "backup", cat, "Red", "Blue", err="many files changed")
         o, e = expect(5, "6: Green, which would take the changed files as new ones, stops too", "backup", cat, "Red", "Green",
                       err=["many files changed", "--accept-changes"])
-        found = [p for t, _, fs in os.walk(green) for p in [os.path.join(t, f) for f in fs] if "g0" in p]
+        # By the file's own name: the folder's, of random letters, may have "g0" in it too.
+        found = [os.path.join(t, f) for t, _, fs in os.walk(green) for f in fs if re.match(r"g\d\d\.txt", f)]
         if found:
             bad("6: Green took the changed files: %r" % found[:3])
     else:

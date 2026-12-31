@@ -228,7 +228,7 @@ def by_its_date(name):
     pc.run("catch-up", pc.db, "--accept-changes", ok=(0, 2))
     got, said = pc.restored()
     same("one's own, it is not spoken of", tree(pc.docs), got)
-    expect("nor asked about", pc.code == 0 and "encrypted since" not in said)
+    expect("nor asked about", pc.code == 0 and "NOTE" not in said and "You said on" in said)
     return pc
 
 
@@ -271,7 +271,7 @@ def second_wave(name):
     bad = {b for b in tree(pc.docs).values() if b not in good.values()}
     all_ways(pc, good, bad)
     said = pc.restored("--before-change")[1]
-    expect("what the person deleted is not said to be in it", all("Docs/%s (deleted)" % p in said for p in gone))
+    expect("what the person deleted is not said to be in it, and that is no plain success", all("Docs/%s: it was there before" % p in said for p in gone) and pc.code == 2)
     return pc
 
 

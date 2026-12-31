@@ -86,7 +86,7 @@ def a_tool_over_a_folder(name, how, answer):
         expect("nothing of it is called own work", "own work" not in said)
     else:
         backup(pc, "--accept-changes", ok=0)
-    got, said = pc.restored("--before-change", *([] if answer == "refused" else ["--before", BEFORE.search(pc.run("changed", pc.db))[1]]))
+    got, said = pc.restored("--before-change", *([] if answer == "refused" else ["--before", min(BEFORE.findall(pc.run("changed", pc.db)))]))
     same("--before-change", good, got)
     expect("nothing of it is called own work", "own work" not in said)
     if answer == "accepted" and pc.code == 2:

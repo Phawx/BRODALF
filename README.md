@@ -1408,9 +1408,10 @@ once, and offers everything with the files that this hit as they were before it,
 other file as it was last (`restore --before-change`); **Restore the changed files
 as they were...** brings back only those that the change hit.
 
-If you said that such a change was yours, and nothing in it looks encrypted, it stays: every
-restore, `catch-up`, and a recovery bring the files as you left them, and say when you said so. Only
-its own date undoes it (`--before-change --before "DATE"`, or that choice in the question), also when something
+If you said that such a change was yours, it stays, unless a third of its files or more look encrypted: every
+restore, `catch-up`, and a recovery bring the files as you left them, and say when you said so. If a few in it look
+encrypted, they are named, and only those can be in question. Only
+its own date undoes all of it (`--before-change --before "DATE"`, or that choice in the question), also when something
 encrypted files the day after.
 
 What the change hit is told file by file, by what the files hold. A file that was text
@@ -1435,8 +1436,9 @@ that brings just these versions into another folder (`--before-change --before "
 together with encrypted ones comes in its newest version, and is named. Only what other scans found, in which
 nothing looked encrypted, is called your own work: it comes in its newest version, and is named.
 
-Files that went from their folder in a scan that also found new files that look encrypted, with none of these
-signs, may have been encrypted under other names, or deleted by you. They are not in the restore, and are named; `restore --deleted` has them.
+Files that are gone from their folder since such a change began, with none of these
+signs, may have been taken by it, or deleted by you. They are not in the restore, and are named, and the command line ends with 2; `restore --deleted` has them.
+A file that you copied while it was being encrypted can come back under the name of the copy: then it is named with both names.
 `deleted`, `changed` and the window never call the originals of such a change deleted by you: they say how many
 went as files came that look encrypted.
 
@@ -1451,11 +1453,15 @@ others, and the command line ends with 2:
 
 Files that you encrypted yourself, or a vault, look the same as what ransomware leaves. An attack is undone without
 touching what you did weeks before it: each file comes back as it was just before the attack, your encrypted
-ones too. Files that got the ending of a program for that (`.gpg`, `.7z`, `.age`) are never taken
+ones too. Files that got the ending of a program for that behind their name (`.gpg`, `.7z`, `.age`, `.aes`, `.pcv`) are never taken
 for part of an attack that does otherwise, however near. Files that you encrypted in place in the same week may be: they come back
 as before that, and are named. Your own encryption is undone too only when you ask for a date before
 it. Where several such changes are known, Restore names each, with its own date; and what a restore leaves as another change
 left it, it says.
+
+What is said of your drives goes by the copies on them: how many of the files they hold as they were before, which were
+never backed up so, and which only a drive has that you marked as lost. A way back is offered where there is one. And
+what a restore says is as it was before is in its place by then; what waits for a drive is said to.
 
 Every restore counts: each file that was there in the state you asked for is restored, there already, waiting for a
 drive, never backed up, or named as left out with the reason. Should one ever be none of these, BRODALF names it, says that this

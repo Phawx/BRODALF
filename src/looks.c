@@ -986,6 +986,8 @@ static int first_look(bd_follow *l, const uint8_t *p, size_t n)
         l->type = T_BMP;
         return BD_LOOKS_KNOWN;
     }
+    /* openssl enc: the mark of the one that encrypted it, and what that leaves. */
+    if (n >= 64 && memcmp(p, "Salted__", 8) == 0 && is_noise(p + 8, n - 8)) return BD_LOOKS_MARK;
     size_t frame = n < 64 ? 0 : sound_frame(p, n);
     if (frame && frame + 2 <= n && p[frame] == 0xFF && p[frame + 1] == p[1]) {
         l->type = T_SOUND;
@@ -1006,7 +1008,7 @@ void bd_follow_begin(bd_follow *l) { memset(l, 0, offsetof(bd_follow, head)); }
 static void head_done(bd_follow *l)
 {
     l->first = first_look(l, l->head, l->n_head);
-    l->told = l->first == BD_LOOKS_NOISE || l->first == BD_LOOKS_WEAK; /* whatever follows */
+    l->told = l->first == BD_LOOKS_NOISE || l->first == BD_LOOKS_WEAK || l->first == BD_LOOKS_MARK; /* whatever follows */
     if (l->told) return;
     walk_begin(l);
     goes_by(l, l->head, l->n_head);
@@ -1147,6 +1149,14 @@ int bd_ending_usual(const char *name)
                                        "par2", "pdf", "pgp", "png", "ppt", "pptx", "ps", "psd", "rar", "rtf", "sav", "sig", "sql", "svg", "tar", "tbz", "tgz", "tif", "tiff", "tmp", "torrent", "txt", "txz", "wav", "webm",
                                        "webp", "wma", "wmv", "xls", "xlsx", "xml", "xz", "z", "zip", "zst"};
     return ENDING_IN(name, ENDS, 1);
+}
+
+/* What holds looks, in the place of <name>, is <name>.<more> as a program gives it with which people encrypt or sign: those
+ * that are usual, and AES Crypt, Picocrypt, S/MIME; .enc, which much else gives too, where openssl left its mark. */
+int bd_ending_person(const char *name, int looks)
+{
+    static const char *const ENDS[] = {"aes", "p7m", "pcv"}, *const ENC[] = {"enc"};
+    return bd_ending_usual(name) || ENDING_IN(name, ENDS, 0) || (looks == BD_LOOKS_MARK && ENDING_IN(name, ENC, 0));
 }
 
 /* An ending of files that are text, or begin with the mark of their type, in whatever program:

@@ -783,6 +783,9 @@ int bd_mass_change_large(bd_catalog *cat);
 /* At the end of the scan scan_job: an alarm where many files changed (bd_mass_change_hold),
  * or did with those that backups since the scan before it read again and copied. */
 bd_status bd_mass_change_hold_scan(bd_catalog *cat, int64_t scan_job);
+/* Before that: files of an attack that were cleared away count as seen, and an alarm of
+ * which nothing is left as the change left it ends (changes.c). In a transaction of its own. */
+int bd_change_clear(bd_catalog *cat, int64_t scan_job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx);
 int bd_alarms_changed(bd_catalog *cat, int64_t first); /* what waits, or no longer does, from job first on: files are weighed again */
 /* What the changes of many files at once hit, file by file (changes.c), those that
  * were backed up and those that wait for the person's word, and files that look

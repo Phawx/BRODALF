@@ -788,6 +788,11 @@ typedef struct {
     int64_t files_new;
     int64_t files_changed;   /* a new version was recorded (the checksum changed) */
     int64_t files_deleted;   /* in the catalog but no longer on disk */
+    int64_t files_junk;      /* of these, files that came with a change of many and look encrypted: nothing was lost with them,
+                              * and they count as seen (bd_deleted_ack) */
+    int change_over;         /* 1: a change of many files that waited for the user's word is undone, as nothing is left of it, or
+                              * only change_rest files: too few to say whose doing that is */
+    int64_t change_rest;
     int64_t files_older_here, files_missing_here; /* neither changed nor deleted: not brought up to date yet (bd_list_behind) */
     int64_t files_moved;     /* moved or renamed: recognised by checksum, keeping their versions and copies */
     int64_t deleted_no_copy; /* of the files this scan found deleted, those no drive holds */
@@ -2759,6 +2764,8 @@ typedef struct {
                                  each; no such restore is a plain success */
     int64_t files_other_name; /* ... and files that come under another name than they had when it began, while the change put another
                                  file in their place: a copy made in the time of the same scan was taken for the file. The log names each */
+    int64_t files_others;     /* bd_restore_opts.changed_only: files there now, which drives hold, that are not in this restore: the
+                                 change did not hit them */
     int64_t files_came_left_out; /* bd_restore_opts.before_change: not in it, as they were new with that change; the log names each */
     int64_t files_came_unsure; /* ... of which some may be the person's own: no program that encrypts gave them such a name for certain */
     int64_t files_unaccounted; /* files that were to come back of which nothing else here says what became of them: a fault of BRODALF's,
@@ -3600,7 +3607,20 @@ bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked
  * catalog stops tracking it and its copies. The copies stay on the drives;
  * BRODALF never deletes anything there. node_id 0 forgets every deleted
  * file. BD_ERR_INVALID if the file is not deleted. *forgotten may be NULL. */
+/* How many of the deleted files of source_id (0: any) and rel_prefix that a drive has came encrypted with a change of many files,
+ * and were cleared away since (bd_scan_stats.files_junk): no restore but one of the deleted files has them, and none
+ * asks about them. */
+bd_status bd_deleted_junk(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t *files);
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten);
+/* How many files forgotten since, that a drive had, were in source_id (0: any) and rel_prefix at before_ms (as
+ * in bd_restore_opts): a restore to that date does not have them. */
+typedef struct {
+    int64_t files, sealed; /* sealed: of files, those with encrypted copies alone, which nobody finds by hand */
+    int64_t last_ms;       /* when the last of them was forgotten */
+    char dir[600];         /* "<root name>/<path>": the folder most of them were in, */
+    int more_dirs;         /* and whether others were too */
+} bd_forgotten;
+bd_status bd_forgotten_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_forgotten *out);
 /* 1 if the deleted file node_id has good copies, and every one of them
  * (of any version, on a drive not marked lost or broken) is encrypted or on
  * a drive that hides names: once forgotten, nothing names it there, so

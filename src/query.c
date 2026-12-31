@@ -1950,7 +1950,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.backed_up = 0;
         for (int i = 0; info.drives[0] && i < f->n_copies; i++)
             info.backed_up |= f->copies[i].ok && f->copies[i].version_id == f->current && bd_pass_counts(w, f, &f->copies[i]);
-        info.acknowledged = f->deleted_ack;
+        info.acknowledged = f->deleted_ack != 0;
         /* An older version where the last one has no copy (U163). */
         info.older_drives = info.drives[0] || !names[2] ? "" : names[2];
         info.left_out = f->left_out;
@@ -2011,7 +2011,7 @@ bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked
     if (sqlite3_prepare_v2(cat->db,
                            "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE id=?1"
                            " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
-                           " UPDATE nodes SET deleted_ack=1 WHERE deleted<>0 AND (?1=0 OR id IN (SELECT id FROM t))",
+                           " UPDATE nodes SET deleted_ack=1 WHERE deleted<>0 AND deleted_ack=0 AND (?1=0 OR id IN (SELECT id FROM t))",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "mark deleted files as seen");
     sqlite3_bind_int64(q, 1, node_id);
@@ -2035,6 +2035,28 @@ int bd_deleted_sealed_only(bd_catalog *cat, int64_t node_id)
     if (sqlite3_step(q) == SQLITE_ROW) only = sqlite3_column_int64(q, 0) > 0 && sqlite3_column_int64(q, 0) == sqlite3_column_int64(q, 1);
     sqlite3_finalize(q);
     return only;
+}
+
+bd_status bd_deleted_junk(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t *files)
+{
+    *files = 0;
+    char *in = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!in) return BD_ERR_NOMEM;
+    for (char *p = in; *p; p++) if (*p == '\\') *p = '/';
+    for (size_t n = strlen(in); n > 0 && in[n - 1] == '/'; n--) in[n - 1] = '\0';
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.deleted<>0 AND n.deleted_ack=2 AND n.is_dir=0 AND n.left_out=0 AND " BD_SQL_ACTIVE("n") " AND (?1=0 OR n.source_id=?1)"
+                                    " AND (?2='' OR substr(n.rel_path,1,length(?2)+1)=?2||'/') AND EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=n.id AND c.state='ok')",
+                           -1, &q, NULL) != SQLITE_OK) {
+        free(in);
+        return bd_fail_db(cat, "count the files of an attack that were cleared away");
+    }
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) *files = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    free(in);
+    return BD_OK;
 }
 
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten)
@@ -2100,6 +2122,29 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
             return bd_fail_db(cat, "forget deleted files");
         }
     }
+    /* That there were some, for a restore to a date when they were there. */
+    {
+        int frc = SQLITE_ERROR;
+        if (sqlite3_prepare_v2(cat->db,
+                               "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)"
+                               " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                               " INSERT INTO forgotten(source_id, dir, came_ms, gone_ms, forgot_ms, files, sealed)"
+                               " SELECT src, dir, came, gone, ?2, COUNT(*), SUM(sealed) FROM (SELECT n.source_id AS src, COALESCE(p.rel_path,'') AS dir,"
+                               "  COALESCE((SELECT MIN(j.started_ms) FROM versions v JOIN jobs j ON j.id=v.first_job WHERE v.node_id=n.id),0) AS came, COALESCE(" BD_SQL_JOB_MS("n.since") ",?2) AS gone,"
+                               "  NOT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id JOIN media m ON m.id=c.media_id WHERE v.node_id=n.id AND c.state='ok' AND c.encrypted=0 AND m.encrypted=0 AND m.hide_names=0) AS sealed"
+                               "  FROM t JOIN nodes n ON n.id=t.id LEFT JOIN nodes p ON p.id=n.parent_id WHERE n.is_dir=0 AND n.deleted<>0 AND n.deleted_ack<>2"
+                               "  AND EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=n.id AND c.state='ok')) GROUP BY 1, 2, 3, 4",
+                               -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, node_id);
+            sqlite3_bind_int64(q, 2, bd_now_ms());
+            frc = sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+        if (frc != SQLITE_DONE) {
+            sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+            return bd_fail_db(cat, "forget deleted files");
+        }
+    }
     /* Count the files first; the folders' children go with them (ON DELETE CASCADE). */
     int64_t n = 0;
     if (sqlite3_prepare_v2(cat->db,
@@ -2123,6 +2168,39 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
         return bd_fail_db(cat, "forget deleted files");
     }
     if (forgotten) *forgotten = n;
+    return BD_OK;
+}
+
+bd_status bd_forgotten_get(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t before_ms, bd_forgotten *out)
+{
+    memset(out, 0, sizeof(*out));
+    bd_then t;
+    bd_status s = bd_then_get(cat, before_ms, source_id, &t);
+    if (s != BD_OK || !t.job) return s;
+    char *in = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!in) return BD_ERR_NOMEM;
+    for (char *p = in; *p; p++) if (*p == '\\') *p = '/';
+    for (size_t n = strlen(in); n > 0 && in[n - 1] == '/'; n--) in[n - 1] = '\0';
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT f.files, f.sealed, f.forgot_ms, s.name||CASE WHEN f.dir='' THEN '' ELSE '/'||f.dir END FROM forgotten f JOIN sources s ON s.id=f.source_id"
+                                    " WHERE (?1=0 OR f.source_id=?1) AND (?2='' OR f.dir=?2 OR substr(f.dir,1,length(?2)+1)=?2||'/')"
+                                    " AND f.came_ms<=" BD_SQL_JOB_MS("?3") " AND f.gone_ms>" BD_SQL_JOB_MS("?3") " ORDER BY f.files DESC, 4", -1, &q, NULL) != SQLITE_OK) {
+        free(in);
+        return bd_fail_db(cat, "look for files forgotten since");
+    }
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, in, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, t.job);
+    while (bd_row(cat, q)) {
+        const char *dir = (const char *)sqlite3_column_text(q, 3);
+        if (!out->files) snprintf(out->dir, sizeof(out->dir), "%s", dir ? dir : "");
+        else if (dir && strcmp(out->dir, dir) != 0) out->more_dirs = 1;
+        out->files += sqlite3_column_int64(q, 0);
+        out->sealed += sqlite3_column_int64(q, 1);
+        if (sqlite3_column_int64(q, 2) > out->last_ms) out->last_ms = sqlite3_column_int64(q, 2);
+    }
+    sqlite3_finalize(q);
+    free(in);
     return BD_OK;
 }
 

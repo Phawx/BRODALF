@@ -2767,6 +2767,7 @@ $ restore-plan --before 2100-01-01 --json
  "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
+ "files_forgotten_since": 0,
  "no_copy": []
 }
 ! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:

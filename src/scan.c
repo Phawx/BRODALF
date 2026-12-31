@@ -1035,6 +1035,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         /* Many files changed at once in it, and the user did not say yet that
          * it was them. */
         "UPDATE alarms SET source_id=?1 WHERE source_id=?3 AND ?2=?2",
+        "UPDATE forgotten SET source_id=?1, dir=CASE WHEN dir='' THEN ?2 ELSE ?2||'/'||dir END WHERE source_id=?3",
         "UPDATE stars SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3",
         "UPDATE encrypt_paths SET source_id=?1, rel_path=CASE WHEN rel_path='' THEN ?2 ELSE ?2||'/'||rel_path END WHERE source_id=?3",
     };
@@ -8871,6 +8872,13 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 /* Many files changed at once: remembered until the user
                  * accepts it (U162), so a backup to a drive that holds none
                  * of them does not take them in without a word. */
+                if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
+                    if (bd_change_clear(cat, job, stats, log, log_ctx) != 0 || bd_commit(cat) != 0) {
+                        stats->files_junk = stats->change_over = 0;
+                        stats->change_rest = 0;
+                        bd_exec(cat, "ROLLBACK");
+                    }
+                }
                 if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
                     if (bd_mass_change_hold_scan(cat, job) == BD_OK) bd_commit(cat);
                     else bd_exec(cat, "ROLLBACK");

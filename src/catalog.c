@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 112
+#define BD_SCHEMA_VERSION 113
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -61,7 +61,7 @@ static const char *SCHEMA_SQL =
     "  deleted INTEGER NOT NULL DEFAULT 0,"
     "  last_seen_ms INTEGER NOT NULL,"  /* sources.scan_mark of the last scan that saw it; no time to show */
     "  rel_fold TEXT,"                  /* bd_path_key(rel_path): set on Windows only */
-    "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
+    "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* 1: the user has seen that it was deleted; 2: it came with a change that encrypted, and was cleared away (bd_change_clear) */
     "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder (or never brought to this
                                               * PC: unread, look_left_out_of). Like deleted_ack, 0 when deleted is 0 (BD_SQL_IS_THERE) */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
@@ -427,6 +427,14 @@ static const char *SCHEMA_SQL =
     "  first_bad INTEGER,"               /* offset in the test data of the first wrong block; NULL none */
     "  why TEXT);"                       /* failed: 'read' wrong or missing, 'write' refused, 'unreadable' */
     "CREATE INDEX drive_tests_of ON drive_tests(media_id);"
+    /* How many files the user stopped tracking (bd_deleted_forget) that a drive had: from when to when
+     * they were in the folder dir of the root, by the jobs that found them there first and gone, and when they
+     * were forgotten. For a restore to a date when they were there (bd_forgotten_get). sealed: of these, those
+     * with encrypted copies alone. */
+    "CREATE TABLE forgotten("
+    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
+    "  dir TEXT NOT NULL, came_ms INTEGER NOT NULL, gone_ms INTEGER NOT NULL, forgot_ms INTEGER NOT NULL,"
+    "  files INTEGER NOT NULL, sealed INTEGER NOT NULL);"
     /* The copies of files the user stopped tracking (bd_deleted_forget):
      * they stay on the drives, and a backup that finds one where a new
      * file of the same name goes says what it is (U219). */

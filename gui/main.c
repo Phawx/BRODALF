@@ -3232,6 +3232,8 @@ typedef struct job {
     int64_t before_ms;  /* restore: the files as they were then (bd_restore_opts.before_ms) */
     int before_change;  /* restore: only what a change of many files hit is as before it (bd_restore_opts.before_change) */
     int not_sure;       /* restore: with it, only the newer versions of those of which it cannot be told (bd_restore_opts.not_sure) */
+    int64_t others, forgotten; /* restore: files that are not in it: of only what a change hit, those that it did not (bd_restore_stats.files_others);
+                                * of a date, those there then and forgotten since */
     int64_t look;       /* restore: files to look at, as it cannot be told whether a change hit them, or who deleted them */
     int64_t newer, newer_ms; /* ... of which a drive has a newer version than was given, and the change's before_ms */
     wchar_t way_back[500]; /* backup: how to undo that change; the end of summary */
@@ -5284,6 +5286,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: came with the change of many files, so it is left out; no drive has it", N_(L"%ls: came with the change of many files, so it is left out. No drive has it."), 0},
     {"%p: came with the change of many files, so it is left out; the drives keep it (versions lists it)", N_(L"%ls: came with the change of many files, so it is left out. The drives keep it."), 0},
     {"%p: came with the change of many files, so it is left out; the drives keep it (deleted lists it)", N_(L"%ls: came with the change of many files, so it is left out. The drives keep it, and it is among the deleted files."), 0},
+    {"%p: went from its folder in the days of the change of many files, which is undone, and is not back; if that was not you, the drives hold it (deleted lists it)",
+     N_(L"%ls: went from its folder in the days of the change of many files, which is undone, and is not back. If that was not you, your drives hold it: it is among the deleted files."), 0},
+    {"%p: was changed in the days of the change of many files, which is undone, and is not back as it was; if that was not you, the drives hold it as before (versions lists it)",
+     N_(L"%ls: was changed in the days of the change of many files, which is undone, and is not back as it was. If that was not you, your drives hold it as before."), 0},
     {"%p: was new with the change of many files, so it is left out; if it is yours, get it with restore-version (versions lists it)",
      N_(L"%ls: was new with the change of many files, so it is left out. If it is yours, find it on the Files tab and restore it on its own."), 0},
     {"%p is in the database as there, and was left out of this restore, for no reason that BRODALF can say: take it as not restored",
@@ -8385,6 +8391,14 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(st.deleted_lost_only, L" %lld of the deleted files is only on a drive marked lost or broken.",
                       L" %lld of the deleted files are only on drives marked lost or broken."),
                 (long long)st.deleted_lost_only);
+        if (st.files_junk)
+            say(j, TN(st.files_junk, L" %lld of the deleted files came with a change of many files at once and looks encrypted: nothing was lost with it.",
+                      L" %lld of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them."), (long long)st.files_junk);
+        if (st.change_over && !st.change_rest) say(j, T(L" The change of many files at once is undone: no file is as it left it."));
+        else if (st.change_over)
+            say(j, TN(st.change_rest, L" The change of many files at once is undone, but for %lld file changed or deleted in the same days (the log names it): if that was not you, your drives hold it as before.",
+                      L" The change of many files at once is undone, but for %lld files changed or deleted in the same days (the log names them): if that was not you, your drives hold them as before."),
+                (long long)st.change_rest);
         if (st.skipped) say(j, TN(st.skipped, L" %lld file was left out by the skip lists.", L" %lld files were left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
@@ -8471,7 +8485,7 @@ static DWORD WINAPI worker(LPVOID arg)
         j->in_use = st.files_in_use;
         j->damaged = st.files_damaged;
         j->scan_read = st.files_seen > st.errors ? st.files_seen - st.errors : 0;
-        j->found_deleted = st.files_deleted + st.files_left_out;
+        j->found_deleted = st.files_deleted - st.files_junk + st.files_left_out;
         j->roots_missing = st.roots_missing - st.roots_waiting;
         j->links = st.links_not_followed;
         j->roots_back = st.roots_back;
@@ -9182,6 +9196,26 @@ static DWORD WINAPI worker(LPVOID arg)
                 format_time_ms(yours.changed_ms, when, 160);
                 say(j, TN(yours.files, L" %lld file had changed or was gone at once by the scan of %ls, and is as that left it. %ls",
                           L" %lld files had changed or were gone at once by the scan of %ls, and are as that left them. %ls"), (long long)yours.files, when, said_on);
+            }
+            if (j->before_ms && !j->before_change && !j->undo_changes) {
+                bd_forgotten lost;
+                if (bd_forgotten_get(g_cat, j->source_id, j->rel, j->before_ms, &lost) == BD_OK && lost.files) {
+                    wchar_t when[160], *dir = widen(lost.dir);
+                    for (wchar_t *p = dir; p && *p; p++) if (*p == L'/') *p = L'\\';
+                    format_time_ms(lost.last_ms, when, 160);
+                    say(j, TN(lost.files, L" Not in it: %lld file that was there then and was forgotten since (%ls), so BRODALF knows no more of it.",
+                              L" Not in it: %lld files that were there then and were forgotten since (the last on %ls), so BRODALF knows no more of them."), (long long)lost.files, when);
+                    if (lost.sealed < lost.files)
+                        say(j, TN(lost.files, L" Look for its copy in the BRODALF folder of your drives, under %ls, and copy it back by hand.",
+                                  L" Look for their copies in the BRODALF folder of your drives, under %ls, and copy them back by hand."), dir ? dir : L"");
+                    j->forgotten = lost.files;
+                    free(dir);
+                }
+            }
+            if (j->undo_changes && rs.files_others) {
+                j->others = rs.files_others;
+                say(j, TN(rs.files_others, L" Only what the change hit is in this. %lld other file that your drives hold is not: Restore everything... brings all of them.",
+                          L" Only what the change hit is in this. %lld other files that your drives hold are not: Restore everything... brings all of them."), (long long)rs.files_others);
             }
             if (j->not_sure)
                 say(j, T(L" They are the newer versions of files of which it could not be told whether a change of many files hit them: look at them, and keep those that are right."));
@@ -24483,9 +24517,9 @@ static void add_held(wtext *t, const bd_mass_past *p);
 /* Files gone from what is restored, or changed in place, in a change of many
  * files at once, as ransomware leaves it: a restore of what is there now has
  * not got the first, and brings some of the others back as it left them.
- * 1 restore them as they were instead, 2 restore what is there now, 0 no;
+ * 1 all of it, with those as they were before, 2 restore what is there now, 0 no;
  * 3 there are none, and nothing was asked. */
-static int ask_restore_hit(int64_t source_id, const char *rel)
+static int ask_restore_hit(int64_t source_id, const char *rel, int everything)
 {
     bd_restore_hit h;
     if (bd_restore_hit_get(g_cat, source_id, rel, &h) != BD_OK || (!h.gone && !h.changed && !h.as_now)) return 3;
@@ -24518,7 +24552,8 @@ static int ask_restore_hit(int64_t source_id, const char *rel)
         free(held.p);
     }
     TASKDIALOG_BUTTON b[3] = {
-        {4310, T(L"Restore the files as they were before the change\nEvery file that changed or is gone, from the drives, into a folder you choose. Nothing there is overwritten.")},
+        {4310, everything ? T(L"Restore everything, with the files of this change as they were before it\nEvery other file comes as it was backed up last. Nothing is overwritten.")
+                          : T(L"Restore it, with the files of this change as they were before it\nEvery other file comes as it was backed up last. Nothing is overwritten.")},
         {4311, h.gone ? T(L"Restore what is in the folders now\nWithout the files that are gone.")
                : h.as_now ? T(L"Restore what is in the folders now\nThe files that were backed up after they changed come back as they are now.")
                           : T(L"Restore what is in the folders now\nThe files that changed come back as they were backed up last.")},
@@ -24982,9 +25017,15 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
     }
     int one_root = !changed && r->source_id && !*rel; /* a whole backup root */
     if (!changed && (whole || (r->is_dir && r->state != BD_STATE_DELETED))) {
-        int as = ask_restore_hit(r->source_id, rel);
+        int as = ask_restore_hit(r->source_id, rel, whole && !source_id);
         if (!as) return 0;
-        if (as == 1) return restore_selection_as(1, 0, 1, 0);
+        if (as == 1) {
+            /* All that was asked for, the files of the change that waits as they were before it. */
+            if (!g_ransom.clean && !clean_ask()) return 0;
+            before = bd_change_since(g_cat);
+            if (before < 0) before = 0;
+            ro.before_change = 1;
+        }
         if (as == 3) {
             const int way = ask_mass_past(r->source_id, rel, whole && !source_id ? 0 : 1, &before);
             if (!way) return 0;
@@ -25009,7 +25050,9 @@ static int restore_selection_as(int whole, int64_t source_id, int changed, int64
         int64_t gone = 0;
         bd_status gs = restore_plan_wait(r->source_id, rel, NULL, &gone_only, NULL, NULL, &dc);
         if (gs == BD_ERR_CANCELLED) return 0;
-        if (gs == BD_OK) gone = dc.files - dc.files_no_copy;
+        int64_t junk = 0; /* what an attack left, and was cleared away: nobody wants that back */
+        if (bd_deleted_junk(g_cat, r->source_id, rel, &junk) != BD_OK) junk = 0;
+        if (gs == BD_OK) gone = dc.files - dc.files_no_copy - junk;
         /* Those that the choice before brings are not asked about again. */
         int64_t with_change = 0;
         if (ro.before_change) bd_list_change_files(g_cat, before, r->source_id, rel, BD_CHANGE_HIT, less_deleted_cb, &gone, NULL);
@@ -25879,9 +25922,9 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                          sel);
             else
                 swprintf(q, 700, TN(sel, L"Forget %d deleted file?\n\nBRODALF stops tracking it and its copies, so it can no longer restore "
-                                         L"it. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone.",
+                                         L"it, not even as it was on an earlier date. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone.",
                                     L"Forget %d deleted files?\n\nBRODALF stops tracking them and their copies, so it can no longer restore "
-                                    L"them. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."),
+                                    L"them, not even as they were on an earlier date. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."),
                          sel);
             /* It cannot be undone: the tick box stays here (UX review
              * 0.19.0, 31). The question is the first paragraph. */
@@ -38044,6 +38087,11 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped)
             g_jp_act[1] = JA_PAST_MINE;
             SetWindowTextW(g_jp_btn[1], T(L"I made that change"));
         }
+    } else if (j->kind == JOB_RESTORE && (j->others > 0 || j->forgotten > 0) && j->look <= 0 && j->newer <= 0 && !j->n_problems) {
+        /* As it was asked for, and not all there is: that is not to be taken for a whole restore. */
+        const int64_t n = j->others > 0 ? j->others : j->forgotten;
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, TN(n, L"Restored, without %lld other file", L"Restored, without %lld other files"), (long long)n);
     } else if (j->kind == JOB_RESTORE && (j->look > 0 || j->newer > 0) && !j->n_problems) {
         /* Done, but with files that only the person can judge. */
         g_jp_state = JP_PROBLEM;

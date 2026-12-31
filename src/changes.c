@@ -2327,8 +2327,8 @@ bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *re
 /* SQL: contents that can be read from end to end: no encryption left them. */
 #define CAN_BE_READ(v) "(COALESCE(" v ".looks,0) IN (" BD_STR(LOOKS_TEXT) "," BD_STR(LOOKS_WHOLE) "))"
 /* SQL: node n, there with version cv, is still as the change that waits (alarm al) left it, by the scan ?1: it turned;
- * or it was found with that and nobody can say that it did not; or it was hit and is something else by now that cannot be
- * read either. Of a change that encrypted nothing: all that was found since. What this scan is the first to find
+ * or it was found with that and nobody can say that it did not; or it was hit and is something else by now that looks
+ * encrypted too. Of a change that encrypted nothing: all that was found since. What this scan is the first to find
  * is judged by itself after this (bd_mass_change_hold_scan), unless it looks encrypted. */
 #define STILL_HIT                                                                                          \
     "SELECT 1 FROM temp.change_ev e CROSS JOIN versions cv ON cv.first_job>=al.first_job OR cv.id IN (SELECT id FROM temp.change_ver WHERE ev=0 AND how=" BD_STR(CHANGE_HIT) ")" \
@@ -2336,7 +2336,7 @@ bd_status bd_restore_went_get(bd_catalog *cat, int64_t source_id, const char *re
     " WHERE e.ev=0 AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND (al.source_id IS NULL OR al.source_id=n.source_id) AND " BD_SQL_NOT_FIRST("cv") \
     " AND (ch.how=" BD_STR(CHANGE_HIT)                                                                      \
     "  OR (" BD_SQL_HELD("cv", "n") " AND CASE WHEN e.encrypts THEN cv.first_job<=e.scan AND NOT " CAN_BE_READ("cv") " ELSE cv.first_job<?1 END)" \
-    "  OR (e.encrypts AND NOT " CAN_BE_READ("cv") " AND EXISTS(SELECT 1 FROM temp.change_ver wh WHERE wh.node_id=n.id AND wh.ev=0 AND wh.how=" BD_STR(CHANGE_HIT) ")))"
+    "  OR (e.encrypts AND (cv.looks IS NULL OR cv.looks IN " LOOKS_NOT_TOLD " OR cv.looks=" BD_STR(LOOKS_WEAK) ") AND EXISTS(SELECT 1 FROM temp.change_ver wh WHERE wh.node_id=n.id AND wh.ev=0 AND wh.how=" BD_STR(CHANGE_HIT) ")))"
 /* SQL: node n went from its folder with that change, was good, and is not back. One or two that nothing took the place
  * of are as likely the person's own doing: they are listed with the deleted files (FEW_MIN). */
 #define STILL_GONE                                                                                         \

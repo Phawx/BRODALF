@@ -4923,7 +4923,8 @@ static int64_t mass_first_job(bd_catalog *cat, int64_t media_id, int64_t source_
                            "WITH h AS MATERIALIZED (SELECT n.id AS nid, " HELD_NO("n") " AS vno"
                            "  FROM json_each(?20) tk CROSS JOIN nodes n INDEXED BY nodes_kind ON n.kind=tk.value)"
                            " SELECT COALESCE(MIN(CASE WHEN n.deleted<>0 THEN n.since ELSE COALESCE((SELECT MIN(v.first_job) FROM versions v"
-                           "  WHERE v.node_id=n.id AND v.version_no>h.vno AND (" BD_SQL_TAKEN("v") " IS NULL OR " BD_SQL_HELD("v", "n") ")),"
+                           /* Since it held last what the drive has: what an attack left that was undone since is no part of this. */
+                           "  WHERE v.node_id=n.id AND v.version_no>h.vno AND v.first_job>=COALESCE((SELECT MAX(p.to_job) FROM past p WHERE p.node_id=n.id AND p.version_id=hv.id),0) AND (" BD_SQL_TAKEN("v") " IS NULL OR " BD_SQL_HELD("v", "n") ")),"
                            "  n.since) END),0)"
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
                            " WHERE n.is_dir=0 AND ((n.deleted=0 AND hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")"

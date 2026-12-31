@@ -21,7 +21,7 @@ app=Ui(DB,wait=4)
 def s1(): step("Red new"); plugl("red",red); app.settle(pol("Red"),"red-new",10)
 def s2():
     step("p20 deleted on the PC, week 2; Red out, the second stick in, nothing answered"); (SRC/"Photos/p20.jpg").unlink(); edit(2)
-    app.button("Scan now"); time.sleep(4); unplug("red"); app.settle(pol("?"),"red-out",4); plugl("blue",blue); app.settle([(r"Never ask about","Not now")]+pol("?"),"second",8); app.main("a2-not-answered")
+    app.button("Scan now"); time.sleep(4); app.settle(pol("?"),"x",3); unplug("red"); app.settle(pol("?"),"red-out",4); plugl("blue",blue); app.settle([(r"Never ask about","Not now")]+pol("?"),"second",8); app.main("a2-not-answered")
     cli("deleted",DB); cli("need",DB)
 def s3():
     step("WRONG answer: it is Red, wiped"); app.menu("Tools->Drives..."); time.sleep(1.5); app.shot("a3-drives"); app.keys("{ESC}"); time.sleep(1)

@@ -3,13 +3,13 @@ import hashlib, traceback, random, shutil, datetime
 N=[0]
 def sha(p):
     h=hashlib.sha256()
-    with open("\\\\?\\"+str(p),"rb") as f:
+    with open("\\\\?\\"+os.path.abspath(str(p)),"rb") as f:
         for b in iter(lambda:f.read(1<<20),b""): h.update(b)
     return h.hexdigest()
 def tree(d, skip=()):
     r={}
-    for b,ds,fs in os.walk(str(d)):
-        ds[:]=[x for x in ds if x not in ("System Volume Information","$RECYCLE.BIN") and x not in skip]
+    for b,ds,fs in os.walk(os.path.abspath(str(d))):
+        ds[:]=[x for x in ds if not x.startswith("My ") and x not in ("System Volume Information","$RECYCLE.BIN") and x not in skip]
         for f in fs:
             p=os.path.join(b,f)
             try: r[os.path.relpath(p,str(d)).replace("\\","/")]=sha(p)

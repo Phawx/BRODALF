@@ -10146,8 +10146,9 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                  restore_left(rs) + rs->files_older_version);
     say_undone(cat, rs);
     if (rs->files_others)
-        printf(CATF("only what the change hit is in this. %s, which it did not hit, %s not in it: restore <database> <folder>\n--before-change brings every file\n"),
-               count_of(rs->files_others, "other file that your drives hold", "other files that your drives hold"), rs->files_others == 1 ? "is" : "are");
+        printf(CATF("only what the change hit is in this: %s not. This brings every file:\n"
+                    "  brodalf-cli restore <database> <folder to restore to> --before-change\n"),
+               count_of(rs->files_others, "other file that your drives hold is", "other files that your drives hold are"));
     if (g_rs_few && say_few(cat, g_rs_source, g_rs_rel, 0, -1)) g_rs_few = 2;
     say_not_undone(cat);
     if (g_rs_opts) say_not_followed(cat, g_rs_source, g_rs_rel, g_rs_opts, 0);

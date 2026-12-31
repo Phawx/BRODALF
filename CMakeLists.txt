@@ -1145,6 +1145,14 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r14_d2_whole
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r14_d2_whole.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r14-d2-whole)
+            # A change that was undone is over, and only then; junk cleared away, files
+            # forgotten, and all of what was asked for; then random months.
+            add_test(NAME r15_e1_over
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r15_e1_over.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r15-e1-over)
+            add_test(NAME r15_e1_stories
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r15_e1_stories.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r15-e1-stories 1-8 59 63 65 79 89 112 120)
             add_test(NAME r14_d2_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r14_d2_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r14-d2-stories

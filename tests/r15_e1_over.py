@@ -488,7 +488,7 @@ def everything(name, way):
     same("--before-change", good, got)
     got, said = pc.restored("--changed")
     same("--changed", {p: good[p] for p in hit}, {p: b for p, b in got.items() if p in hit})
-    expect("--changed says how many others there are: " + said, "%d other files that your drives hold" % (80 - len(got)) in said)
+    expect("--changed says how many others there are: " + said, "%d other files that your drives hold are not" % (80 - len(got)) in said)
 
 
 # ---- forgotten files

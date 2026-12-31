@@ -1248,11 +1248,11 @@ static int names_find(bd_catalog *cat, hits *h)
         if (of) of->any++;
     }
     if (!rc && any) rc = own_in_alarms(h, v, n);
-    /* A scan that raised an alarm needs no other evidence. */
+    /* A scan that raised an alarm needs no other evidence, but a vault that came as others went is the person's. */
     for (int way = 0; way < 2; way++)
         for (size_t i = 0; i < n && !rc && any; i++) {
             hit_row *r = v[i].r;
-            if (r->pair || !v[i].like || v[i].dir == NOWHERE || !own_scan_of(h, r->job, r->src)) continue;
+            if (r->pair || !v[i].like || v[i].vault || v[i].dir == NOWHERE || !own_scan_of(h, r->job, r->src)) continue;
             folder_pair *at = folder_of(f, nf, r->job, r->src, v[i].dir);
             if (!at->something) continue;
             if (way) {
@@ -2405,16 +2405,23 @@ static int pick_since(bd_catalog *cat, int64_t since_ms)
     return bd_exec(cat, sql) == 0 ? 1 : -1;
 }
 
+/* SQL: what file nid held first is what change ev made: found otherwise again, it is no file that was there before it. */
+#define MADE_BY(nid, ev)                                                                                     \
+    "EXISTS(SELECT 1 FROM temp.change_ver mb JOIN versions mv ON mv.id=mb.id WHERE mb.node_id=" nid " AND mb.ev=" ev " AND mb.how=" BD_STR(CHANGE_HIT) " AND NOT " BD_SQL_NOT_FIRST("mv") ")"
 /* SQL: the files that change ev changed or took from their folders, and has not made: those that it is spoken of by number. */
 #define ITS_FILES(ev)                                                                                        \
-    "(SELECT iv.node_id FROM temp.change_ver iv JOIN versions v ON v.id=iv.id WHERE iv.ev=" ev " AND iv.how<>" BD_STR(CHANGE_KEPT) " AND NOT iv.anew AND " BD_SQL_NOT_FIRST("v") \
+    "(SELECT iv.node_id FROM temp.change_ver iv JOIN versions v ON v.id=iv.id WHERE iv.ev=" ev " AND iv.how<>" BD_STR(CHANGE_KEPT) " AND NOT iv.anew AND " BD_SQL_NOT_FIRST("v") " AND NOT " MADE_BY("iv.node_id", ev) \
     " UNION SELECT node_id FROM temp.change_went WHERE ev=" ev ")"
+/* SQL: version v has no copy of its own to restore, but another file with the same contents has: a restore brings it
+ * from that (temp.same_now). The files with copies are looked up once, and only where v is asked for. */
+#define HELD_BY_A_TWIN(v) "(" v ".hash IN (SELECT tw.hash FROM versions tw WHERE " BD_SQL_RESTORABLE_OWN("tw.id") "))"
 /* SQL: what the drives hold of node n as it was before the changes picked: 2 just that, 1 an older version alone,
  * -1 just that, but only drives marked lost, 0 nothing.
  * All that is said of what drives hold comes from this one, never from how many files there were. */
 #define HELD_AS_BEFORE                                                                                      \
     "(CASE WHEN EXISTS(SELECT 1 FROM versions jv WHERE jv.id=" BD_SQL_JUST_BEFORE_CHANGE("n") " AND " BD_SQL_RESTORABLE_OWN("jv.id") ") THEN 2" \
     " WHEN EXISTS(SELECT 1 FROM versions jv WHERE jv.id=" BD_SQL_BEFORE_CHANGE("n") " AND " BD_SQL_RESTORABLE_OWN("jv.id") ") THEN 1" \
+    " WHEN EXISTS(SELECT 1 FROM versions jv WHERE jv.id=" BD_SQL_JUST_BEFORE_CHANGE("n") " AND " HELD_BY_A_TWIN("jv") ") THEN 2" \
     " WHEN EXISTS(SELECT 1 FROM copies lc WHERE lc.version_id=" BD_SQL_JUST_BEFORE_CHANGE("n") " AND lc.state='ok') THEN -1 ELSE 0 END)"
 
 /* p, of event ev: 1 there is something to say of it, 0 not, -1 it fails. What it
@@ -2440,7 +2447,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     int apart = e[2] > e[0] && (e[6] || !e[4]);
     snprintf(sql, sizeof(sql),
              "WITH c AS (SELECT nid, MAX(gone) AS gone, MIN(job) AS job, MAX(hit) AS hit FROM (SELECT cv.node_id AS nid, 0 AS gone, cv.job AS job, cv.how<>" BD_STR(CHANGE_UNSURE) " AS hit FROM temp.change_ver cv JOIN versions v ON v.id=cv.id"
-             "   WHERE cv.ev=%d AND cv.how<>" BD_STR(CHANGE_KEPT) " AND " BD_SQL_NOT_FIRST("v") " AND NOT cv.anew UNION ALL SELECT node_id, 1, job, 1 FROM temp.change_went WHERE ev=%d) GROUP BY nid)"
+             "   WHERE cv.ev=%d AND cv.how<>" BD_STR(CHANGE_KEPT) " AND " BD_SQL_NOT_FIRST("v") " AND NOT cv.anew AND NOT " MADE_BY("cv.node_id", "cv.ev") " UNION ALL SELECT node_id, 1, job, 1 FROM temp.change_went WHERE ev=%d) GROUP BY nid)"
              " SELECT COALESCE(SUM(c.job>=%lld),0), COALESCE(SUM(c.gone AND c.job>=%lld),0), COALESCE(SUM(c.job<%lld),0), COALESCE(SUM(NOT c.hit),0) FROM c JOIN nodes n ON n.id=c.nid WHERE " BD_SQL_ACTIVE("n"),
              ev, ev, (long long)(apart ? e[2] : 0), (long long)(apart ? e[2] : 0), (long long)(apart ? e[2] : 0));
     if (scope_ask(cat, sql, 0, "", 0, 0, x, 4) != 0) return -1;
@@ -2448,7 +2455,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     p->files_readable = x[3];
     p->files_deleted = x[1];
     snprintf(sql, sizeof(sql), "SELECT COALESCE(SUM(held=2),0), COALESCE(SUM(held=1),0), COALESCE(SUM(held=0),0), COALESCE(SUM(held=-1),0), (SELECT COUNT(*) FROM temp.change_ver tv JOIN nodes n ON n.current_version_id=tv.id WHERE tv.ev=%d AND tv.turned AND NOT n.deleted)"
-                               " FROM (SELECT " HELD_AS_BEFORE " AS held FROM nodes n WHERE n.id IN " ITS_FILES("%d") " AND " BD_SQL_ACTIVE("n") " LIMIT -1)", ev, ev, ev); /* LIMIT: each held worked out once (SQLite joins the two queries else) */
+                               " FROM (SELECT " HELD_AS_BEFORE " AS held FROM nodes n WHERE n.id IN " ITS_FILES("%d") " AND " BD_SQL_ACTIVE("n") " LIMIT -1)", ev, ev, ev, ev); /* LIMIT: each held worked out once (SQLite joins the two queries else) */
     if (scope_ask(cat, sql, 0, "", 0, 0, held, 5) != 0) return -1;
     p->files_held = held[0];
     p->files_held_older = held[1];
@@ -2462,7 +2469,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     }
     if (scope_ask(cat, "SELECT COALESCE(SUM(back),0), COALESCE(SUM(back AND sure),0), COALESCE(SUM(came),0), COALESCE(SUM(unsure),0), COALESCE(SUM(back AND sure AND own AND job<?3),0), COALESCE(SUM(own AND (back OR came)),0), COALESCE(SUM(own AND back AND sure),0),"
                        " COALESCE(SUM(NOT deleted AND kept),0), COALESCE(SUM(own AND NOT deleted AND how=" BD_STR(CHANGE_HIT) "),0), COALESCE(SUM(back AND NOT own),0) FROM (SELECT"
-                       " NOT kept AND (SELECT " BD_SQL_RESTORABLE_OWN("gv.id") " FROM versions gv WHERE gv.id=" BD_SQL_BEFORE_CHANGE("n") ") IS TRUE AS back,"
+                       " NOT kept AND (SELECT " BD_SQL_RESTORABLE_OWN("gv.id") " OR " HELD_BY_A_TWIN("gv") " FROM versions gv WHERE gv.id=" BD_SQL_BEFORE_CHANGE("n") ") IS TRUE AS back,"
                        " NOT kept AND NOT deleted AND first AS came, (NOT deleted AND kept) OR " BD_SQL_UNSURE_IN("n") " OR " CAME_UNTOLD("n") " AS unsure,"
                        " deleted=0 OR how IS NOT NULL OR EXISTS(SELECT 1 FROM temp.change_went cw WHERE cw.node_id=n.id AND cw.paired) AS sure,"
                        " COALESCE(job, (SELECT MIN(cw.job) FROM temp.change_went cw WHERE cw.node_id=n.id)) AS job, own, deleted, how, kept"

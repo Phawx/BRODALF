@@ -42,6 +42,7 @@ class Life:
         self.good = {}      # what the person has, or had until something encrypted it
         self.hit = {}       # the files that were: path -> where what is left of it lies
         self.spoiled = set()
+        self.junk = set()   # of those what the person threw away: --changed puts back all that went since a drive had it
         self.went = {}      # deleted by the person since the first attack
         self.theirs = set()
         self.job = {}       # the big job that they answered for: path -> contents
@@ -150,6 +151,7 @@ class Life:
         for p, q in self.hit.items():
             path = os.path.join(self.pc.docs, q)
             if os.path.exists(path):
+                self.junk.add(self.now(q))
                 os.remove(path)
             self.pc.write(p, self.good[p])
         self.hit = {}
@@ -251,10 +253,10 @@ class Life:
             elif code != 2 and (b in held or p in got):
                 bad.append("%s is %s, and the restore ends with %d" % (p, "not in it" if p not in got else "not as it was", code))
         for p, b in sorted(self.went.items()):
-            if b and b in held and p not in self.copied and "Copy of " not in p and p not in got and "--before " not in way and not alone and (not self.named(p, words) or code != 2) and self.while_attack.get(p):
+            if b and b in held and p not in self.copied and "Copy of " not in p and p not in got and "--before " not in way and not alone and (not self.named(p, words) or code != 2) and self.while_attack.get(p) and not self.few:
                 bad.append("%s was there before and is gone since: %s, exit %d" % (p, "named" if self.named(p, words) else "not a word", code))
         for p, b in sorted(got.items()):
-            if b in self.spoiled and p not in self.unsure and (not self.named(p, words) and not any(self.named(o, words) for o, q in self.hit.items() if q == p) or code != 2 and not self.yes):
+            if b in self.spoiled and p not in self.unsure and not (alone and b in self.junk) and (not self.named(p, words) and not any(self.named(o, words) for o, q in self.hit.items() if q == p) or code != 2 and not self.yes):
                 bad.append("%s is in it, encrypted, %s, exit %d" % (p, "named" if self.named(p, words) else "not a word", code))
         # Whose work a file is.
         for line in re.findall(r"your own work[^:\n]*: (.*)", said):
@@ -292,7 +294,7 @@ class Life:
     def tell(self):
         pc, r = self.pc, self.r
         self.begin()
-        self.waves, self.yes, self.answered, self.while_attack, self.old = 0, False, False, {}, dict(self.seen)
+        self.few, self.waves, self.yes, self.answered, self.while_attack, self.old = False, 0, False, False, {}, dict(self.seen)
         ending = r.choice((".zz9", ".lockd", ".x3f9a", ".crypted"))
         kind = r.choice(("two ways", "two ways", "returns", "returns", "twins", "folder", "never", "never", "job", "job", "copy", "away", "lost", "mixed"))
         self.story.append(kind)
@@ -368,8 +370,7 @@ class Life:
                 files = [p for p in files if p.startswith("Album/")] or files[:0]
                 files = files or [p for p in self.whole() if p.startswith("d3/")]
             self.attack(files, way, ending, folder)
-            if len(files) < 4:
-                self.while_attack = {}  # nor of what went beside so few
+            self.few |= len(files) < 4  # nor is a word promised of what went beside so few
             self.waves += 1
             yes = r.random() < .6
             did.append(self.scan_and_back_up(yes, only_scan=r.random() < .15))

@@ -201,6 +201,24 @@ def never_backed_up(name, new, old):
     return pc
 
 
+@story()
+def held_by_a_twin(name):
+    """Copied and not backed up yet, but the drives have the contents: a restore brings the copy too, and it is said so."""
+    pc = begun(name)
+    held = [p for p in sorted(tree(pc.docs)) if p.startswith("d1/")]
+    for p in held:
+        pc.write("Copies/" + p[3:], tree(pc.docs)[p])
+    pc.run("scan", pc.db)
+    good = tree(pc.docs)
+    pc.days(1)
+    turn(pc, [p for p in good if p.startswith("Copies/")], "name")
+    pc.run("scan", pc.db)
+    said = pc.run("changed", pc.db, ok=(0, 2))
+    expect("none is said never to have been backed up", "never backed up" not in said and "--before-change" in said)
+    undone(pc, good)
+    return pc
+
+
 @story("away", "lost")
 def on_one_drive_only(name, how):
     pc = begun(name)
@@ -262,6 +280,31 @@ def a_job_of_ones_own(name, ending, letters):
     expect("one is, several are", not re.search(r"(?:[2-9]|\d\d) files came with it and is", pc.log[-1]))
     got, said = pc.restored("--before-change", "--before", min(date))
     expect("and undoes it", not any(got.get(p) == mine[p] for p in mine if p.startswith("Album/")))
+    return pc
+
+
+@story("vault", "7z")
+def files_put_away_by_oneself(name, how):
+    """Into a vault, while the folders they were in stay there empty; or packed each for itself, and one packed again."""
+    pc = begun(name)
+    some = [p for p in sorted(tree(pc.docs)) if p[:2] in ("d1", "d2", "d3")]
+    for p in some:
+        pc.write("Vault/d/%s/%s.c9r" % (pc.r.randbytes(15).hex().upper(), pc.r.randbytes(20).hex()) if how == "vault" else p + ".7z",
+                 (b"" if how == "vault" else b"7z\xbc\xaf\x27\x1c\0\4") + pc.r.randbytes(2000))
+        os.remove(os.path.join(pc.docs, p))
+    if how == "vault":
+        pc.write("Vault/vault.cryptomator", b"eyJraWQiOiJtYXN0ZXJrZXlmaWxlOm1hc3RlcmtleS5jcnlwdG9tYXRvciIs")
+    backup(pc, yes=True)
+    if how == "7z":
+        pc.days(1)
+        pc.write(some[0] + ".7z", b"7z\xbc\xaf\x27\x1c\0\4" + pc.r.randbytes(2100))
+        backup(pc)
+    mine = tree(pc.docs)
+    pc.days(20)
+    same("the plain restore", mine, pc.restored()[0])
+    said = pc.run("changed", pc.db, ok=(0, 2))
+    expect("it is undone only by its date", re.findall(r"(--before-change.*)", said) and not re.search(r"--before-change *$", said, re.M))
+    expect("the drives hold all of it as before", "drives still hold them as before" in said and "%d files were changed or gone" % len(some) in said)
     return pc
 
 

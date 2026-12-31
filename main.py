@@ -79,7 +79,7 @@ def twins():
         finally: app.close()
         a.unplug()
 def one(tag):
-    d=Drive(tag,mb=1600); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,members=None,filter=lambda m,p: None if m.name in(".","./") else m); want=json.loads((HERE/f"{tag}.json").read_text())
+    dv=d=Drive(tag,mb=1600); tarfile.open(HERE/f"{tag}.tar.gz").extractall(d.root,members=None,filter=lambda m,p: None if m.name in(".","./") else m); want=json.loads((HERE/f"{tag}.json").read_text())
     db=W/f"{tag}.brodalf"; cli("recover",d.root,db); cli("restore",db,W/f"{tag}-cli"); compare(tag+" cli plain",want,W/f"{tag}-cli")
     app=App(db,wait=6)
     try:
@@ -91,7 +91,7 @@ def one(tag):
         app.win.set_focus(); app.keys("^6"); time.sleep(1); app.shot(tag+"-tab"); app.button("Restore everything...")
         walk(app,tag,W/f"{tag}-gui"); time.sleep(2); app.shot(tag+"-end"); print("WINDOW TEXT\n"+logtext(app))
         dests=[p for p in W.iterdir() if p.name==f"{tag}-gui"]; compare(tag+" GUI default",want,dests[0])
-    finally: app.close(); d.unplug()
+    finally: app.close(); dv.unplug()
 
 for f,a in((never,()),(twins,()),(one,("tagaes",)),(one,("webpaes",)),(one,("aes",))):
     print("\n#################",f.__name__,a)

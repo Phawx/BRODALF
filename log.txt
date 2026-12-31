@@ -1,0 +1,959 @@
+
+===== 20:51:26 STEP 1 wrong answer; the real Red back; not now; restore everything
+windows: [('one.brodalf - BRODALF', 'BrodalfMain')]
+shot 001-Twin
+DIALOG 001 [BRODALF] Use this drive for backups? / Twin (Y:\) holds 1.5 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.
+   BUTTONS ['Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Close']
+   -> press Set it up as a backup drive
+shot 002-Twin
+DIALOG 002 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at Y:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.
+
+Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+   BUTTONS ['No, set it up as a new drive', 'Red', 'Cancel', 'No, set it up as a new drive', 'Red', 'Cancel', 'Close']
+   -> press Red
+shot 003-Twin
+DIALOG 003 [BRODALF] MainInstructionIcon / Set this disk up again as Red? / Its 210 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+
+Note: The disk at Y:\ may as well be another one: what it says of itself does not tell it from Red.
+   BUTTONS ['Set it up again', 'Cancel', 'Set it up again', 'Cancel', 'Close']
+   -> press Set it up again
+shot 004-after-Twin
+LOG:
+   . 8:51:35 PM   Skipped a link: My Pictures
+   . 8:51:35 PM   Skipped a link: My Videos
+   . 8:51:35 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:35 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:46 PM   No backup drive is plugged in.
+   . 8:51:48 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:51:53 PM   Skipped a link: My Music
+   . 8:51:53 PM   Skipped a link: My Pictures
+   . 8:51:53 PM   Skipped a link: My Videos
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:53 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:54 PM   Backup to Red done: 210 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Letters
+   : 30 of 30 on a plugged-in drive
+   : Red
+   : File folder
+   : School
+   : Taxes
+   : Visual Studio 18
+   : Work
+   : 60 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up: a good copy is on a drive
+   : that is plugged in.
+   : Files
+   : 150 of 150 have a copy on a
+   : plugged-in drive
+   : Backed up
+   : 150 of 150 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : Database: one.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:51 PM
+BIG BUTTON: Set up another drive... True
+BYTES Twin: 0 PC files have no whole copy there []
+shot 005-redback
+DIALOG 005 [BRODALF] Have the copies in this folder count again? / Z:\ holds BRODALF's folder of Red from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, Red, older copies, and reads every copy in it. Nothing in it is changed but its drive ID file.
+   BUTTONS ['Have them count', 'Not now', 'Have them count', 'Not now', 'Close']
+   -> press Not now
+WARN 1 warning: show it
+shot 006-redback
+LOG:
+   . 8:51:35 PM   Skipped a link: My Videos
+   . 8:51:35 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:35 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:46 PM   No backup drive is plugged in.
+   . 8:51:48 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:51:53 PM   Skipped a link: My Music
+   . 8:51:53 PM   Skipped a link: My Pictures
+   . 8:51:53 PM   Skipped a link: My Videos
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:53 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:54 PM   Backup to Red done: 210 files copied (14 MB), 0 already there, 0 failed.
+   . 8:52:07 PM   No backup drive is plugged in.  (×2)
+   . 
+HEAD:
+   : 0	older:Z:\
+   : Letters
+   : 0 of 30 on a plugged-in drive
+   : Red
+   : File folder
+   : School
+   : Taxes
+   : Visual Studio 18
+   : Work
+   : 0 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up, but the drive is not
+   : plugged in.
+   : Files
+   : 0 of 150 have a copy on a plugged-in
+   : drive
+   : Backed up
+   : 150 of 150 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : None of them
+   : Database: one.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:51 PM
+BIG BUTTON: Set up another drive... True
+shot local1
+shot 007-r1
+DIALOG 007 [BRODALF] Take files from this disk too? / Z:\ holds BRODALF's folder of Red from before it was set up again, so that drive was not wiped, and its copies do not count now. BRODALF then keeps this folder as a drive of its own, Red, older copies, its copies count again, and the restore can use them. Nothing in it is changed but its drive ID file.
+   BUTTONS ['Have them count', 'Restore without them', 'Have them count', 'Restore without them', 'Close']
+   -> press Have them count
+FOLDER DIALOG ['Each backup root gets a folder named after it; nothing there is overwritten.'] -> C:\r1
+shot 008-r1-folder
+folder dlg: Choose where to put the restored files.
+shot 009-r1
+LOG:
+   . 8:51:35 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:46 PM   No backup drive is plugged in.
+   . 8:51:48 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:51:53 PM   Skipped a link: My Music
+   . 8:51:53 PM   Skipped a link: My Pictures
+   . 8:51:53 PM   Skipped a link: My Videos
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:53 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:54 PM   Backup to Red done: 210 files copied (14 MB), 0 already there, 0 failed.
+   . 8:52:07 PM   No backup drive is plugged in.  (×2)
+   . 8:52:27 PM   Red, older copies is plugged in.
+   . 8:52:31 PM   Restored 210 files (14 MB) into C:\r1.
+   . 
+HEAD:
+   : Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   : Files that restores left alone: none.
+   : Database: one.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:51 PM
+COMPARE : want 149 got 150 missing [] wrong [] extra ['Taxes/doc 008.txt']
+COMPARE : want 60 got 60 missing [] wrong [] extra []
+shot 010-after-r1
+LOG:
+   . 8:51:35 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:46 PM   No backup drive is plugged in.
+   . 8:51:48 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:51:53 PM   Skipped a link: My Music
+   . 8:51:53 PM   Skipped a link: My Pictures
+   . 8:51:53 PM   Skipped a link: My Videos
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:53 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:54 PM   Backup to Red done: 210 files copied (14 MB), 0 already there, 0 failed.
+   . 8:52:07 PM   No backup drive is plugged in.  (×2)
+   . 8:52:27 PM   Red, older copies is plugged in.
+   . 8:52:31 PM   Restored 210 files (14 MB) into C:\r1.
+   . 
+HEAD:
+   : Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   : Files that restores left alone: none.
+   : Database: one.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:51 PM
+shot 011-both
+LOG:
+   . 8:51:48 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:51:53 PM   Skipped a link: My Music
+   . 8:51:53 PM   Skipped a link: My Pictures
+   . 8:51:53 PM   Skipped a link: My Videos
+   . 8:51:53 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:51:53 PM   Scan done: 210 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:51:54 PM   Backup to Red done: 210 files copied (14 MB), 0 already there, 0 failed.
+   . 8:52:07 PM   No backup drive is plugged in.  (×2)
+   . 8:52:27 PM   Red, older copies is plugged in.
+   . 8:52:31 PM   Restored 210 files (14 MB) into C:\r1.
+   . 8:52:40 PM   2 backup drives are plugged in.
+   . 8:52:40 PM   Red is plugged in.
+   . 
+HEAD:
+   : Letters
+   : 30 of 30 on a plugged-in drive
+   : Red, Red, older copies
+   : File folder
+   : School
+   : Taxes
+   : Visual Studio 18
+   : Work
+   : 60 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up: a good copy is on a drive
+   : that is plugged in.
+   : Files
+   : 150 of 150 have a copy on a
+   : plugged-in drive
+   : Backed up
+   : 150 of 150 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : Database: one.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:51 PM
+BIG BUTTON: Check Red True
+shot local2
+$ brodalf-cli status C:\Users\runneradmin\one.brodalf
+Red  [plugged in at Y:\]
+  up to date:    210 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 20:51: 210 copied
+  last check:    none since it was set up again as wiped (2026-12-31 20:51)
+  looked at:     every copy looked for by name and size 2026-12-31 20:52
+  database copy: revision 11, written 2026-12-31 20:51
+  database:      1 copy of the database (48 KB; the newest 48 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 210 copies written, not read back from the drive yet
+
+Red, older copies  [plugged in at Z:\]
+  up to date:    210 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   never
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-31 20:52
+  database copy: revision 12, written 2026-12-31 20:52
+  database:      3 copies of the database (112 KB; the newest 55 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  210 of 210 files, 14 MB of 14 MB, on "Red"; 210 written, not read back yet
+backup 2: [####################] 100%  210 of 210 files, 14 MB of 14 MB, on "Red, older copies"
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\one.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+this is as of the scan of 2026-12-31 20:51: files changed since are not counted (scan first)
+[exit 0]
+
+$ brodalf-cli drives C:\Users\runneradmin\one.brodalf
+Red  (connected)
+  last seen: at Y:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-31 20:52); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-31 20:52
+  read back: 210 copies never read back yet (the oldest written 2026-12-31)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Twin A0BE-7844 NTFS
+  copies:    210 (14 MB)
+  database:  1 copy of the database (48 KB; the newest 48 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red, older copies  (connected)
+  last seen: at Z:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-31 20:52); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-31 20:52
+  read back: the copy read back longest ago was read back 2026-12-31
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Red 9AB5-B3D9 NTFS
+  copies:    210 (14 MB)
+  database:  3 copies of the database (112 KB; the newest 55 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli need C:\Users\runneradmin\one.brodalf
+0 of 210 files (0 bytes) have fewer than 2 copies in 2 places
+this is as of the scan of 2026-12-31 20:51: files changed since are not counted (scan first)
+[exit 0]
+
+
+===== 20:52:56 STEP 2 wrong answer; a restore waits; the real one is plugged in
+windows: [('two.brodalf - BRODALF', 'BrodalfMain')]
+shot 012-Other
+DIALOG 012 [BRODALF] Use this drive for backups? / Other (W:\) holds 1.5 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.
+   BUTTONS ['Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Close']
+   -> press Set it up as a backup drive
+shot 013-Other
+DIALOG 013 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at W:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.
+
+Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+   BUTTONS ['No, set it up as a new drive', 'Blue', 'Cancel', 'No, set it up as a new drive', 'Blue', 'Cancel', 'Close']
+   -> press Blue
+shot 014-Other
+DIALOG 014 [BRODALF] MainInstructionIcon / Set this disk up again as Blue? / Its 209 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+
+Note: The disk at W:\ may as well be another one: what it says of itself does not tell it from Blue.
+   BUTTONS ['Set it up again', 'Cancel', 'Set it up again', 'Cancel', 'Close']
+   -> press Set it up again
+shot 015-after-Other
+LOG:
+   . 8:53:03 PM   Skipped a link: My Pictures
+   . 8:53:03 PM   Skipped a link: My Videos
+   . 8:53:03 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:53:03 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:53:14 PM   No backup drive is plugged in.
+   . 8:53:16 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:53:21 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:53:21 PM   Skipped a link: My Music
+   . 8:53:21 PM   Skipped a link: My Pictures
+   . 8:53:21 PM   Skipped a link: My Videos
+   . 8:53:21 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:53:21 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:53:22 PM   Backup to Blue done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Plugged in (1)
+   : Blue
+   : Up to date as of 8:53 PM
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Database: two.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:53 PM
+BIG BUTTON: Set up another drive... True
+BYTES Other: 0 PC files have no whole copy there []
+FOLDER DIALOG ['Each backup root gets a folder named after it; nothing there is overwritten.'] -> C:\r2
+shot 016-r2-folder
+folder dlg: Choose where to put the restored files.
+shot 017-r2
+DIALOG 017 [BRODALF] Restore into C:\r2? / Restoring 209 files needs these drives:
+
+    1. Blue: 209 files (14 MB)
+
+BRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press Continue the restore that waits for drives on the Restore tab to go on with its files.
+
+   BUTTONS ['Restore 209 files to r2', 'Choose another folder...', "Don't restore", 'Restore 209 files to r2', 'Choose another folder...', "Don't restore", 'Close']
+   -> press Restore
+shot 018-waits
+LOG:
+   . 8:53:14 PM   No backup drive is plugged in.
+   . 8:53:16 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:53:21 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:53:21 PM   Skipped a link: My Music
+   . 8:53:21 PM   Skipped a link: My Pictures
+   . 8:53:21 PM   Skipped a link: My Videos
+   . 8:53:21 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:53:21 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:53:22 PM   Backup to Blue done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 8:53:31 PM   No backup drive is plugged in.
+   . 8:53:42 PM   Restore not finished: 209 files wait for Blue. Restored 0 files (0 bytes) into C:\r2. 209 are on drives that are not plugged in.
+   . 8:53:42 PM   209 files are on drives that are not plugged in. Plug these in, one at a time, and press Restore... after each to continue:
+   .     1. Blue: 209 files (14 MB) 
+   . 
+HEAD:
+   : Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   : Files that restores left alone: none.
+   : Database: two.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:53 PM
+BIG BUTTON: Set up another drive... True
+shot 019-blueback
+DIALOG 019 [BRODALF] Take files from this disk too? / X:\ holds BRODALF's folder of Blue from before it was set up again, so that drive was not wiped, and its copies do not count now. BRODALF then keeps this folder as a drive of its own, Blue, older copies, its copies count again, and the restore can use them. Nothing in it is changed but its drive ID file.
+   BUTTONS ['Have them count', 'Restore without them', 'Have them count', 'Restore without them', 'Close']
+   -> press Have them count
+shot 020-blueback
+LOG:
+   . 8:53:21 PM   Skipped a link: My Pictures
+   . 8:53:21 PM   Skipped a link: My Videos
+   . 8:53:21 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:53:21 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:53:22 PM   Backup to Blue done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 8:53:31 PM   No backup drive is plugged in.
+   . 8:53:42 PM   Restore not finished: 209 files wait for Blue. Restored 0 files (0 bytes) into C:\r2. 209 are on drives that are not plugged in.
+   . 8:53:42 PM   209 files are on drives that are not plugged in. Plug these in, one at a time, and press Restore... after each to continue:
+   .     1. Blue: 209 files (14 MB) 
+   . 8:53:51 PM   No backup drive is plugged in.
+   . 8:53:57 PM   Blue, older copies is plugged in.
+   . 8:53:59 PM   Restored 209 files (14 MB) into C:\r2.
+   . 8:53:59 PM   The restore is complete: every file that has a copy is back.
+   . 
+HEAD:
+   : Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   : Files that restores left alone: none.
+   : Database: two.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:53 PM
+COMPARE : want 149 got 149 missing [] wrong [] extra []
+COMPARE : want 60 got 60 missing [] wrong [] extra []
+
+===== 20:54:09 STEP 2b German and Spanish
+windows: [('lang.brodalf - BRODALF', 'BrodalfMain')]
+shot 021-Zweites
+DIALOG 021 [BRODALF] Use this drive for backups? / Zweites (U:\) holds 1.5 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.
+   BUTTONS ['Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Close']
+   -> press Set it up as a backup drive
+shot 022-Zweites
+DIALOG 022 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at U:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.
+
+Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+   BUTTONS ['No, set it up as a new drive', 'Rot', 'Cancel', 'No, set it up as a new drive', 'Rot', 'Cancel', 'Close']
+   -> press Rot
+shot 023-Zweites
+DIALOG 023 [BRODALF] MainInstructionIcon / Set this disk up again as Rot? / Its 209 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+
+Note: The disk at U:\ may as well be another one: what it says of itself does not tell it from Rot.
+   BUTTONS ['Set it up again', 'Cancel', 'Set it up again', 'Cancel', 'Close']
+   -> press Set it up again
+shot 024-after-Zweites
+LOG:
+   . 8:54:17 PM   Skipped a link: My Pictures
+   . 8:54:17 PM   Skipped a link: My Videos
+   . 8:54:17 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:54:17 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:54:28 PM   No backup drive is plugged in.
+   . 8:54:30 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:54:35 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:54:35 PM   Skipped a link: My Music
+   . 8:54:35 PM   Skipped a link: My Pictures
+   . 8:54:35 PM   Skipped a link: My Videos
+   . 8:54:35 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:54:35 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:54:36 PM   Backup to Rot done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.
+   : Files that restores left alone: none.
+   : Database: lang.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:54 PM
+BIG BUTTON: Set up another drive... True
+BYTES Zweites: 0 PC files have no whole copy there []
+shot 025-lang
+DIALOG 025 [BRODALF] MainInstructionIcon / BRODALF zeigt die neue Sprache, sobald es neu gestartet ist. / Es wird geschlossen und mit derselben Datenbank wieder geöffnet.
+   BUTTONS ['Jetzt neu starten', 'Später', 'Jetzt neu starten', 'Später', 'Close']
+   -> no preferred; Esc
+windows: [('BRODALF', '#32770'), ('lang.brodalf - BRODALF', 'BrodalfMain')]
+shot 026-alt
+DIALOG 026 [BRODALF] Sollen die Kopien in diesem Ordner wieder zählen? / V:\ enthält den BRODALF-Ordner von Rot aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert. BRODALF führt diesen Ordner dann als eigenes Laufwerk, Rot, ältere Kopien, und liest jede Kopie darin. Geändert wird darin nur die Laufwerkskennung.
+   BUTTONS ['Zählen lassen', 'Jetzt nicht', 'Zählen lassen', 'Jetzt nicht', 'Close']
+   -> press Jetzt nicht
+shot 027-bar
+LOG:
+   . 20:55:00   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.
+   . 20:55:00   Kein Sicherungslaufwerk ist angeschlossen.
+   . 20:55:03   Scannen: C:\Users\runneradmin\Documents
+   . 20:55:03   Verknüpfung übersprungen: My Music
+   . 20:55:03   Verknüpfung übersprungen: My Pictures
+   . 20:55:03   Verknüpfung übersprungen: My Videos
+   . 20:55:03   Scannen: C:\Users\runneradmin\Pictures
+   . 20:55:03   Scan abgeschlossen: 209 Dateien. Seit dem letzten Scan: 0 neu, 0 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 0 Bytes gelesen. 2 Dateien wurden durch die Ausschlusslisten ausgelassen.
+   . 
+HEAD:
+   : -	older:V:\
+   : Beim Wiederherstellen werden Dateien von Ihren Laufwerken in einen Ordner Ihrer Wahl kopiert. Dort wird nichts überschrieben: Liegt am Ziel schon eine Datei, bleibt sie unberührt und wird unten aufgeführt, damit Sie beide vergleichen können.
+   : Bei Wiederherstellungen übersprungene Dateien: keine.
+   : Datenbank: lang.brodalf
+   : Ziel: 2 Kopien an 2 Orten
+   : Letzter Scan heute um 20:55
+BIG BUTTON: Weiteres Laufwerk einrichten... True
+['&Jetzt scannen', '&Sichern...', 'Laufwerk &prüfen...', '&Wiederherstellen...', '&Laufwerke...', '&Einstellungen...', '&Gefährdete Dateien (209)...', 'Weiteres Laufwerk einrichten...', 'Ändern...', 'Weiteres Laufwerk hinzufügen...', '1 Warnung: anzeigen', 'Auswahl in „Dateien“ wiederherstellen...', 'Alles wiederherstellen...', 'Gelöschte Dateien wiederherstellen...', 'Geänderte Dateien wiederherstellen, wie sie waren...', 'Auf Laufwerke wartende Wiederherstellung fortsetzen', 'Im Explorer öffnen', 'In einem Fenster anzeigen...', 'Liste leeren', 'Protokoll ausblenden', 'Schließen']
+shot restore-Jetzt
+(['Auch von diesem Datenträger Dateien nehmen?', 'V:\\ enthält den BRODALF-Ordner von Rot aus der Zeit vor dem erneuten Einrichten, das Laufwerk wurde also nicht geleert, und seine Kopien zählen jetzt nicht. BRODALF führt diesen Ordner dann als eigenes Laufwerk, Rot, ältere Kopien, seine Kopien zählen wieder, und die Wiederherstellung kann sie nutzen. Geändert wird darin nur die Laufwerkskennung.'], ['Zählen lassen', 'Ohne sie wiederherstellen', 'Zählen lassen', 'Ohne sie wiederherstellen', 'Close'])
+shot 028-lang
+DIALOG 028 [BRODALF] MainInstructionIcon / BRODALF mostrará el nuevo idioma cuando vuelva a abrirse. / Se cierra y se vuelve a abrir con la misma base de datos.
+   BUTTONS ['Reiniciar ahora', 'Más tarde', 'Reiniciar ahora', 'Más tarde', 'Close']
+   -> no preferred; Esc
+windows: [('BRODALF', '#32770'), ('lang.brodalf - BRODALF', 'BrodalfMain')]
+shot 029-alt
+DIALOG 029 [BRODALF] ¿Quieres que las copias de esta carpeta vuelvan a contar? / V:\ contiene la carpeta de BRODALF de Rot de antes de volver a configurarla, así que esa unidad no se borró. BRODALF la llevará como una unidad propia, Rot, copias antiguas, y leerá todas sus copias. En ella solo cambia su archivo de identificación.
+   BUTTONS ['Que cuenten', 'Ahora no', 'Que cuenten', 'Ahora no', 'Close']
+   -> press Ahora no
+shot 030-bar
+LOG:
+   . 20:55:28   Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses "Hacer copia de seguridad".
+   . 20:55:28   No hay ninguna unidad de copia de seguridad conectada.
+   . 20:55:31   Analizando C:\Users\runneradmin\Documents
+   . 20:55:31   Se omitió un enlace: My Music
+   . 20:55:31   Se omitió un enlace: My Pictures
+   . 20:55:31   Se omitió un enlace: My Videos
+   . 20:55:31   Analizando C:\Users\runneradmin\Pictures
+   . 20:55:31   Análisis: terminado. 209 archivos. Desde el último análisis: 0 nuevos, 0 cambiados, 0 movidos o renombrados, 0 eliminados; 0 bytes leídos. 2 archivos quedaron fuera por las listas de exclusión.
+   . 
+HEAD:
+   : -	older:V:\
+   : Letters
+   : 0 de 30 en una unidad conectada
+   : Rot
+   : File folder
+   : School
+   : Taxes
+   : 0 de 29 en una unidad conectada
+   : Visual Studio 18
+   : Work
+   : 0 de 60 en una unidad conectada
+   : 5 elementos
+   : Documents
+   : Estado
+   : Tiene copia de seguridad,
+   : pero la unidad no está
+   : conectada.
+   : Archivos
+   : 0 de 149 tienen una copia en
+   : una unidad conectada
+   : Con copia de
+   : 149 de 149 archivos, como
+   : seguridad
+   : están ahora, en una unidad
+   : que cuenta
+   : Copias en
+   : Conectada
+   : Ninguna
+   : Base de datos: lang.brodalf
+   : Objetivo: 2 copias en 2 lugares
+BIG BUTTON: Configurar otra unidad... True
+['Ana&lizar ahora', 'Hacer &copia de seguridad...', 'Com&probar unidad...', '&Restaurar...', 'Unidade&s...', 'Con&figuración...', 'Archivos &en riesgo (209)...', 'Configurar otra unidad...', 'Cambiar...', 'Añadir otra unidad...', '1 aviso: mostrarlo', 'Restaurar la selección de "Archivos"...', 'Restaurar todo...', 'Restaurar archivos eliminados...', 'Restaurar los archivos cambiados como estaban...', 'Continuar la restauración que espera unidades', 'Abrir en el Explorador', 'Mostrarlos en una ventana...', 'Vaciar esta lista', 'Ocultar el registro', 'Cerrar']
+shot restore-Ahora
+(['¿Tomar archivos también de este disco?', 'V:\\ contiene la carpeta de BRODALF de Rot de antes de volver a configurarla, así que esa unidad no se borró, y sus copias no cuentan ahora. BRODALF la llevará como una unidad propia, Rot, copias antiguas, sus copias volverán a contar y la restauración podrá usarlas. En ella solo cambia su archivo de identificación.'], ['Que cuenten', 'Restaurar sin ellas', 'Que cuenten', 'Restaurar sin ellas', 'Close'])
+shot 031-lang
+DIALOG 031 [BRODALF] MainInstructionIcon / BRODALF shows the new language once it starts again. / It closes and opens again on the same database.
+   BUTTONS ['Restart now', 'Later', 'Restart now', 'Later', 'Close']
+   -> no preferred; Esc
+
+===== 20:55:57 STEP 3 wrong answer; opened with the real one there; have them count
+windows: [('three.brodalf - BRODALF', 'BrodalfMain')]
+shot 032-Third
+DIALOG 032 [BRODALF] Use this drive for backups? / Third (S:\) holds 1.5 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.
+   BUTTONS ['Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Close']
+   -> press Set it up as a backup drive
+shot 033-Third
+DIALOG 033 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at S:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.
+
+Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+   BUTTONS ['No, set it up as a new drive', 'Green', 'Cancel', 'No, set it up as a new drive', 'Green', 'Cancel', 'Close']
+   -> press Green
+shot 034-Third
+DIALOG 034 [BRODALF] MainInstructionIcon / Set this disk up again as Green? / Its 209 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+
+Note: The disk at S:\ may as well be another one: what it says of itself does not tell it from Green.
+   BUTTONS ['Set it up again', 'Cancel', 'Set it up again', 'Cancel', 'Close']
+   -> press Set it up again
+shot 035-after-Third
+LOG:
+   . 8:56:04 PM   Skipped a link: My Music
+   . 8:56:04 PM   Skipped a link: My Pictures
+   . 8:56:04 PM   Skipped a link: My Videos
+   . 8:56:04 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:56:04 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:56:15 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:56:22 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:56:22 PM   Skipped a link: My Music
+   . 8:56:22 PM   Skipped a link: My Pictures
+   . 8:56:22 PM   Skipped a link: My Videos
+   . 8:56:22 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:56:22 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:56:23 PM   Backup to Green done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Letters
+   : 30 of 30 on a plugged-in drive
+   : Green
+   : File folder
+   : School
+   : Taxes
+   : 29 of 29 on a plugged-in drive
+   : Visual Studio 18
+   : Work
+   : 60 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up: a good copy is on a drive
+   : that is plugged in.
+   : Files
+   : 149 of 149 have a copy on a
+   : plugged-in drive
+   : Backed up
+   : 149 of 149 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : Database: three.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:56 PM
+BIG BUTTON: Set up another drive... True
+BYTES Third: 0 PC files have no whole copy there []
+$ brodalf-cli need C:\Users\runneradmin\three.brodalf
+note: T:\ holds the BRODALF folder of "Green" from before it was set up again, so that disk was not
+wiped: another one is "Green" now. The copies in it are not lost, but do not count. To have them count, make
+it a drive of its own:
+  brodalf-cli drive C:\Users\runneradmin\three.brodalf T:\ "Green, older copies" --new
+209 of 209 files (14 MB) have fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:\Users\runneradmin\three.brodalf <drive folder> <name>
+(brodalf-cli drives C:\Users\runneradmin\three.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\Users\runneradmin\three.brodalf
+[exit 2]
+
+windows: [('BRODALF', '#32770'), ('three.brodalf - BRODALF', 'BrodalfMain')]
+shot 036-greenopen
+DIALOG 036 [BRODALF] Have the copies in this folder count again? / T:\ holds BRODALF's folder of Green from before it was set up again, so that drive was not wiped. BRODALF then keeps this folder as a drive of its own, Green, older copies, and reads every copy in it. Nothing in it is changed but its drive ID file.
+   BUTTONS ['Have them count', 'Not now', 'Have them count', 'Not now', 'Close']
+   -> press Have them count
+shot 037-greenopen
+LOG:
+   . 8:56:37 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   . 8:56:37 PM   No backup drive is plugged in.
+   . 8:56:40 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:56:40 PM   Skipped a link: My Music
+   . 8:56:40 PM   Skipped a link: My Pictures
+   . 8:56:40 PM   Skipped a link: My Videos
+   . 8:56:40 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:56:40 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:56:41 PM   Check done: 209 copies checked, 209 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.
+   . 
+HEAD:
+   : Letters
+   : 30 of 30 on a plugged-in drive
+   : Green, Green, older copies
+   : File folder
+   : School
+   : Taxes
+   : 29 of 29 on a plugged-in drive
+   : Visual Studio 18
+   : Work
+   : 60 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up: a good copy is on a drive
+   : that is plugged in.
+   : Files
+   : 149 of 149 have a copy on a
+   : plugged-in drive
+   : Backed up
+   : 149 of 149 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : Green, older copies
+   : Database: three.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:56 PM
+$ brodalf-cli drives C:\Users\runneradmin\three.brodalf
+Green
+  last seen: at S:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-31 20:56); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-31 20:56
+  read back: 209 copies never read back yet (the oldest written 2026-12-31)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Third 325E-AD9F NTFS
+  copies:    209 (14 MB)
+  database:  1 copy of the database (48 KB; the newest 48 KB), as counted 2026-12-31
+             one more at each backup; none is ever removed, so they add up
+
+Green, older copies  (connected)
+  last seen: at T:\
+  space:     1.4 GB free of 1.5 GB (read 2026-12-31 20:56); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-31 20:56
+  read back: the copy read back longest ago was read back 2026-12-31
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Green 7656-EC57 NTFS
+  copies:    209 (14 MB)
+  database:  3 copies of the database (113 KB; the newest 55 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli backup C:\Users\runneradmin\three.brodalf --plugged --scan
+"Green" is plugged in at S:\, "Green, older copies" at T:\
+  scanning C:\Users\runneradmin\Documents
+  skipped link: My Music
+  skipped link: My Pictures
+  skipped link: My Videos
+  scanning C:\Users\runneradmin\Pictures
+scanned 209 files in 55 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 5 skipped, 0 errors
+
+Green: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+Green, older copies: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Green"; 209 written, not read back yet
+backup 2: [####################] 100%  209 of 209 files, 14 MB of 14 MB, on "Green, older copies"
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\three.brodalf "Green" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\Users\runneradmin\three.brodalf
+0 of 209 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+===== 20:56:54 STEP 4 right answer
+windows: [('four.brodalf - BRODALF', 'BrodalfMain')]
+shot 038-Fourth
+DIALOG 038 [BRODALF] Use this drive for backups? / Fourth (Q:\) holds 1.5 GB, of which 15 MB is used. BRODALF does not know it as one of your backup drives.
+   BUTTONS ['Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Set it up as a backup drive', 'Not now', 'Never ask about this drive', 'Close']
+   -> press Set it up as a backup drive
+shot 039-Fourth
+DIALOG 039 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at Q:\ has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.
+
+Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched.
+   BUTTONS ['No, set it up as a new drive', 'Black', 'Cancel', 'No, set it up as a new drive', 'Black', 'Cancel', 'Close']
+   -> press No, set it up as a new drive
+shot 040-Fourth
+DIALOG 040 [Name this drive] Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Fourth / Neither choice can be changed later for this drive.
+   BUTTONS ['Encrypt the files on this drive (needs a passphrase)', 'Also hide the names of the files and folders on it', 'Set up drive', 'Cancel']
+   -> press Set up drive
+shot 041-Fourth
+DIALOG 041 [BRODALF] MainInstructionIcon / Back up to Fourth (Q:\) now, or test it first? / Some drives say they are bigger than they are and lose what goes past their real size. The test fills the 1.4 GB free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive.
+   BUTTONS ['Back up now', 'Test it first', 'Cancel', 'Back up now', 'Test it first', 'Cancel', 'Close']
+   -> press Back up now
+shot 042-after-Fourth
+LOG:
+   . 8:57:00 PM   Skipped a link: My Music
+   . 8:57:00 PM   Skipped a link: My Pictures
+   . 8:57:00 PM   Skipped a link: My Videos
+   . 8:57:00 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:00 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:57:12 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:57:20 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:57:20 PM   Skipped a link: My Music
+   . 8:57:20 PM   Skipped a link: My Pictures
+   . 8:57:20 PM   Skipped a link: My Videos
+   . 8:57:20 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:20 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:57:21 PM   Backup to Fourth done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Letters
+   : 30 of 30 on a plugged-in drive
+   : Black, Fourth
+   : File folder
+   : School
+   : Taxes
+   : 29 of 29 on a plugged-in drive
+   : Visual Studio 18
+   : Work
+   : 60 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up: a good copy is on a drive
+   : that is plugged in.
+   : Files
+   : 149 of 149 have a copy on a
+   : plugged-in drive
+   : Backed up
+   : 149 of 149 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : Fourth
+   : Database: four.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:57 PM
+BIG BUTTON: Check Fourth True
+BYTES Fourth: 0 PC files have no whole copy there []
+shot 043-right
+LOG:
+   . 8:57:00 PM   Skipped a link: My Music
+   . 8:57:00 PM   Skipped a link: My Pictures
+   . 8:57:00 PM   Skipped a link: My Videos
+   . 8:57:00 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:00 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:57:12 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:57:20 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:57:20 PM   Skipped a link: My Music
+   . 8:57:20 PM   Skipped a link: My Pictures
+   . 8:57:20 PM   Skipped a link: My Videos
+   . 8:57:20 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:20 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:57:21 PM   Backup to Fourth done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Letters
+   : 30 of 30 on a plugged-in drive
+   : Black, Fourth
+   : File folder
+   : School
+   : Taxes
+   : 29 of 29 on a plugged-in drive
+   : Visual Studio 18
+   : Work
+   : 60 of 60 on a plugged-in drive
+   : 5 items
+   : Documents
+   : State
+   : Backed up: a good copy is on a drive
+   : that is plugged in.
+   : Files
+   : 149 of 149 have a copy on a
+   : plugged-in drive
+   : Backed up
+   : 149 of 149 files, as they are now, on a
+   : drive that counts
+   : Copies on
+   : Plugged in
+   : Fourth
+   : Database: four.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:57 PM
+BIG BUTTON: Check Fourth True
+shot local4
+shot 044-blackback
+LOG:
+   . 8:57:00 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:00 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:57:12 PM   1 disk that is not a backup drive yet is plugged in.
+   . 8:57:20 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:57:20 PM   Skipped a link: My Music
+   . 8:57:20 PM   Skipped a link: My Pictures
+   . 8:57:20 PM   Skipped a link: My Videos
+   . 8:57:20 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:20 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:57:21 PM   Backup to Fourth done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 8:57:32 PM   No backup drive is plugged in.
+   . 8:57:35 PM   1 backup drive is plugged in.
+   . 8:57:36 PM   Black is plugged in.
+   . 
+HEAD:
+   : Plugged in (1)
+   : Black
+   : Up to date as of 8:57 PM
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Not plugged in (1)
+   : Fourth
+   : Not plugged in
+   : Database: four.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:57 PM
+BIG BUTTON: Check Black True
+$ brodalf-cli status C:\Users\runneradmin\four.brodalf
+Black  [plugged in at R:\]
+  up to date:    209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 20:56: 209 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-31 20:57
+  database copy: revision 5, written 2026-12-31 20:56
+  database:      2 copies of the database (57 KB; the newest 47 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Fourth
+  up to date:    209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 20:57: 209 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-31 20:57; what was deleted there since is not known
+  database copy: revision 10, written 2026-12-31 20:57
+  database:      1 copy of the database (55 KB; the newest 55 KB), as counted 2026-12-31
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Black"; 209 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Fourth"; 209 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\four.brodalf "Black" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\Users\runneradmin\four.brodalf
+0 of 209 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+===== 20:57:48 STEP 5 a drive really formatted, in place
+windows: [('five.brodalf - BRODALF', 'BrodalfMain')]
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+P           WHITE        NTFS           Fixed     Healthy      OK                      1.45 GB 1.46 GB
+
+
+
+shot 045-fmt0
+LOG:
+   . 8:57:53 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:57:53 PM   Skipped a link: My Music
+   . 8:57:53 PM   Skipped a link: My Pictures
+   . 8:57:53 PM   Skipped a link: My Videos
+   . 8:57:53 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:57:53 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:58:10 PM   No backup drive is plugged in.
+   . 8:58:10 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:58:10 PM   Skipped a link: My Music
+   . 8:58:10 PM   Skipped a link: My Pictures
+   . 8:58:10 PM   Skipped a link: My Videos
+   . 8:58:10 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:58:10 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 
+HEAD:
+   : Not plugged in (1)
+   : White
+   : Looks wiped
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Database: five.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:58 PM
+BIG BUTTON: Set it up again... True
+shot 046-fmt
+DIALOG 046 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at P:\ has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched.
+   BUTTONS ['White', 'No, set it up as a new drive', 'Cancel', 'White', 'No, set it up as a new drive', 'Cancel', 'Close']
+   -> press White
+shot 047-fmt
+DIALOG 047 [BRODALF] MainInstructionIcon / Set this disk up again as White? / Its 209 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+   BUTTONS ['Set it up again', 'Cancel', 'Set it up again', 'Cancel', 'Close']
+   -> press Set it up again
+shot 048-fmt
+LOG:
+   . 8:58:10 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:58:10 PM   Skipped a link: My Music
+   . 8:58:10 PM   Skipped a link: My Pictures
+   . 8:58:10 PM   Skipped a link: My Videos
+   . 8:58:10 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:58:10 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:58:17 PM   Scanning C:\Users\runneradmin\Documents
+   . 8:58:17 PM   Skipped a link: My Music
+   . 8:58:17 PM   Skipped a link: My Pictures
+   . 8:58:17 PM   Skipped a link: My Videos
+   . 8:58:17 PM   Scanning C:\Users\runneradmin\Pictures
+   . 8:58:17 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 8:58:18 PM   Backup to White done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Plugged in (1)
+   : White
+   : Up to date as of 8:58 PM
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Database: five.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 8:58 PM
+BIG BUTTON: Set up another drive... True
+BYTES White: 0 PC files have no whole copy there []
+$ brodalf-cli status C:\Users\runneradmin\five.brodalf
+White  [plugged in at P:\]
+  up to date:    209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 20:58: 209 copied
+  last check:    none since it was set up again as wiped (2026-12-31 20:58)
+  looked at:     every copy looked for by name and size 2026-12-31 20:58
+  database copy: revision 12, written 2026-12-31 20:58
+  database:      1 copy of the database (48 KB; the newest 48 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "White"; 209 written, not read back yet
+backup 2: [....................]   0%  0 of 209 files, 0 bytes of 14 MB
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\five.brodalf "White" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+

@@ -2448,7 +2448,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
     p->files_readable = x[3];
     p->files_deleted = x[1];
     snprintf(sql, sizeof(sql), "SELECT COALESCE(SUM(held=2),0), COALESCE(SUM(held=1),0), COALESCE(SUM(held=0),0), COALESCE(SUM(held=-1),0), (SELECT COUNT(*) FROM temp.change_ver tv JOIN nodes n ON n.current_version_id=tv.id WHERE tv.ev=%d AND tv.turned AND NOT n.deleted)"
-                               " FROM (SELECT " HELD_AS_BEFORE " AS held FROM nodes n WHERE n.id IN " ITS_FILES("%d") " AND " BD_SQL_ACTIVE("n") ")", ev, ev, ev);
+                               " FROM (SELECT " HELD_AS_BEFORE " AS held FROM nodes n WHERE n.id IN " ITS_FILES("%d") " AND " BD_SQL_ACTIVE("n") " LIMIT -1)", ev, ev, ev); /* LIMIT: each held worked out once (SQLite joins the two queries else) */
     if (scope_ask(cat, sql, 0, "", 0, 0, held, 5) != 0) return -1;
     p->files_held = held[0];
     p->files_held_older = held[1];
@@ -2469,7 +2469,7 @@ static int past_of(bd_catalog *cat, int64_t source_id, const char *prefix, int e
                        " FROM (SELECT n.id AS id, n.deleted AS deleted, n.current_version_id AS current_version_id, NOT " BD_SQL_NOT_FIRST("cv") " OR " BD_SQL_ANEW("n") " AS first, ch.how AS how, ch.job AS job, (COALESCE(ch.how,0)=" BD_STR(CHANGE_KEPT) " AND NOT n.deleted) AS kept,"
                        "   EXISTS(SELECT 1 FROM temp.change_ver oh WHERE oh.node_id=n.id AND oh.ev=?4) OR EXISTS(SELECT 1 FROM temp.change_went ow WHERE ow.node_id=n.id AND ow.ev=?4) AS own"
                        "  FROM " BD_CHANGE_FROM " JOIN versions cv ON cv.id=n.current_version_id LEFT JOIN temp.change_ver ch ON ch.id=cv.id WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " IN_SCOPE
-                       "  AND (" BD_SQL_HIT_NOW("n") " OR ch.how=" BD_STR(CHANGE_KEPT) ")) n)", source_id, prefix, e[9], ev, x, 10) != 0 ||
+                       "  AND (" BD_SQL_HIT_NOW("n") " OR ch.how=" BD_STR(CHANGE_KEPT) ")) n LIMIT -1)", source_id, prefix, e[9], ev, x, 10) != 0 ||
         scope_ask(cat, "SELECT COUNT(*)" OWN_SINCE, source_id, prefix, e[0], ev, x + 10, 1) != 0 ||
         scope_ask(cat, "SELECT COUNT(*)" GONE_SINCE, source_id, prefix, e[0], ev, x + 11, 1) != 0 ||
         scope_ask(cat, "SELECT COUNT(*)" UNTOLD_SINCE, source_id, prefix, e[0], ev, x + 12, 1) != 0)

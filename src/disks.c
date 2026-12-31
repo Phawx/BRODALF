@@ -673,12 +673,15 @@ bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, 
     return BD_OK;
 }
 
-/* Two readings with one serial number that cannot be of one disk as it is now:
- * two partition tables, or, where those are not told, two volumes that do not
- * fit on it side by side. total: the size of each volume. */
+/* a and b, readings that were taken for one disk, cannot be of one as it is now, or
+ * need not be: two partition tables, two serial numbers, or two volumes that do not
+ * fit on it side by side. One serial number with one table, or with a volume, is one
+ * disk. total: the size of each volume. */
 static int not_side_by_side(const bd_disk_ident *a, int64_t total_a, const bd_disk_ident *b, int64_t total_b, int partitions)
 {
-    if (a->table[0] && b->table[0]) return !same_table(a->table, b->table);
+    int serials = bd_serial_tells(a->serial) && bd_serial_tells(b->serial);
+    if (serials && !bd_same_serial(a->serial, b->serial)) return 1;
+    if (a->table[0] && b->table[0] && (serials || !same_table(a->table, b->table))) return !same_table(a->table, b->table);
     if (!volume_tells(a->volume) || !volume_tells(b->volume) || same_nocase(a->volume, b->volume)) return 0;
     int64_t bytes = bytes_of(a) > bytes_of(b) ? bytes_of(a) : bytes_of(b);
     return partitions == 1 || (bytes > 0 && total_a > 0 && total_b > 0 && total_a + total_b > bytes);
@@ -688,12 +691,13 @@ void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
 {
     bd_disk_ident me, it;
     sqlite3_stmt *q;
-    int64_t row = 0, total = 0;
-    int apart = 0, with = 0;
+    int64_t row = 0, total = 0, maybe = 0;
+    int apart = 0, with = 0, unsure = 0;
     bd_disk_ident_of(hw, &me);
-    if (!bd_serial_tells(me.serial) ||
-        sqlite3_prepare_v2(cat->db, "SELECT o.id=?1, o.disk_id, COALESCE(o.total_bytes,0), EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id),"
-                                    " h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes FROM media m JOIN media o ON o.disk_id=m.disk_id"
+    if (sqlite3_prepare_v2(cat->db, "SELECT o.id=?1, d.id, COALESCE(o.total_bytes,0), EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id),"
+                                    " h.model, h.serial, h.volume_serial, h.table_id, h.disk_bytes, COALESCE(d.maybe,0), o.disk_id IS NOT d.id,"
+                                    " COALESCE(o.last_root,''), o.uuid FROM media m"
+                                    " JOIN disks d ON d.id=m.disk_id JOIN media o ON o.disk_id=d.id OR o.disk_id=d.maybe"
                                     " LEFT JOIN media_hardware h ON h.media_id=o.id WHERE m.id=?1 ORDER BY o.id=?1 DESC",
                            -1, &q, NULL) != SQLITE_OK)
         return;
@@ -702,16 +706,30 @@ void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
         row = sqlite3_column_int64(q, 1);
         if (sqlite3_column_int(q, 0)) {
             total = sqlite3_column_int64(q, 2);
+            maybe = sqlite3_column_int64(q, 9);
             continue;
         }
         bd_disk_ident_col(q, 4, &it);
+        /* Not on its row, it is only said that they may be one disk: in two USB
+         * cases, whose serial numbers say nothing of it. */
+        int only_may = sqlite3_column_int(q, 10);
+        if (only_may) it.serial[0] = '\0';
+        const char *last = (const char *)sqlite3_column_text(q, 11);
+        int there = sqlite3_column_int(q, 3) || (*last && bd_holds_media_id(cat, last, (const char *)sqlite3_column_text(q, 12)));
+        int two = !there && not_side_by_side(&it, sqlite3_column_int64(q, 2), &me, total, hw->partitions);
+        if (only_may) {
+            unsure |= !two;
+            continue;
+        }
         /* Known to be on it now: plugged in with it, or beside it by the numbers. */
-        if (!sqlite3_column_int(q, 3) && bd_same_serial(it.serial, me.serial) && not_side_by_side(&it, sqlite3_column_int64(q, 2), &me, total, hw->partitions))
-            apart = 1;
-        else
-            with = 1;
+        if (two) apart = 1;
+        else with = 1;
     }
     sqlite3_finalize(q);
+    if (maybe && !unsure && !with) {
+        run_ids(cat, "UPDATE disks SET twin=1, sure=1 WHERE id IN (?1,?2)", row, maybe);
+        run_ids(cat, "UPDATE disks SET maybe=NULL WHERE id=?1", row, 0);
+    }
     if (!apart || with || bd_exec(cat, "SAVEPOINT apart") != 0) return;
     bd_disk_ident blank;
     memset(&blank, 0, sizeof(blank));
@@ -781,9 +799,7 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
     while (!id && bd_row(cat, q)) {
         /* Another disk in the same dock, once it is a drive (bd_disk_apart). */
         bd_disk_ident_col(q, 4, &it);
-        if (!sqlite3_column_int(q, 2) && bd_serial_tells(me.serial) && bd_same_serial(it.serial, me.serial) &&
-            not_side_by_side(&it, sqlite3_column_int64(q, 3), &me, total, hw.partitions))
-            continue;
+        if (!sqlite3_column_int(q, 2) && not_side_by_side(&it, sqlite3_column_int64(q, 3), &me, total, hw.partitions)) continue;
         id = sqlite3_column_int64(q, 0);
         if (label && cap) snprintf(label, cap, "%s", (const char *)sqlite3_column_text(q, 1));
     }
@@ -812,6 +828,7 @@ static int uncounted(int s)
            : s & BD_STAND_WIPED       ? 5
            : s & BD_STAND_HIT         ? 6
            : s & BD_STAND_MOVED       ? 7
+           : s & BD_STAND_TOLD_APART  ? 10
            : s & BD_STAND_LIKELY_WIPED ? 8
            : s & BD_STAND_DOUBT       ? 3
            : s & BD_STAND_TEST_FAILED ? 4
@@ -836,7 +853,7 @@ static void standing_fn(sqlite3_context *ctx, int argc, sqlite3_value **argv)
     }
     sqlite3_result_int(ctx, what == 0 ? counts(s) : what == 1 ? gone(s) : what == 2 ? uncounted(s) : what == 3 ? doubt(s)
                                                                       : what == 5 ? (s & BD_STAND_WIPED) != 0
-                                                                      : what == 6 ? (s & BD_STAND_LIKELY_WIPED ? 2 : (s & BD_STAND_MAYBE_WIPED) != 0)
+                                                                      : what == 6 ? (s & BD_STAND_TOLD_APART ? 3 : s & BD_STAND_LIKELY_WIPED ? 2 : (s & BD_STAND_MAYBE_WIPED) != 0)
                                                                       : what == 7 ? (s & BD_STAND_HIT) != 0
                                                                       : what == 9 ? (s & BD_STAND_MOVED) != 0
                                                                                   : (s & BD_STAND_READ_ERRORS) != 0);
@@ -920,7 +937,7 @@ int bd_drive_doubt(bd_catalog *cat, int64_t media_id, int bit, const char *root,
 
 void bd_drive_doubt_over(bd_catalog *cat, int64_t media_id)
 {
-    if (bd_drive_stand(cat, media_id, 0, BD_STAND_DOUBT | BD_STAND_WIPED | BD_STAND_MAYBE_WIPED | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_HIT))
+    if (bd_drive_stand(cat, media_id, 0, BD_STAND_DOUBT | BD_STAND_WIPED | BD_STAND_MAYBE_WIPED | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART | BD_STAND_HIT))
         run_ids(cat, "UPDATE media SET doubt_root=NULL, doubt_other=NULL, seen_at=NULL, belongs_at=NULL WHERE id=?1", media_id, 0);
 }
 

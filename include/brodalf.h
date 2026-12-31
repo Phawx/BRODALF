@@ -1304,9 +1304,12 @@ typedef struct {
  * most: that of the drive media_id, or (0) in root alone, that of any drive the
  * disk may be. 1 and where it is, or 0. */
 int bd_media_moved_folder(bd_catalog *cat, const char *root, int64_t media_id, bd_moved_folder *out);
-/* The person says that the disk at root is not the drive's, though it looks
- * like it: it is not taken for it again. */
-void bd_media_not_its_disk(bd_catalog *cat, int64_t media_id, const char *root);
+/* The person says that the disk at root is none of the drives that are not plugged
+ * in, though it may be by what it says of itself (another disk, a new drive or not
+ * for backups; or it is the drive except, wiped). It is not asked about for them
+ * again; the copies on each of them count once that drive itself was plugged in.
+ * Of how many drives that is news. bd_media_init and bd_media_erased do it too. */
+int bd_media_another_disk(bd_catalog *cat, const char *root, int64_t except);
 /* What was found on a disk of the copies recorded on a drive: some by name
  * and size, a few small ones read through. */
 typedef struct {

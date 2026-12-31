@@ -51,11 +51,11 @@ typedef struct {
 } bd_disk_where;
 bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, const char *root, const bd_drive_hw *hw, int write,
                           bd_disk_where *out);
-/* The drive, just set up on a disk that shows hw, is another disk than those whose
- * serial number it shows, as the person said: a dock, a USB case or a card reader
- * gives every disk in it one number. Only where the other numbers do not fit one
- * disk with several partitions; from then on that serial number tells none of
- * them. */
+/* The drive, just set up on a disk that shows hw, is another disk than those it shares
+ * a serial number, a partition table's ID or a volume's number with, as the person
+ * said: a dock gives every disk in it one, and an image every disk it is written to.
+ * Not where the numbers say that they are partitions of one disk, or the other one is
+ * plugged in; from then on those numbers tell none of them. */
 void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);
 /* The drive is on no disk known: before its disk is read as if for the
  * first time (set up again). */
@@ -94,10 +94,13 @@ enum {
                                  them: nothing is written to it until every copy on it was checked, or it is set up again */
     BD_STAND_MOVED = 2048,     /* its BRODALF folder was found on its disk under another name or in another folder (media.seen_at, belongs_at) */
     BD_STAND_LIKELY_WIPED = 4096, /* a disk was found without its copies that looks like its own, and says too little to be sure (seen_at) */
+    BD_STAND_TOLD_APART = 32768,  /* ... and the person said of each such disk that it is another one: its copies count once the
+                                     drive itself was plugged in (drivefind.c) */
     BD_STAND_READ_ERRORS = 1024 /* it gave read errors, and no check read every copy on it since; its other copies count */
 };
 #define BD_STAND_TEST_FAILED_NO 128 /* for SQL */
 #define BD_STAND_UNSURE_WIPED_NO 4352 /* BD_STAND_MAYBE_WIPED or BD_STAND_LIKELY_WIPED */
+
 /* Of another disk of a drive (otherdisk.c) alone: */
 #define BD_STAND_PARTLY_NO 8192       /* it was only seen beside the drive: its copies are those that the drive has no good one of */
 #define BD_STAND_MAYBE_OTHER_NO 16384 /* the drive was found to be an older copy of itself: the disk with what it had may be the same one,

@@ -640,7 +640,7 @@ static bd_status plugged_in(bd_catalog *cat, int64_t media_id, const char *root,
     bd_other_disk_before(cat, media_id);
     bd_status s = bd_media_record_connected(cat, media_id, root);
     if (s == BD_OK) {
-        bd_media_found_there(cat, media_id, hw.volume_serial);
+        bd_media_found_there(cat, media_id, &hw);
         keep_hardware(cat, media_id, root, read, &hw, log, log_ctx);
     }
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "record connected drive");
@@ -912,10 +912,11 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
                            root, mf.label);
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
     }
+    /* A drive of its own: it is none of those that it looks like. */
+    if (!secondary) bd_media_another_disk(cat, root, id);
     bd_status s = plugged_in(cat, id, root, NULL, NULL);
     if (s == BD_OK && !secondary) disk_of_its_own(cat, id, root);
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "add drive");
-    /* Set up as a new drive: it is no other one that it only looked like. */
     if (s == BD_OK && !secondary) bd_media_note_wiped(cat);
     if (s == BD_OK && out_media_id) *out_media_id = id;
     /* Every drive gets the latest catalog as soon as it is added. A copy
@@ -1882,6 +1883,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
      * nor are the copies of the database it held there now (critique
      * 0.23.0, U16), nor is the old disk's reading: the disk as it is now is
      * read below, not compared with the one it was (U153). */
+    bd_media_another_disk(cat, root, media_id); /* and it is none of the others that it looks like */
     bd_drive_doubt_over(cat, media_id);
     if (rc == SQLITE_DONE &&
         sqlite3_prepare_v2(cat->db, "DELETE FROM media_catalog WHERE media_id=?1", -1, &u, NULL) == SQLITE_OK) {

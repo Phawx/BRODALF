@@ -53,7 +53,7 @@ def settle(app,t=60,quiet=2.5):
         if time.time()-same>quiet: return
         time.sleep(.4)
 RULES=[('Is this PC clean','This PC is clean')]
-def defaults(app,name,folder=None,maxn=12,rules=()):
+def defaults(app,name,folder=None,maxn=12,rules=(),pick=None):
     """answers each window that comes with its default choice (Enter), but for RULES; a folder picker gets `folder`"""
     from pywinauto.keyboard import send_keys
     for i in range(maxn):
@@ -72,8 +72,8 @@ def defaults(app,name,folder=None,maxn=12,rules=()):
         except Exception: pass
         if picker:
             Path(folder).mkdir(parents=True,exist_ok=True)
-            e=[c for c in w.descendants(class_name='Edit') if c.is_visible()][-1]; e.set_edit_text(str(folder)); print('  folder:',folder); time.sleep(.3)
-            b=[c for c in w.descendants(class_name='Button') if c.is_visible() and c.window_text().replace('&','') in('Select Folder','OK','Save','Open')]
+            e=[c for c in w.descendants(class_name='Edit') if c.is_visible()][-1]; e.set_edit_text(str(pick or folder)); print('  folder:',folder); time.sleep(.3)
+            print('  buttons:',[c.window_text() for c in w.descendants(class_name='Button') if c.is_visible()]); b=[c for c in w.descendants(class_name='Button') if c.is_visible() and c.window_text().replace('&','') in('Select Folder','OK','Save','Open','Choose this folder')]
             (b[0].click() if b else send_keys('{ENTER}')); time.sleep(1)
         else:
             hit=next((b for k,b in list(rules)+RULES if k in txt),None)

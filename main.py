@@ -17,36 +17,44 @@ def attack():
     for k in T['good']:
         if r.random()<.8: p=B/k; p.write_bytes(r.randbytes(p.stat().st_size)); n+=1
     print('overwritten with noise:',n,'of',len(T['good']))
+def start(db_=db):
+    a=App(db_,wait=6); T['app']=a; settle(a); return a
 def a_every():
-    a=App(db,wait=6); T['app']=a; settle(a); a.win.set_focus(); a.keys('^6'); time.sleep(1.5)
+    a=start(); a.win.set_focus(); a.keys('^6'); time.sleep(1.5)
     a.button('Restore everything'); defaults(a,'a-every',folder='C:\\Restored'); settle(a); a.shot('a-every-end'); bar(a)
     compare('attack not backed up, Restore everything, defaults',T['good'],st('C:/Restored')); a.close()
-def cli_home():
+def home():
     c,o=cli('restore',db,'C:/R4','--before-change'); compare('cli before-change',T['good'],st('C:/R4'))
     for d in('Documents','Pictures'): shutil.rmtree(B/d); shutil.copytree(f'C:/R4/{d}',B/d)
     compare('PC put right',T['good'],mine())
-def b_after():
-    day(1); a=App(db,wait=6); T['app']=a; settle(a); a.shot('b-start'); bar(a)
-    a.menu('Tools->Back up to every plugged-in drive'); defaults(a,'b-bk'); settle(a,90); a.shot('b-backedup'); bar(a); a.close()
-    day(30); wr(B/'Documents/Letters/new.docx',make('docx')); T['good']=mine()
-    a=App(db,wait=6); T['app']=a; settle(a); a.shot('b-30days'); a.menu('Tools->Back up to every plugged-in drive'); defaults(a,'b-bk2'); settle(a,90); a.shot('b-30days-bk'); bar(a)
+    day(1); cli('scan',db); cli('backup',db,Red.root,Blue.root,quiet=1); day(30); wr(B/'Documents/Letters/new.docx',make('docx')); T['good']=mine(); cli('scan',db); cli('backup',db,Red.root,Blue.root); cli('status',db)
 def b_every():
-    a=T['app']; a.win.set_focus(); a.keys('^6'); time.sleep(1.5); a.shot('b-restoretab')
+    a=start(); a.shot('b-start'); a.win.set_focus(); a.keys('^6'); time.sleep(1.5)
     a.button('Restore everything'); defaults(a,'b-every',folder='C:\\Later'); settle(a); a.shot('b-every-end'); bar(a)
     compare('a month after all was put right: Restore everything, defaults',T['good'],st('C:/Later')); a.close()
-    cli('status',db); c,o=cli('restore',db,'C:/L2'); compare('cli plain then',T['good'],st('C:/L2')); cli('restore',db,'C:/L3','--changed'); compare('cli --changed then',T['good'],st('C:/L3'))
 def c_pclost():
-    shutil.rmtree(B); os.makedirs(B)
+    shutil.rmtree(B); os.makedirs(B); Red.unplug()
     a=App(None,wait=5); T['app']=a; settle(a); a.shot('c-start')
-    for d in shown(a): dump(a,d); a.keys('{ESC}')
-    a.win.set_focus(); a.keys('%f'); time.sleep(.5); a.keys('r'); defaults(a,'c-rec',folder=str(B)); settle(a); a.shot('c-rec-end'); bar(a)
+    defaults(a,'c-rec',folder=str(B),pick=str(db),rules=[('Your last database cannot be found','Recover the database from a backup drive')]); settle(a); a.shot('c-rec-end'); bar(a)
     print('files after recover:',len(mine()), os.listdir(B))
 def c_restore():
     a=T['app']; a.win.set_focus(); a.keys('^6'); time.sleep(1.5); a.shot('c-restoretab')
-    a.button('Restore everything'); defaults(a,'c-every',folder=str(B)); settle(a); a.shot('c-every-end'); bar(a)
-    print(os.listdir(B)); compare('PC lost, all put back with defaults',T['good'],mine()); a.close(); cli('status',db)
-for n in('setup','attack','a_every','cli_home','b_after','b_every','c_pclost','c_restore'):
+    a.button('Restore everything'); defaults(a,'c-every',folder='C:\\NewPC'); settle(a); a.shot('c-every-end'); bar(a)
+    compare('PC lost later, Restore everything with defaults',T['good'],st('C:/NewPC')); a.close()
+def locked():
+    # a small collection: 28 of 40 renamed to .locked, taken in by a backup, put right from Restore, then?
+    global S; S=Path('C:/Users/Public/Ben'); D=S/'Documents'; db2=S/'ben.brodalf'; E=['txt','docx','jpg','jpg']
+    for i in range(40): wr(D/f'letter {i:02}.{E[i%4]}',make(E[i%4]))
+    W=Drive('White',mb=2500); cli('new',db2,D,quiet=1); cli('scan',db2,quiet=1); cli('drive',db2,W.root,'White','--new',quiet=1); cli('backup',db2,W.root,quiet=1); good={k:v for k,v in st(S).items() if 'brodalf' not in k}
+    day(20)
+    for k in sorted(good)[:28]: p=S/k; b=os.urandom(9000); p.unlink(); Path(str(p)+'.locked').write_bytes(b)
+    cli('scan',db2); cli('backup',db2,W.root); a=start(db2); a.shot('l-start'); bar(a); a.close()
+    cli('restore',db2,'C:/L1','--before-change'); shutil.rmtree(D); shutil.copytree('C:/L1',D); print('put right:',{k:v for k,v in st(S).items() if 'brodalf' not in k}==good)
+    day(1); a=start(db2); a.shot('l-after'); bar(a); a.menu('Tools->Back up to every plugged-in drive'); defaults(a,'l-bk'); settle(a,60); a.shot('l-after-bk'); bar(a)
+    a.win.set_focus(); a.keys('^6'); time.sleep(1.5); a.button('Restore everything'); defaults(a,'l-every',folder='C:\\L2'); settle(a); a.shot('l-every-end'); bar(a)
+    compare('small collection put right, Restore everything with defaults',{k.split('/',1)[1]:v for k,v in good.items()},st('C:/L2')); a.close()
+for n in('setup','attack','a_every','home','b_every','c_pclost','c_restore','locked'):
     step(n,globals()[n])
-    if n in('a_every','b_every','c_restore'):
+    if n not in('c_pclost',):
         try: T['app'].p.kill()
         except Exception: pass

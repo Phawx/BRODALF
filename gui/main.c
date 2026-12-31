@@ -5648,9 +5648,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" looks wiped: its disk is there, but its copies are gone from it, so they do not count. Set it up again, then back up to it",
      N_(L"%ls looks wiped: its disk is there, but its copies are gone from it, so they do not count. Set it up again, then "
         L"back up to it."), 0},
-    {"the disk at %p, where \"%s\" was, is there without its copies: if it was formatted or emptied, set it up again, then "
+    {"the disk at %p, where \"%s\" was, has none of its copies: it is another disk, or that drive, wiped. Set it up and say which, then "
      "back up to it",
-     N_(L"The disk at %ls, where %ls was, is there without its copies. If it was formatted or emptied, set it up again, then "
+     N_(L"The disk at %ls, where %ls was, has none of its copies: it is another disk, or that drive, wiped. Set it up and say which, then "
         L"back up to it."), 0},
     {"\"%s\" is there, but its BRODALF folder was moved or renamed: it is %p now. Put it back to %p, and the drive is known again; until then "
      "its copies do not count",
@@ -13094,8 +13094,8 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     }
     if (d->uncounted == 8) {
         wchar_t *at = widen(d->maybe_at);
-        swprintf(buf, n, T(L"Its copies do not count for now: the disk at %ls looks like it and has none of them, so it is this drive, wiped, or "
-                           L"another disk like it (one dock gives every disk the same number). Set that disk up and say which, or plug this one in."), at ? at : L"");
+        swprintf(buf, n, T(L"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another "
+                           L"disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."), at ? at : L"");
         free(at);
         return buf;
     }
@@ -24246,7 +24246,14 @@ static int older_ask(const char *root, int restoring, wchar_t *label, size_t cap
     swprintf(label, cap, T(L"%.200ls, older copies"), l ? l : L"");
     label[cap - 1] = 0;
     free_drive_name(label, cap);
-    swprintf(msg, 1600,
+    if (o.info.hide_names)
+        swprintf(msg, 1600,
+                 T(L"Have the copies in this folder count again?\n\n%ls holds BRODALF's folder of %ls from before it was set up again, so that drive "
+                   L"was not wiped. File names on it are hidden, so it can be no other drive: BRODALF takes it for %ls again, and keeps the disk that "
+                   L"was set up since on record as another disk of it. Its copies count once a check read them."),
+                 r ? r : L"", name, name);
+    else
+        swprintf(msg, 1600,
              restoring ? T(L"Take files from this disk too?\n\n%ls holds BRODALF's folder of %ls from before it was set up again, so that drive "
                            L"was not wiped, and its copies do not count now. BRODALF then keeps this folder as a drive of its own, %ls, its copies count "
                            L"again, and the restore can use them. Nothing in it is changed but its drive ID file.")
@@ -24272,13 +24279,12 @@ static void older_folder_ui(job *j)
     enqueue(j);
 }
 
-typedef struct { const char *root, *label; bd_status s; } older_split;
+typedef struct { const char *root, *label; bd_status s; int64_t id; } older_split;
 
 static DWORD WINAPI older_split_thread(LPVOID arg)
 {
     older_split *a = arg;
-    int64_t id = 0;
-    a->s = bd_media_split(g_cat, a->root, a->label, &id, NULL);
+    a->s = bd_media_split(g_cat, a->root, a->label, &a->id, NULL);
     return 0;
 }
 
@@ -24295,7 +24301,7 @@ static int older_first(void)
         g_older[i].asked = 1;
         if (!older_ask(g_older[i].root, 1, label, 250)) continue;
         char *l8 = narrow(label);
-        older_split a = {g_older[i].root, l8 ? l8 : "", BD_ERR_NOMEM};
+        older_split a = {g_older[i].root, l8 ? l8 : "", BD_ERR_NOMEM, 0};
         wait_with_words(older_split_thread, &a, NULL, T(L"Looking at the copies on this disk..."),
                         T(L"BRODALF looks which files are on it. With very many files this can take a while."));
         free(l8);
@@ -24305,8 +24311,9 @@ static int older_first(void)
             free(e);
             return 0;
         }
-        wchar_t line[600];
-        swprintf(line, 600, T(L"%ls is back: its copies count again."), label);
+        wchar_t line[600], name[500];
+        media_name(a.id, name, 500);
+        swprintf(line, 600, T(L"%ls is plugged in."), name);
         if (!save_decision(line)) return 0;
         with = 1;
     }

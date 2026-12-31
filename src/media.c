@@ -1329,8 +1329,8 @@ bd_status bd_fail_drive_gone(bd_catalog *cat, int64_t media_id, const char *away
         break;
     case BD_DRIVE_MAYBE_WIPED:
         s = bd_fail(cat, BD_ERR_DRIVE_GONE,
-                    "the disk at %s, where \"%s\" was, is there without its copies: if it was formatted or emptied, set it up "
-                    "again, then back up to it",
+                    "the disk at %s, where \"%s\" was, has none of its copies: it is another disk, or that drive, wiped. Set it up "
+                    "and say which, then back up to it",
                     seen ? seen : at, label);
         break;
     case BD_DRIVE_HIT:

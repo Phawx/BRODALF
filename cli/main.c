@@ -4462,7 +4462,10 @@ static bd_status older_copies(bd_catalog *cat, const char *target, int64_t *id)
     snprintf(name, sizeof(name), "%.200s", label_of(cat, was));
     older_label(cat, was, label, sizeof(label));
     bd_status s = bd_media_split(cat, target, label, id, &held);
-    if (s == BD_OK)
+    if (s == BD_OK && *id == was)
+        fprintf(msg_out(), "%s is \"%s\" again, as it was before it was set up again: %s in it. The disk it was set up on since\n"
+                           "is kept on record as another disk of it\n", target, name, count_of(held, "copy is", "copies are"));
+    else if (s == BD_OK)
         fprintf(msg_out(), "%s holds the BRODALF folder of \"%s\" from before it was set up again: %s in it count again now, as those\n"
                            "of the drive \"%s\"\n", target, name, count_of(held, "copy", "copies"), label);
     return s;
@@ -14766,7 +14769,11 @@ static int run(int argc, char **argv)
                 const char *location = opt(argc, argv, "--location");
                 if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
                 if (bd_catalog_save(cat) != BD_OK) return die_save(cat);
-                if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_str("older_copies_of", a.label); j_int("copies", held); J_END(); }
+                if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", label_of(cat, id)); j_str("older_copies_of", a.label); j_int("copies", held); J_END(); }
+                else if (id == already) /* its names are hidden with a key of its own */
+                    printf(CATF("%s is \"%s\" again, as it was before it was set up again, as its file names are hidden; the disk it was\n"
+                                "set up on since is kept on record as another disk of it. Its %s count once a check read them:\n"
+                                "  brodalf-cli check <database> %s\n"), pos[0], a.label, count_of(held, "copy", "copies"), sh_word(pos[0]));
                 else
                     printf(CATF("set up %s as \"%s\", a drive of its own; its old drive ID file is kept as BRODALF.media.copied\n"
                                 "%s from before \"%s\" was set up again count now. To be sure they are whole, read them back:\n"

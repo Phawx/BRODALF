@@ -1,27 +1,63 @@
-from lab import *
-import sim,random,time,threading,json,hashlib,csv,io
-R=random.Random(7); os.makedirs(r"C:\y\pc\Videos"); DB=r"C:\y\v.brodalf"; t0=time.time()
-def mk(n,k):
-    for i in range(k): open(rf"C:\y\pc\Videos\r{n}-{i:03}.bin","wb").write(R.randbytes(R.choice([20000,300000,9000000])))
-mk(0,90)
-d=Drive("Red",fs="ntfs",mb=6000); e=Drive("Blue",fs="exfat",mb=6000)
-cli("new",DB,r"C:\y\pc\Videos"); cli("scan",DB); cli("drive",DB,d.root,"Red","--new"); cli("drive",DB,e.root,"Blue","--new")
-def pc(): return {f:sim.H(rf"C:\y\pc\Videos\{f}") for f in os.listdir(r"C:\y\pc\Videos")}
-def claims():
-    cli("export",DB,r"C:\y\e.csv","--replace",quiet=True); return {x[1]:set(x[6].split("; "))-{""} for x in list(csv.reader(io.StringIO(open(r"C:\y\e.csv",encoding="utf-8-sig",newline="").read())))[1:]}
-def compare(what):
-    P=pc(); c=claims(); 
-    for x in (d,e):
-        if not os.path.exists(x.root): continue
-        on=set(h for p,h in sim.walk(x.root+"BRODALF").items() if not p.endswith("tmp")); said={f for f,n in c.items() if x.label in n}
-        lie=[f for f in said if P[f] not in on]; print(f"## {what}: {x.label}: app says {len(said)} of {len(P)}, truth {sum(1 for h in P.values() if h in on)}, FALSE CLAIMS {len(lie)} {lie[:3]}")
-for i,(x,w) in enumerate([(d,0),(e,0),(d,.6),(e,.6),(d,1.2),(e,.3)]):
-    if time.time()-t0>200: break
-    try:
-        mk(i+1,60); cli("scan",DB,quiet=True); P=pc()
-        th=threading.Thread(target=lambda:(time.sleep(w),x.unplug())); th.start()
-        cli("backup",DB,x.label,"--accept-changes"); th.join(); n=claims(); print("## while away app says",x.label,sum(1 for v in n.values() if x.label in v))
-        x.plug(); compare("replugged"); cli("check",DB,x.root); compare("after check"); cli("backup",DB,x.label,"--accept-changes"); compare("after next backup")
-        if pc()!=P: print("## PC FILES CHANGED")
-    except Exception as ex: print("ERR",ex)
-rc,o=cli("restore",DB,r"C:\y\out"); g={f:sim.H(rf"C:\y\out\{f}") for f in os.listdir(r"C:\y\out")}; print("## restore equal:",g==pc(),len(g))
+from common import *
+B=HOME; T={}; db=B/'my.brodalf'
+def mine(): return {k:v for k,v in st(B).items() if 'brodalf' not in k}
+def setup():
+    ps("Set-Service w32time -StartupType Disabled; Stop-Service w32time"); day(-60)
+    fresh(B,45,90)
+    global Red,Blue
+    Red=Drive('Red',mb=2500); Blue=Drive('Blue',mb=2500)
+    cli('new',db,B/'Documents',B/'Pictures',quiet=1); cli('scan',db)
+    for d,n in((Red,'Red'),(Blue,'Blue')): cli('drive',db,d.root,n,'--new',quiet=1); cli('backup',db,d.root,quiet=1)
+    day(20)
+    for i in(1,6,11): wr(B/f"Documents/{['Letters','Money','School'][i%3]}/paper {i:02}.docx",make('docx'))   # own work, backed up
+    cli('scan',db,quiet=1); cli('backup',db,Red.root,Blue.root)
+    T['good']=mine()
+def attack():
+    day(4); r=random.Random(8); n=0
+    for k in T['good']:
+        if r.random()<.8: p=B/k; p.write_bytes(r.randbytes(p.stat().st_size)); n+=1
+    print('overwritten with noise:',n,'of',len(T['good']))
+def start(db_=db):
+    a=App(db_,wait=6); T['app']=a; settle(a); return a
+def a_every():
+    a=start(); a.win.set_focus(); a.keys('^6'); time.sleep(1.5)
+    a.button('Restore everything'); defaults(a,'a-every',folder='C:\\Restored'); settle(a); a.shot('a-every-end'); bar(a)
+    compare('attack not backed up, Restore everything, defaults',T['good'],st('C:/Restored')); a.close()
+def home():
+    c,o=cli('restore',db,'C:/R4','--before-change'); compare('cli before-change',T['good'],st('C:/R4'))
+    for d in('Documents','Pictures'): shutil.rmtree(B/d); shutil.copytree(f'C:/R4/{d}',B/d)
+    compare('PC put right',T['good'],mine())
+    day(1); cli('scan',db); cli('backup',db,Red.root,Blue.root,quiet=1); day(30); wr(B/'Documents/Letters/new.docx',make('docx')); T['good']=mine(); cli('scan',db); cli('backup',db,Red.root,Blue.root); cli('status',db)
+def b_every():
+    a=start(); a.shot('b-start'); a.win.set_focus(); a.keys('^6'); time.sleep(1.5)
+    a.button('Restore everything'); defaults(a,'b-every',folder='C:\\Later'); settle(a); a.shot('b-every-end'); bar(a)
+    compare('a month after all was put right: Restore everything, defaults',T['good'],st('C:/Later')); a.close()
+def c_pclost():
+    shutil.rmtree(B); os.makedirs(B); Red.unplug()
+    a=App(None,wait=5); T['app']=a; settle(a)
+    defaults(a,'c-rec',folder=str(B),pick=str(db),rules=[('Your last database cannot be found','Recover the database from a backup drive'),('cannot be found','Leave it for now')]); settle(a); a.shot('c-rec-end'); bar(a)
+    print('files after recover:',os.listdir(B))
+def c_restore():
+    a=T['app']; a.win.set_focus(); a.keys('^6'); time.sleep(1.5); a.shot('c-restoretab')
+    a.button('Restore everything'); defaults(a,'c-every',folder='C:\\NewPC'); settle(a); a.shot('c-every-end'); bar(a)
+    compare('PC lost later, new PC, Restore everything with defaults',T['good'],st('C:/NewPC'))
+    a.close(); a=App(db,wait=6); T['app']=a; settle(a); a.shot('c-again')
+    defaults(a,'c-offer',folder=str(B),rules=[('cannot be found','Restore it from my backup drives')],maxn=8); settle(a); a.shot('c-offer-end'); bar(a)
+    compare('new PC, the offered Restore it from my backup drives, defaults',T['good'],mine()); a.close()
+def locked():
+    # a small collection: 28 of 40 renamed to .locked, taken in by a backup, put right from Restore, then?
+    global S; S=Path('C:/Users/Public/Ben'); D=S/'Documents'; db2=S/'ben.brodalf'; E=['txt','docx','jpg','jpg']
+    for i in range(40): wr(D/f'letter {i:02}.{E[i%4]}',make(E[i%4]))
+    W=Drive('White',mb=2500); cli('new',db2,D,quiet=1); cli('scan',db2,quiet=1); cli('drive',db2,W.root,'White','--new',quiet=1); cli('backup',db2,W.root,quiet=1); good={k:v for k,v in st(S).items() if 'brodalf' not in k}
+    day(20)
+    for k in sorted(good)[:28]: p=S/k; b=os.urandom(9000); p.unlink(); Path(str(p)+'.locked').write_bytes(b)
+    cli('scan',db2); cli('backup',db2,W.root); a=start(db2); a.shot('l-start'); bar(a); a.close()
+    cli('restore',db2,'C:/L1','--before-change'); shutil.rmtree(D); shutil.copytree('C:/L1',D); print('put right:',{k:v for k,v in st(S).items() if 'brodalf' not in k}==good)
+    day(1); a=start(db2); a.shot('l-after'); bar(a); a.menu('Tools->Back up to every plugged-in drive'); defaults(a,'l-bk',rules=[('Many files changed since the last backup','Cancel')]); settle(a,60); a.shot('l-after-bk'); bar(a)
+    a.win.set_focus(); a.keys('^6'); time.sleep(1.5); a.button('Restore everything'); defaults(a,'l-every',folder='C:\\L2'); settle(a); a.shot('l-every-end'); bar(a)
+    compare('small collection put right, Restore everything with defaults',{k.split('/',1)[1]:v for k,v in good.items()},st('C:/L2')); a.close()
+for n in('setup','attack','a_every','home','b_every','c_pclost','c_restore','locked'):
+    step(n,globals()[n])
+    if n not in('c_pclost',):
+        try: T['app'].p.kill()
+        except Exception: pass

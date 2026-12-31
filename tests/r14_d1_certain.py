@@ -398,21 +398,37 @@ def dropped_in(w):
     says(w, "Big")
 
 
-@case
-def used_again(w):
-    """The old disk, given up on BRODALF's word, formatted, and set up as another drive."""
+def old_disk_new_drive(w, table):
     begin(w)
     w.unplug("wd")
     w.copy_disk("wd", "sg")
     w.plug("sg", "G")
     w.cli("check", w.db, w.p("mnt/G"), code=0)
+    was = w.numbers("wd")[1]
     w.format("wd")
+    if table:
+        w.volumes["wd"] = (w.numbers("wd")[0], was)
     w.plug("wd", "E")
     w.cli("drive", w.db, w.p("mnt/E"), "Green", *drive_args(w), code=0)
     never(w, '""')
     w.cli("backup", w.db, "--plugged", code=0)
     w.cli("drives", w.db)
+
+
+@case
+def used_again(w):
+    """The old disk, given up on BRODALF's word, formatted, and set up as another drive."""
+    old_disk_new_drive(w, True)
     says(w, "it was wiped since")
+
+
+@case
+def partitioned_again(w):
+    """The same, partitioned anew: with only its serial number the same it may be another
+    disk in one dock, so it is not said that the old one is gone, nor that it can go."""
+    old_disk_new_drive(w, False)
+    never(w, "it was wiped since", CLEAR)
+    says(w, "keep it")
 
 
 @case

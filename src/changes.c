@@ -2391,6 +2391,13 @@ static int rest_name(bd_catalog *cat, bd_log_fn log, void *log_ctx)
     return 0;
 }
 
+static int gone_unseen(void *ctx, const bd_facts *t, const bd_held *h)
+{
+    (void)ctx;
+    (void)t;
+    return h->f.deleted && !h->f.left_out && !h->f.deleted_ack;
+}
+
 /* What the scan `scan_job` found of changes of many files that somebody was undoing.
  *  - Files that came with one that encrypted, look so, and held nothing before, are gone from
  *    their folders: junk that was cleared away. It is taken as seen (deleted_ack 2), so it counts
@@ -2399,13 +2406,6 @@ static int rest_name(bd_catalog *cat, bd_log_fn log, void *log_ctx)
  *    theirs (answered_ms stays NULL). One that encrypted stays on record, as drives may have some of it; of
  *    another there is nothing to tell any more, as its files are told by its scans alone.
  * 0, or -1. In the caller's transaction. */
-static int gone_unseen(void *ctx, const bd_facts *t, const bd_held *h)
-{
-    (void)ctx;
-    (void)t;
-    return h->f.deleted && !h->f.left_out && !h->f.deleted_ack;
-}
-
 int bd_change_clear(bd_catalog *cat, int64_t scan_job, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     int64_t waits = 0, may = 0, from = 0;

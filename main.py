@@ -1,32 +1,20 @@
 from ui import *
-YES="Yes, it was wiped"
-def sign(d,sig):
-    diskpart([f'select vdisk file="{d.vhd}"',f"uniqueid disk id={sig}"]); time.sleep(1)
-    print(ps("Get-Disk | select Number,FriendlyName,SerialNumber,Signature,Size | ft -auto | out-string"))
-def lt(d,l=None):
-    for _ in range(20):
-        o=ps(f"(Get-DiskImage -ImagePath '{d.vhd}' | Get-Disk | Get-Partition | ? DriveLetter | select -First 1).DriveLetter").strip()
-        if len(o)==1: break
-        time.sleep(.5)
-    d.letters[0]=o; print("Windows gave it",d.root,os.path.exists(d.root))
-def plugl(n,d):
-    diskpart([f'select vdisk file="{d.vhd}"',"attach vdisk"]); time.sleep(1); lt(d); plugged[n]=d
-setup()
-# both sticks as they come from one factory: same disk signature, other volume number, always at one letter
-L="U"
-blue=Drive("STICK",mb=1500); sign(blue,"C3072E18"); diskpart([f'select vdisk file="{blue.vhd}"',"detach vdisk"]); time.sleep(2)
-red=Drive("STICK",mb=1500); sign(red,"C3072E18"); diskpart([f'select vdisk file="{red.vhd}"',"detach vdisk"]); time.sleep(2)
-plugl("blue",blue); unplug("blue"); plugl("red",red); unplug("red"); truth.clear()
-app=Ui(DB,wait=4)
-def s1(): step("Red new"); plugl("red",red); app.settle(pol("Red"),"red-new",10); app.main("c1"); None
+setup(); app=Ui(DB,wait=4)
+def s1():
+    global red; step("Red new"); red=Drive("Red",mb=1500); plugged["red"]=red; app.settle(pol("Red"),"red-new",10); None
+def s1b():
+    global film; step("a films disk of the same make, never a backup drive: Never ask; then out; then in again"); unplug("red"); app.settle(pol("?"),"x",4); film=Drive("Films",mb=1500); Path(film.root,"film.mkv").write_text("x"*5000); plugged["film"]=film
+    app.settle([(r"Never ask about","Never ask about")]+pol("?"),"film",10); app.main("f1"); unplug("film"); app.settle(pol("?"),"film-out",6); app.main("f2")
+    plug("red",red); app.settle(pol("?"),"red-after-film",8); app.main("f3"); unplug("red"); plug("film",film); app.settle(pol("?"),"film-again",8); app.main("f4"); unplug("film"); plug("red",red); app.settle(pol("?"),"red2",6)
 def s2():
-    step("p20 deleted on the PC, week 2; Red out, the second stick in, nothing answered"); (SRC/"Photos/p20.jpg").unlink(); edit(2);
-    app.button("Scan now"); time.sleep(4);     unplug("red"); app.settle(pol("?"),"red-out",4); plugl("blue",blue); app.settle([(r"wiped",None)]+pol("?"),"second",10); app.main("c2"); None
+    global blue; step("p20 deleted; Red out; alike new Blue in; WRONG: it is Red, wiped"); (SRC/"Photos/p20.jpg").unlink(); edit(2); unplug("red"); app.settle(pol("?"),"red-out",4)
+    blue=Drive("Blue",mb=1500); plugged["blue"]=blue; app.settle(pol("?","Red","Yes, it was wiped"),"blue-as-red",12); app.main("b2"); None; cli("deleted",DB)
 def s3():
-    step("answer: Yes, it was wiped"); w=app.dialogs()
-    if not w: app.button("Set it up again")
-    app.settle(pol("Blue","Red",YES),"yes-wiped",12); app.main("c3"); None
-def s4():
-    step("true Red back"); unplug("blue"); app.settle(pol("?"),"blue-out",4); plugl("red",red); app.settle(pol("Old Red","No",extra=[(r"(?i)another disk|different disk|cloned|copy of","Not now")]),"red-back",12); app.main("c4"); None
-    app.close(); says("end"); cli("deleted",DB); cli("restore",DB,"C:/lab-out","--deleted"); print("on the stick:",[str(p) for p in Path(red.root).rglob("p20*")]); cli("need",DB)
-for f in(s1,s2,s3,s4): tryit(f)
+    step("Blue out, true Red in: question left open"); unplug("blue"); edit(3); plug("red",red); app.settle([(r"(?i)have them count",None)]+pol("?"),"true-red",10); app.main("b3"); None
+def s3b(): step("say: have them count"); app.settle(pol("?"),"count",12); app.main("b3b"); None; cli("deleted",DB)
+def s4(): step("Red out, Blue in"); unplug("red"); plug("blue",blue); app.settle(pol("?"),"blue-again",8); big(app); app.settle(pol("?"),"blue-bk",10); app.main("b4"); None
+def s5():
+    step("Blue partitioned anew (diskpart clean) and put back; WRONG: a new drive, Green"); unplug("blue"); blue.plug(); fmt(blue,"Green",True); plugged["green"]=blue; plugged["blue"]=None; truth["blue"]=set(); app.settle(pol("Green"),"green",12); app.main("b5"); None
+def s6(): step("Red in too, back up both, then all away"); plug("red",red); app.settle(pol("?"),"red+green",8); app.menu("Tools->Back up to every plugged-in drive"); app.settle(pol("?"),"both-bk",12); app.main("b6"); None; unplug("red"); app.settle(pol("?"),"x",5); app.main("b6b")
+for f in(s1,s1b,s2,s3,s3b,s4,s5,s6): tryit(f)
+app.close(); says("end"); cli("need",DB); cli("drives",DB)

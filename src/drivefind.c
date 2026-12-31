@@ -149,10 +149,9 @@ static int disk_is(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, int
         if (was_tells && me_tells) {
             if (!serial) return same == BD_DISK_CASE ? 2 : 0;
             if (vol) return 2;
-            /* Only the serial number: the drive partitioned anew, or another
-             * disk. A dock, a USB case or a card reader gives every disk in it
-             * one number, and that disk is new to it or was formatted too. */
-            return !same_table || shared || (several && !big) ? 1 : 2;
+            /* Only the serial number, and other ones besides: the drive
+             * partitioned anew, or another disk in the same dock. */
+            return bd_disk_other_numbers(&was, &me) || shared || (several && !big) ? 1 : 2;
         }
         if (same == BD_DISK_OTHER) return alike;
         if (same == BD_DISK_TABLE) return !vol && several && !big ? 1 : 2;

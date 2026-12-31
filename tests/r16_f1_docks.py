@@ -205,7 +205,7 @@ def wrong_answer(w, like, folder="", flags=(), by_restore=False, hidden=False):
     # The real one again: said at once, with the way to have its copies count.
     w.swap("red")
     if by_restore:
-        want(w.back() and "count again now" in w.out, "a restore does not use the real Red", w)
+        want(w.back() and ("again, as it was before" if hidden else "count again now") in w.out, "a restore does not use the real Red", w)
     else:
         for cmd in ("need", "status", "drives", "backup"):
             text = " ".join(w.cli(cmd, w.db, *(["--plugged"] if cmd == "backup" else [])).split())

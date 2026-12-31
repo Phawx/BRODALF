@@ -332,12 +332,13 @@ static const pair PAIRS[] = {
      SAME_DISK, ONE},
     {"one serial number in other letters", "D |ser-a001|" TB "|VOL-A|blk:8:0@8:1|", "d| SER-A001|" TB "|VOL-B|blk:8:0@8:2|", ONE, SAME_DISK, ONE},
     /* USB cases that give every disk in them one serial number. Two disks of
-     * one size, one after the other in one case, read as one disk: counted
-     * once until both are plugged in, or the first comes back (below). */
+     * one size, one after the other in one case, read as one disk where they
+     * say no more: counted once until both are plugged in. With a partition
+     * table's ID each, the second is another disk once it is set up as one. */
     {"one case number, two disks of a size", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|", "Case|0123456789AB|" TB "|VOL-B|blk:8:16|", ONE, SAME_DISK,
      TWO},
-    {"one case number, two table IDs", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|0123456789AB|" TB "|VOL-B|blk:8:16|gpt:b/" TB, ONE,
-     SAME_DISK, TWO},
+    {"one case number, two table IDs", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|0123456789AB|" TB "|VOL-B|blk:8:16|gpt:b/" TB, TWO,
+     NOTHING, TWO},
     {"one case number, two sizes", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|", "Case|0123456789AB|4000787030016|VOL-B|blk:8:16|", TWO, NOTHING, TWO},
     {"one number, two models", "CaseX|0123456789AB|" TB "|VOL-A|blk:8:0|", "CaseY|0123456789AB|" TB "|VOL-B|blk:8:16|", TWO, NOTHING, TWO},
     /* Serial numbers that are none. */
@@ -439,19 +440,16 @@ static void test_pairs(void)
             g_emptied = 0;
             unplug(cat, two, n2);
             plug(cat, n1, NULL);
-            /* One case, two disks, and the first is back with the table it
-             * had before the second was read: two, without ever seeing both. */
-            int back = !both && !strcmp(p->name, "one case number, two table IDs");
-            expect_pair(cat, one, two, n1, back ? TWO : want, back ? NOTHING : said);
+            expect_pair(cat, one, two, n1, want, said);
             /* Both now, whatever was thought before. */
             plug(cat, n2, NULL);
-            expect_pair(cat, one, two, n1, back ? TWO : p->together, -1);
+            expect_pair(cat, one, two, n1, p->together, -1);
             CHECK(!of(cat, two).maybe[0]);
             /* And that lasts. */
             cat = again(cat);
             unplug(cat, one, n1);
             plug(cat, n2, NULL);
-            expect_pair(cat, one, two, n1, back ? TWO : p->together, -1);
+            expect_pair(cat, one, two, n1, p->together, -1);
             bd_catalog_close(cat);
         }
     }
@@ -786,7 +784,7 @@ static void test_wiped(void)
 {
     static const struct { const char *name, *was, *now; int wiped, maybe; } HOW[] = {
         {"formatted, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:a/" TB, 1, 0},
-        {"re-partitioned, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:n/" TB, 1, 0},
+        {"re-partitioned, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 2}, /* or another disk in one dock */
         {"formatted in another case", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|CASE-77|" TB "|VOL-N|blk:8:16|gpt:a/" TB, 1, 0},
         {"formatted, table's ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:a/" TB, 1, 0},
         /* The one number it had is gone, or another: it may be any disk. */

@@ -266,6 +266,12 @@ int bd_disk_last(bd_catalog *cat, int64_t media_id, bd_disk_ident *out)
     return got;
 }
 
+int bd_disk_other_numbers(const bd_disk_ident *a, const bd_disk_ident *b)
+{
+    if (a->table[0] && b->table[0]) return !same_table(a->table, b->table);
+    return volume_tells(a->volume) && volume_tells(b->volume) && !same_nocase(a->volume, b->volume);
+}
+
 int bd_disk_formatted(const bd_disk_ident *a, const bd_disk_ident *b)
 {
     bd_disk_ident x = *a, y = *b;

@@ -1108,6 +1108,17 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
 static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *media_id);
 static bd_status match_wiped(bd_catalog *cat, const char *root, int64_t *media_id);
 
+/* The disk at root has other numbers from partitioning and formatting than the
+ * drive's last had. */
+static int other_numbers(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    bd_drive_hw hw;
+    bd_disk_ident me, was;
+    hw_reader(root, &hw);
+    bd_disk_ident_of(&hw, &me);
+    return bd_disk_last(cat, media_id, &was) && bd_disk_other_numbers(&was, &me);
+}
+
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id)
 {
     *media_id = 0;
@@ -1122,7 +1133,7 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
     if (s != BD_OK) return s;
     /* Its serial number alone does not say so: a dock gives every disk one. */
     s = match_hardware(cat, root, media_id);
-    if (s == BD_OK && bd_wiped_disk_is(cat, *media_id, root) != 2 && bd_media_disk_elsewhere(cat, *media_id, root) != 2) {
+    if (s == BD_OK && other_numbers(cat, *media_id, root)) {
         *media_id = 0;
         s = BD_ERR_NOT_FOUND;
     }
@@ -1525,7 +1536,9 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
     }
     /* Its make and size, or a serial number that every disk in a dock has, and no
      * more: another disk, as well. */
-    if (wiped && told && bd_wiped_disk_is(cat, media_id, root) != 2 && bd_media_disk_elsewhere(cat, media_id, root) != 2) {
+    if (wiped && told && (bd_serial_tells(was.serial) && bd_same_serial(was.serial, me.serial)
+                              ? bd_disk_other_numbers(&was, &me)
+                              : bd_wiped_disk_is(cat, media_id, root) != 2 && bd_media_disk_elsewhere(cat, media_id, root) != 2)) {
         snprintf(why, cap, "the disk at %s may as well be another one: what it says of itself does not tell it from \"%s\"", root, label);
         return 1;
     }

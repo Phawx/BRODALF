@@ -1,0 +1,231 @@
+
+########## spare
+$ brodalf-cli new C:\work\j\my.brodalf C:\work\j\Home
+will back up C:\work\j\Home
+created C:\work\j\my.brodalf (database 93603e11-45c3-4aed-bfa5-2bb391a402d9)
+scan it next:  brodalf-cli scan C:\work\j\my.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\work\j\my.brodalf
+  scanning C:\work\j\Home
+scanned 6 files in 2 folders: 6 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\work\j\my.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\j\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\j\my.brodalf Z:\
+backup: 6 copied (1.5 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  6 of 6 files, 1.5 KB of 1.5 KB, on "Red"; 6 written, not read back yet
+backup 2: [....................]   0%  0 of 6 files, 0 bytes of 1.5 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\j\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+### copy Z:\ -> Y:\ ()
+$ brodalf-cli backup C:\work\j\my.brodalf Z:\ --scan
+  scanning C:\work\j\Home
+scanned 7 files in 2 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (29 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 1.6 KB of 1.6 KB, on "Red"; 7 written, not read back yet
+backup 2: [....................]   0%  0 of 7 files, 0 bytes of 1.6 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\j\my.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+=== PC lost
+$ brodalf-cli recover Y:\ C:\work\j\my.brodalf
+looking for database copies in Y:\
+  database 93603e11-45c3-4aed-bfa5-2bb391a402d9: revision 5, saved 2026-12-31 00:52 (Y:/BRODALF/93603e11-45c3-4aed-bfa5-2bb391a402d9/catalog-r00000005-c5b2a1e9.brodalf)
+    6 files in Home
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\work\j\my.brodalf Y:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\work\j\my.brodalf Y:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+  scanning C:\work\j\Home
+  backup root C:\work\j\Home is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\work\j\my.brodalf from Y:/BRODALF/93603e11-45c3-4aed-bfa5-2bb391a402d9/catalog-r00000005-c5b2a1e9.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "Red (other disk)" (Virtual Disk, 1.2 GB, volume RedWD). If it was backed up after 2026-12-31 00:52, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\work\j\my.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\work\j\my.brodalf "Red"
+  Home was at C:\work\j\Home, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\work\j\my.brodalf C:\work\j\Home
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\work\j\my.brodalf Y:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\work\j\my.brodalf Y:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+"Red" is plugged in at Y:\
+restoring into C:\work\j\Home (the files go straight in, in their folders)
+restore: 6 restored (1.5 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\work\j\my.brodalf
+  scanning C:\work\j\Home
+scanned 6 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('my.brodalf - BRODALF', 'BrodalfMain')]
+shot j1
+DIALOG 'BRODALF' #32770
+    Image 'MainInstructionIcon'
+    Text 'Is Red a copy of another disk?'
+    Text 'It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it.\n\nDo not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, when both are plugged in.'
+    Button 'Check it now'
+    Button 'Make the disk at Y:\\ a drive of its own'
+    Button 'Not now'
+    Button 'Close'
+pressed Check it now
+shot j2
+shot j3
+--- main window texts
+   Button '&Check drive...'
+   Button 'Files at ris&k (6)...'
+   Button 'Set up another drive...'
+   Button 'Add another drive...'
+   BrodalfWarnings '0\totherdisk-unknown:2\n'
+   Button 'Set up a drive...'
+   Button 'Check every copy'
+   Button 'Back up to it'
+   Edit "Red\r\n    Plugged in now at Y:\\\r\n    Holds 1.5 KB of copies; the oldest was last checked 12/31/2026 12:52 AM\r\n    Set up 12/31/2026 12:52 AM, 6 copies recorded\r\n\r\nWhere it stands\r\n    6 files as they are now (1.5 KB)\r\n    Last backup 12/31/2026 12:52 AM: finished, 6 files copied\r\n    Last check 12/31/2026 12:52 AM: finished\r\n    Database copy on it: version 5, written 12/31/2026 12:52 AM\r\n    Database copies: 2 (23 KB; one more at each backup, none is ever removed)\r\n    BRODALF's other files: 12 "
+   Edit '12:52:34 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n12:52:34 AM   1 backup drive is plugged in.\r\n12:52:34 AM   Red is plugged in.\r\n12:52:45 AM   Scanning C:\\work\\j\\Home\r\n12:52:45 AM   Scan done: 6 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n12:52:46 AM   Every copy on the drive was checked, so what it holds is known: its copies count again.\r\n12:52:46 AM  '
+   msctls_statusbar32 'Database: my.brodalf'
+$ brodalf-cli need C:\work\j\my.brodalf
+6 of 6 files (1.5 KB) have fewer than 2 copies in 2 places
+none of your drives can help: set up another drive, on another disk than your files (your goal
+is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: 1 drive more)
+  brodalf-cli drive C:\work\j\my.brodalf <drive folder> <name>
+(brodalf-cli drives C:\work\j\my.brodalf says why a drive does not count)
+which files: brodalf-cli at-risk C:\work\j\my.brodalf
+[exit 2]
+
+$ brodalf-cli drives C:\work\j\my.brodalf
+Red  (connected)
+  last seen: at Y:\
+  space:     2.3 GB free of 2.3 GB (read 2026-12-31 00:52); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-31 00:52
+  read back: the copy read back longest ago was read back 2026-12-31
+  disk:      Msft Virtual Disk, 2.3 GB, Virtual disk file
+  volume:    SpareSG 0C31-2247 NTFS
+  copies:    6 (1.5 KB)
+  database:  2 copies of the database (23 KB; the newest 12 KB)
+             one more at each backup; none is ever removed, so they add up
+  other disk: "Red (other disk)": Virtual Disk, 1.2 GB, volume RedWD
+              last plugged in 2026-12-31 00:52 at Z:\
+              keep it: it may have been backed up to since this database knew all that is on it. Before you erase it,
+              plug it in here, and look at this again
+[exit 0]
+
+$ brodalf-cli status C:\work\j\my.brodalf
+Red  [plugged in at Y:\]
+  up to date:    6 files (1.5 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 00:52: 6 copied
+  last check:    2026-12-31 00:52 (every copy: nothing wrong found)
+  looked at:     every copy looked for by name and size 2026-12-31 00:52
+  database copy: revision 5, written 2026-12-31 00:52
+  database:      2 copies of the database (23 KB; the newest 12 KB)
+                 one more at each backup; none is ever removed, so they add up
+  other disk:    "Red (other disk)": Virtual Disk, 1.2 GB, volume RedWD
+                 last plugged in 2026-12-31 00:52 at Z:\
+                 keep it: it may have been backed up to since this database knew all that is on it. Before you erase it,
+                 plug it in here, and look at this again
+
+Full copies
+backup 1: [####################] 100%  6 of 6 files, 1.5 KB of 1.5 KB, on "Red"
+backup 2: [....................]   0%  0 of 6 files, 0 bytes of 1.5 KB
+[exit 0]
+
+$ brodalf-cli deleted C:\work\j\my.brodalf
+no deleted files
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('my.brodalf - BRODALF', 'BrodalfMain')]
+shot j4
+DIALOG 'BRODALF' #32770
+    Image 'MainInstructionIcon'
+    Text 'This drive knows backups that the open database does not'
+    Text 'Red (other disk) holds a copy of this database, written there 12/31/2026 12:52 AM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.\n\nThe open one does not know the last backup of 1 file (1 new, 0 changed since).'
+    Button 'Bring in what this drive knows'
+    Button 'Not now'
+    Button 'Close'
+pressed Bring in
+shot j5a
+DIALOG 'BRODALF' #32770
+    Image 'MainInstructionIcon'
+    Text 'Is Red a copy of another disk?'
+    Text 'It is plugged in twice, at Y:\\ and at Z:\\. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n\nTo keep one of the two, unplug the other and check it. To keep both, make the copy a drive of its own.\n\nDo not erase the other disk before that: it may have files that this one lacks. Until then a restore reads from both, when both are plugged in.'
+    Button 'Make the disk at Z:\\ a drive of its own'
+    Button 'Not now'
+    Button 'Close'
+pressed Not now
+shot j5b
+DIALOG 'BRODALF' #32770
+    Image 'MainInstructionIcon'
+    Text '1 file on this PC is not brought up to date yet'
+    Text '1 backed-up file is not here.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.'
+    Button 'Bring them up to date'
+    Button 'They are right as they are'
+    Button 'Not now'
+    Button 'Close'
+shot j6
+DIALOG 'BRODALF' #32770
+    Image 'MainInstructionIcon'
+    Text '1 file on this PC is not brought up to date yet'
+    Text '1 backed-up file is not here.\n\nThey were backed up on another PC, or before the database was recovered or a backup root was pointed at another folder, or a restore has not brought them back yet: BRODALF does not count them as changed or deleted by you.'
+    Button 'Bring them up to date'
+    Button 'They are right as they are'
+    Button 'Not now'
+    Button 'Close'
+--- main window texts
+   Button '&Check drive...'
+   Button 'Files at ris&k (7)...'
+   Button 'Bring them up to date...'
+   Button 'Add another drive...'
+   BrodalfWarnings '0\totherdisk:2:1:1\n'
+   Button 'Set up a drive...'
+   Button 'Back up to it'
+   Button 'Check every copy'
+   Edit 'Red\r\n    Plugged in now at Y:\\\r\n    Holds 1.5 KB of copies; the oldest was last checked 12/31/2026 12:52 AM\r\n    Set up 12/31/2026 12:52 AM, 6 copies recorded\r\n\r\nWhere it stands\r\n    6 files as they are now (1.5 KB)\r\n    1 not on it at all (29 bytes)\r\n    Last backup 12/31/2026 12:52 AM: finished, 6 files copied\r\n    Last check 12/31/2026 12:52 AM: finished\r\n    Database copy on it: version 5, written 12/31/2026 12:52 AM\r\n    Database copies: 2 (23 KB; one more at each backup, none is ever remov'
+   Edit '12:53:00 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n12:53:00 AM   Red is plugged in at Y:\\ and at Z:\\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until every copy on it is checked, with the other one unplugged.\r\n12:53:00 AM   1 backup drive is plugged in.\r\n12:53:00 AM   Red is plugged in.\r\n12:53:21 AM   Scanning C:\\work\\j\\Home\r\n12:53:21 AM   Scan done: 6 fi'
+   msctls_statusbar32 'Database: my.brodalf'
+did not close by itself
+$ brodalf-cli drives C:\work\j\my.brodalf
+note: drive "Red" is plugged in at two places at once: Y:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell
+which, so its copies do not count. To keep one of them as "Red", unplug the other, then run
+  brodalf-cli check C:\work\j\my.brodalf <the folder you keep>
+To keep both, make the copy a drive of its own:
+  brodalf-cli drive C:\work\j\my.brodalf Z:\ <another name> --new
+Until then a restore looks for each file on both. Erase neither before that: each may have files the other lacks.
+Red  (connected)  [its ID was found on two disks, as when a drive is cloned: its copies do not count until it is checked]
+  last seen: at Y:\
+  space:     2.3 GB free of 2.3 GB (read 2026-12-31 00:53); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2026-12-31 00:53
+  read back: the copy read back longest ago was read back 2026-12-31
+  disk:      Msft Virtual Disk, 2.3 GB, Virtual disk file
+  volume:    SpareSG 0C31-2247 NTFS
+  copies:    6 (1.5 KB)
+  database:  2 copies of the database (23 KB; the newest 12 KB)
+             one more at each backup; none is ever removed, so they add up
+  other disk: "Red (other disk)": Virtual Disk, 1.2 GB, volume RedWD
+              plugged in at Z:\
+              1 version of a file is on it alone: keep it, do not erase it or give it away
+[exit 0]
+
+thesis on red: ['BRODALF\\93603e11-45c3-4aed-bfa5-2bb391a402d9\\Home\\docs\\thesis.txt']

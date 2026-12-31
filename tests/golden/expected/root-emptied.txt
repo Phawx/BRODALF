@@ -1724,6 +1724,7 @@ $ restore-plan --before 2100-01-01 --json
  "files_gone_in_the_week_before": 0,
  "as_of_scan_ms": <now>,
  "as_of_not_sure": false,
+ "files_forgotten_since": 0,
  "no_copy": []
 }
 ! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red

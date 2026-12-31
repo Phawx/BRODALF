@@ -496,6 +496,7 @@ $ restore-plan --before 2100-01-01 --json
  "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)",
  "as_of_scan_ms": 0,
  "as_of_not_sure": false,
+ "files_forgotten_since": 0,
  "no_copy": []
 }
 

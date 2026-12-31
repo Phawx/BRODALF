@@ -1,11 +1,11 @@
 from lab import *
-import hashlib, shutil, traceback, datetime, random
+import re, hashlib, shutil, traceback, datetime, random
 from h import World, snap, diff, H
 import h
 class W2(World):
     def __init__(s,seed):
         s.r=random.Random(seed); s.day=0
-ww=W2(7); make=ww.make
+ww=W2(11); make=ww.make
 HOME=Path('C:/Users/Public/Anna'); 
 def wr(p,b):
     p=Path(p); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(b)
@@ -76,7 +76,7 @@ def defaults(app,name,folder=None,maxn=12,rules=(),pick=None):
             print('  buttons:',[c.window_text() for c in w.descendants(class_name='Button') if c.is_visible()]); b=[c for c in w.descendants(class_name='Button') if c.is_visible() and c.window_text().replace('&','') in('Select Folder','OK','Save','Open','Choose this folder')]
             (b[0].click() if b else send_keys('{ENTER}')); time.sleep(1)
         else:
-            hit=next((b for k,b in list(rules)+RULES if k in txt),None)
+            hit=next((b for k,b in list(rules)+RULES if re.search(k,txt)),None)
             if hit:
                 x=[c for c in app.uia(w).descendants() if (c.window_text() or '').startswith(hit) and c.element_info.control_type in('Button','RadioButton','CheckBox')]
                 print('  pressing',hit); x[0].invoke() if hasattr(x[0],'invoke') else x[0].click_input()

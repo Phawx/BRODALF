@@ -1,0 +1,186 @@
+$ brodalf-cli new C:\Users\Public\family.brodalf C:\Users\Public\Family
+will back up C:\Users\Public\Family
+created C:\Users\Public\family.brodalf (database 489db40f-119e-406e-82c3-d3e418253615)
+scan it next:  brodalf-cli scan C:\Users\Public\family.brodalf
+[exit 0]
+
+$ brodalf-cli new C:/Users/Public/x.brodalf C:\Users\Public\Family
+will back up C:\Users\Public\Family
+created C:/Users/Public/x.brodalf (database dac94219-7baf-4079-a7a9-95e62267f9b4)
+scan it next:  brodalf-cli scan C:/Users/Public/x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\family.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\Users\Public\family.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\family.brodalf --plugged --scan
+"Red" is plugged in at Z:\
+  scanning C:\Users\Public\Family
+scanned 22 files in 3 folders: 22 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 22 copied (501 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  22 of 22 files, 501 KB of 501 KB, on "Red"; 22 written, not read back yet
+backup 2: [....................]   0%  0 of 22 files, 0 bytes of 501 KB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\family.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\Users\Public\family.brodalf
+note: the disk at Y:\ may be drive "Red", wiped, or another disk: it looks like it and holds none of its
+copies, but disks of one make or in one dock can look the same. Is "Red" at hand? Plug it in: that settles
+it. Until then its copies do not count, which does not mean that they are gone.
+If it is another disk, make it a new drive, or say that it is not for backups:
+  brodalf-cli drive C:\Users\Public\family.brodalf Y:\ <name> --new
+  brodalf-cli drive C:\Users\Public\family.brodalf Y:\ --not-for-backups
+If it is that drive, wiped, set it up again:
+  brodalf-cli drive C:\Users\Public\family.brodalf Y:\ --wiped Red
+22 of 22 files (501 KB) have fewer than 2 copies in 2 places
+plug "Red" in first: that settles whether its copies count
+which files: brodalf-cli at-risk C:\Users\Public\family.brodalf
+your goal is 2 copies of every file, each on a separate disk, but no drive of yours counts: once that drive was plugged in, set up 1 drive more, on other disks
+  brodalf-cli drive C:\Users\Public\family.brodalf <drive folder> <name>
+[exit 2]
+
+$ brodalf-cli drive C:\Users\Public\family.brodalf Y:\ --wiped Red --yes
+note: the disk at Y:\ may as well be another one: what it says of itself does not tell it from "Red"
+set up Y:\ again as "Red"; its 22 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Public\family.brodalf Y:\ Blue
+brodalf: Y:\ already is the drive "Red"; nothing was changed. To give it another name:
+  brodalf-cli drive-rename C:\Users\Public\family.brodalf Red Blue
+[exit 1]
+
+$ brodalf-cli need C:\Users\Public\family.brodalf
+note: Z:\ holds the BRODALF folder of "Red" from before it was set up again, so that disk was not
+wiped: another one is "Red" now. The copies in it are not lost, but do not count. To have them count, make
+it a drive of its own:
+  brodalf-cli drive C:\Users\Public\family.brodalf Z:\ "Red, older copies" --new
+22 of 22 files (501 KB) have fewer than 2 copies in 2 places
+plug in next, and back up to it:
+  Red: would help 22 files (501 KB), 1.4 GB free, room for all of it
+  brodalf-cli backup C:\Users\Public\family.brodalf "Red"  (once it is plugged in)
+which files: brodalf-cli at-risk C:\Users\Public\family.brodalf
+your goal is 2 copies of every file, each on a separate disk, but only 1 of your drives counts: set up 1 drive more, on other disks
+  brodalf-cli drive C:\Users\Public\family.brodalf <drive folder> <name>
+[exit 2]
+
+$ brodalf-cli restore C:\Users\Public\family.brodalf C:/lab-out
+Z:\ holds the BRODALF folder of "Red" from before it was set up again: 22 copies in it count again now, as those
+of the drive "Red, older copies"
+"Red, older copies" is plugged in at Z:\
+restoring into C:/lab-out (the files go straight in, in their folders)
+restore: 22 restored (501 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+  main window: &Jetzt scannen | &Sichern... | Laufwerk &prüfen... | &Wiederherstellen... | &Laufwerke... | &Einstellungen... | &Gefährdete Dateien (22)... | Sagen, was der Datenträger ist... | Quellordner hinzufügen... | Mit Stern markieren | Verschlüsseln... | Was ausgelassen wird... | Mehr ▾ | C:\Users\Public\Family | 2 Elemente | Protokoll ausblenden | Schließen | 23:45:42   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken. / 23:45:42   Kein Sicherungslaufwerk ist angeschlossen. / 23:45:42   Scannen: C:\Users\Public\Family / 23:45:42   Scan abgeschlossen: 2 | Datenbank: family.brodalf
+shot de-1
+button ['Sagen, was der Datenträger ist...']
+shot de-question
+shot 00-de-1
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      Ist dieser Datenträger eines Ihrer Laufwerke unten, nur geleert?
+      Der Datenträger bei X:\ hat keinen BRODALF-Ordner. Was er über sich sagt, verrät nicht, ob er eines Ihrer Laufwerke ist: Datenträger einer Marke oder in einer Dockingstation können gleich aussehen.
+      
+      Haben Sie so ein Laufwerk zur Hand? Wählen Sie „Abbrechen“ und schließen Sie es an, das klärt es. Wählen Sie unten nur dann ein Laufwerk, wenn Sie wissen, dass dieser Datenträger dieses Laufwerk ist, neu formatiert oder gelöscht: Dann sind die Kopien weg, die BRODALF darauf verzeichnet hat, und es wird wieder darauf gesichert. Sonst wird auf dem Datenträger nichts angerührt.
+      Nein, als neues Laufwerk einrichten
+      Nein, es ist ein anderer Datenträger, nicht für Sicherungen
+      Red, older copies
+      Red
+      Cancel
+      Close
+  -> press Nein, es ist ein anderer Datenträger, nicht für Sicherungen
+  main window: &Jetzt scannen | &Sichern... | Laufwerk &prüfen... | &Wiederherstellen... | &Laufwerke... | &Einstellungen... | &Gefährdete Dateien (22)... | Ändern... | Weiteres Laufwerk hinzufügen... | Quellordner hinzufügen... | Mit Stern markieren | Verschlüsseln... | Was ausgelassen wird... | Mehr ▾ | C:\Users\Public\Family | 2 Elemente | Protokoll ausblenden | Schließen | 23:45:42   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken. / 23:45:42   Kein Sicherungslaufwerk ist angeschlossen. / 23:45:42   Scannen: C:\Users\Public\Family / 23:45:42   Scan abgeschlossen: 2 | Datenbank: family.brodalf
+shot de-2
+did not close by itself
+
+windows: [('family.brodalf - BRODALF', 'BrodalfMain')]
+  main window: Ana&lizar ahora | Hacer &copia de seguridad... | Com&probar unidad... | &Restaurar... | Unidade&s... | Con&figuración... | Archivos &en riesgo (22)... | Decir qué es ese disco... | Cambiar... | Añadir otra unidad... | Añadir carpeta de origen... | Destacar | Cifrar... | Qué excluir... | Más ▾ | C:\Users\Public\Family | 2 elementos | Ocultar el registro | Cerrar | 23:46:17   Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses "Hacer copia de seguridad". / 23:46:17   No hay ninguna unidad de copia de seguridad conectada. / 23:46:18   Analizando C:\Use | Base de datos: family.brodalf
+shot es-1
+button ['Decir qué es ese disco...']
+shot es-question
+shot 00-es-1
+  -- dialog 'BRODALF':
+      MainInstructionIcon
+      ¿Es este disco una de tus unidades de abajo, pero borrada?
+      El disco en W:\ no tiene carpeta de BRODALF. Lo que dice de sí mismo no aclara si es una de tus unidades: los discos de una misma marca, o en una misma base de conexión, pueden parecer iguales.
+      
+      ¿Tienes a mano una unidad así? Elige "Cancelar" y conéctala: quedará claro. Elige una unidad de abajo solo si sabes que este disco es esa unidad, formateada o borrada: entonces las copias que BRODALF registró en ella ya no están, y se vuelve a copiar en ella. No se toca nada más del disco.
+      No, configurarla como unidad nueva
+      No, es otro disco, no para copias de seguridad
+      Red, older copies
+      Red
+      Cancel
+      Close
+  !! no button Cancelar ['No, configurarla como unidad nueva', 'No, es otro disco, no para copias de seguridad', 'Red, older copies', 'Red', 'Cancel', 'Close']
+  main window: Ana&lizar ahora | Hacer &copia de seguridad... | Com&probar unidad... | &Restaurar... | Unidade&s... | Con&figuración... | Archivos &en riesgo (22)... | Decir qué es ese disco... | Cambiar... | Añadir otra unidad... | Añadir carpeta de origen... | Destacar | Cifrar... | Qué excluir... | Más ▾ | C:\Users\Public\Family | 2 elementos | Ocultar el registro | Cerrar | 23:46:17   Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses "Hacer copia de seguridad". / 23:46:17   No hay ninguna unidad de copia de seguridad conectada. / 23:46:18   Analizando C:\Use | Base de datos: family.brodalf
+shot es-2
+$ brodalf-cli need C:\Users\Public\family.brodalf
+note: the disk at W:\ may be drive "Red", wiped, or another disk: it looks like it and holds none of its
+copies, but disks of one make or in one dock can look the same. Is "Red" at hand? Plug it in: that settles
+it. Until then its copies do not count, which does not mean that they are gone.
+If it is another disk, make it a new drive, or say that it is not for backups:
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ <name> --new
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ --not-for-backups
+If it is that drive, wiped, set it up again:
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ --wiped Red
+  It may be "Red, older copies" as well: plugged in, that is settled too. If it is that one, wiped:
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ --wiped "Red, older copies"
+22 of 22 files (501 KB) have fewer than 2 copies in 2 places
+plug in first, one after the other, the 2 drives said above: that settles whether their copies count
+which files: brodalf-cli at-risk C:\Users\Public\family.brodalf
+[exit 2]
+
+$ brodalf-cli status C:\Users\Public\family.brodalf
+note: the disk at W:\ may be drive "Red", wiped, or another disk: it looks like it and holds none of its
+copies, but disks of one make or in one dock can look the same. Is "Red" at hand? Plug it in: that settles
+it. Until then its copies do not count, which does not mean that they are gone.
+If it is another disk, make it a new drive, or say that it is not for backups:
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ <name> --new
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ --not-for-backups
+If it is that drive, wiped, set it up again:
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ --wiped Red
+  It may be "Red, older copies" as well: plugged in, that is settled too. If it is that one, wiped:
+  brodalf-cli drive C:\Users\Public\family.brodalf W:\ --wiped "Red, older copies"
+Red
+  held, but not counted: 0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     22 files (501 KB)
+  last backup:   none since it was set up again as wiped (2026-12-31 23:45)
+  last check:    none since it was set up again as wiped (2026-12-31 23:45)
+  database copy: none known
+  problems:      the disk at W:\ may be it, wiped, or another disk: its copies do not count until it is
+                 plugged in, or that disk is set up:
+                 another disk:  brodalf-cli drive C:\Users\Public\family.brodalf W:\ <name> --new
+                 not for backups: brodalf-cli drive C:\Users\Public\family.brodalf W:\ --not-for-backups
+                 it, wiped:     brodalf-cli drive C:\Users\Public\family.brodalf W:\ --wiped Red
+  wiped:         22 old copies went with the wipe; the next backup copies their files to it again
+
+Red, older copies
+  held, but not counted: 22 files (501 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   never
+  last check:    never
+  looked at:     not yet: its copies were never all looked for; what was deleted there since is not known
+  database copy: revision 9, written 2026-12-31 23:45
+  database:      3 copies of the database (40 KB; the newest 15 KB), as counted 2026-12-31
+                 one more at each backup; none is ever removed, so they add up
+  problems:      the disk at W:\ may be it, wiped, or another disk: its copies do not count until it is
+                 plugged in, or that disk is set up:
+                 another disk:  brodalf-cli drive C:\Users\Public\family.brodalf W:\ <name> --new
+                 not for backups: brodalf-cli drive C:\Users\Public\family.brodalf W:\ --not-for-backups
+                 it, wiped:     brodalf-cli drive C:\Users\Public\family.brodalf W:\ --wiped "Red, older copies"
+
+Full copies
+backup 1: [....................]   0%  0 of 22 files, 0 bytes of 501 KB
+backup 2: [....................]   0%  0 of 22 files, 0 bytes of 501 KB
+[exit 0]
+

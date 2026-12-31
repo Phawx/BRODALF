@@ -264,6 +264,29 @@ def bare_wrong_hidden(w):
 
 
 @case
+def wrong_twice_hidden(w):
+    """Red, on two disks since the first wrong yes, and a third disk taken for it as well:
+    the first one, in the dock again, is known, and the way to have it count is said."""
+    w.start(DOCK, "", ("--encrypt", "--hide-names"))
+    for name in ("blue", "green"):
+        w.bare(name, DOCK)
+        w.swap(name)
+        w.wiped("Red")
+        w.cli("backup", w.db, "--plugged", "--scan", code=0)
+        w.swap("red")
+        text = " ".join(w.cli("need", w.db).split())
+        want("from before it was set up again" in text and "--new" in text, "after %s: the real Red is not known" % name, w)
+        w.cli("drive", w.db, w.at(), "Red, older copies", "--new", code=0)
+        w.cli("check", w.db, w.at())
+        want("from before it was set up again" not in w.cli("need", w.db), "it is said still", w)
+        want(w.back(), "the deleted file does not come back from the real Red", w)
+        want(w.drives()["Red"]["counts"], "Red, checked, does not count", w)
+        for turn in (name, "red", name):
+            w.swap(turn)
+            w.cli("need", w.db)
+
+
+@case
 def bare_wrong(w):
     wrong_answer(w, BARE)
 

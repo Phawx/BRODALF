@@ -1619,8 +1619,7 @@ int bd_media_id_old(bd_catalog *cat, const char *root)
 }
 
 /* fn for root when it holds a drive's folder from before that was set up again,
- * whose copies count for nothing: not when it is known as another disk of it, or
- * when the drive is marked lost. */
+ * whose copies count for nothing: not when the drive is marked lost. */
 typedef struct { bd_catalog *cat; bd_older_fn fn; void *ctx; char **told; int n; } older_look;
 
 static void older_at(older_look *o, const char *root)
@@ -1629,7 +1628,7 @@ static void older_at(older_look *o, const char *root)
     for (int i = 0; i < o->n; i++)
         if (bd_same_root(o->told[i], root)) return;
     if (bd_root_locked(root) || !bd_media_id_old(o->cat, root) || bd_media_at(o->cat, root, &id) != 1 || !id) return;
-    if (bd_drive_stands(o->cat, id, BD_STAND_LOST | BD_STAND_BROKEN) || bd_other_disk_at(o->cat, id, root)) return;
+    if (bd_drive_stands(o->cat, id, BD_STAND_LOST | BD_STAND_BROKEN)) return;
     char **more = realloc(o->told, (size_t)(o->n + 1) * sizeof(*more));
     if (!more) return;
     o->told = more;

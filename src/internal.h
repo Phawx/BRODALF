@@ -108,6 +108,7 @@ struct bd_catalog {
     int64_t look_unlisted; /* then: a drive to go through for files no list names, with nothing to write when it has none (unlisted.c) */
     int64_t stays;         /* the drive whose folder the person named: found at another place too, that one is the other disk (bd_media_stay) */
     int look_light;        /* a drive is gone through for what no list names, with no doubt about what is listed (unlisted.c) */
+    int64_t gone_noted;     /* 1 + changes as the versions that no good copy is known of were noted last (bd_gone_note); 0 not yet */
     int64_t strays_of, strays_n; /* the drive whose folders list more files that no list names than before, and how many (gone.c) */
     int64_t other_swaps;   /* how often a drive's record and that of one of its other disks changed places (otherdisk.c) */
     /* What bd_catalog_log_aside says; "" nothing. */

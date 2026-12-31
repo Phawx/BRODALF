@@ -73,7 +73,6 @@ class Story:
         self.seed, self.r = seed, random.Random(seed)
         self.w = Two(CLI, os.path.join(WORK, "s%d" % seed), self.r.choice(["plain"] * 4 + ["sealed", "hidden"]))
         self.erased = 0
-        self.lost = set()
         self.said = {"clear": 0, "gone": 0}
 
     # ---- the PC and the disks
@@ -151,13 +150,13 @@ class Story:
             if not t or not f["no_good_copy_left"]:
                 continue
             self.said["gone"] += 1
-            on = [n for n in mine if t in mine[n] and (n in drives or n in others) and n not in self.lost]
+            on = [n for n in mine if t in mine[n] and (n in drives or n in others)]
             if on:
                 raise Wrong("GONE: %s (%s) is said to have no good copy, and is on %s" % (f["path"], t[:12], on))
         risk = {f["path"]: f["copies"] for f in w.js("at-risk", w.db, "--all")["files"]}
         for p, t in w.pc().items():
             t = t.decode()
-            n = sum(t in w.has(x, x not in w.snap[w.who]) for x in drives)
+            n = sum(x not in w.snap[w.who] or t in w.has(x) for x in drives)
             if p in risk and risk[p] > n:
                 raise Wrong("at-risk: %s (%s) has %d copies, and is on %d drives" % (p, t[:12], risk[p], n))
 
@@ -182,7 +181,9 @@ class Story:
             w.cli("take-in", w.db, m.group(1).strip('"'))
             w.forget_seen()
             got.update((k, v.decode()) for k, v in w.restored("--deleted").items())
-        up = {t for d in w.plugged() if d.name not in self.lost for t in w.contents(d.name)}
+        # (With hidden names, a folder from before its drive was set up again is no drive.)
+        drives, others = self.known()
+        up = {t for d in w.plugged() if d.name in drives or d.name in others for t in w.contents(d.name)}
         for f in w.js("deleted", w.db):
             t = w.by_len.get(f["bytes"])
             if t in up and got.get(f["path"]) != t:
@@ -356,13 +357,21 @@ class Story:
         if rest:
             raise Wrong("LOST: %s is erased as told, with %s" % (n, sorted(t[:12] for t in rest)))
         self.erased += 1
+        self.unseen(n)
         w.format(n)
+
+    def unseen(self, n):
+        """What is formatted next, where a PC cannot see it, is for that PC as it was."""
+        for snap in self.w.snap.values():
+            snap.setdefault(n, self.w.contents(n))
 
     def accident(self):
         """A disk fails, or is formatted by mistake: what only it had is gone."""
         w, r = self.w, self.r
         if len(self.used()) > 1:
-            w.format(r.choice(self.used()))
+            n = r.choice(self.used())
+            self.unseen(n)
+            w.format(n)
             self.told()
 
     def give_up(self):

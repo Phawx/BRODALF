@@ -119,6 +119,7 @@ void bd_gone_note(bd_catalog *cat)
     if (!changed || rc || !cat->reading) bd_catalog_noted(cat, before);
     bd_db_unlock(cat);
     bd_looked_end(cat);
+    cat->gone_noted = rc ? 0 : cat->changes + 1;
 }
 
 int bd_gone_due(bd_catalog *cat, int64_t media_id)
@@ -156,13 +157,17 @@ int bd_gone_places(bd_catalog *cat, int64_t node_id, char *out, size_t cap)
     sqlite3_stmt *q;
     if (cap) out[0] = '\0';
     if (!cat || !cat->db) return 0;
+    /* Of all of them: those found to be gone since are among them. */
+    if (!node_id && cat->gone_noted != cat->changes + 1) bd_gone_note(cat);
     /* A version with no number is one that was found to be gone just now. */
-    if (sqlite3_prepare_v2(cat->db, "SELECT m.label FROM media m WHERE " NOT_LOOKED("m", "(SELECT CASE WHEN ?1=0 THEN COALESCE((SELECT MAX(seq) FROM gone_versions),0)"
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.label FROM media m WHERE " NOT_LOOKED("m", "(SELECT CASE WHEN ?1=0 THEN COALESCE((SELECT MAX(seq) FROM gone_versions),?2)"
                                     " ELSE COALESCE((SELECT MAX(COALESCE(g.seq,9223372036854775807)) FROM nodes n JOIN versions v ON v.id=n.current_version_id LEFT JOIN gone_versions g ON g.version_id=v.id"
                                     "  WHERE n.id=?1),0) END)")
                                     " ORDER BY m.secondary=" BD_STR(BD_OTHER_DISK) ", m.label COLLATE NOCASE", -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, node_id);
+    /* A database that is only read, and none was noted in it: nothing was looked through. */
+    sqlite3_bind_int64(q, 2, cat->read_only && !cat->gone_noted ? INT64_MAX : 0);
     return names(cat, q, out, cap);
 }
 

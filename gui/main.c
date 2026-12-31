@@ -4548,6 +4548,7 @@ static int64_t g_gone_new; /* files gone from the backup roots since the user la
 static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 static int64_t g_gone_only_lost; /* of g_gone_no_copy, those with good copies on drives marked lost or broken */
 static int64_t g_gone_no_good; /* of g_gone_no_copy, backed up once, but every copy was found damaged or missing (critique 0.26.0, 60) */
+static wchar_t g_gone_places[900]; /* for g_gone_no_good: the drives that may have one still (gone_places_words) */
 static int64_t g_gone_left_out; /* files newly left out by a skip rule (U142) */
 
 /* A job the database's last session left cut short by a power cut, a
@@ -15310,7 +15311,7 @@ static void update_drives_label(void)
                 long long n = (long long)g_gone_new,
                           none = (long long)(g_figs && g_figs->has_gone ? g_figs->gone_no_copy : g_gone_no_copy),
                           lost = (long long)(g_figs && g_figs->has_gone ? g_figs->gone_only_lost : g_gone_only_lost);
-                const wchar_t *places = g_figs && g_figs->has_gone ? g_figs->gone_places : L"";
+                const wchar_t *places = g_figs && g_figs->has_gone ? g_figs->gone_places : g_gone_places;
                 if (none > n) none = n;
                 if (lost > none) lost = none;
                 swprintf(w->title, 200, TN(n, L"%lld file was deleted from your backup roots", L"%lld files were deleted from your backup roots"), n);
@@ -20535,6 +20536,15 @@ static int other_ids_cb(void *ctx, const bd_other_disk *o)
     return 0;
 }
 
+static int offer_other_databases(void)
+{
+    other_ids o = {{0}, 0};
+    bd_list_other_disks(g_cat, 0, other_ids_cb, &o);
+    for (int i = 0; i < o.n; i++)
+        if (offer_drive_database(o.id[i])) return 1;
+    return 0;
+}
+
 /* Each plugged-in drive's copy of the database: see offer_drive_database.
  * One at a time: what it brings in may be all that the next one knows, which
  * is asked about once it is in (after_scan). 1 if one is brought in now. */
@@ -20544,11 +20554,7 @@ static int offer_drive_databases(void)
     bd_list_media(g_cat, connected_drive_cb, &l);
     for (int i = 0; i < l.n; i++)
         if (offer_drive_database(l.ids[i])) return 1;
-    other_ids o = {{0}, 0};
-    bd_list_other_disks(g_cat, 0, other_ids_cb, &o);
-    for (int i = 0; i < o.n; i++)
-        if (offer_drive_database(o.id[i])) return 1;
-    return 0;
+    return offer_other_databases();
 }
 
 /* Drives were found. BRODALF says so and may ask (a check that is due, a
@@ -20952,8 +20958,9 @@ static void after_drives(job *j)
         g_offer_pass_after_drives = 0;
         offer_new_passphrase(g_main);
     }
-    for (int i = 0; i < j->n_new; i++)
-        if (offer_drive_database(j->new_ids[i])) break; /* the others once that is in (after_scan) */
+    int taking = 0;
+    for (int i = 0; i < j->n_new && !taking; i++) taking = offer_drive_database(j->new_ids[i]); /* the others once that is in (after_scan) */
+    if (!taking) offer_other_databases(); /* nor is another disk of one a new drive */
     /* Every drive plugged in, not only the new ones: a clone plugged in
      * beside its drive is no new drive. */
     {
@@ -29082,6 +29089,8 @@ static void after_scan(job *j)
         g_gone_no_copy = no_copy[0];
         g_gone_no_good = no_copy[2];
         g_gone_only_lost = no_copy[3];
+        g_gone_places[0] = 0;
+        if (g_gone_no_good) gone_places_words(g_gone_places, COUNT_OF(g_gone_places));
         g_gone_left_out = no_copy[1];
         update_drives_label();
     }

@@ -5349,14 +5349,14 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
         if (d->tell && !told(m->media_id))
             fprintf(msg_out(), "note: plug \"%s\" in once, so that BRODALF sees that it is another disk than the one that looks like it:\n"
                                "its copies count from then on.\n", m->label);
-    } else if (m->maybe_wiped == 2 && d->asked_at[0] && strcmp(d->asked_at, m->maybe_at) == 0 && !m->wiped_place_of[0]) {
+    } else if (m->maybe_wiped == 2 && d->asked_at[0] && strcmp(d->asked_at, m->maybe_at) == 0 && m->maybe_there) {
         /* One disk that may be several drives is asked about once. */
         d->maybe_wiped++;
         if (d->tell)
             fprintf(msg_out(), CATF("  It may be \"%s\" as well: plugged in, that is settled too. If it is that one, wiped:\n"
                                     "  brodalf-cli drive <database> %s --wiped %s\n"), m->label, sh_word(m->maybe_at), sh_word(m->label));
-    } else if (m->maybe_wiped == 2 && (m->wiped_place_of[0] || !bd_media_place_there(m->maybe_at))) {
-        /* It is out of there again, or another drive in its place. */
+    } else if (m->maybe_wiped == 2 && !m->maybe_there) {
+        /* It is out of there again. */
         d->maybe_wiped++;
         if (d->tell)
             fprintf(msg_out(), CATF("note: a disk that was at %s may be drive \"%s\", wiped, or another disk: it looked like it and held none\n"
@@ -7283,7 +7283,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
     else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its copies are gone from it and do not count]");
     else if (m->uncounted == 7) printf("  [its BRODALF folder was moved to %s: its copies do not count until it is back at %s]", m->moved_from, m->moved_to);
     else if (m->uncounted == 10) printf("  [plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on]");
-    else if (m->uncounted == 8 && m->wiped_place_of[0])
+    else if (m->uncounted == 8 && !m->maybe_there)
         printf("  [a disk that was at %s may be it, wiped, or another one: its copies do not count until it is plugged in]", m->maybe_at);
     else if (m->uncounted == 8) printf("  [the disk at %s may be it, wiped, or another one: its copies do not count until it is plugged in, or that is settled]", m->maybe_at);
     if (m->read_errors && !m->lost_ms) printf("  [gives read errors: do not rely on it, back up to another drive]");
@@ -8583,7 +8583,7 @@ static int print_status(void *ctx, const bd_media_info *m)
     else if (m->maybe_wiped == 3 && !m->lost_ms)
         printf("  to do:         plug it in once, so that BRODALF sees that it is another disk than the one that looks like it:\n"
                "                 its copies count from then on\n");
-    else if (m->maybe_wiped == 2 && !m->lost_ms && m->wiped_place_of[0])
+    else if (m->maybe_wiped == 2 && !m->lost_ms && !m->maybe_there)
         printf("  problems:      a disk that was at %s may be it, wiped, or another disk: its copies do not count until it\n"
                "                 is plugged in, or that disk is and it is said which it is\n", m->maybe_at);
     else if (m->maybe_wiped == 2 && !m->lost_ms)

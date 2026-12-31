@@ -7002,6 +7002,9 @@ msgstr ""
 msgid "Drive may be wiped: does not count until it is plugged in"
 msgstr "Laufwerk vielleicht geleert: zählt nicht, bis es angeschlossen wird"
 
+msgid "Good, counts once the drive was plugged in"
+msgstr "Gut, zählt, sobald das Laufwerk einmal angeschlossen war"
+
 msgid ""
 "Drive looks hit by ransomware: does not count until every copy on it is checked"
 msgstr ""
@@ -7361,14 +7364,20 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or another disk. Plug this drive in, or plug that disk in and say which it is."
-msgstr "Seine Kopien zählen vorerst nicht: Ein Datenträger, der bei %ls war, sah aus wie dieses Laufwerk und hatte keine davon. Er ist dieses Laufwerk, geleert, oder ein anderer. Schließen Sie dieses Laufwerk an, oder jenen Datenträger, und sagen Sie, welcher es ist."
+"Its copies do not count for now, as it is not sure that it has them: a disk that was at %ls looked like it and had none of them. Plug this drive in: that settles it. Or plug that disk in and say what it is."
+msgstr ""
+"Seine Kopien zählen vorerst nicht, denn es ist nicht sicher, dass es sie hat: Ein Datenträger, der bei %ls war, sah aus wie dieses Laufwerk und hatte keine davon. Schließen Sie dieses Laufwerk an, das klärt es. Oder schließen Sie jenen Datenträger an und sagen Sie, was er ist."
 
 #, c-format
 msgid ""
-"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."
+"Its copies do not count for now, as it is not sure that it has them: the disk at %ls looks like it and has none of them. Plug this drive in: that settles it. Or say what that disk is: this drive, wiped, or another one."
 msgstr ""
-"Seine Kopien zählen vorerst nicht: Der Datenträger bei %ls sieht aus wie dieses Laufwerk und hat keine davon. Er ist dieses Laufwerk, geleert, oder ein anderer: Eine Dockingstation gibt jedem Datenträger dieselbe Nummer. Richten Sie ihn ein und sagen Sie, welcher es ist, oder schließen Sie dieses Laufwerk an."
+"Seine Kopien zählen vorerst nicht, denn es ist nicht sicher, dass es sie hat: Der Datenträger bei %ls sieht aus wie dieses Laufwerk und hat keine davon. Schließen Sie dieses Laufwerk an, das klärt es. Oder sagen Sie, was jener Datenträger ist: dieses Laufwerk, nur geleert, oder ein anderer."
+
+msgid ""
+"Plug it in once, so that BRODALF sees that it is another disk than the one that looks like it. Its copies count from then on."
+msgstr ""
+"Schließen Sie es einmal an, damit BRODALF sieht, dass es ein anderer Datenträger ist als der, der genauso aussieht. Ab dann zählen seine Kopien."
 
 msgid ""
 "Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written to it. Nothing more is backed up to it until it passes the test again."
@@ -9245,8 +9254,8 @@ msgstr "(nicht festgelegt)"
 msgid " (location: "
 msgstr " (Standort: "
 
-msgid "Set that disk up..."
-msgstr "Datenträger einrichten..."
+msgid "Say what that disk is..."
+msgstr "Sagen, was der Datenträger ist..."
 
 msgid "Set up another drive..."
 msgstr "Weiteres Laufwerk einrichten..."
@@ -9450,9 +9459,14 @@ msgstr ""
 
 #, c-format
 msgid ""
-"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"
+"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or it is said what that disk is"
 msgstr ""
-"ein Datenträger, der so aussieht, war bei %ls ohne seine Kopien: dieser, geleert, oder ein anderer. Sie zählen nicht, bis es angeschlossen oder jener Datenträger eingerichtet wird"
+"ein Datenträger, der genauso aussieht, war ohne seine Kopien bei %ls: dieses Laufwerk, nur geleert, oder ein anderer. Sie zählen erst, wenn es angeschlossen ist oder gesagt ist, was jener Datenträger ist"
+
+msgid ""
+"plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on"
+msgstr ""
+"schließen Sie es einmal an, damit BRODALF sieht, dass es ein anderer Datenträger ist als der, der genauso aussieht: Ab dann zählen seine Kopien"
 
 #, c-format
 msgid "it may be on the same disk as %ls: plug both in at once to tell"
@@ -11027,9 +11041,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"If %ls was wiped or is gone for good, mark it lost in Drives...: until then its copies keep counting."
+"By its own numbers the disk at %ls is %ls. If it is another disk all the same, plug %ls in once: BRODALF sees it then."
 msgstr ""
-"Wenn %ls geleert wurde oder für immer weg ist, melden Sie es unter „Laufwerke...“ als verloren: Bis dahin zählen seine Kopien weiter."
+"Nach seinen eigenen Nummern ist der Datenträger bei %ls das Laufwerk %ls. Ist es trotzdem ein anderer, schließen Sie %ls einmal an: Dann sieht BRODALF es."
 
 #, c-format
 msgid ""
@@ -12608,10 +12622,23 @@ msgstr[1] ""
 
 msgid ""
 "No, set it up as a new drive\n"
-"The drives below are other disks, then: their copies count as before."
-msgstr ""
+"The drive below is another disk, then. Plug it in once, so that BRODALF sees it: its copies count from then on."
+msgid_plural ""
+"No, set it up as a new drive\n"
+"The drives below are other disks, then. Plug each in once, so that BRODALF sees it: their copies count from then on."
+msgstr[0] ""
 "Nein, als neues Laufwerk einrichten\n"
-"Die Laufwerke unten sind dann andere Datenträger: Ihre Kopien zählen wie zuvor."
+"Das Laufwerk unten ist dann ein anderer Datenträger. Schließen Sie es einmal an, damit BRODALF es sieht: Ab dann zählen seine Kopien."
+msgstr[1] ""
+"Nein, als neues Laufwerk einrichten\n"
+"Die Laufwerke unten sind dann andere Datenträger. Schließen Sie jedes einmal an, damit BRODALF es sieht: Ab dann zählen ihre Kopien."
+
+msgid ""
+"No, it is another disk, not for backups\n"
+"BRODALF does not ask about it again. Settings... can ask again."
+msgstr ""
+"Nein, es ist ein anderer Datenträger, nicht für Sicherungen\n"
+"BRODALF fragt nicht mehr danach. Unter „Einstellungen...“ lässt sich das wieder rückgängig machen."
 
 msgid ""
 "No, set it up as a new drive\n"
@@ -12625,13 +12652,13 @@ msgstr "Nein, als neues Laufwerk einrichten"
 
 #, c-format
 msgid ""
-"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.\n"
+"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make, or in one dock, can look the same.\n"
 "\n"
-"Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
+"Is such a drive at hand? Choose Cancel and plug it in: that settles it. Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
 msgstr ""
-"Der Datenträger bei %ls hat keinen BRODALF-Ordner. Was er über sich sagt, verrät nicht, ob er eines Ihrer Laufwerke ist: Datenträger einer Marke sehen gleich aus, und eine Dockingstation oder ein USB-Gehäuse gibt jedem darin dieselbe Nummer.\n"
+"Der Datenträger bei %ls hat keinen BRODALF-Ordner. Was er über sich sagt, verrät nicht, ob er eines Ihrer Laufwerke ist: Datenträger einer Marke oder in einer Dockingstation können gleich aussehen.\n"
 "\n"
-"Wählen Sie unten nur dann ein Laufwerk, wenn Sie wissen, dass dieser Datenträger dieses Laufwerk ist, neu formatiert oder gelöscht: Dann sind die Kopien weg, die BRODALF darauf verzeichnet hat, und es wird wieder darauf gesichert. Sonst wird auf dem Datenträger nichts angerührt."
+"Haben Sie so ein Laufwerk zur Hand? Wählen Sie „Abbrechen“ und schließen Sie es an, das klärt es. Wählen Sie unten nur dann ein Laufwerk, wenn Sie wissen, dass dieser Datenträger dieses Laufwerk ist, neu formatiert oder gelöscht: Dann sind die Kopien weg, die BRODALF darauf verzeichnet hat, und es wird wieder darauf gesichert. Sonst wird auf dem Datenträger nichts angerührt."
 
 #, c-format
 msgid ""
@@ -17635,6 +17662,9 @@ msgstr "Sieht geleert aus"
 msgid "Its folder was moved"
 msgstr "Ordner verschoben"
 
+msgid "Plug it in once"
+msgstr "Einmal anschließen"
+
 msgid "May be wiped"
 msgstr "Vielleicht geleert"
 
@@ -17803,6 +17833,10 @@ msgstr "der BRODALF-Ordner auf %ls wurde verschoben"
 #, c-format
 msgid "%ls may be wiped"
 msgstr "%ls ist vielleicht geleert"
+
+#, c-format
+msgid "plug in %ls once"
+msgstr "%ls einmal anschließen"
 
 #, c-format
 msgid "%lld file could not be read"

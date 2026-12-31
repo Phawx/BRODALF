@@ -890,7 +890,7 @@ static void test_elsewhere(void)
         cat = again(cat);
         bd_mkdirs(at(in("M")));
         bd_media_note_wiped(cat);
-        CHECK(places(cat) == !(HOW[i].is && (strstr(HOW[i].now, "VOL-A") || strstr(HOW[i].now, "V-AAAA"))));
+        CHECK(places(cat) == !(HOW[i].is && (strstr(HOW[i].now, "VOL-A") || strstr(HOW[i].now, "V-AAAA")) && !strstr(HOW[i].now, "CASE-77")));
         whole(cat);
         bd_catalog_close(cat);
     }

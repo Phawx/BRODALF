@@ -2336,7 +2336,8 @@ static char *counting_state(bd_catalog *cat, int64_t media_id)
                            "||quote(health)||quote(table_id) FROM media_hardware WHERE media_id=?1),'')||'|'||"
                            "COALESCE((SELECT quote(standing)||quote(doubt_root)||quote(doubt_other)||quote(disk_id)||"
                            "COALESCE((SELECT quote(sure)||quote(twin)||quote(maybe) FROM disks WHERE id=disk_id),'')"
-                           " FROM media WHERE id=?1),'')",
+                           " FROM media WHERE id=?1),'')||"
+                           "COALESCE((SELECT value FROM settings WHERE key='alike_disks:'||?1),'')", /* told from others for good (drivefind.c) */
                            -1, &q, NULL) != SQLITE_OK)
         return NULL;
     sqlite3_bind_int64(q, 1, media_id);
@@ -2890,6 +2891,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     free(at);
     s = plugged_in(cat, id, root, NULL, NULL);
     if (s == BD_OK && older) {
+        bd_media_another_disk(cat, root, id);
         disk_of_its_own(cat, id, root);
         bd_unlisted_look(cat, id, NULL, NULL);
         if (copies) *copies = good_copies(cat, id);

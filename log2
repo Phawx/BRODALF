@@ -1,0 +1,160 @@
+run 53015859765: success; results in /home/claude/b/f1-w1/result-2
+001-Twin.png
+002-Twin.png
+003-Twin.png
+004-after-Twin.png
+005-redback.png
+006-redback.png
+007-r1.png
+008-r1-folder.png
+009-r1.png
+010-after-r1.png
+011-both.png
+012-Other.png
+013-Other.png
+014-Other.png
+015-after-Other.png
+016-lang.png
+017-r2.png
+018-waits.png
+019-blueback.png
+020-blueback.png
+021-es.png
+022-es-maybe.png
+023-en.png
+024-Third.png
+025-Third.png
+026-Third.png
+027-after-Third.png
+028-greenopen.png
+029-greenopen.png
+030-Fourth.png
+031-Fourth.png
+032-Fourth.png
+033-Fourth.png
+034-after-Fourth.png
+035-right.png
+036-blackback.png
+037-fmt.png
+for-commit.txt
+local1.png
+local2.png
+:22 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:26:22 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 6:26:34 PM   1 disk that is not a backup drive yet is plugged in.
+   . 6:26:42 PM   Scanning C:\Users\runneradmin\Documents
+   . 6:26:42 PM   Skipped a link: My Music
+   . 6:26:42 PM   Skipped a link: My Pictures
+   . 6:26:42 PM   Skipped a link: My Videos
+   . 6:26:42 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:26:42 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 6:26:43 PM   Backup to Fourth done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 6:26:54 PM   No backup drive is plugged in.
+   . 6:26:58 PM   1 backup drive is plugged in.
+   . 6:26:58 PM   Black is plugged in.
+   . 
+HEAD:
+   : Plugged in (1)
+   : Black
+   : Up to date as of 6:26 PM
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Not plugged in (1)
+   : Fourth
+   : Not plugged in
+   : Database: four.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 6:26 PM
+BIG BUTTON: Check Black True
+$ brodalf-cli status C:\Users\runneradmin\four.brodalf
+Black  [plugged in at S:\]
+  up to date:    209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 18:26: 209 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-31 18:27
+  database copy: revision 5, written 2026-12-31 18:26
+  database:      2 copies of the database (57 KB; the newest 47 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Fourth
+  up to date:    209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 18:26: 209 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2026-12-31 18:26; what was deleted there since is not known
+  database copy: revision 10, written 2026-12-31 18:26
+  database:      1 copy of the database (55 KB; the newest 55 KB), as counted 2026-12-31
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Black"; 209 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Fourth"; 209 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\four.brodalf "Black" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\Users\runneradmin\four.brodalf
+0 of 209 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+===== 18:27:10 STEP 5 a drive really formatted, in place
+windows: [('five.brodalf - BRODALF', 'BrodalfMain')]
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Q           WHITE        NTFS           Fixed     Healthy      OK                      1.45 GB 1.46 GB
+
+
+
+shot 037-fmt
+LOG:
+   . 6:27:15 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+   . 6:27:15 PM   1 backup drive is plugged in.
+   . 6:27:16 PM   White is plugged in.
+   . 6:27:16 PM   Scanning C:\Users\runneradmin\Documents
+   . 6:27:16 PM   Skipped a link: My Music
+   . 6:27:16 PM   Skipped a link: My Pictures
+   . 6:27:16 PM   Skipped a link: My Videos
+   . 6:27:16 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:27:16 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 
+HEAD:
+   : Plugged in (1)
+   : White
+   : Up to date as of 6:27 PM
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Database: five.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 6:27 PM
+BIG BUTTON: Set up another drive... True
+BYTES White: 209 PC files have no whole copy there ['Documents/Letters/doc 000.txt', 'Documents/Letters/doc 005.txt', 'Documents/Letters/doc 010.txt', 'Documents/Letters/doc 015.txt', 'Documents/Letters/doc 020.txt', 'Documents/Letters/doc 025.txt', 'Documents/Letters/doc 030.txt', 'Documents/Letters/doc 035.txt']
+$ brodalf-cli status C:\Users\runneradmin\five.brodalf
+note: drive "White" looks wiped: its disk was found at Q:\ without its copies, so they do
+not count. If you moved its BRODALF folder, move it back. Else set it up again as that drive, and the
+next backup copies its files to it:
+  brodalf-cli drive C:\Users\runneradmin\five.brodalf Q:\ --wiped White
+White
+  held, but not counted: 209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 18:27: 209 copied
+  last check:    never
+  problems:      it looks wiped: its disk is there without its copies, so they do not count
+                 (brodalf-cli drive C:\Users\runneradmin\five.brodalf Q:\ --wiped White sets it up again)
+
+Full copies
+backup 1: [....................]   0%  0 of 209 files, 0 bytes of 14 MB
+backup 2: [....................]   0%  0 of 209 files, 0 bytes of 14 MB
+[exit 0]
+

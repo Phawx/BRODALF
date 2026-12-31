@@ -114,8 +114,10 @@ void bd_other_disk_before(bd_catalog *cat, int64_t media_id);
  * its files say so (BD_STAND_OLDER). 0, or -1. */
 int bd_other_disk_keep(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *now, int maybe);
 /* The drive is plugged in at root, and is where it was before as well: two disks,
- * whatever they say of themselves (a copy made sector by sector). */
-int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root);
+ * whatever they say of themselves (a copy made sector by sector). own: the disk at
+ * root, when its serial number says that it is the drive's own: what is where that
+ * was is another disk then, unless it has the same number. */
+int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *own);
 /* now is one of the drive's other disks, by its serial number. */
 int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now);
 /* The other disks of the drive that are now, before it was formatted: taken off.

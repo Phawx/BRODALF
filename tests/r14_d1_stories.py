@@ -176,6 +176,12 @@ class Story:
         """What the disks that are plugged in have of the files that are listed."""
         w = self.w
         got = {k: v.decode() for k, v in w.restored("--deleted").items()}
+        # (A folder of a drive from before it was set up again is met by the restore.)
+        m = re.search(r"brodalf-cli take-in \S+ (\"[^\"]+\")", w.out)
+        if m:
+            w.cli("take-in", w.db, m.group(1).strip('"'))
+            w.forget_seen()
+            got.update((k, v.decode()) for k, v in w.restored("--deleted").items())
         up = {t for d in w.plugged() if d.name not in self.lost for t in w.contents(d.name)}
         for f in w.js("deleted", w.db):
             t = w.by_len.get(f["bytes"])

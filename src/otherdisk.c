@@ -213,7 +213,7 @@ void bd_other_disk_before(bd_catalog *cat, int64_t media_id)
     run(cat, "INSERT INTO temp.media_was SELECT * FROM main.media WHERE id=?1", media_id, 0, 0, NULL);
 }
 
-int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root)
+int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *own)
 {
     sqlite3_stmt *q;
     int is = 0;
@@ -222,6 +222,13 @@ int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *roo
     if (sqlite3_step(q) == SQLITE_ROW) {
         const char *was = (const char *)sqlite3_column_text(q, 0);
         is = !bd_same_root(was, root) && bd_holds_media_id(cat, was, (const char *)sqlite3_column_text(q, 1));
+        if (is && own) {
+            bd_drive_hw hw;
+            bd_disk_ident there;
+            int read = (bd_test_hw_read ? bd_test_hw_read(was, &hw) : bd_drive_hw_identity(was, &hw)) == 0;
+            bd_disk_ident_of(&hw, &there);
+            if (read && bd_disk_compare(own, &there, 1) == BD_DISK_OTHER) is = 0;
+        }
     }
     sqlite3_finalize(q);
     return is;

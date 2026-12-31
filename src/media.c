@@ -492,7 +492,7 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
     if (moved && root && bd_disk_formatted(&was, &now) && disk_known_there(cat, media_id, root, &now)) moved = known = 0;
     /* What is recorded of the drive is of the disk it was on: that is kept
      * apart before this one is taken for it. */
-    int two = moved || (known && root && bd_other_disk_still_there(cat, media_id, root));
+    int two = moved || (known && root && bd_other_disk_still_there(cat, media_id, root, same == BD_DISK_SERIAL ? &now : NULL));
     if (two || (known && same == BD_DISK_CASE)) bd_other_disk_keep(cat, media_id, root, &now, !two);
     if (!two && known && same != BD_DISK_SERIAL && root && bd_other_disk_tells(cat, media_id, root, &now, same == BD_DISK_CASE)) moved = 1;
     if (bd_disk_resolve(cat, media_id, 0, root, hw, 1, &w) == BD_OK && known && (moved || w.other_case)) {

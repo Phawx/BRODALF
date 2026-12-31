@@ -652,12 +652,13 @@ static int none_of_ours(bd_catalog *cat, const char *root, int64_t *whose)
     return is == 0 && bd_media_at(cat, root, whose) == 1 && *whose;
 }
 
-/* Both are on one disk, as the last reading of each decided it (disks.c),
- * and nothing says that there are two with its numbers. */
+/* Both are on one disk, as the last reading of each decided it (disks.c; other's
+ * may be another disk of it: it is plugged in twice), and nothing says that there are two with its numbers. */
 static int on_one_disk(bd_catalog *cat, int64_t media_id, int64_t other)
 {
     return one_number(cat, "SELECT EXISTS(SELECT 1 FROM media m JOIN media o ON o.disk_id=m.disk_id JOIN disks d ON d.id=m.disk_id AND d.twin=0"
-                           " WHERE m.id=?1 AND o.id=?3 AND ?2='')", media_id, "", other);
+                           " WHERE m.id=?1 AND (o.id=?3 OR EXISTS(SELECT 1 FROM media w WHERE w.id=?3 AND " BD_SQL_OTHER_DISK("o", "w") ")) AND ?2='')",
+                      media_id, "", other);
 }
 
 /* Another drive of yours is at root: 2 when that is this drive's disk all the

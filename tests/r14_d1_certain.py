@@ -93,6 +93,24 @@ def merge(w, src, dst, skip=True):
 
 
 @case
+def at_its_letter(w):
+    """The copy of the drive's disk is where the drive was, and the drive's own disk at
+    another letter: that is no other disk of itself, which could go."""
+    begin(w)
+    w.unplug("wd")
+    w.copy_disk("wd", "sg")
+    w.plug("sg", "E")
+    w.plug("wd", "F")
+    w.cli("need", w.db)
+    says(w, "plugged in at two places at once")
+    d = w.drives()["Red"]
+    want(d["disk"]["serial"] == "WD-OLD-1111", "the drive is not on its own disk", w)
+    want([o["serial"] for o in d["other_disks"]] == [w.disks["sg"].ident().split("|")[1]], "its other disks: %s" % d["other_disks"], w)
+    w.cli("drives", w.db)
+    never(w, CLEAR)
+
+
+@case
 def two_pcs(w):
     """A copy of the drive goes to another PC and is used there: its record is not
     put in place of that of the disk that stayed here."""

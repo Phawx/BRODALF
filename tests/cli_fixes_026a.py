@@ -468,7 +468,8 @@ if want("19") or want("60"):
     expect(2, "60: check", "check", db, "One")
     expect(0, "68: drives counts good copies alone", "drives", db, out="and 1 copy found damaged when last read")
     os.unlink(os.path.join(r, "bad.txt"))
-    expect(0, "60: scan", "scan", db, out="no good copy of it is left", no_out="never backed up")
+    # The scan reads no drive: that it is gone is said once One was looked through for it.
+    expect(0, "60: scan", "scan", db, out=["no good copy of it is known so far", '"One" not looked through for it yet'], no_out="never backed up")
     o, _ = expect(0, "60: deleted", "deleted", db)
     line = [l for l in o.split("\n") if "R/bad.txt" in l]
     if not line or "never backed up" in line[0] or "no good copy left" not in line[0]:

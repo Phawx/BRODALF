@@ -1928,7 +1928,8 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
     }
     sqlite3_bind_text(q, 1, kinds, -1, SQLITE_STATIC);
     int stop = 0;
-    char same_as[4200], same_on[1000];
+    char same_as[4200], same_on[1000], maybe[1000];
+    int64_t asked = 0;
     while (!stop && bd_row(cat, q)) {
         const bd_held *h = bd_held_get(t, sqlite3_column_int64(q, 6));
         if (!h) continue;
@@ -1959,7 +1960,14 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
             const bd_pass_drive *d = c->ok && c->drive >= 0 ? bd_pass_drive_at(w, c->drive) : NULL;
             if (d && !d->other && !d->gone && (!info.drives[0] || c->version_id == f->current)) info.other_disk_only = 0;
         }
-        info.copies_bad = f->n_copies > 0 && !f->cur_ok && !f->older_ok;
+        info.copies_bad = (f->n_copies > 0 || f->cur_taken) && !f->cur_ok && !f->older_ok;
+        info.last_bad = !f->cur_ok && f->older_ok && f->cur_taken && !(f->unread || f->online == 2);
+        info.maybe_on = "";
+        if (info.copies_bad || info.last_bad) {
+            if (asked++ < 200) bd_gone_places(cat, info.node_id, maybe, sizeof(maybe));
+            else if (asked == 201) bd_gone_places(cat, 0, maybe, sizeof(maybe));
+            info.maybe_on = maybe;
+        }
         info.last_unread = f->unread || f->online == 2;
         info.lost_drives = info.drives[0] || info.older_drives[0] || !names[3] ? "" : names[3];
         info.same_as = same_as;

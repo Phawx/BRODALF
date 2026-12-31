@@ -252,6 +252,9 @@ bd_status bd_recover_lacks_done(bd_catalog *cat);
 typedef struct {
     int64_t media_id;
     int64_t taken, taken_bytes;     /* recorded as copies now */
+    int64_t back;                   /* of them, those whose copy there was marked missing or damaged; back_one: one of them */
+    int64_t back_moved;             /* of those, the ones found under another name than the copy had */
+    char back_one[1024];
     int64_t named;                  /* of them, those that had a temp name still and got their own */
     int64_t unread;                 /* of them, those told by place, size and date alone: not read back yet. The last ones
                                        written are read, up to 128 MiB of them */
@@ -278,6 +281,12 @@ int bd_unlisted_newer(bd_catalog *cat, int64_t media_id, int64_t source_id, cons
 /* Look now on each drive plugged in that is due: once the passphrase is
  * there. Nothing is done for the others. */
 void bd_unlisted_look_all(bd_catalog *cat, bd_log_fn log, void *log_ctx);
+/* The drives, and other disks of drives, that may hold what no good copy is
+ * known of: each has files that are in no list, or was not gone through for it
+ * since. node_id: a deleted file; 0: for any version. How many; their names in
+ * out, "\"a\", \"b\"". 0: no drive has it, and that is certain, as far as
+ * anything can tell. */
+int bd_gone_places(bd_catalog *cat, int64_t node_id, char *out, size_t cap);
 /* The drives not gone through yet for files that the database does not list:
  * those not plugged in since it was recovered, or since a backup to them was
  * cut off. How many; their names in out, "a, b". */
@@ -2470,7 +2479,15 @@ typedef struct {
     int hide_names;      /* so it cannot be made a drive of its own (bd_media_split) */
     int64_t copies;      /* good copies recorded on it */
     int64_t only_there;  /* of those, contents that no drive has a good copy of, nor an extra place: with it they are gone */
+    int64_t not_counted; /* of the others, those that no drive that counts has, on another disk than this one */
+    const char *also;    /* a drive of yours that is on this very disk, as far as its last reading says; "" none */
+    /* All that was on it was known here when it was plugged in last, and nothing says
+     * that another copy of this database was used with it since. */
+    int known;
 } bd_other_disk;
+/* Certain that nothing is lost when that disk is given away: all on it is known, and
+ * each version is held whole by a drive that counts, on another disk. */
+int bd_other_disk_can_go(const bd_other_disk *o);
 typedef int (*bd_other_disk_fn)(void *ctx, const bd_other_disk *o);
 /* Those of the drive (or the one with that media_id), or of all: drive_id 0. */
 bd_status bd_list_other_disks(bd_catalog *cat, int64_t drive_id, bd_other_disk_fn fn, void *ctx);
@@ -3526,6 +3543,11 @@ typedef struct {
     /* No drive holds a good copy of any version, but copies of it were
      * found damaged or missing: backed up once (critique 0.26.0, 60). */
     int copies_bad;
+    /* The same of its last version alone, while an older one has a good copy. */
+    int last_bad;
+    /* With either: the drives that were not gone through for it yet, and may
+     * hold it (bd_gone_places); "" when it is certain that none does. */
+    const char *maybe_on;
     /* It changed after a scan last read it, and none could read it before it
      * was gone: what the drives hold is an older version (older_drives). */
     int last_unread;

@@ -33,7 +33,7 @@ const char *bd_other_disk_name = NULL;
  * where it is kept, a limit), or the same on every disk with its ID. */
 #define DISK_COLS                                                                                                  \
     "last_root,total_bytes,free_bytes,last_seen_ms,disk_id,standing,retired_ms,doubt_root,doubt_other,wiped_ms,"   \
-    "write_refused,write_refused_ms,setup_ms,through_job"
+    "write_refused,write_refused_ms,setup_ms,through_job,known,gone_looked,strays"
 #define COPY_COLS                                                                                                  \
     "version_id,path_on_media,encrypted,stored_size,stored_mtime_ns,written_ms,job,last_quick_check_ms,last_full_check_ms,state"
 #define HW_COLS                                                                                                    \
@@ -213,7 +213,7 @@ void bd_other_disk_before(bd_catalog *cat, int64_t media_id)
     run(cat, "INSERT INTO temp.media_was SELECT * FROM main.media WHERE id=?1", media_id, 0, 0, NULL);
 }
 
-int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root)
+int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *own)
 {
     sqlite3_stmt *q;
     int is = 0;
@@ -222,6 +222,13 @@ int bd_other_disk_still_there(bd_catalog *cat, int64_t media_id, const char *roo
     if (sqlite3_step(q) == SQLITE_ROW) {
         const char *was = (const char *)sqlite3_column_text(q, 0);
         is = !bd_same_root(was, root) && bd_holds_media_id(cat, was, (const char *)sqlite3_column_text(q, 1));
+        if (is && own) {
+            bd_drive_hw hw;
+            bd_disk_ident there;
+            int read = (bd_test_hw_read ? bd_test_hw_read(was, &hw) : bd_drive_hw_identity(was, &hw)) == 0;
+            bd_disk_ident_of(&hw, &there);
+            if (read && bd_disk_compare(own, &there, 1) == BD_DISK_OTHER) is = 0;
+        }
     }
     sqlite3_finalize(q);
     return is;
@@ -241,6 +248,23 @@ int bd_other_disk_known(bd_catalog *cat, int64_t drive, const bd_disk_ident *now
     return is;
 }
 
+int bd_other_disk_formatted(bd_catalog *cat, int64_t drive, const bd_disk_ident *now)
+{
+    sqlite3_stmt *q;
+    int64_t same[64];
+    int n = 0, left = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT o.id, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id) FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1", -1, &q, NULL) != SQLITE_OK) return 1;
+    sqlite3_bind_int64(q, 1, drive);
+    while (bd_row(cat, q)) {
+        bd_disk_ident its;
+        if (n < 64 && !sqlite3_column_int(q, 1) && bd_disk_last(cat, sqlite3_column_int64(q, 0), &its) && bd_disk_formatted(&its, now)) same[n++] = sqlite3_column_int64(q, 0);
+        else left++;
+    }
+    sqlite3_finalize(q);
+    for (int i = 0; i < n; i++) bd_other_disk_drop(cat, same[i]);
+    return left;
+}
+
 /* An empty row for another disk of drive. 0 when it cannot be made. */
 static int64_t row_new(bd_catalog *cat, int64_t drive)
 {
@@ -248,7 +272,7 @@ static int64_t row_new(bd_catalog *cat, int64_t drive)
     name_for(cat, label ? label : "?", name, sizeof(name));
     free(label);
     uuid_for(cat, 0, drive, uuid);
-    if (run(cat, "INSERT INTO media(uuid, label, added_ms, encrypted, hide_names, secondary) SELECT ?4, '', ?2, encrypted, hide_names, ?3 FROM media WHERE id=?1", drive, bd_now_ms(),
+    if (run(cat, "INSERT INTO media(uuid, label, added_ms, encrypted, hide_names, secondary, known) SELECT ?4, '', ?2, encrypted, hide_names, ?3, 0 FROM media WHERE id=?1", drive, bd_now_ms(),
             BD_OTHER_DISK, uuid) != 0)
         return 0;
     int64_t id = sqlite3_last_insert_rowid(cat->db);
@@ -374,8 +398,9 @@ static void drop_covered(bd_catalog *cat, int64_t drive, int64_t kept)
 }
 
 /* What was recorded of drive until now, as the row of another disk. was: from
- * its row as it was before it was plugged in here (temp.media_was). */
-static int64_t set_aside(bd_catalog *cat, int64_t drive, int maybe)
+ * its row as it was before it was plugged in here (temp.media_was). not_so: what
+ * was found of it then and does not hold (not_wiped). */
+static int64_t set_aside(bd_catalog *cat, int64_t drive, int maybe, int not_so)
 {
     int64_t id = row_new(cat, drive);
     char uuid[80], sql[900];
@@ -383,7 +408,8 @@ static int64_t set_aside(bd_catalog *cat, int64_t drive, int maybe)
     int was = number(cat, "SELECT COUNT(*) FROM temp.media_was WHERE id=?1", drive, 0) != 0;
     snprintf(sql, sizeof(sql), "UPDATE media SET (" DISK_COLS ")=(SELECT " DISK_COLS " FROM %s w WHERE w.id=?1) WHERE id=?2", was ? "temp.media_was" : "main.media");
     if (run(cat, sql, drive, id, 0, NULL) != 0 || rows_copy(cat, drive, id) != 0) return 0;
-    bd_drive_stand(cat, id, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED);
+    bd_drive_stand(cat, id, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED | not_so);
+    run(cat, "UPDATE media SET last_root=(SELECT value FROM settings WHERE key='was_at:'||?2) WHERE id=?1 AND EXISTS(SELECT 1 FROM settings WHERE key='was_at:'||?2)", id, drive, 0, NULL);
     uuid_for(cat, id, drive, uuid);
     if (run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", id, 0, 0, uuid) != 0) return 0;
     drop_covered(cat, drive, id);
@@ -407,12 +433,16 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
         bd_disk_last(cat, drive, &last);
         now = &last;
     }
+    /* It was called wiped, as its disk was there without its copies; and here is a
+     * disk that says the same with them. Of two alike it may have been either. */
+    bd_disk_ident before;
+    int not_so = bd_disk_last(cat, drive, &before) && bd_disk_compare(&before, now, 1) == BD_DISK_OTHER ? 0 : BD_STAND_WIPED;
     int own = bd_txn_begin(cat);
     if (own < 0) return -1;
     int64_t other = match(cat, drive, root, now);
     int rc = bd_exec(cat, "PRAGMA defer_foreign_keys=ON");
     if (other && number(cat, "SELECT standing & " BD_STR(BD_STAND_PARTLY_NO) " FROM media WHERE id=?1", other, 0)) {
-        rc = !set_aside(cat, drive, maybe) || partly_over(cat, drive, other) != 0 ? -1 : 0;
+        rc = !set_aside(cat, drive, maybe, not_so) || partly_over(cat, drive, other) != 0 ? -1 : 0;
     } else if (other) {
         /* The disk at root was the drive once: what was recorded of it then is
          * the drive's again, and what is the drive's now is that of the other. */
@@ -429,15 +459,15 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
                          /* Where it is now, and how much is free there, was read just now. */
                          run(cat, "INSERT INTO temp.disk_was SELECT ?2,m.last_root,m.total_bytes,m.free_bytes,m.last_seen_ms,o.disk_id,"
                                   "(o.standing & ~(1|2|4|8|256|2048|4096|" BD_STR(BD_STAND_MAYBE_OTHER_NO) ")) | (m.standing & (1|2|8)),m.retired_ms,m.doubt_root,m.doubt_other,"
-                                  "NULL,o.write_refused,o.write_refused_ms,o.setup_ms,o.through_job FROM main.media m, main.media o WHERE m.id=?2 AND o.id=?1", other, drive, 0, NULL) != 0 ||
+                                  "NULL,o.write_refused,o.write_refused_ms,o.setup_ms,o.through_job,0,o.gone_looked,o.strays FROM main.media m, main.media o WHERE m.id=?2 AND o.id=?1", other, drive, 0, NULL) != 0 ||
                          run(cat, swap, drive, other, 0, NULL) != 0 || bd_exec(cat, "DROP TABLE temp.disk_was") != 0
                      ? -1
                      : 0;
-        bd_drive_stand(cat, other, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED);
+        bd_drive_stand(cat, other, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED | not_so);
         uuid_for(cat, other, drive, uuid);
         if (!rc) rc = run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", other, 0, 0, uuid);
     } else {
-        rc = set_aside(cat, drive, maybe) ? 0 : -1;
+        rc = set_aside(cat, drive, maybe, not_so) ? 0 : -1;
         if (!rc && !maybe) look_partly(cat, drive, drive, root, now, 1);
     }
     /* A row of disks that nothing was on any more is gone. */
@@ -620,6 +650,10 @@ int64_t bd_other_disk_beside(bd_catalog *cat, int64_t drive, const char *root, b
     if (bd_txn_end(cat, own, ok) != 0) ok = 0;
     /* Not said: nothing is backed up to it, and what it lacks it may never have had. */
     if (ok && look) bd_media_look_connected(cat, other, root, NULL, NULL);
+    if (ok) {
+        bd_unlisted_look(cat, other, NULL, NULL);
+        bd_disk_note_known(cat, other);
+    }
     (void)log;
     (void)log_ctx;
     return ok ? other : 0;
@@ -843,6 +877,11 @@ static void col(sqlite3_stmt *q, int i, char *out, size_t cap)
     snprintf(out, cap, "%s", s ? s : "");
 }
 
+int bd_other_disk_can_go(const bd_other_disk *o)
+{
+    return o->known && !o->partly && !o->only_there && !o->not_counted && !o->wiped && !(o->lost && !o->connected) && !o->also[0];
+}
+
 bd_status bd_list_other_disks(bd_catalog *cat, int64_t drive_id, bd_other_disk_fn fn, void *ctx)
 {
     int64_t reads = cat ? cat->reads_failed : 0;
@@ -857,7 +896,12 @@ bd_status bd_list_other_disks(bd_catalog *cat, int64_t drive_id, bd_other_disk_f
                            " (SELECT COUNT(*) FROM copies x WHERE x.media_id=o.id AND x.state='ok' AND NOT EXISTS(SELECT 1 FROM copies y JOIN media ym ON ym.id=y.media_id"
                            "   WHERE y.version_id=x.version_id AND y.state='ok' AND ym.secondary<>" BD_STR(BD_OTHER_DISK) " AND NOT drive_gone(ym.standing)"
                            /* Not said to be elsewhere on the word of a drive that may be wiped. */
-                           "   AND NOT ym.standing & " BD_STR(BD_STAND_UNSURE_WIPED_NO) "))"
+                           "   AND NOT ym.standing & " BD_STR(BD_STAND_UNSURE_WIPED_NO) ")),"
+                           /* ... and what is only where it does not count, or goes with this disk. */
+                           " (SELECT COUNT(*) FROM copies x WHERE x.media_id=o.id AND x.state='ok' AND NOT EXISTS(SELECT 1 FROM copies y JOIN media ym ON ym.id=y.media_id"
+                           "   WHERE y.version_id=x.version_id AND y.state='ok' AND ym.secondary<>" BD_STR(BD_OTHER_DISK) " AND drive_counts(ym.standing)"
+                           "   AND NOT ym.standing & " BD_STR(BD_STAND_UNSURE_WIPED_NO) " AND (ym.id=m.id OR ym.disk_id IS NULL OR o.disk_id IS NULL OR ym.disk_id<>o.disk_id))), o.known,"
+                           " (SELECT d.label FROM media d LEFT JOIN media_hardware dh ON dh.media_id=d.id WHERE (d.disk_id=o.disk_id OR (length(dh.serial)>3 AND dh.serial=h.serial AND dh.model IS h.model AND dh.disk_bytes IS h.disk_bytes)) AND d.id<>m.id AND d.secondary<>" BD_STR(BD_OTHER_DISK) " AND NOT drive_gone(d.standing) ORDER BY d.id LIMIT 1)"
                            " FROM media m JOIN media o ON " BD_SQL_OTHER_DISK("o", "m") " LEFT JOIN media_hardware h ON h.media_id=o.id LEFT JOIN temp.connected k ON k.media_id=o.id"
                            " WHERE ?1=0 OR m.id=?1 OR o.id=?1 ORDER BY m.label COLLATE NOCASE, o.last_seen_ms DESC, o.id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the other disks of the drives");
@@ -885,6 +929,10 @@ bd_status bd_list_other_disks(bd_catalog *cat, int64_t drive_id, bd_other_disk_f
         o.hide_names = sqlite3_column_int(q, 15);
         o.copies = sqlite3_column_int64(q, 16);
         o.only_there = o.wiped || (o.lost && !o.connected) ? 0 : sqlite3_column_int64(q, 17);
+        o.not_counted = o.wiped || (o.lost && !o.connected) ? 0 : sqlite3_column_int64(q, 18) - sqlite3_column_int64(q, 17);
+        if (o.not_counted < 0) o.not_counted = 0;
+        o.known = sqlite3_column_int(q, 19);
+        o.also = sqlite3_column_text(q, 20) ? (const char *)sqlite3_column_text(q, 20) : "";
         if (fn(ctx, &o) != 0) break;
     }
     sqlite3_finalize(q);

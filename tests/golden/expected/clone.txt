@@ -62,7 +62,7 @@ Red  (connected)  [on a different disk than before, as when a drive is cloned: i
              one more at each backup; none is ever removed, so they add up
   other disk: "Red (other disk)": Disk, serial number S-Red, 931 GB
               last plugged in <today> at <W>/Red
-              what was recorded on it is on your drives too
+              what was on it then (<today>) is on your drives too
 
 
 $ drives --json
@@ -198,7 +198,10 @@ $ drives --json
     "wiped": false,
     "lost": false,
     "copies": 11,
-    "versions_only_there": 0
+    "versions_only_there": 0,
+    "versions_on_no_drive_that_counts": 0,
+    "all_known": true,
+    "nothing_lost_with_it": true
    }
   ],
   "opens_with_earlier_passphrase": false,
@@ -267,7 +270,7 @@ Red  [plugged in at <W>/Red copy]
   not read back: 12 copies written, not read back from the drive yet
   other disk:    "Red (other disk)": Disk, serial number S-Red, 931 GB
                  last plugged in <today> at <W>/Red
-                 what was recorded on it is on your drives too
+                 what was on it then (<today>) is on your drives too
 
 Full copies
 backup 1: [+++++++++++++++++++.]  99%  11 of 12 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
@@ -508,7 +511,7 @@ Red  [plugged in at <W>/Red copy]
   not read back: 12 copies written, not read back from the drive yet
   other disk:    "Red (other disk)": Disk, serial number S-Red, 931 GB
                  last plugged in <today> at <W>/Red
-                 what was recorded on it is on your drives too
+                 what was on it then (<today>) is on your drives too
 
 
 $ status Red --json

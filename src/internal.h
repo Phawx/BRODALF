@@ -107,6 +107,9 @@ struct bd_catalog {
     int reading;
     int64_t look_unlisted; /* then: a drive to go through for files no list names, with nothing to write when it has none (unlisted.c) */
     int64_t stays;         /* the drive whose folder the person named: found at another place too, that one is the other disk (bd_media_stay) */
+    int look_light;        /* a drive is gone through for what no list names, with no doubt about what is listed (unlisted.c) */
+    int64_t gone_noted;     /* 1 + changes as the versions that no good copy is known of were noted last (bd_gone_note); 0 not yet */
+    int64_t strays_of, strays_n; /* the drive whose folders list more files that no list names than before, and how many (gone.c) */
     int64_t other_swaps;   /* how often a drive's record and that of one of its other disks changed places (otherdisk.c) */
     /* What bd_catalog_log_aside says; "" nothing. */
     char log_aside[32];
@@ -486,6 +489,24 @@ int bd_unlisted_due(bd_catalog *cat, int64_t media_id);
 void bd_unlisted_due_set(bd_catalog *cat, int64_t media_id, int due);
 void bd_unlisted_due_all(bd_catalog *cat);
 void bd_unlisted_look(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+/* Every copy on the drive was read: the files beside them, that no list names. */
+void bd_unlisted_checked(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+/* What is said to be gone, or to be on other drives too, only when that is
+ * certain (gone.c). bd_gone_note: which older versions and deleted files have
+ * no good copy that is known of, as of now; before drives are gone through for
+ * them (bd_unlisted_look, of a drive that bd_gone_due says was not since). */
+void bd_gone_note(bd_catalog *cat);
+int bd_gone_due(bd_catalog *cat, int64_t media_id);
+void bd_gone_looked(bd_catalog *cat, int64_t media_id);
+/* The drive's folders list n files that no list names; _looked: it was gone
+ * through for them, and taken of them have a copy recorded now. */
+void bd_strays_seen(bd_catalog *cat, int64_t media_id, int64_t n);
+void bd_strays_looked(bd_catalog *cat, int64_t media_id, int64_t taken);
+/* media.known. _unknown: another copy of the database may have been used with
+ * any disk but those plugged in (all: with those too). _note_known: the drive is
+ * plugged in, and was looked at. */
+void bd_disks_unknown(bd_catalog *cat, int all);
+void bd_disk_note_known(bd_catalog *cat, int64_t media_id);
 /* A file on the drive named like half a copy (rel, of size bytes) may be all
  * of one: its contents are a version that has no good copy there under its own
  * name, or that cannot be told (encrypted and no key, a copy of the database

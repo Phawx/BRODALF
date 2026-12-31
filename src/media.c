@@ -455,10 +455,11 @@ static int same_text_nocase(const char *a, const char *b)
     return *a == *b;
 }
 
-/* The drive was set up again as wiped, or used on, on this disk, by another
- * copy of this database, whose own copy on it knows the disk: formatted, a
- * disk with no serial number says another volume. No clone has that, as the
- * copy on it is from the disk it was made of. */
+/* Another copy of this database used the drive on this disk: its own copy on it
+ * knows the disk. That says that the drive is there, and nothing of the disk it
+ * was on here, which may be another one with files of its own: only of one and
+ * the same disk (bd_disk_formatted) does it say that it was formatted and set up
+ * again. */
 static int disk_known_there(bd_catalog *cat, int64_t media_id, const char *root, const bd_disk_ident *now)
 {
     char *dir = bd_media_catalog_dir(cat, root);
@@ -488,10 +489,10 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
     /* Another serial number, and all else the same: a case, unless that is
      * the number of another of its disks. */
     int moved = same == BD_DISK_OTHER || (same == BD_DISK_CASE && bd_other_disk_known(cat, media_id, &now));
-    if (moved && root && disk_known_there(cat, media_id, root, &now)) moved = known = 0;
+    if (moved && root && bd_disk_formatted(&was, &now) && disk_known_there(cat, media_id, root, &now)) moved = known = 0;
     /* What is recorded of the drive is of the disk it was on: that is kept
      * apart before this one is taken for it. */
-    int two = moved || (known && root && bd_other_disk_still_there(cat, media_id, root));
+    int two = moved || (known && root && bd_other_disk_still_there(cat, media_id, root, same == BD_DISK_SERIAL ? &now : NULL));
     if (two || (known && same == BD_DISK_CASE)) bd_other_disk_keep(cat, media_id, root, &now, !two);
     if (!two && known && same != BD_DISK_SERIAL && root && bd_other_disk_tells(cat, media_id, root, &now, same == BD_DISK_CASE)) moved = 1;
     if (bd_disk_resolve(cat, media_id, 0, root, hw, 1, &w) == BD_OK && known && (moved || w.other_case)) {
@@ -516,6 +517,9 @@ static void note_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, 
         }
         free(label);
     }
+    char key[48], v[8];
+    snprintf(key, sizeof(key), "was_at:%lld", (long long)media_id); /* bd_media_copy_was_at */
+    if (bd_setting_get(cat, key, v, sizeof(v))) bd_setting_del(cat, key);
     free(root);
 }
 
@@ -1122,7 +1126,7 @@ static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *medi
     bd_disk_ident_of(&hw, &me);
     sqlite3_stmt *q;
     if (bd_serial_tells(me.serial) && !bd_serial_shared(cat, &me)) {
-        if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.retired_ms IS NULL"
+        if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM media m WHERE m.retired_ms IS NULL AND m.secondary<>" BD_STR(BD_OTHER_DISK)
                                         " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) ORDER BY m.id",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "compare the disk");
@@ -2560,6 +2564,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
         else bd_setting_del(cat, put_back);
     } else
         bd_unlisted_look(cat, id, log, log_ctx);
+    bd_disk_note_known(cat, id);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }
@@ -3582,6 +3587,16 @@ static void say_replaced(bd_catalog *cat, int64_t media_id, const bd_check_stats
     free(label);
 }
 
+typedef struct { bd_log_fn log; void *ctx; } log_to;
+
+/* In the same breath: the disk it was on before is not to be given away for it. */
+static int say_only_there(void *ctx, const bd_other_disk *o)
+{
+    const log_to *l = ctx;
+    if (o->only_there > 0) bd_logf(l->log, l->ctx, "\"%s\" has what no drive of yours has: keep that disk", o->label);
+    return 0;
+}
+
 bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_check_stats local;
@@ -3622,9 +3637,14 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
             if (!hit || stats->ok)
                 bd_logf(log, log_ctx, hit ? "every copy on the drive was checked: those that read back right count again"
                                           : "every copy on the drive was checked, so what it holds is known: its copies count again");
+            if (others) {
+                log_to l = {log, log_ctx};
+                bd_list_other_disks(cat, media_id, say_only_there, &l);
+            }
         }
         free(other);
     }
+    if (!stats->skipped) bd_unlisted_checked(cat, media_id, log, log_ctx);
     /* The newest copy of the catalog on the drive: the one Recover takes. */
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;

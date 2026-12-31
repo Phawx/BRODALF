@@ -29,7 +29,7 @@
 
 /* The tables below. A file with other ones is of another version of
  * BRODALF, and is refused. */
-#define BD_SCHEMA_VERSION 111
+#define BD_SCHEMA_VERSION 112
 #define BD_STR2(x) #x
 #define BD_STR(x) BD_STR2(x)
 
@@ -167,6 +167,15 @@ static const char *SCHEMA_SQL =
      * (critique 0.25.0, 3). NULL: never set up again. */
     "  setup_ms INTEGER,"
     "  through_job INTEGER,"             /* the last backup to it that went through (jobs.id) */
+    /* What can be said of its disk while it is away (otherdisk.c). known: as it
+     * was plugged in here last, all that is on it was known, and nothing told
+     * since that another copy of this database may have been used with it.
+     * gone_looked: it was gone through for the versions no good copy is known of
+     * up to this number (gone_versions). strays: files in its folder that no
+     * list here names, when that was done last; NULL: never. */
+    "  known INTEGER NOT NULL DEFAULT 1,"
+    "  gone_looked INTEGER NOT NULL DEFAULT 0,"
+    "  strays INTEGER,"
     "  CHECK((retired_ms IS NOT NULL)=((standing & 3)<>0)));"
     "CREATE TABLE media_hardware("  /* last reading when plugged in */
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
@@ -318,6 +327,12 @@ static const char *SCHEMA_SQL =
     "  rel_path TEXT);"
     "CREATE UNIQUE INDEX parted_one ON parted(node_id, kind, COALESCE(version_id,0));"
     "CREATE INDEX parted_version ON parted(version_id) WHERE version_id IS NOT NULL;"
+    /* Older versions, and deleted files, that no good copy is known of: seq
+     * goes up as they come. None is said to be gone for good before every drive
+     * was gone through for it (gone.c, media.gone_looked). */
+    "CREATE TABLE gone_versions("
+    "  version_id INTEGER PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,"
+    "  seq INTEGER NOT NULL);"
     /* Files a restore into their backup root was asked for and has not
      * brought back yet (bd_waits_settle, behind.c). */
     "CREATE TABLE restore_waits(node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE);"
@@ -1472,6 +1487,7 @@ int bd_catalog_damaged(bd_catalog *cat)
 static bd_status recovered_files(bd_catalog *cat, const char *copy, const uint8_t *key, bd_unlisted *found)
 {
     bd_unlisted_due_all(cat);
+    bd_disks_unknown(cat, 1);
     char *dir = bd_strdup(copy ? copy : "");
     size_t n = dir ? strlen(dir) : 0;
     while (n > 0 && dir[n - 1] != '/' && dir[n - 1] != '\\') n--;

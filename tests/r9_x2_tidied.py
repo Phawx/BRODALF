@@ -181,8 +181,8 @@ def only_copy():
     pc.run("backup", pc.db, "Red", "--scan")
     shutil.rmtree(pc.on(pc.red, "docs/y1/d1"))
     out = pc.run("backup", pc.db, "Red")
-    has(out, 'the only copy of "docs/y1/d1/old.txt" was among them, and it is not on this PC any more',
-        'the only copy of an older version of "docs/y1/d1/plan.txt" (version 1) was among them',
+    has(out, 'the only copy known of "docs/y1/d1/old.txt" was among them, and it is not on this PC any more',
+        'the only copy known of an older version of "docs/y1/d1/plan.txt" (version 1) was among them',
         "1 of them is an older version, or of a file not on this PC any more", "9 copied")
     lacks(out, "f1.txt")
     whole(pc, pc.red)
@@ -223,8 +223,8 @@ def renamed():
             os.rename(os.path.join(d, n), os.path.join(d, "holiday " + n))
     os.rename(pc.on(pc.red, "docs/y1/d11"), pc.on(pc.red, "docs/y2/d11"))
     out = pc.run("backup", pc.db, "Red")
-    has(out, '55 copies on "Red" are gone', "and in 3 more folders there", "55 copied")
-    lacks(out, *ALARMS)
+    has(out, '55 copies on "Red" are gone', "and in 3 more folders there", '55 copies marked missing are on "Red" under other names')
+    lacks(out, "old name back", *ALARMS)
     whole(pc, pc.red)
     for f in range(30, 40):
         d = pc.on(pc.red, "docs/y%d/d%d" % (f % 10, f))

@@ -652,12 +652,13 @@ static int none_of_ours(bd_catalog *cat, const char *root, int64_t *whose)
     return is == 0 && bd_media_at(cat, root, whose) == 1 && *whose;
 }
 
-/* Both are on one disk, as the last reading of each decided it (disks.c),
- * and nothing says that there are two with its numbers. */
+/* Both are on one disk, as the last reading of each decided it (disks.c; other's
+ * may be another disk of it: it is plugged in twice), and nothing says that there are two with its numbers. */
 static int on_one_disk(bd_catalog *cat, int64_t media_id, int64_t other)
 {
     return one_number(cat, "SELECT EXISTS(SELECT 1 FROM media m JOIN media o ON o.disk_id=m.disk_id JOIN disks d ON d.id=m.disk_id AND d.twin=0"
-                           " WHERE m.id=?1 AND o.id=?3 AND ?2='')", media_id, "", other);
+                           " WHERE m.id=?1 AND (o.id=?3 OR EXISTS(SELECT 1 FROM media w WHERE w.id=?3 AND " BD_SQL_OTHER_DISK("o", "w") ")) AND ?2='')",
+                      media_id, "", other);
 }
 
 /* Another drive of yours is at root: 2 when that is this drive's disk all the
@@ -904,6 +905,12 @@ void bd_media_copy_was_at(bd_catalog *cat, const char *copy)
         media = bd_media_id_for_uuid(cat, mf.media_uuid);
     free(id);
     char *up = media ? above(dir) : NULL, *place = up ? above(up) : NULL;
+    /* This may be another disk than the one the copy knows: where that one was
+     * is kept until the drive is connected (note_disk). */
+    char *before = media ? bd_media_last_root(cat, media) : NULL, key[48];
+    snprintf(key, sizeof(key), "was_at:%lld", (long long)media);
+    if (before && *before) bd_setting_set(cat, key, before);
+    free(before);
     if (place && same_nocase(name_of(dir), cat->uuid) && strcmp(name_of(up), BD_MEDIA_DIR) == 0) {
         last_root_set(cat, media, place);
     } else if (media) {
@@ -1003,6 +1010,10 @@ static int other_disk_look(bd_catalog *cat, const away_drive *a, volumes *l)
     bd_moved_folder m;
     int64_t whose = 0;
     if (a->standing & BD_STAND_WIPED) return 0;
+    /* A disk that says what the drive's own does: one found without the copies
+     * may be that one, or a copy of either made sector by sector. */
+    bd_disk_ident its, own;
+    if (!bd_disk_last(cat, a->id, &its) || (bd_disk_last(cat, bd_other_disk_of(cat, a->id), &own) && bd_disk_compare(&its, &own, 1) != BD_DISK_OTHER)) return 0;
     disk_look(cat, a, l, &f);
     int gone = f.is == 2 && !f.hold && !(bd_media_at(cat, f.root, &whose) == 1 && whose == bd_other_disk_of(cat, a->id)) && !bd_media_id_old(cat, f.root) &&
                !moved_folder(cat, f.root, 0, MOVED_MS, &m);

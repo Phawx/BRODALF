@@ -78,6 +78,7 @@ typedef struct {
     int n_read, n_seen;
     int read_errors; /* the drive gave errors for some of those not read */
     const bd_drive_list *files; /* what its folders list, or NULL */
+    int64_t listed;             /* good copies that those list */
     int64_t unseen;             /* copies in folders that cannot be listed or asked: nothing is said of them */
     stranger *odd;              /* the strangers, by name */
     size_t n_odd, cap_odd;
@@ -690,7 +691,7 @@ static int look_every(looker *k, bd_copy_marks *marks)
     k->f.wrong = wrong;
     k->f.zeros = zeros;
     k->f.unreadable = unreadable;
-    k->unseen = 0;
+    k->unseen = k->listed = 0;
     char *no_folder = NULL; /* a folder that is not there, with its slash: nothing in it is */
     if (sqlite3_prepare_v2(k->db,
                            /* One found damaged does not count as it is: a backup may
@@ -708,6 +709,7 @@ static int look_every(looker *k, bd_copy_marks *marks)
         if (k->files && bd_drive_list_has(k->files, rel, sqlite3_column_int64(q, 1))) {
             k->f.looked++;
             k->f.there++;
+            k->listed++;
             continue;
         }
         if (k->heed && bd_cancelled(k->cat)) break;
@@ -745,6 +747,19 @@ static int look_every(looker *k, bd_copy_marks *marks)
     if (sqlite3_finalize(q) != SQLITE_OK) stopped = 1; /* not every copy was looked for */
     free(no_folder);
     return stopped || (k->heed && bd_cancelled(k->cat)) ? -1 : 0;
+}
+
+/* Files at the place, and of the size, of a copy that does not count: they are in
+ * the list all the same. How many. */
+static int64_t listed_beside(looker *k)
+{
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (sqlite3_prepare_v2(k->cat->db, "SELECT path_on_media, stored_size FROM copies WHERE media_id=? AND state<>'ok'", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, k->media_id);
+    while (bd_row(k->cat, q)) n += bd_drive_list_has(k->files, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1));
+    sqlite3_finalize(q);
+    return n;
 }
 
 static int stranger_order(const void *a, const void *b)
@@ -1188,9 +1203,9 @@ static void say_no_more(looker *k, const int64_t *ids, size_t n, bd_log_fn log, 
         if (++lost > SAY_FILES) continue;
         const char *root = (const char *)sqlite3_column_text(q, 0), *rel = (const char *)sqlite3_column_text(q, 1);
         if (sqlite3_column_int(q, 2))
-            bd_logf(log, log_ctx, "the only copy of \"%s/%s\" was among them, and it is not on this PC any more: no backup can copy it again", root, rel);
+            bd_logf(log, log_ctx, "the only copy known of \"%s/%s\" was among them, and it is not on this PC any more: no backup can copy it again", root, rel);
         else
-            bd_logf(log, log_ctx, "the only copy of an older version of \"%s/%s\" (version %lld) was among them: no backup can copy that one again", root, rel,
+            bd_logf(log, log_ctx, "the only copy known of an older version of \"%s/%s\" (version %lld) was among them: no backup can copy that one again", root, rel,
                     (long long)sqlite3_column_int64(q, 3));
     }
     sqlite3_finalize(q);
@@ -1357,7 +1372,7 @@ static int look_at(bd_catalog *cat, int64_t media_id, const char *root, look_whe
     int unnamed = when == LOOK_UNNAMED;
     /* A suspect drive's copies do not count until a check of every copy; what is
      * not on it is found all the same. */
-    int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0, other_hit = 0, whole = 0;
+    int doubt = bd_media_suspect(cat, media_id, NULL, NULL), changed = 0, other_hit = 0, whole = 0, renamed = 0;
     bd_copies_found other;
     bd_drive_list files;
     memset(&files, 0, sizeof(files));
@@ -1451,8 +1466,7 @@ static int look_at(bd_catalog *cat, int64_t media_id, const char *root, look_whe
         if (hit && other_hit && !bd_looks_replaced(&k.f)) k.f = other; /* what says so */
         if (!hit) look_renamed(&k);
         say_look(&k, label ? label : "?", hit, k.read_errors && !erred, when == LOOK_BACKUP || cat->look_at_backup, log, log_ctx);
-        say_renamed_ctx sr = {label ? label : "?", log, log_ctx};
-        if (!hit && k.f.gone) renamed_lines(cat, media_id, say_renamed_cb, &sr);
+        renamed = !hit && k.f.gone;
         if (!hit) say_no_more(&k, ids, n_ids, log, log_ctx);
         if (!hit && !unnamed) look_database(&k, label ? label : "?", log, log_ctx);
     }
@@ -1462,6 +1476,13 @@ say_unseen:
         bd_logf(log, log_ctx, k.unseen == 1 ? "%lld copy on \"%s\" could not be looked for: the folder \"%s\" there cannot be listed"
                                             : "%lld copies on \"%s\" could not be looked for: the folder \"%s\" there cannot be listed",
                 (long long)k.unseen, label ? label : "?", files.closed);
+    if (k.files && whole && !unnamed && !hit) k.listed += listed_beside(&k);
+    if (k.files && whole && !unnamed && !hit) bd_strays_seen(cat, media_id, (int64_t)files.n - files.in_top - k.listed);
+    /* (Where the drive is gone through next, they are found and count.) */
+    if (renamed && (cat->strays_of != media_id || cat->reading || (k.encrypted && !cat->have_key))) {
+        say_renamed_ctx sr = {label ? label : "?", log, log_ctx};
+        renamed_lines(cat, media_id, say_renamed_cb, &sr);
+    }
 done:
     bd_copy_marks_free(&marks);
     bd_drive_list_free(&files);

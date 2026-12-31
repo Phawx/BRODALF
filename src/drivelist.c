@@ -58,6 +58,7 @@ static int list_folder(void *ctx, bd_walk_folder *f)
         const bd_walk_entry *e = &f->e[i];
         if (!e->st.is_file) continue;
         l->v[l->n++] = number_of(f->rel, e->name, e->name_len, e->st.size);
+        l->in_top += !f->rel[0];
         k->seen++;
     }
     if (k->heed && bd_cancelled(k->cat)) {

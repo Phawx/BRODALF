@@ -1127,12 +1127,16 @@ looked for where the drive was last (`last_root`, or for a drive in a folder the
 volume that folder was on) and on every other volume plugged in, also where
 another drive's ID file stands. `disk_is` says how sure it is:
 
-- **2, surely**: at its own place as `bd_disk_compare` has it; elsewhere only
+- **2, surely**: at its own place as `bd_disk_compare` has it, unless only the serial
+  number is the same and what partitioning and formatting gave is not
+  (`bd_disk_other_numbers`: another partition table's ID, or another volume where no
+  table is told); elsewhere only
   with the drive's own serial number, shared with no other drive, and the same
   volume serial, or the same partition table on a disk with one partition.
-- **1, likely**: the same make and size, and nothing that says it is another
-  disk: no serial number, or a new volume and table (formatted, partitioned
-  anew).
+- **1, maybe**: the same make and size, and nothing that says it is another
+  disk: no serial number, or the same one with another table (partitioned anew, or a
+  second disk in one dock, USB case or card reader, which gives every disk in it
+  its own number).
 - **0**: another size, model or serial number; the volume of another drive or
   of a backup root; a volume known not to be this drive (`not_its_disk:<id>`,
   noted when the drive itself turned up after one was taken for it, when the two
@@ -1162,7 +1166,10 @@ this catalog and that drive, as last set up. The drive then stands as one of:
   kept: `likely_its_disk:<id>`) is plugged in and is another drive's by now, at
   any letter, but not when only files of the PC are backed up from it; `seen_at` itself need not be there (the folder of that volume, for a
   drive set up in one). Before another drive is made anywhere on that volume, it
-  is asked whether it is this one (`bd_media_maybe_erased`).
+  is asked whether it is this one (`bd_media_maybe_erased`). `bd_media_match_disk`
+  names the drive only where it is sure; else the question has the new drive first.
+  Set up as a new drive (`bd_media_init`), the disk is told from those with its serial
+  number (`bd_disk_apart`), and the drive counts again.
 - `BD_STAND_MAYBE_WIPED`: at its own place, on a disk that says nothing of
   itself at all.
 
@@ -1177,10 +1184,17 @@ newer folder nowhere in place, the drive takes it back (`other_folder_back`):
 the records of its copies go, and those in the folder are found as on a drive
 whose backup was cut off (`bd_unlisted_look`: by place, size and date, else by
 checksum). Put together with the newer folder, the copies that went with the
-wipe are looked for the same way (`look_for_those_back`). Anywhere else,
-`restore --drive`, `take-in`, `drive ... --new` and the window's setup make it a
-drive of its own (`bd_media_split`, "*name*, older copies"). No file on the drive
-is written over in any of these; the ID file is set aside.
+wipe are looked for the same way (`look_for_those_back`). Anywhere else another
+disk was taken for the drive: `bd_media_older_folders` finds such folders on every
+volume plugged in, at the top and where each drive that was set up again is and was
+(`place_before:<id>`), for the command line's note and the window's question and
+bar. `restore`, `take-in`, `drive ... --new` and the window make each a drive of its
+own (`bd_media_split`, "*name*, older copies"), on a disk of its own
+(`bd_disk_apart`). With hidden names, whose key is made of the drive's ID, it is that
+drive again (`hidden_older_back`), which is then on two disks as after a copy of the
+whole disk (`src/otherdisk.c`). No file on the drive is written over in any of these;
+the ID file is set aside. `tests/r16_f1_docks.py` has the cases,
+`tests/r16_f1_stories.py` random ones.
 
 Recover looks at the top of each drive (`bd_find_catalog_copies`) and, only where
 that finds nothing, for a moved folder (`bd_find_moved_catalog_copies`). The
@@ -2935,7 +2949,10 @@ that tells:
    (`disks.twin`: that number tells neither from now on).
 2. The row it is on, while its disk reads as at its last reading.
 3. The serial number with model and size, unless several disks were seen to
-   have it.
+   have it. A drive set up as a new one on a disk with the number of another drive's
+   is on another disk when the two cannot be one side by side (`bd_disk_apart`): two
+   partition tables or, where those are not told, volumes too big for one disk or a
+   disk with a single partition. The two are told apart for good (`disks.twin`).
 4. The partition table's ID (`bd_drive_hw.disk_id`: the MBR disk signature or
    GPT disk GUID from `IOCTL_DISK_GET_DRIVE_LAYOUT_EX`, udev's
    `ID_PART_TABLE_UUID` on Linux) with the size, which may differ by a
@@ -2950,7 +2967,8 @@ alone and together, in either order):
 |---|---|---|
 | one table ID, no serial number: partitions, or a sector copy | one | same disk as |
 | one volume number and nothing else | one | shares a volume serial number |
-| one serial number, model and size, two table IDs: two disks in one USB case, or one re-partitioned | one, until the first is back with its own table ID | same disk as |
+| one serial number, model and size, two table IDs: two disks in one dock, or one re-partitioned | two, as the second was set up as a new drive | |
+| one serial number, model and size, no table ID: two disks in one dock, or two partitions | one, until both are plugged in | same disk as |
 | one table ID, two serial numbers: one disk in two cases, or a clone set up as a new drive | two (`disks.maybe`) | may be on the same disk; `need` and `at-risk` end with 2 |
 | nothing that tells | two | cannot be told apart unless plugged in together |
 
@@ -2958,7 +2976,8 @@ A drive whose own reading changed: with another serial number but the same
 table ID or volume number, size and nothing against it, it is in another USB
 case (or is a sector copy, which holds the same) and counts, unless the
 files copied last are missing on it (`bd_note_older_disk`). Any other number
-that changed (size, volume, table ID with no serial number to go by) is
+that changed (size; volume or table ID with no serial number to go by; both of
+them with the same serial number: its files on another disk in one dock) is
 another disk: it stops counting until a check.
 
 Only the identity of a root's disk is read (`bd_drive_hw_identity`: no health

@@ -1,0 +1,152 @@
+run 53017346360: success; results in /home/claude/b/f1-w1/result-3
+001-Twin.png
+002-Twin.png
+003-Twin.png
+004-after-Twin.png
+005-redback.png
+006-redback.png
+007-r1.png
+008-r1-folder.png
+009-r1.png
+010-after-r1.png
+011-both.png
+012-Other.png
+013-Other.png
+014-Other.png
+015-after-Other.png
+016-r2-folder.png
+017-r2.png
+018-waits.png
+019-blueback.png
+020-blueback.png
+021-Zweites.png
+022-Zweites.png
+023-Zweites.png
+024-after-Zweites.png
+025-lang.png
+026-alt.png
+027-bar.png
+028-lang.png
+029-alt.png
+030-bar.png
+031-lang.png
+032-Third.png
+033-Third.png
+034-Third.png
+035-after-Third.png
+036-greenopen.png
+037-greenopen.png
+038-Fourth.png
+039-Fourth.png
+040-Fourth.png
+2-31 18:37
+  database:      1 copy of the database (55 KB; the newest 55 KB), as counted 2026-12-31
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Black"; 209 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "Fourth"; 209 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\four.brodalf "Black" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\Users\runneradmin\four.brodalf
+0 of 209 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+===== 18:38:05 STEP 5 a drive really formatted, in place
+windows: [('five.brodalf - BRODALF', 'BrodalfMain')]
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+P           WHITE        NTFS           Fixed     Healthy      OK                      1.45 GB 1.46 GB
+
+
+
+shot 045-fmt0
+LOG:
+   . 6:38:10 PM   Scanning C:\Users\runneradmin\Documents
+   . 6:38:10 PM   Skipped a link: My Music
+   . 6:38:10 PM   Skipped a link: My Pictures
+   . 6:38:10 PM   Skipped a link: My Videos
+   . 6:38:10 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:38:10 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 6:38:26 PM   No backup drive is plugged in.
+   . 6:38:26 PM   Scanning C:\Users\runneradmin\Documents
+   . 6:38:26 PM   Skipped a link: My Music
+   . 6:38:26 PM   Skipped a link: My Pictures
+   . 6:38:26 PM   Skipped a link: My Videos
+   . 6:38:26 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:38:26 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 
+HEAD:
+   : Not plugged in (1)
+   : White
+   : Looks wiped
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Database: five.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 6:38 PM
+BIG BUTTON: Set it up again... True
+shot 046-fmt
+DIALOG 046 [BRODALF] MainInstructionIcon / Is this disk your drive below, wiped? / The disk at P:\ has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched.
+   BUTTONS ['White', 'No, set it up as a new drive', 'Cancel', 'White', 'No, set it up as a new drive', 'Cancel', 'Close']
+   -> press White
+shot 047-fmt
+DIALOG 047 [BRODALF] MainInstructionIcon / Set this disk up again as White? / Its 209 old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.
+   BUTTONS ['Set it up again', 'Cancel', 'Set it up again', 'Cancel', 'Close']
+   -> press Set it up again
+shot 048-fmt
+LOG:
+   . 6:38:26 PM   Scanning C:\Users\runneradmin\Documents
+   . 6:38:26 PM   Skipped a link: My Music
+   . 6:38:26 PM   Skipped a link: My Pictures
+   . 6:38:26 PM   Skipped a link: My Videos
+   . 6:38:26 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:38:26 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 6:38:32 PM   Scanning C:\Users\runneradmin\Documents
+   . 6:38:32 PM   Skipped a link: My Music
+   . 6:38:32 PM   Skipped a link: My Pictures
+   . 6:38:32 PM   Skipped a link: My Videos
+   . 6:38:32 PM   Scanning C:\Users\runneradmin\Pictures
+   . 6:38:32 PM   Scan done: 209 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 files were left out by the skip lists.
+   . 6:38:34 PM   Backup to White done: 209 files copied (14 MB), 0 already there, 0 failed.
+   . 
+HEAD:
+   : Plugged in (1)
+   : White
+   : Up to date as of 6:38 PM
+   : 209 copies · 14 MB
+   : 1.4 GB free of 1.5 GB
+   : Not reported
+   : Never, Copies not read back yet
+   : Database: five.brodalf
+   : Goal: 2 copies in 2 places
+   : Last scan today at 6:38 PM
+BIG BUTTON: Set up another drive... True
+BYTES White: 0 PC files have no whole copy there []
+$ brodalf-cli status C:\Users\runneradmin\five.brodalf
+White  [plugged in at P:\]
+  up to date:    209 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-31 18:38: 209 copied
+  last check:    none since it was set up again as wiped (2026-12-31 18:38)
+  looked at:     every copy looked for by name and size 2026-12-31 18:38
+  database copy: revision 12, written 2026-12-31 18:38
+  database:      1 copy of the database (48 KB; the newest 48 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 209 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  209 of 209 files, 14 MB of 14 MB, on "White"; 209 written, not read back yet
+backup 2: [....................]   0%  0 of 209 files, 0 bytes of 14 MB
+  # read back from the drive, + written but not read back yet: verify C:\Users\runneradmin\five.brodalf "White" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+

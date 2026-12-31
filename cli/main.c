@@ -5297,7 +5297,15 @@ static int doubt_cb(void *ctx, const bd_media_info *m)
                     m->label, at, sh_word(at), sh_word(m->label));
         return 0;
     }
-    if (m->maybe_wiped == 2) {
+    if (m->maybe_wiped == 2 && m->wiped_place_of[0]) {
+        /* It is out of there again, and another drive in its place. */
+        d->maybe_wiped++;
+        if (d->tell)
+            fprintf(msg_out(), CATF("note: a disk that was at %s may be drive \"%s\", wiped, or another disk: it looked like it and held none\n"
+                                    "of its copies. Until \"%s\" is plugged in, or that disk is and it is said which it is, the copies of\n"
+                                    "\"%s\" do not count, which does not mean that they are gone.\n"),
+                    m->maybe_at, m->label, m->label, m->label);
+    } else if (m->maybe_wiped == 2) {
         d->maybe_wiped++;
         if (d->tell)
             fprintf(msg_out(), CATF("note: the disk at %s may be drive \"%s\", wiped, or another disk: it looks like it and holds none of its\n"
@@ -7203,6 +7211,8 @@ static int print_drive(void *ctx, const bd_media_info *m)
     else if (m->hit && !m->lost_ms) printf("  [looks hit by ransomware: unplug it; its copies do not count, and nothing is written to it]");
     else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its copies are gone from it and do not count]");
     else if (m->uncounted == 7) printf("  [its BRODALF folder was moved to %s: its copies do not count until it is back at %s]", m->moved_from, m->moved_to);
+    else if (m->uncounted == 8 && m->wiped_place_of[0])
+        printf("  [a disk that was at %s may be it, wiped, or another one: its copies do not count until it is plugged in]", m->maybe_at);
     else if (m->uncounted == 8) printf("  [the disk at %s may be it, wiped, or another one: its copies do not count until that is settled]", m->maybe_at);
     if (m->read_errors && !m->lost_ms) printf("  [gives read errors: do not rely on it, back up to another drive]");
     if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
@@ -8496,6 +8506,9 @@ static int print_status(void *ctx, const bd_media_info *m)
     else if (m->moved && !m->lost_ms)
         printf("  problems:      its BRODALF folder was moved or renamed: it is %s now. Put it back to\n"
                "                 %s, and the drive is known again; its copies do not count until then\n", m->moved_from, m->moved_to);
+    else if (m->maybe_wiped == 2 && !m->lost_ms && m->wiped_place_of[0])
+        printf("  problems:      a disk that was at %s may be it, wiped, or another disk: its copies do not count until it\n"
+               "                 is plugged in, or that disk is and it is said which it is\n", m->maybe_at);
     else if (m->maybe_wiped == 2 && !m->lost_ms)
         printf(CATF("  problems:      the disk at %s may be it, wiped, or another disk: its copies do not count until it is\n"
                     "                 plugged in, or that disk is set up:\n"

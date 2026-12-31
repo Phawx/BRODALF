@@ -1107,6 +1107,11 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " AND (COALESCE(o.last_seen_ms,0)>=COALESCE(m.wiped_ms,0) OR (o.disk_id IS m.disk_id AND o.disk_id IS NOT NULL)" \
     "  OR EXISTS(SELECT 1 FROM temp.connected ko WHERE ko.media_id=o.id))"                                         \
     " AND NOT drive_wiped(o.standing) ORDER BY o.last_seen_ms DESC, o.id LIMIT 1"
+/* SQL: o is another drive of yours, plugged in where a disk that may be the drive m,
+ * wiped, was seen: that disk is not there now. */
+#define LIKELY_PLACE_TAKEN                                                                                       \
+    "drive_maybe_wiped(m.standing)=2 AND NOT drive_hit(m.standing) AND o.id<>m.id AND o.secondary=0"             \
+    " AND EXISTS(SELECT 1 FROM temp.connected ko WHERE ko.media_id=o.id AND ko.root=m.seen_at) ORDER BY o.id LIMIT 1"
 /* SQL: ... and it is on m's own disk: the wiped disk set up as a new drive.
  * Where a disk tells nothing, by when it was set up. */
 #define WIPED_DISK_TAKEN                                                                                         \
@@ -1139,7 +1144,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " (SELECT o.label FROM media o WHERE " MAYBE_SAME_DISK " ORDER BY o.id LIMIT 1),"                               \
     " drive_maybe_wiped(m.standing),"                                                                          \
     " drive_wiped(m.standing),"                                                                                   \
-    " (SELECT o.label FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                                 \
+    " COALESCE((SELECT o.label FROM media o WHERE " WIPED_PLACE_TAKEN "),(SELECT o.label FROM media o WHERE " LIKELY_PLACE_TAKEN ")),"  \
     " (SELECT " WIPED_DISK_TAKEN " FROM media o WHERE " WIPED_PLACE_TAKEN "),"                                    \
     " drive_doubt(m.standing), drive_hit(m.standing), drive_read_errors(m.standing),"                                                            \
     " drive_moved(m.standing), COALESCE(m.seen_at,''), COALESCE(m.belongs_at,'')"                                                               \

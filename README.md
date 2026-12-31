@@ -965,7 +965,9 @@ and its copies are not counted again. In the window app the wiped question
 comes before the name, and says that the old copies went with the wipe. Its
 default is the drive that the disk is by its own numbers. Where nothing but its
 make and size, or a number that a dock gives every disk in it, speaks for one of
-your drives, **No, set it up as a new drive** comes first and is the default. A drive plugged in while
+your drives, **No, set it up as a new drive** comes first and is the default. Of several such
+disks used in turn, the answer for one says nothing of the others: until each is answered for,
+or the drive itself is plugged in, its copies do not count. A drive plugged in while
 BitLocker keeps it locked is not taken for a wiped one, nor for a new disk:
 nothing on it can be read, so the window says "Blue WD is locked by
 BitLocker: unlock it in Explorer", watches for the unlock while that

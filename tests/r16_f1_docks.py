@@ -346,6 +346,41 @@ def wiped_for_real(w):
 
 
 @case
+def wiped_and_others(w):
+    """Red, emptied, was in the dock and nobody answered; two other disks after it are told
+    apart from it. That says nothing of the first: Red counts again only once it is there."""
+    for like in (DOCK, BARE):
+        w.__init__(CLI, w.t)
+        w.start(like)
+        w.bare("blue", like)
+        w.swap("blue")
+        w.set_up("Blue", "--new")
+        w.cli("backup", w.db, "--plugged", "--scan", code=0)
+        w.swap(None)
+        if like == DOCK:
+            w.format("red")
+        else:
+            w.empty("red")
+        w.truth["red"] = set()
+        w.plug("red", "D" if like == DOCK else "F")
+        want(w.drives()["Red"]["uncounted_why"] == "maybe_wiped", "emptied, it is not asked about", w)
+        w.unplug("red")
+        for name in ("green", "white"):
+            w.bare(name, like)
+            w.swap(name)
+            w.texts("need", "drives")
+            w.set_up(name.capitalize(), "--new")
+            w.cli("backup", w.db, "--plugged", "--scan", code=0)
+            text = w.texts("need", "status", "drives")
+            want(w.drives()["Red"]["uncounted_why"], "%s was set up, and Red counts again" % name, w)
+            want("mnt/D --wiped Red" not in text, "it says to set the other disk up as Red", w)
+            w.check("another disk after the one that is Red, wiped")
+        w.swap("blue")
+        want(w.drives()["Blue"]["counts"], "Blue does not count", w)
+        w.check("Blue again")
+
+
+@case
 def formatted_in_place(w):
     """Red formatted as Windows does it: the partition table stays, so it is surely Red."""
     w.start()

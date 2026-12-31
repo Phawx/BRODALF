@@ -3413,7 +3413,8 @@ typedef struct {
     /* 1: found wiped (uncounted 5, or 2 or 4 when that is said first), until
      * it is set up again or turns up. wiped_place_of: another drive of
      * yours at the folder it was found wiped at, there since ("" none), so
-     * it cannot be set up again there; wiped_set_up_new 1: that is its own
+     * it cannot be set up again there (with maybe_wiped 2: plugged in at
+     * maybe_at, where the disk that may be it was); wiped_set_up_new 1: that is its own
      * disk, set up as a new drive, so this one is gone for good: mark it
      * lost. */
     int wiped;

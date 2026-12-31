@@ -1170,6 +1170,8 @@ this catalog and that drive, as last set up. The drive then stands as one of:
   names the drive only where it is sure; else the question has the new drive first.
   Set up as a new drive (`bd_media_init`), the disk is told from those with its serial
   number (`bd_disk_apart`), and the drive counts again.
+  Every disk taken for the drive so is kept (`taken_for_it:<id>`): one of them told
+  apart, the one before it may be the drive still, and `seen_at` is that one again.
 - `BD_STAND_MAYBE_WIPED`: at its own place, on a disk that says nothing of
   itself at all.
 

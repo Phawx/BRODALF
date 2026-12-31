@@ -13094,7 +13094,11 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     }
     if (d->uncounted == 8) {
         wchar_t *at = widen(d->maybe_at);
-        swprintf(buf, n, T(L"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another "
+        if (*d->wiped_place) /* another drive is there now */
+            swprintf(buf, n, T(L"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or "
+                               L"another disk. Plug this drive in, or plug that disk in and say which it is."), at ? at : L"");
+        else
+            swprintf(buf, n, T(L"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another "
                            L"disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."), at ? at : L"");
         free(at);
         return buf;

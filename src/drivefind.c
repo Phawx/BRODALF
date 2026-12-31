@@ -54,22 +54,14 @@ static int one_number(bd_catalog *cat, const char *sql, int64_t id, const char *
     return is;
 }
 
-/* The volume is the one another drive was last read on. */
-static int volume_of_drive(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
-{
-    return volume_tells(me->volume) &&
-           one_number(cat, "SELECT EXISTS(SELECT 1 FROM media_hardware WHERE media_id<>?1 AND upper(trim(volume_serial))=upper(trim(?2)) AND COALESCE(disk_bytes,0)=?3)",
-                      media_id, me->volume, me->bytes);
-}
-
-/* ... or a backup root. */
+/* The volume is the one another drive was last read on, or a backup root. */
 static int volume_is_anothers(bd_catalog *cat, int64_t media_id, const bd_disk_ident *me)
 {
-    if (volume_of_drive(cat, media_id, me)) return 1;
     return volume_tells(me->volume) &&
            one_number(cat,
-                      "SELECT ?1<>0 AND EXISTS(SELECT 1 FROM sources s JOIN disks d ON d.id=s.disk_id WHERE s.active<>0 AND upper(trim(d.volume_serial))=upper(trim(?2))"
-                      "  AND COALESCE(d.bytes,0)=?3)",
+                      "SELECT EXISTS(SELECT 1 FROM media_hardware WHERE media_id<>?1 AND upper(trim(volume_serial))=upper(trim(?2)) AND COALESCE(disk_bytes,0)=?3)"
+                      " OR (?1<>0 AND EXISTS(SELECT 1 FROM sources s JOIN disks d ON d.id=s.disk_id WHERE s.active<>0 AND upper(trim(d.volume_serial))=upper(trim(?2))"
+                      "  AND COALESCE(d.bytes,0)=?3))",
                       media_id, me->volume, me->bytes);
 }
 

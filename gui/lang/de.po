@@ -6742,14 +6742,14 @@ msgstr ""
 "Seit der letzten Sicherung geändert: Kein Laufwerk hat den jetzigen Stand der Dateien. Nur ältere Versionen haben Kopien."
 
 msgid ""
-"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
-"Noch nicht sicher: Die Kopien liegen nur auf Laufwerken, die nicht zählen. Sichern Sie sie auf ein anderes Laufwerk."
+"Noch nicht sicher: Die Kopien liegen nur auf Laufwerken, die nicht zählen. Unter „Lokale Sicherungen“ steht, warum, und was zu tun ist."
 
 msgid ""
-"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
-"Noch nicht sicher: Die Kopien der Dateien liegen nur auf Laufwerken, die nicht zählen. Sichern Sie sie auf ein anderes Laufwerk."
+"Noch nicht sicher: Die Kopien der Dateien liegen nur auf Laufwerken, die nicht zählen. Unter „Lokale Sicherungen“ steht, warum, und was zu tun ist."
 
 msgid "only on a drive that does not count"
 msgstr "nur auf einem Laufwerk, das nicht zählt"

@@ -150,11 +150,11 @@ if want("4"):
         q1, q2 = os.path.join(b, "Q1"), os.path.join(b, "Q2")
         os.makedirs(q1)
         os.makedirs(q2)
-        HW[q1] = "Disk|SERIAL-1|500000000000|VQ1%s|disk:5@1|%s" % (tag, id1)
+        HW[q1] = "Disk|SERIAL-1|50000000000000|VQ1%s|disk:5@1|%s" % (tag, id1)
         expect(0, tag + ": Q1", "drive", db, q1, "Q1")
         expect(0, tag + ": back up Q1", "backup", db, "Q1", "--scan")
         unplug(q1)
-        HW[q2] = "Case|SERIAL-2|500000000000|VQ2%s|disk:7@2|%s" % (tag, id2)
+        HW[q2] = "Case|SERIAL-2|50000000000000|VQ2%s|disk:7@2|%s" % (tag, id2)
         expect(0, tag + ": Q2", "drive", db, q2, "Q2")
         expect(None, tag + ": back up Q2", "backup", db, "Q2")
         says = 'drive "Q2" may be on the same disk as the drive "Q1"'
@@ -163,7 +163,8 @@ if want("4"):
             expect(2, tag + ": at-risk", "at-risk", db, any_=says)
             expect(None, tag + ": status", "status", db, any_=says, out="may be on the same disk")
             expect(0, tag + ": drives", "drives", db, out='[may be on the same disk as the drive "Q1"')
-            if need(tag + ": need --json", db, 2, 0).get("drives_maybe_one_disk") != 1:
+            # Q1 counts once it was there: until then Q2 may as well be Q1, set up anew.
+            if need(tag + ": need --json", db, 2, 6).get("drives_maybe_one_disk") != 1:
                 bad(tag + ": need --json does not count the drive that may share a disk")
         else:
             expect(0, tag + ": need", "need", db, no_any="may be on the same disk")

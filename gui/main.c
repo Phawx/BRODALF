@@ -10606,8 +10606,8 @@ static const state_says *says_of(bd_node_state s)
         [BD_STATE_CHANGED] = {N_(L"Changed since the last backup: no drive has it as it is now. Only an older version has a copy."),
                               N_(L"Changed since its last backup: no drive has its files as they are now. Only older versions have copies."),
                               N_(L"changed since backup"), N_(L"Changed since backup"), N_(L"Changed since backup"), TONE_WARN, 3},
-        [BD_STATE_NOT_COUNTED] = {N_(L"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."),
-                                  N_(L"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."),
+        [BD_STATE_NOT_COUNTED] = {N_(L"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."),
+                                  N_(L"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."),
                                   N_(L"only on a drive that does not count"), N_(L"Copy does not count"), N_(L"Copy does not count"), TONE_WARN, 2},
         [BD_STATE_SAME] = {N_(L"Not backed up under this name yet. Another file with the same contents has a copy, and a restore takes it from there."),
                            NULL, N_(L"not backed up"), N_(L"Not backed up"), N_(L"Not backed up"), TONE_WARN, 2},
@@ -35138,12 +35138,12 @@ static void header_refresh(void)
         int64_t n = f->risk.files_at_risk, none = f->risk.files_no_copy, only = f->risk.files_uncounted_only;
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
-        /* Copied only to a drive that does not count, such as a folder on
+        /* Some copied only to a drive that does not count, such as a folder on
          * the disk the files are on (UX review 5): not "no copy yet", which
          * reads as wrong right after a backup to it. */
         wchar_t cn[COUNT_CAP];
         count_str(n, cn);
-        if (none >= n && only >= n)
+        if (none >= n && only > 0)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy that counts", L"%ls files have no copy that counts"), cn);
         else if (none >= n && f->risk.files_older_only > 0 && only == 0)
             /* An older version of them is on a drive: not "no copy" at all

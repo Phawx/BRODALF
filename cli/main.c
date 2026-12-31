@@ -9402,7 +9402,7 @@ static int other_help_cb(void *ctx, const bd_risk_help *h)
 /* 1 if any file is short of the copies you want (exit 2). */
 #define PUT_BACK "put the BRODALF folder back to where it was, as said above: the copies on that drive count again then"
 
-static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_wiped, int n_moved)
+static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, const doubt_ctx *doubt)
 {
     bd_target t;
     bd_target_get(cat, &t);
@@ -9552,9 +9552,11 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
                           "  brodalf-cli drive <database> <drive folder> <name>"));
             else if (uh.files_no_room && !uh.files_no_drive)
                 say_no_room(&uh);
-            else if (n_moved)
+            else if (doubt->back)
                 puts(PUT_BACK);
-            else if (n_wiped)
+            else if (doubt->unseen)
+                say_plug_in_first(doubt);
+            else if (doubt->wiped)
                 /* The wiped drive said first is the one to use again (fix
                  * check 0.26.0, 20). */
                 puts("back up next to the wiped drive, once it is set up again as said above");
@@ -15500,7 +15502,7 @@ static int run(int argc, char **argv)
             fprintf(msg_out(), CATF("note: %s is stopped, so its files are not counted here and get no new copies; to back it "
                                     "up again:  brodalf-cli root-resume <database> %s\n"),
                     rs.name, sh_word(rs.name));
-        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped, doubt.back) || doubts) problems = 1;
+        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), &doubt) || doubts) problems = 1;
         if (!g_json && !source_id) bd_list_source_rows(cat, stopped_root_line, NULL);
     } else if (strcmp(cmd, "largest") == 0) {
         long long n = 20;

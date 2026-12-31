@@ -6690,14 +6690,14 @@ msgstr ""
 "Ha cambiado desde su última copia de seguridad: ninguna unidad tiene sus archivos como están ahora. Solo hay copias de versiones anteriores."
 
 msgid ""
-"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
-"Aún no está a salvo: sus copias solo están en unidades que no cuentan. Haz una copia en otra unidad."
+"Aún no está a salvo: sus copias solo están en unidades que no cuentan. En \"Copias de seguridad locales\" ves por qué, y qué hacer."
 
 msgid ""
-"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
-"Aún no está a salvo: las copias de sus archivos solo están en unidades que no cuentan. Haz una copia en otra unidad."
+"Aún no está a salvo: las copias de sus archivos solo están en unidades que no cuentan. En \"Copias de seguridad locales\" ves por qué, y qué hacer."
 
 msgid "only on a drive that does not count"
 msgstr "solo en una unidad que no cuenta"

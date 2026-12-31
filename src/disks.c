@@ -684,7 +684,7 @@ static int not_side_by_side(const bd_disk_ident *a, int64_t total_a, const bd_di
     if (a->table[0] && b->table[0] && (serials || !same_table(a->table, b->table))) return !same_table(a->table, b->table);
     if (!volume_tells(a->volume) || !volume_tells(b->volume) || same_nocase(a->volume, b->volume)) return 0;
     int64_t bytes = bytes_of(a) > bytes_of(b) ? bytes_of(a) : bytes_of(b);
-    return partitions == 1 || (bytes > 0 && total_a > 0 && total_b > 0 && total_a + total_b > bytes);
+    return partitions == 1 || (total_a > 0 && total_b > 0 && total_a <= bytes && total_b <= bytes && total_a + total_b > bytes);
 }
 
 void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)

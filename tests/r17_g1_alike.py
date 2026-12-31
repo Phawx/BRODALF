@@ -133,6 +133,8 @@ def in_doubt(w, why, asked):
     at = need.lower().find("plug")
     want(at >= 0 and "Red" in need[at:at + 12] or 'Is "Red" at hand? Plug it in' in need, "it is not said to plug Red in", w)
     want("set up another drive" not in need and (need.find("set up 1 drive") < 0 or at < need.find("set up 1 drive")), "another drive comes first", w)
+    risk = " ".join(w.cli("at-risk", w.db, code=2).split())
+    want("set up another drive" not in risk and "plug" in risk.lower(), "at-risk: another drive comes first", w)
     want(('is not for backups' in need or "--not-for-backups" in need) == asked and ("--new" in need) == asked, "asked: %s" % need, w)
     w.check("in doubt")
 

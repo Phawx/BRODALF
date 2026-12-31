@@ -5796,11 +5796,11 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
 
 msgid ""
-"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
 
 msgid "only on a drive that does not count"

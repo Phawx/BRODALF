@@ -45,7 +45,7 @@ def same_letter():
     """Two drives that take turns at R:, the PC lost, the older one at hand."""
     s = Path("C:/turns/Docs"); s.mkdir(parents=True); t = "C:/turns/t.brodalf"
     for i in range(20): (s / f"t{i}.txt").write_text(f"text {i}")
-    d = {n: Drive(n, mb=400) for n in ("Old", "New")}
+    d = {n: Drive(n, mb=1200) for n in ("Old", "New")}
     for x in d.values(): x.unplug()
     def plug(n):
         diskpart([f'select vdisk file="{d[n].vhd}"', "attach vdisk"]); time.sleep(3)

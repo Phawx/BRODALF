@@ -1,34 +1,38 @@
-from w import *
-DB=H/"my.brodalf"; roots=[DOC,PIC]; a=None
-def big():
-    for c in a.win.descendants(class_name="Button"):
-        if c.control_id()==125 and c.is_visible(): print("BIG BUTTON:",c.window_text(),c.is_enabled()); c.click(); time.sleep(1); return
-def show(t): a.snap(t,0); a.head()
-def warn():
-    for c in a.win.descendants(class_name="Button"):
-        if "warning" in c.window_text() and c.is_visible(): c.click(); time.sleep(1); break
-OK=("Restore it from my backup drives","Back where it was","Put it back where it was","Restore everything as it was backed up last","Restore","Continue","Yes","OK")
-@step("setup, drive formatted while the window is open")
-def _():
-    global R,T,L,a
-    mk(3,150,60); cli("new",DB,DOC,PIC,quiet=True); R=Drive("Red",mb=1500); T=Drive("Blue",mb=1900); L=Drive("Large",mb=3000)
-    for d in(R,T,L): cli("drive",DB,d.root,d.label,quiet=True)
-    cli("backup",DB,"--plugged","--scan",quiet=True); (DOC/"Letters/doc 000.txt").write_text("edited letter\n"*50); cli("backup",DB,"--plugged","--scan",quiet=True)
-    a=A(DB); a.drain((),tag="o"); ex=subprocess.Popen(["explorer",L.root]); time.sleep(4); a.shot("explorer")
-    print(ps(f"Format-Volume -DriveLetter {L.letters[0]} -FileSystem NTFS -NewFileSystemLabel LARGE -Force -Confirm:$false")[:60]); time.sleep(2); a.shot("fmt-before-return"); a.win.set_focus(); time.sleep(5); warn(); show("fmt-back"); print("ON LARGE",len(tree(L.root)))
-    time.sleep(65); show("fmt-60s"); big(); a.drain(("Set it up again","Large","Back up now","OK","Close"),tag="fmt2",quiet=6); show("fmt2"); check([L],roots); L.unplug()
-@step("older version")
-def _():
-    a.win.set_focus(); a.keys("^1"); e=[c for c in a.win.descendants(class_name="Edit") if c.control_id()==114][0]; e.set_focus(); a.keys("doc 000"); time.sleep(2); lv=[c for c in a.win.descendants(class_name="SysListView32") if c.is_visible() and c.control_id()==115][0]; lv.get_item(0).click_input(); time.sleep(1.5)
-    c=[c for c in a.win.descendants(class_name="SysListView32") if c.is_visible() and c.control_id()==101][0]; T=[c.get_item(k).text() for k in range(c.item_count())]; print("versions",T); k=T.index("v1"); c.get_item(k).click_input(button="right"); time.sleep(1); a.shot("ctx"); a.keys("{DOWN}{ENTER}"); a.drain(OK,tag="ver",folder="C:\\ver1",quiet=5); print({x:open(os.path.join("C:/ver1",x)).read(12) for x in tree("C:/ver1")}); a.snap("ver",0)
-@step("new PC, restore where it was")
-def _():
-    global a
-    a.close(); o=Path("C:/oldpc"); o.mkdir(); shutil.move(str(DB),str(o)); ig=lambda d,f:[x for x in f if x.startswith("My ")]; shutil.copytree(DOC,o/"Documents",ignore=ig); shutil.copytree(PIC,o/"Pictures")
-    for r in(DOC,PIC):
-        for d in r.iterdir():
-            if not d.name.startswith("My ") and d.is_dir(): shutil.rmtree(d,ignore_errors=True)
-    (DOC/"new on this pc.txt").write_text("hello"); shutil.rmtree(H/"AppData/Local/BRODALF",ignore_errors=True)
-    a=A(None); a.drain(("Recover it","Recover the database","Save","Leave it for now","Restore","OK","Close"),tag="rec",quiet=7); warn(); show("rec")
-    for k in range(3): big(); a.drain(OK+("Close",),tag="npbig%d"%k,quiet=6)
-    show("npbig"); same(o/"Documents",DOC,"newpc docs"); same(o/"Pictures",PIC,"newpc pics"); a.close()
+from lab import *
+import shutil, traceback, json
+def step(f):
+    try: f()
+    except Exception: print("!! STEP", f.__name__, traceback.format_exc(), flush=True)
+W = Path("C:/w"); 
+def fresh(name, drives):
+    home = W / name / "Home"; home.mkdir(parents=True); db = W / name / "x.brodalf"
+    for i in range(4): (home / f"f{i}.txt").write_text(f"c {i} {name}")
+    cli("new", db, home); ds = {}
+    for l in drives:
+        d = Drive(name + l); ds[l] = d; cli("drive", db, d.root, l); cli("backup", db, "--plugged", "--scan"); d.unplug()
+    return home, db, ds
+def fmt(d): print(ps(f"Format-Volume -DriveLetter {d.letters[0]} -FileSystem NTFS -NewFileSystemLabel 'again' -Force -Confirm:$false"))
+def lost(db, d):
+    db.rename(db.with_name("lost.old")); nd = db.with_name("new.brodalf"); d.plug(); cli("recover", d.root, nd); cli("scan", nd); return nd
+def summary(db):
+    c, o = cli("drives", db, "--json", quiet=True); j = json.loads(o[o.index("["):]); print("DRIVES", {x["label"]: (x["uncounted_why"] or "counts", x["same_disk_as"], x["disk"]["serial"], x["disk"]["volume_serial"], x["disk"]["disk_id"]) for x in j})
+def s1():
+    print("######## S1 finding 1"); home, db, d = fresh("one", ["Ann", "Bob", "Cid"]); nd = lost(db, d["Ann"]); d["Ann"].unplug()
+    d["Bob"].plug(); fmt(d["Bob"]); cli("need", nd); cli("drive", nd, d["Bob"].root, "Dan", "--new"); cli("backup", nd, "--plugged", "--scan"); d["Bob"].unplug()
+    d["Cid"].plug(); cli("need", nd); cli("take-in", nd, d["Cid"].root); cli("backup", nd, "--plugged", "--scan"); summary(nd); cli("target", nd, "4"); cli("at-risk", nd); d["Bob"].plug(); cli("need", nd); summary(nd); cli("drives", nd); d["Bob"].unplug(); d["Cid"].unplug()
+def s2():
+    print("######## S2 set up again as Bob, Ann from before that"); home, db, d = fresh("two", ["Ann", "Bob", "Cid"])
+    d["Bob"].plug(); fmt(d["Bob"]); cli("need", db); d["Ann"].plug(); cli("backup", db, d["Ann"].root, "--scan"); summary(db); d["Ann"].unplug()
+    cli("drive", db, d["Bob"].root, "--wiped", "Bob", "--yes"); (home / "only.txt").write_text("c only"); cli("backup", db, "--plugged", "--scan"); d["Bob"].unplug(); (home / "only.txt").unlink()
+    d["Cid"].plug(); cli("backup", db, "--plugged", "--scan"); summary(db); cli("deleted", db); d["Cid"].unplug()
+    nd = lost(db, d["Ann"]); d["Ann"].unplug(); d["Cid"].plug(); cli("need", nd); cli("take-in", nd, d["Cid"].root); cli("need", nd); summary(nd); cli("deleted", nd); cli("restore", nd, W / "two" / "out", "--deleted")
+    a = App(nd, 6); a.shot("s2_main"); print(a.texts()); [print(a.texts(w)) for w in a.dialogs()]
+    try: a.menu("Tools->" + [m.strip() for m in a.menus().split("\n") if "elet" in m][0].split("\t")[0]); time.sleep(2); a.shot("s2_deleted"); [print(a.texts(w)) for w in a.dialogs()]
+    except Exception as e: print("menu", e, a.menus())
+    a.close(); d["Bob"].plug(); cli("need", nd); summary(nd); cli("deleted", nd); d["Bob"].unplug(); d["Cid"].unplug()
+def s3():
+    print("######## S3 formatted, set up again as Bob, no backup to it yet; Cid backed up"); home, db, d = fresh("three", ["Ann", "Bob", "Cid"])
+    d["Ann"].plug(); (home / "f9.txt").write_text("c nine"); cli("backup", db, "--plugged", "--scan"); d["Ann"].unplug(); d["Bob"].plug(); fmt(d["Bob"]); cli("drive", db, d["Bob"].root, "--wiped", "Bob", "--yes"); d["Bob"].unplug()
+    d["Cid"].plug(); cli("backup", db, "--plugged", "--scan"); cli("target", db, "3"); cli("need", db); cli("at-risk", db); d["Cid"].unplug()
+    nd = lost(db, d["Ann"]); d["Ann"].unplug(); d["Cid"].plug(); cli("take-in", nd, d["Cid"].root); cli("target", nd, "3"); cli("need", nd); cli("at-risk", nd); summary(nd); d["Cid"].unplug(); d["Bob"].plug(); cli("need", nd); summary(nd)
+for f in (s1, s2, s3): step(f)

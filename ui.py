@@ -91,3 +91,42 @@ def step(f):
     try: f()
     except Exception: traceback.print_exc(limit=4, file=sys.stdout)
     print(f"=== {time.time()-t:.0f} s"); sys.stdout.flush()
+def settext(c, t):
+    try: c.set_edit_text(t)
+    except Exception: c.set_text(t)
+def flow(a, name, prefs, label=None, folder=None, rounds=9):
+    """answer windows one after another until none is left"""
+    for i in range(rounds):
+        a.idle(60)
+        ds = a.dialogs()
+        if not ds: break
+        a.see(f"{name}-{i}")
+        t = " ".join(w.window_text() for w in ds)
+        done = False
+        for w in ds:
+            if label and "Name this drive" in w.window_text():
+                for c in w.descendants(class_name="Edit"):
+                    if c.is_visible(): settext(c, label); break
+                done = a.pick("Set up drive"); label = None; break
+            eds = [c for c in w.descendants() if c.control_id() == 1152 and c.class_name() == "Edit"]
+            if eds and folder:
+                settext(eds[0], str(folder)); time.sleep(.5)
+                for c in w.descendants(class_name="Button"):
+                    if c.control_id() == 1: c.click(); done = True; print("  -> folder", folder); time.sleep(1.5); break
+                break
+        if not done and not a.pick(*prefs): break
+    a.idle(60); a.newlog()
+def clicktab(a, n): a.keys("^%d" % n); time.sleep(1)
+def vol(d, label):
+    """format it again, as Windows does"""
+    print(ps(f"Format-Volume -DriveLetter {d.letters[0]} -FileSystem exFAT -NewFileSystemLabel '{label}' -Force -Confirm:$false | Out-String")[-200:])
+def held(d, *want):
+    t = {}
+    for r in d.roots: t.update(tree(r))
+    return set(t.values())
+def truth(*ds):
+    """files of the PC and on how many of these drives (plugged in) they are"""
+    pc = {**{"D/"+k: v for k, v in tree(S).items()}, **{"P/"+k: v for k, v in tree(P).items()}}
+    hs = [held(d) for d in ds]; n = {}
+    for v in pc.values(): c = sum(v in h for h in hs); n[c] = n.get(c, 0) + 1
+    print("  TRUTH files by number of these drives that hold them:", n)

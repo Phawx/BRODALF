@@ -1,32 +1,39 @@
 from ui import *
-files()
-cli("new", db, S, P); cli("target", db, "2")
+files(); cli("new", db, S, P, quiet=True); cli("target", db, "2", quiet=True)
 G = {}
+def start():
+    a = G["a"] = UI(db, wait=6); a.idle(); a.newlog(); return a
+def bye(): G["a"].esc(); G["a"].close(); time.sleep(1)
+NEW = ("Set it up as a backup drive", "No, set it up as a new drive", "Back up now", "Yes, back up", "Close", "OK")
 @step
-def open_():
-    a = G["a"] = UI(db, wait=6); a.idle(); a.see("open", main=True); a.newlog(); print(a.menus())
-a = G["a"]
-pre = ("Set it up as a backup drive", "Set up as", "Set it up", "Back up now", "OK", "Continue", "Close")
+def s01_first_drive():
+    G["red"] = Drive("USB DISK", fs="exfat", mb=700); a = start(); flow(a, "first", NEW, "Red"); a.see("first-end"); truth(G["red"]); bye(); G["red"].unplug()
 @step
-def plug1():
-    G["red"] = Drive("USB DISK", fs="exfat", mb=600); time.sleep(3); a.drive("plug1", pre); a.see("after1", main=True)
+def s02_second_alike():
+    G["blue"] = Drive("USB DISK", fs="exfat", mb=700); a = start(); flow(a, "second", NEW, "Blue"); a.see("second-end"); truth(G["blue"]); bye(); G["blue"].unplug()
+    cli("need", db)
 @step
-def second():
-    G["red"].unplug(); a.idle(); a.newlog(); a.see("unplugged", main=True)
-    G["blue"] = Drive("USB DISK", fs="exfat", mb=600); time.sleep(3); a.drive("plug2", pre); a.see("after2", main=True)
+def s03_red_again():
+    put(S/"novel.docx", "chapter two"); G["red"].plug(); a = start(); flow(a, "redagain", ("Back up now", "Back up", "Close", "OK")); a.see("redagain-open")
+    try: a.keys("^b"); flow(a, "redagain-b", ("Back up now", "Back up", "Close", "OK"))
+    finally: a.see("redagain-end"); bye(); G["red"].unplug(); cli("need", db)
 @step
-def check():
-    cli("status", db); print("red tree?"); print({k: v for k, v in list(tree(G["blue"].root).items())[:5]})
+def s04_alien():
+    G["cam"] = Drive("USB DISK", fs="exfat", mb=700); put(G["cam"].root + "DCIM/1.jpg", b"x" * 99999); a = start(); a.see("alien"); flow(a, "alien", ("No, it is another disk, not for backups", "Never ask about this drive")); a.see("alien-end"); bye(); cli("need", db); G["cam"].unplug()
 @step
-def week2():
-    put(S/"novel.docx", "chapter two"); (S/"Letters"/"letter 01.txt").unlink(); put(S/"Letters"/"new.txt", "n")
-    a.button("Scan now"); a.idle(); a.newlog(); a.see("scan2", main=True)
-    G["blue"].unplug(); G["red"].plug(); time.sleep(3); a.drive("plugred", pre); a.see("red-again", main=True)
-    a.button("Back up"); a.idle(); a.see("backupbutton", main=True); a.newlog()
+def s05_format_red():
+    G["red"].plug(); vol(G["red"], "USB DISK"); a = start(); a.see("fmt")
+    flow(a, "fmt", ("Set it up as a backup drive", "Set it up again as Red", "Red", "Yes, it was wiped", "Yes", "Back up now", "Close", "OK"), "Red"); a.see("fmt-end"); truth(G["red"]); bye(); G["red"].unplug(); cli("need", db)
 @step
-def alien():
-    G["cam"] = Drive("USB DISK", fs="exfat", mb=600); put(G["cam"].root + "DCIM/1.jpg", b"x" * 9999)
-    time.sleep(3); a.idle(); a.see("cam", main=True); a.newlog()
+def s06_blue_again():
+    G["blue"].plug(); a = start(); flow(a, "blue3", ("Back up now", "Close", "OK")); a.keys("^b"); flow(a, "blue3-b", ("Back up now", "Back up", "Close", "OK")); a.see("blue3-end"); clicktab(a, 3); a.see("blue3-local"); bye(); G["red"].plug(); truth(G["blue"], G["red"]); G["red"].unplug(); G["blue"].unplug(); cli("need", db)
 @step
-def end():
-    a.esc(); a.close()
+def s07_wrong_answer():
+    """Blue is formatted and called a new drive, Green"""
+    G["blue"].plug(); vol(G["blue"], "USB DISK"); a = start(); flow(a, "wrong", NEW, "Green"); a.see("wrong-end"); bye(); G["blue"].unplug(); cli("need", db)
+@step
+def s08_red_after_wrong():
+    G["red"].plug(); a = start(); flow(a, "redw", ("Close", "OK")); a.keys("^b"); flow(a, "redw-b", ("Back up now", "Back up", "Close", "OK")); a.see("redw-end"); clicktab(a, 3); a.see("redw-local"); bye(); G["red"].unplug(); cli("need", db); cli("status", db)
+@step
+def s09_camera_again():
+    G["cam"].plug(); a = start(); a.see("cam2"); bye(); cli("need", db)

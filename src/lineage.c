@@ -78,6 +78,16 @@ int bd_line_new(bd_catalog *cat, int64_t sure, const char *why)
     return bd_line_header(cat);
 }
 
+int64_t bd_catalog_recovered_ms(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    int64_t ms = 0;
+    if (!cat || sqlite3_prepare_v2(cat->db, "SELECT MAX(began_ms) FROM lines WHERE why='recovered'", -1, &q, NULL) != SQLITE_OK) return 0;
+    if (sqlite3_step(q) == SQLITE_ROW) ms = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return ms;
+}
+
 int bd_line_now(bd_catalog *cat, bd_dbheader *h)
 {
     char v[64];

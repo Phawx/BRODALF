@@ -2980,7 +2980,11 @@ that tells:
    and the rows of all on it are merged; two devices are two disks, and if
    they had one row, or have one number, they are told apart for good
    (`disks.twin`: that number tells neither from now on).
-2. The row it is on, while its disk reads as at its last reading.
+2. The row it is on, while its disk reads as at its last reading. Set up again on a
+   formatted disk (`--wiped`), a drive alone on its row stays there too, unless the disk
+   has another maker's number or size, or the numbers of another drive's disk
+   (`bd_disk_read_anew`): what told it from the disks that look like it was not formatted
+   away.
 3. The serial number with model and size, unless several disks were seen to
    have it. A drive set up as a new one on a disk with the number of another drive's
    is on another disk when the two cannot be one side by side (`bd_disk_apart`): two

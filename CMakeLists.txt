@@ -1166,6 +1166,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r17_g1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r17_g1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r17-g1-stories 0 10)
+            # Alike disks formatted and used again stay as many disks as they were; a new PC
+            # with only the older of two drives that took turns at one place.
+            add_test(NAME r18_h1_reuse
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r18_h1_reuse.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r18-h1-reuse)
             add_test(NAME r15_e1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r15_e1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r15-e1-stories 1-8 59 63 65 79 89 112 120)

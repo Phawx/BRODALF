@@ -381,6 +381,8 @@ int64_t bd_catalog_revision(bd_catalog *cat);
 /* When the open database was last saved (ms since 1970), as it says
  * itself. */
 int64_t bd_catalog_saved_ms(bd_catalog *cat);
+/* When it was recovered from a copy on a drive, the last time; 0 never. */
+int64_t bd_catalog_recovered_ms(bd_catalog *cat);
 
 /* Close: the changes beside the file are taken into it, and it is one file
  * again. */

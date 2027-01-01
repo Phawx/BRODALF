@@ -57,9 +57,9 @@ bd_status bd_disk_resolve(bd_catalog *cat, int64_t media_id, int64_t source_id, 
  * Not where the numbers say that they are partitions of one disk, or the other one is
  * plugged in; from then on those numbers tell none of them. */
 void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);
-/* The drive is on no disk known: before its disk is read as if for the
- * first time (set up again). */
-void bd_disk_forget(bd_catalog *cat, int64_t media_id);
+/* The drive is set up again on its disk, formatted: what that disk said is forgotten,
+ * and read again. That it is another disk than those that look like it is not. */
+void bd_disk_read_anew(bd_catalog *cat, int64_t media_id);
 /* The drives' own readings of a serial number that several disks have, as
  * some USB cases give every disk in them one: 1 if ident's is such. */
 int bd_serial_shared(bd_catalog *cat, const bd_disk_ident *ident);

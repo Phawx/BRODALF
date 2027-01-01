@@ -10197,6 +10197,40 @@ static void say_not_undone(bd_catalog *cat)
     say_mass_past_but(cat, g_rs_source, g_rs_rel, g_rs_since, &g_rs_others);
 }
 
+/* The database was recovered from a drive, and another one was not plugged in since:
+ * what was backed up to that one last is not in what is known here, so nothing
+ * above says that it is missing. */
+typedef struct { char names[1200]; int n; int64_t since; } not_since;
+
+static int not_since_cb(void *ctx, const bd_media_info *m)
+{
+    not_since *s = ctx;
+    if (m->lost_ms || m->connected || m->last_seen_ms >= s->since) return 0;
+    size_t len = strlen(s->names);
+    if (s->n < 8) snprintf(s->names + len, sizeof(s->names) - len, "%s\"%s\"", s->n ? ", " : "", m->label);
+    else if (s->n == 8) snprintf(s->names + len, sizeof(s->names) - len, ", ...");
+    s->n++;
+    return 0;
+}
+
+static void say_not_since_recovered(bd_catalog *cat)
+{
+    not_since s;
+    memset(&s, 0, sizeof(s));
+    s.since = bd_catalog_recovered_ms(cat);
+    if (!s.since) return;
+    bd_list_media_light(cat, not_since_cb, &s);
+    if (!s.n) return;
+    if (g_json) {
+        j_str("drives_not_seen_since_recovered", s.names);
+        return;
+    }
+    printf(CATF("This database was recovered from a drive, and %s not plugged in since: %s. What was backed up\n"
+                "there last may be newer than what came back, or missing from it. Plug it in, bring in what it knows, and\n"
+                "restore again:  brodalf-cli take-in <database> <drive>\n"),
+           s.n == 1 ? "another one was" : "others were", s.names);
+}
+
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
 {
     int conflicts = 0;
@@ -10240,6 +10274,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         bd_list_restore_no_room(cat, j_path_cb, NULL);
         J_END_ARR();
         lacks_json(cat);
+        if (!g_rs_before) say_not_since_recovered(cat);
         J_END();
         return;
     }
@@ -10351,6 +10386,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
              " with --keep-both to restore each beside the one there");
     }
     if (!g_rs_node) say_lacks(cat, -1);
+    if (!g_rs_before) say_not_since_recovered(cat);
 }
 
 /* ---- Recovering a lost catalog -------------------------------------------- */
@@ -12225,12 +12261,10 @@ typedef struct { char names[1200], no_id[1200]; int n, n_no_id; bd_catalog *cat;
 static int unplugged_cb(void *ctx, const bd_media_info *m)
 {
     unplugged_names *u = ctx;
-    /* Its folder may be there, empty, with the drive gone (a mount folder,
-     * a letter another disk took): plugged in only with its ID file there
-     * (critique 0.23.0, U74). */
-    if (m->lost_ms ||
-        (m->last_root && m->last_root[0] && path_exists(m->last_root) && has_drive_id(u->cat, m->last_root)))
-        return 0;
+    /* Its folder may be there, empty, with the drive gone (a mount folder),
+     * or with another drive of this database in it: two drives that take
+     * turns get one letter. Only a drive whose own ID file reads is plugged in. */
+    if (m->lost_ms || m->connected || bd_media_look(u->cat, m->media_id) == BD_DRIVE_THERE) return 0;
     /* The drive recovered from, its folder renamed: plugged in, and named
      * apart (fix check 0.24.0, U226). */
     if (u->from_label && m->label && !strcmp(u->from_label, m->label)) return 0;
@@ -12427,6 +12461,7 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
         fprintf(msg_out(), "%s lost %s drive ID file (BRODALF.media), so %s until it has one again:\n%s",
                 u.n_no_id == 1 ? "A drive looked at has" : "Drives looked at have", u.n_no_id == 1 ? "its" : "their",
                 u.n_no_id == 1 ? "it counts as not plugged in" : "they count as not plugged in", u.no_id);
+    if (g_json && u.n) j_str("drives_not_looked_at", u.names);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"
                            "copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in %s <drive>\n",

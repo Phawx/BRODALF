@@ -462,8 +462,17 @@ static void decide(const known_disks *k, near_list *l, const bd_disk_ident *me, 
                     stay = 0;
                     a->apart = own_row;
                 }
-    } else if (own)
+    } else if (own) {
         stay = bd_disk_compare(&own->it, me, 0) != BD_DISK_OTHER;
+        /* A drive that was formatted (bd_disk_read_anew): not when its volume was set up
+         * on the disk of another one, which that disk's own numbers say. */
+        bd_disk_same mine = compare_without_serial(&own->it, me);
+        for (int i = 0; media_id && stay && i < k->rows + k->readings; i++) {
+            int64_t row = i < k->rows ? k->row[i].id : k->seen[i - k->rows].row;
+            bd_disk_same c = compare_without_serial(i < k->rows ? &k->row[i].it : &k->seen[i - k->rows].it, me);
+            if (row != own_row && c >= BD_DISK_VOLUME && c > mine) stay = 0;
+        }
+    }
     for (int i = 0; i < l->n; i++) {
         near_disk *d = &l->v[i];
         if (d->device > 0 && a->beside < 0) a->beside = i;
@@ -766,7 +775,7 @@ void bd_disk_apart(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
     }
 }
 
-void bd_disk_forget(bd_catalog *cat, int64_t media_id)
+void bd_disk_read_anew(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;
     int64_t row = 0;
@@ -775,9 +784,12 @@ void bd_disk_forget(bd_catalog *cat, int64_t media_id)
         if (sqlite3_step(q) == SQLITE_ROW) row = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
-    run_ids(cat, "UPDATE media SET disk_id=NULL WHERE id=?1", media_id, 0);
     run_ids(cat, "DELETE FROM media_hardware WHERE media_id=?1", media_id, 0);
-    drop_empty(cat, row);
+    /* Alone on its disk, it stays there as long as the disk does not read as another
+     * one (decide): that it is not the disk of a drive that shows the same numbers was
+     * seen, or said, and formatting it changes nothing of that. */
+    if (count_on(cat, row) <= 1) return;
+    run_ids(cat, "UPDATE media SET disk_id=NULL WHERE id=?1", media_id, 0);
 }
 
 int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_t cap)

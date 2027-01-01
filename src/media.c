@@ -1889,7 +1889,8 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     /* Nothing recorded on it counts that a backup has not put there again,
      * nor are the copies of the database it held there now (critique
      * 0.23.0, U16), nor is the old disk's reading: the disk as it is now is
-     * read below, not compared with the one it was (U153). */
+     * read below, not compared with the one it was (U153). Which of the disks
+     * that look alike it is stays known (bd_disk_read_anew). */
     bd_media_another_disk(cat, root, media_id); /* and it is none of the others that it looks like */
     bd_drive_doubt_over(cat, media_id);
     if (rc == SQLITE_DONE &&
@@ -1898,7 +1899,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
-    bd_disk_forget(cat, media_id);
+    bd_disk_read_anew(cat, media_id);
     /* Test data that waited went with the wipe: the test is forgotten, as
      * when its data is found gone (full pass 0.23.0, U123). So did the
      * files with no record in copies. */

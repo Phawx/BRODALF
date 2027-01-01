@@ -870,7 +870,8 @@ than one too many: a disk and its sector-by-sector copy count once until both
 are plugged in at once. Two disks used one after the other that look alike (one
 dock or USB case gives every disk in it the same number, sticks written from one
 image have the same partition table ID) are asked about (below), and are two once
-you said that the second is a new drive and the first was plugged in again. A disk with the same
+you said that the second is a new drive and the first was plugged in again. They stay two
+when you format one and set it up again as the drive it was. A disk with the same
 partition table ID but another serial number (one disk in two USB cases, or
 a disk and its clone) counts as another one, and the window's headline,
 `need`, `at-risk`, `status` and `drives` say that the two may be one

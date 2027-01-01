@@ -71,10 +71,23 @@ drive in and choose **File > Recover the database from a backup drive...**.
 
 ## Status
 
-Version **0.28.0** (2026-12-23) reworks how BRODALF keeps its database and
-works out what is safe. **Databases made with 0.27.0 or earlier do not open
-in it**: make a new one and back up again; the old backups on your drives
-stay as they are, and 0.27.0 still opens them. It fixes 161 findings of four
+Version **0.29.0** (2026-12-31) is about getting files back. **Databases
+made with 0.28.0 or earlier do not open in it**: make a new one and back up
+again; the old backups on your drives stay as they are, and the version that
+made them still opens them. It fixes the serious faults that independent
+reviews of 0.28.0, and then of each round of fixes, found: files copied by a
+backup that was cut off come back after a lost PC; **Restore everything**
+brings everything, skipped folders too; drives that were wiped, moved,
+copied to another one or look alike are told apart, and do not count while
+that is in doubt; a backup in the window looks for changes first; encrypted
+files with new names, or changed in small pieces, are recognised; and
+warnings are fewer and end by themselves. The release notes name what is
+still open. It was tested on Linux and on GitHub's Windows machines with
+virtual disks, not with real USB drives.
+
+0.28.0 (2026-12-23) reworks how BRODALF keeps its database and
+works out what is safe. Databases made with 0.27.0 or earlier do not open
+in it. It fixes 161 findings of four
 rounds of independent reviews, all but part of one small one. Whether a file
 is safe is answered in one place for the window and every command; the
 `.brodalf` file is worked in directly, so a crash or power cut loses at most
@@ -2716,6 +2729,13 @@ on a local machine needs to pick the work up without the chat history.
   on Linux, 0.18.0's command line was seen scanning, checking and
   backing up a database 0.19.0 saved, and 0.19.0 then restoring every
   file as it was.
+- v0.29.0 (2026-12-31): the serious faults of nine rounds of reviews after
+  0.28.0, and most of the medium ones. Older databases do not open. Files of
+  a cut-off backup found on the drive (unlisted.c, jobcut.c); disks that look
+  alike, wiped, moved and copied drives (drivefind.c, drivelook.c, drivesays.c,
+  otherdisk.c, rootdisk.c); copies that are nowhere else (gone.c); what
+  encryption leaves in a file (looks.c, changes.c); files read again in turns
+  (reread.c). Tests: r5_* to r18_*.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 

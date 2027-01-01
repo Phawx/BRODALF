@@ -270,7 +270,7 @@ def set_up_again(w):
     """Formatted or partitioned anew, and set up again as itself: what it held before is
     gone, whatever the disk says of itself now."""
     for w, how, what in each(w, KINDS):
-        for again in (False, True):
+        for again, first in ((False, False), (True, False), (True, True)):
             w.start("Ann", "Bob", "Cid", goal=3)
             w.write("Docs/only.txt", "only\n")
             w.visit("b", "Bob")
@@ -285,6 +285,9 @@ def set_up_again(w):
             w.edit()
             w.visit("c", "Cid")
             w.lose("a")
+            if first:
+                w.visit("b", "Bob")
+                w.want(w.stands("Bob") == "counts", what + ": Bob, brought in from itself, is in doubt")
             w.visit("c", "Cid")
             w.want(w.stands("Bob") == "counts", what + ": Bob is in doubt")
             w.want("no good copy" in w.cli("deleted", w.db), what + ": a file that went with the format is said to be there")

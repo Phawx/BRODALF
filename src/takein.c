@@ -397,6 +397,36 @@ static int64_t disk_here(bd_catalog *cat, int64_t t)
     return disk;
 }
 
+/* The drive m was seen here since it was set up again there (its number there t), and
+ * looked like another disk than before: the one before is this one, before it was
+ * emptied. So nothing is left of it, and when the disk is the one that it was set up
+ * again on, nothing is in doubt. */
+static void disk_before_gone(bd_catalog *cat, int64_t m, int64_t t, int64_t at)
+{
+    sqlite3_stmt *q;
+    int64_t old[64];
+    int n = 0;
+    bd_disk_ident now;
+    char sql[120];
+    if (sqlite3_prepare_v2(cat->db, "SELECT o.id FROM main.media m JOIN main.media o ON " BD_SQL_OTHER_DISK("o", "m") " WHERE m.id=?1 AND COALESCE(o.last_seen_ms,0)<?2"
+                                    " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=o.id)", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, m);
+    sqlite3_bind_int64(q, 2, at);
+    while (n < 64 && sqlite3_step(q) == SQLITE_ROW) old[n++] = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    int read = bd_disk_last(cat, m, &now);
+    for (int i = 0; i < n; i++) {
+        bd_disk_ident was;
+        /* Two serial numbers are two disks, whatever was said as it was set up. */
+        if (read && bd_disk_last(cat, old[i], &was) && bd_serial_tells(was.serial) && bd_serial_tells(now.serial) && !bd_same_serial(was.serial, now.serial)) continue;
+        bd_other_disk_drop(cat, old[i]);
+    }
+    snprintf(sql, sizeof(sql), "SELECT drive_doubt(standing) FROM theirs.media WHERE id=%lld", (long long)t);
+    if (bd_drive_stands(cat, m, BD_STAND_OTHER_DISK) && !bd_drive_stands(cat, m, BD_STAND_HIT | BD_STAND_TWICE | BD_STAND_OLDER) && !bd_has_other_disks(cat, m) &&
+        read && bd_disk_read_by(cat->db, "theirs", t, &now) && one(cat, sql) == 0)
+        bd_drive_doubt_over(cat, m);
+}
+
 /* A drive was set up again, emptied, and one of the two (into) does not know it from the
  * other (from): what was on it before is gone there too, whatever its disk says of itself
  * since; and that disk, as it was read then, is the drive's. A copy read back later is
@@ -437,7 +467,11 @@ static int set_up_again(bd_catalog *cat, const char *into, const char *from)
         rc = sql ? bd_exec(cat, sql) : -1;
         free(sql);
         /* Seen since: its disk was read then, and what is in doubt is of that one. */
-        if (rc || v[i].seen >= v[i].at) continue;
+        if (rc) continue;
+        if (v[i].seen >= v[i].at) {
+            if (here) disk_before_gone(cat, v[i].m, v[i].t, v[i].at);
+            continue;
+        }
         sql = bd_sprintf("DELETE FROM %s.media_hardware WHERE media_id=%lld;"
                          " INSERT INTO %s.media_hardware SELECT %lld, h.read_ms, h.vendor, h.model, h.serial, h.firmware, h.bus, h.disk_bytes, h.volume_name, h.volume_serial, h.filesystem,"
                          "  h.smart, h.health, h.temperature_c, h.power_on_hours, h.power_cycles, h.reallocated, h.pending, h.uncorrectable, h.percent_used, h.note, h.table_id FROM %s.media_hardware h WHERE h.media_id=%lld;"

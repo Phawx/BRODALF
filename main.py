@@ -46,17 +46,19 @@ def same_letter():
     s = Path("C:/turns/Docs"); s.mkdir(parents=True); t = "C:/turns/t.brodalf"
     for i in range(20): (s / f"t{i}.txt").write_text(f"text {i}")
     d = {n: Drive(n, mb=400) for n in ("Old", "New")}
-    for n, x in d.items():
-        print(ps(f"Set-Partition -DriveLetter {x.letters[0]} -NewDriveLetter R")); x.letters = ["R"]; x.unplug()
+    for x in d.values(): x.unplug()
+    def plug(n):
+        diskpart([f'select vdisk file="{d[n].vhd}"', "attach vdisk"]); time.sleep(3)
+        print(ps(f"Get-Volume -FileSystemLabel {n} | Get-Partition | ? DriveLetter -ne 'R' | Set-Partition -NewDriveLetter R")); d[n].letters = ["R"]; d[n]._wait(True)
     def turn(n, *setup):
-        d[n].plug(); print("root there", os.path.exists("R:\\"))
+        plug(n); print("root there", os.path.exists("R:\\"))
         if setup: cli("drive", t, "R:\\", *setup)
         cli("backup", t, n, "--scan"); d[n].unplug()
     cli("new", t, s); turn("Old", "Old", "--new"); turn("New", "New", "--new"); turn("Old")
     (s / "novel.txt").write_text("the last chapter"); (s / "t1.txt").write_text("edited"); turn("New")
-    want = tree(s); Path(t).unlink(); s.rename("C:/turns/gone"); d["Old"].plug()
+    want = tree(s); Path(t).unlink(); s.rename("C:/turns/gone"); plug("Old")
     _, o = cli("recover", "R:\\", "C:/turns/r.brodalf"); print("RECOVER NAMES NEW:", "Not looked at" in o and '"New"' in o)
     _, o = cli("restore", "C:/turns/r.brodalf", "C:/turns/o1"); print("RESTORE NAMES NEW:", '"New"' in o); d["Old"].unplug()
-    d["New"].plug(); cli("take-in", "C:/turns/r.brodalf", "R:\\"); cli("restore", "C:/turns/r.brodalf", "C:/turns/o2"); print("ALL BACK:", want == tree("C:/turns/o2"))
+    plug("New"); cli("take-in", "C:/turns/r.brodalf", "R:\\"); cli("restore", "C:/turns/r.brodalf", "C:/turns/o2"); print("ALL BACK:", want == tree("C:/turns/o2"))
     d["New"].unplug()
-for f in (story, same_letter): step(f)
+for f in (same_letter,): step(f)

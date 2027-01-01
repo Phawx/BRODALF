@@ -1,0 +1,742 @@
+######## S1 finding 1
+$ brodalf-cli new C:\w\one\x.brodalf C:\w\one\Home
+will back up C:\w\one\Home
+created C:\w\one\x.brodalf (database ff367803-fe99-4460-aa94-9b1998e04d36)
+scan it next:  brodalf-cli scan C:\w\one\x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w\one\x.brodalf Z:\ Ann
+set up Z:\ as "Ann"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one\x.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\one\x.brodalf --plugged --scan
+"Ann" is plugged in at Z:\
+  scanning C:\w\one\Home
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Ann: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Ann"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\one\x.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\w\one\x.brodalf Y:\ Bob
+set up Y:\ as "Bob"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one\x.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\one\x.brodalf --plugged --scan
+"Bob" is plugged in at Y:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\one\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Bob: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Bob"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\one\x.brodalf "Bob" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\w\one\x.brodalf X:\ Cid
+set up X:\ as "Cid"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+so "Bob" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one\x.brodalf X:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\one\x.brodalf --plugged --scan
+"Cid" is plugged in at X:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\one\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Cid: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Cid"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\one\x.brodalf "Cid" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli recover Z:\ C:\w\one\new.brodalf
+looking for database copies in Z:\
+  database ff367803-fe99-4460-aa94-9b1998e04d36: revision 5, saved 2027-01-01 15:24 (Z:/BRODALF/ff367803-fe99-4460-aa94-9b1998e04d36/catalog-r00000005-93ba4e90.brodalf)
+    4 files in Home
+  scanning C:\w\one\Home
+recovered the database to C:\w\one\new.brodalf from Z:/BRODALF/ff367803-fe99-4460-aa94-9b1998e04d36/catalog-r00000005-93ba4e90.brodalf
+scanned 4 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\one\new.brodalf "Ann"
+[exit 0]
+
+$ brodalf-cli scan C:\w\one\new.brodalf
+  scanning C:\w\one\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+Y           again        NTFS           Fixed     Healthy      OK                      1.15 GB 1.17 GB
+
+
+
+$ brodalf-cli need C:\w\one\new.brodalf
+note: the disk at Y:\ may be drive "Ann", wiped, or another disk: it looks like it and holds none of its
+copies, but disks of one make or in one dock can look the same. Is "Ann" at hand? Plug it in: that settles
+it. Until then its copies do not count, which does not mean that they are gone.
+If it is another disk, make it a new drive, or say that it is not for backups:
+  brodalf-cli drive C:\w\one\new.brodalf Y:\ <name> --new
+  brodalf-cli drive C:\w\one\new.brodalf Y:\ --not-for-backups
+If it is that drive, wiped, set it up again:
+  brodalf-cli drive C:\w\one\new.brodalf Y:\ --wiped Ann
+4 of 4 files (28 bytes) have fewer than 2 copies in 2 places
+plug "Ann" in first: that settles whether its copies count
+which files: brodalf-cli at-risk C:\w\one\new.brodalf
+your goal is 2 copies of every file, each on a separate disk, but no drive of yours counts: once that drive was plugged in, set up 1 drive more, on other disks
+  brodalf-cli drive C:\w\one\new.brodalf <drive folder> <name>
+[exit 2]
+
+$ brodalf-cli drive C:\w\one\new.brodalf Y:\ Dan --new
+set up Y:\ as "Dan"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\one\new.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\one\new.brodalf --plugged --scan
+"Dan" is plugged in at Y:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\one\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Dan: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Dan"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\one\new.brodalf "Dan" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\w\one\new.brodalf
+  re-registered drive "Cid"
+note: drive "Cid" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2027-01-01 15:25): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\w\one\new.brodalf Cid
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+4 of 4 files (28 bytes) have fewer than 2 copies in 2 places
+back up to it next:
+  Cid: would help 4 files (28 bytes), 1.1 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\w\one\new.brodalf "Cid"
+which files: brodalf-cli at-risk C:\w\one\new.brodalf
+[exit 2]
+
+$ brodalf-cli take-in C:\w\one\new.brodalf X:\
+brought in: 2 backups with 0 versions and 8 copies on the drives. No file on this PC or on a drive was changed
+1 more drive is known now (drives lists them)
+[exit 0]
+
+$ brodalf-cli backup C:\w\one\new.brodalf --plugged --scan
+"Cid" is plugged in at X:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\one\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Cid: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Dan"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Cid"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\one\new.brodalf "Cid" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+DRIVES {'Ann': ('plug_in_once', '', '', '8441-D353', 'mbr:66002ab0/1258291200'), 'Bob': ('plug_in_once', 'Dan', '', '5244-5E22', 'mbr:66002aa2/1258291200'), 'Cid': ('counts', '', '', 'B846-E5D3', 'mbr:66002a92/1258291200'), 'Dan': ('counts', 'Bob', '', 'CC4C-ED85', 'mbr:66002aa2/1258291200')}
+$ brodalf-cli target C:\w\one\new.brodalf 4
+note: only 2 of your drives count, each on a separate disk: set up 2 drives more, on other disks, before every file can have 4 copies (brodalf-cli drive C:\w\one\new.brodalf <drive folder> <name>)
+goal: 4 copies of every file, in 4 different places
+[exit 0]
+
+$ brodalf-cli at-risk C:\w\one\new.brodalf
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+goal: 4 copies in 4 places
+4 of 4 files are short of it (28 bytes)
+  2 copies in 2 places: Home/f0.txt (7 bytes)
+  2 copies in 2 places: Home/f1.txt (7 bytes)
+  2 copies in 2 places: Home/f2.txt (7 bytes)
+  2 copies in 2 places: Home/f3.txt (7 bytes)
+plug in first, one after the other, the 2 drives said above: that settles whether their copies count
+[exit 2]
+
+$ brodalf-cli need C:\w\one\new.brodalf
+brodalf: warning: drive "Dan" is on the same disk as the drive "Bob", so one disk failure would lose both: copies on the two count as one.
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+4 of 4 files (28 bytes) have fewer than 4 copies in 4 places
+plug in first, one after the other, the 2 drives said above: that settles whether their copies count
+which files: brodalf-cli at-risk C:\w\one\new.brodalf
+[exit 2]
+
+DRIVES {'Ann': ('plug_in_once', '', '', '8441-D353', 'mbr:66002ab0/1258291200'), 'Bob': ('plug_in_once', 'Dan', '', '5244-5E22', 'mbr:66002aa2/1258291200'), 'Cid': ('counts', '', '', 'B846-E5D3', 'mbr:66002a92/1258291200'), 'Dan': ('counts', 'Bob', '', 'CC4C-ED85', 'mbr:66002aa2/1258291200')}
+$ brodalf-cli drives C:\w\one\new.brodalf
+brodalf: warning: drive "Dan" is on the same disk as the drive "Bob", so one disk failure would lose both: copies on the two count as one.
+Ann  [plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on]
+  last seen: at Z:\
+  space:     1.1 GB free of 1.2 GB (read 2027-01-01 15:25); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2027-01-01 15:25
+  read back: 4 copies never read back yet (the oldest written 2027-01-01)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    oneAnn 8441-D353 NTFS
+  copies:    4 (28 bytes)
+  database:  1 copy of the database (9.9 KB; the newest 9.9 KB), as counted 2027-01-01
+             one more at each backup; none is ever removed, so they add up
+
+Bob  [plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on]  [on the same disk as the drive "Dan": copies on the two count as one]
+  last seen: at Y:\
+  space:     1.1 GB free of 1.2 GB (read 2027-01-01 15:25); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: never
+  read back: 4 copies never read back yet (the oldest written 2027-01-01)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    oneBob 5244-5E22 NTFS
+  copies:    4 (28 bytes)
+  database:  2 copies of the database (24 KB; the newest 12 KB), as counted 2027-01-01
+             one more at each backup; none is ever removed, so they add up
+
+Cid  (connected)
+  last seen: at X:\
+  space:     1.1 GB free of 1.2 GB (read 2027-01-01 15:25); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2027-01-01 15:25
+  read back: 4 copies never read back yet (the oldest written 2027-01-01)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    oneCid B846-E5D3 NTFS
+  copies:    4 (28 bytes)
+  database:  3 copies of the database (38 KB; the newest 13 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Dan  (connected)  [on the same disk as the drive "Bob": copies on the two count as one]
+  last seen: at Y:\
+  space:     1.1 GB free of 1.2 GB (read 2027-01-01 15:25); 512 MB kept free for the database
+  looked:    every copy looked for by name and size: 2027-01-01 15:25
+  read back: 4 copies never read back yet (the oldest written 2027-01-01)
+  disk:      Msft Virtual Disk, 1.2 GB, Virtual disk file
+  volume:    again CC4C-ED85 NTFS
+  copies:    4 (28 bytes)
+  database:  2 copies of the database (24 KB; the newest 12 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+######## S2 set up again as Bob, Ann from before that
+$ brodalf-cli new C:\w\two\x.brodalf C:\w\two\Home
+will back up C:\w\two\Home
+created C:\w\two\x.brodalf (database 3beb7e35-dfa3-4968-a996-4432d0782f60)
+scan it next:  brodalf-cli scan C:\w\two\x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w\two\x.brodalf W:\ Ann
+set up W:\ as "Ann"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\two\x.brodalf W:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\two\x.brodalf --plugged --scan
+"Ann" is plugged in at W:\
+  scanning C:\w\two\Home
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Ann: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Ann"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\two\x.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\w\two\x.brodalf V:\ Bob
+set up V:\ as "Bob"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\two\x.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\two\x.brodalf --plugged --scan
+"Bob" is plugged in at V:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\two\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Bob: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Bob"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\two\x.brodalf "Bob" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\w\two\x.brodalf U:\ Cid
+set up U:\ as "Cid"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+so "Bob" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\two\x.brodalf U:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\two\x.brodalf --plugged --scan
+"Cid" is plugged in at U:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\two\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Cid: 4 copied (28 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Cid"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 28 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\two\x.brodalf "Cid" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+V           again        NTFS           Fixed     Healthy      OK                      1.15 GB 1.17 GB
+
+
+
+$ brodalf-cli need C:\w\two\x.brodalf
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: the disk at V:\ may be drive "Bob", wiped, or another disk: it looks like it and holds none of its
+copies, but disks of one make or in one dock can look the same. Is "Bob" at hand? Plug it in: that settles
+it. Until then its copies do not count, which does not mean that they are gone.
+If it is another disk, make it a new drive, or say that it is not for backups:
+  brodalf-cli drive C:\w\two\x.brodalf V:\ <name> --new
+  brodalf-cli drive C:\w\two\x.brodalf V:\ --not-for-backups
+If it is that drive, wiped, set it up again:
+  brodalf-cli drive C:\w\two\x.brodalf V:\ --wiped Bob
+4 of 4 files (28 bytes) have fewer than 2 copies in 2 places
+plug in first, one after the other, the 2 drives said above: that settles whether their copies count
+which files: brodalf-cli at-risk C:\w\two\x.brodalf
+[exit 2]
+
+$ brodalf-cli backup C:\w\two\x.brodalf W:\ --scan
+  scanning C:\w\two\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Ann"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Cid"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\two\x.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+DRIVES {'Ann': ('counts', '', '', '6254-9B70', 'mbr:66002ac1/1258291200'), 'Bob': ('maybe_wiped', '', '', 'EE57-412A', 'mbr:66002a3e/1258291200'), 'Cid': ('counts', '', '', '6C59-E131', 'mbr:66002a2f/1258291200')}
+$ brodalf-cli drive C:\w\two\x.brodalf V:\ --wiped Bob --yes
+note: the disk at V:\ may as well be another one: what it says of itself does not tell it from "Bob"
+set up V:\ again as "Bob"; its 4 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli backup C:\w\two\x.brodalf --plugged --scan
+"Bob" is plugged in at V:\
+  scanning C:\w\two\Home
+scanned 5 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Bob: 5 copied (34 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 34 bytes of 34 bytes, on "Bob"; 5 written, not read back yet
+backup 2: [++++++++++++++++....]  82%  4 of 5 files, 28 bytes of 34 bytes, on "Ann"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\two\x.brodalf "Bob" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\w\two\x.brodalf --plugged --scan
+"Cid" is plugged in at U:\
+  scanning C:\w\two\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+
+Cid: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Ann"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 28 bytes of 28 bytes, on "Bob"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\two\x.brodalf "Cid" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+DRIVES {'Ann': ('counts', '', '', '6254-9B70', 'mbr:66002ac1/1258291200'), 'Bob': ('counts', '', '', '805D-02C2', 'mbr:66002a3e/1258291200'), 'Cid': ('counts', '', '', '6C59-E131', 'mbr:66002a2f/1258291200')}
+$ brodalf-cli deleted C:\w\two\x.brodalf
+* Home/only.txt (6 bytes), last seen 2027-01-01 15:25: Bob
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+$ brodalf-cli recover W:\ C:\w\two\new.brodalf
+looking for database copies in W:\
+  database 3beb7e35-dfa3-4968-a996-4432d0782f60: revision 13, saved 2027-01-01 15:25 (W:/BRODALF/3beb7e35-dfa3-4968-a996-4432d0782f60/catalog-r00000013-e8f83bbc.brodalf)
+    4 files in Home
+  scanning C:\w\two\Home
+recovered the database to C:\w\two\new.brodalf from W:/BRODALF/3beb7e35-dfa3-4968-a996-4432d0782f60/catalog-r00000013-e8f83bbc.brodalf
+scanned 4 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as they are not plugged in: "Bob", "Cid". If one was backed up after 2027-01-01 15:25, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\w\two\new.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\two\new.brodalf "Ann"
+  brodalf-cli check C:\w\two\new.brodalf "Bob"
+  brodalf-cli check C:\w\two\new.brodalf "Cid"
+[exit 0]
+
+$ brodalf-cli scan C:\w\two\new.brodalf
+  scanning C:\w\two\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\w\two\new.brodalf
+note: drive "Cid" has a copy of this database that was used apart from this one, on another PC or before
+this one was recovered (written 2027-01-01 15:25): it knows backups that this one does not.
+Bring in what it knows; no file on this PC or the drive changes:  brodalf-cli take-in C:\w\two\new.brodalf Cid
+note: a disk that was at V:\ may be drive "Bob", wiped, or another disk: it looked like it and held none
+of its copies. Is "Bob" at hand? Plug it in: that settles it. Or plug that disk in and say what it is.
+Until then the copies of "Bob" do not count, which does not mean that they are gone.
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli take-in C:\w\two\new.brodalf U:\
+brought in: 2 backups with 1 version and 5 copies on the drives. No file on this PC or on a drive was changed
+1 more drive is known now (drives lists them)
+[exit 0]
+
+$ brodalf-cli need C:\w\two\new.brodalf
+note: a disk that was at V:\ may be drive "Bob", wiped, or another disk: it looked like it and held none
+of its copies. Is "Bob" at hand? Plug it in: that settles it. Or plug that disk in and say what it is.
+Until then the copies of "Bob" do not count, which does not mean that they are gone.
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+DRIVES {'Ann': ('counts', '', '', '6254-9B70', 'mbr:66002ac1/1258291200'), 'Bob': ('maybe_wiped', '', '', 'EE57-412A', 'mbr:66002a3e/1258291200'), 'Cid': ('counts', '', '', '6C59-E131', 'mbr:66002a2f/1258291200')}
+$ brodalf-cli deleted C:\w\two\new.brodalf
+  Home/only.txt (6 bytes), last seen 2027-01-01 15:25: Bob (other disk) (may be wiped)
+keep it listed with deleted-ack; restore it with restore --deleted
+note: "Bob (other disk)" is the disk that "Bob" was on before (Virtual Disk, 1.2 GB, volume again; last plugged in 2027-01-01 15:25 at V:\).
+1 version of a file is on it and on no drive of yours: keep it, do not erase it or give it away.
+To get it back, plug it in and restore again. To have what is on it count, make it a drive of its own:
+  brodalf-cli drive C:\w\two\new.brodalf "<its folder>" <another name> --new
+[exit 0]
+
+$ brodalf-cli restore C:\w\two\new.brodalf C:\w\two\out --deleted
+"Cid" is plugged in at U:\
+restoring into C:\w\two\out (the files go straight in, in their folders)
+restore: 0 restored (0 bytes), 0 already there, 1 on drives that are not connected, 0 never backed up, 0 failed
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+This database was recovered from a drive, and another one was not plugged in since: "Bob". What was backed up
+there last may be newer than what came back, or missing from it. Plug it in, bring in what it knows, and
+restore again:  brodalf-cli take-in C:\w\two\new.brodalf <drive>
+note: "Bob (other disk)" is the disk that "Bob" was on before (Virtual Disk, 1.2 GB, volume again; last plugged in 2027-01-01 15:25 at V:\).
+1 version of a file is on it and on no drive of yours: keep it, do not erase it or give it away.
+To get it back, plug it in and restore again. To have what is on it count, make it a drive of its own:
+  brodalf-cli drive C:\w\two\new.brodalf "<its folder>" <another name> --new
+[exit 2]
+
+windows: [('new.brodalf - BRODALF', 'BrodalfMain')]
+shot s2_main
+[BrodalfMain] 'new.brodalf - BRODALF'
+  id=107 Button enabled=True '&Scan now'
+  id=108 Button enabled=True '&Back up...'
+  id=109 Button enabled=True '&Check drive...'
+  id=110 Button enabled=True '&Restore...'
+  id=112 Button enabled=True '&Drives...'
+  id=111 Button enabled=True 'Settin&gs...'
+  id=113 Button enabled=True 'Files at ris&k (none)...'
+  id=122 BrodalfHeader enabled=True ''
+  id=125 Button enabled=True 'Check Cid'
+  id=123 BrodalfWarnings enabled=True '-\totherdisk:4:1:0\n'
+  id=160 Button enabled=True '1 warning: show it'
+  id=0 BrodalfPage enabled=True ''
+  id=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\w\\two\\Home'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '5 items   ·   1 faded: no drive that is plugged in has it'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=161 Button enabled=True 'Close'
+  id=102 Edit enabled=True '3:25:58 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:25:58 PM   1 backup drive is plugged in.\r\n3:25:58 PM   Cid is plugged in.\r\n3:25:58 PM   Scanning C:\\w\\two\\Home\r\n3:25:58 PM   Scan done: 4 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: new.brodalf'
+shot s2_deleted
+[#32770] 'Deleted files'
+  id=1070 Static enabled=True '1 file deleted from your backup roots. 0 are new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).'
+  id=1071 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=1072 Button enabled=True 'Restore all...'
+  id=1073 Button enabled=False 'Restore their folders...'
+  id=1074 Button enabled=False 'Mark all new as seen'
+  id=1075 Button enabled=False 'Forget selected...'
+  id=2 Button enabled=True 'Close'
+did not close by itself
+$ brodalf-cli need C:\w\two\new.brodalf
+  "Bob" is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by
+note: drive "Bob" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\w\two\new.brodalf V:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\w\two\new.brodalf V:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+DRIVES {'Ann': ('counts', '', '', '6254-9B70', 'mbr:66002ac1/1258291200'), 'Bob': ('id_on_another_disk', '', '', '805D-02C2', 'mbr:66002a3e/1258291200'), 'Cid': ('counts', '', '', '6C59-E131', 'mbr:66002a2f/1258291200')}
+$ brodalf-cli deleted C:\w\two\new.brodalf
+note: drive "Bob" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\w\two\new.brodalf V:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\w\two\new.brodalf V:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+  Home/only.txt (6 bytes), last seen 2027-01-01 15:25: Bob (does not count)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+[exit 0]
+
+######## S3 formatted, set up again as Bob, no backup to it yet; Cid backed up
+$ brodalf-cli new C:\w\three\x.brodalf C:\w\three\Home
+will back up C:\w\three\Home
+created C:\w\three\x.brodalf (database 7fad69b2-801b-4d1e-b013-11ac9ab18098)
+scan it next:  brodalf-cli scan C:\w\three\x.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\w\three\x.brodalf T:\ Ann
+set up T:\ as "Ann"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\three\x.brodalf T:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\three\x.brodalf --plugged --scan
+"Ann" is plugged in at T:\
+  scanning C:\w\three\Home
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Ann: 4 copied (36 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 36 bytes of 36 bytes, on "Ann"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 36 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\three\x.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\w\three\x.brodalf S:\ Bob
+set up S:\ as "Bob"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\three\x.brodalf S:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\three\x.brodalf --plugged --scan
+"Bob" is plugged in at S:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\three\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Bob: 4 copied (36 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 36 bytes of 36 bytes, on "Bob"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 36 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\three\x.brodalf "Bob" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\w\three\x.brodalf R:\ Cid
+set up R:\ as "Cid"
+so "Ann" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+so "Bob" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\three\x.brodalf R:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\three\x.brodalf --plugged --scan
+"Cid" is plugged in at R:\
+note: plug "Ann" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\three\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Cid: 4 copied (36 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 36 bytes of 36 bytes, on "Cid"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 36 bytes
+  # read back from the drive, + written but not read back yet: verify C:\w\three\x.brodalf "Cid" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\w\three\x.brodalf --plugged --scan
+"Ann" is plugged in at T:\
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+  scanning C:\w\three\Home
+scanned 5 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Ann: 1 copied (6 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 42 bytes of 42 bytes, on "Ann"; 5 written, not read back yet
+backup 2: [+++++++++++++++++...]  85%  4 of 5 files, 36 bytes of 42 bytes, on "Cid"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\three\x.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+S           again        NTFS           Fixed     Healthy      OK                      1.15 GB 1.17 GB
+
+
+
+$ brodalf-cli drive C:\w\three\x.brodalf S:\ --wiped Bob --yes
+note: the disk at S:\ may as well be another one: what it says of itself does not tell it from "Bob"
+set up S:\ again as "Bob"; its 4 old copies are marked missing, and the next backup copies those files to it again
+[exit 0]
+
+$ brodalf-cli backup C:\w\three\x.brodalf --plugged --scan
+"Cid" is plugged in at R:\
+  scanning C:\w\three\Home
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Cid: 1 copied (6 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 42 bytes of 42 bytes, on "Ann"; 5 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  5 of 5 files, 42 bytes of 42 bytes, on "Cid"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\w\three\x.brodalf "Cid" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli target C:\w\three\x.brodalf 3
+goal: 3 copies of every file, in 3 different places
+[exit 0]
+
+$ brodalf-cli need C:\w\three\x.brodalf
+5 of 5 files (42 bytes) have fewer than 3 copies in 3 places
+plug in next, and back up to it:
+  Bob: would help 5 files (42 bytes), 1.2 GB free, room for all of it
+  brodalf-cli backup C:\w\three\x.brodalf "Bob"  (once it is plugged in)
+which files: brodalf-cli at-risk C:\w\three\x.brodalf
+[exit 2]
+
+$ brodalf-cli at-risk C:\w\three\x.brodalf
+goal: 3 copies in 3 places
+5 of 5 files are short of it (42 bytes)
+  2 copies in 2 places: Home/f0.txt (9 bytes)
+  2 copies in 2 places: Home/f1.txt (9 bytes)
+  2 copies in 2 places: Home/f2.txt (9 bytes)
+  2 copies in 2 places: Home/f3.txt (9 bytes)
+  2 copies in 2 places: Home/f9.txt (6 bytes)
+back up to these next:
+  Bob: would help 5 files (42 bytes), 1.2 GB free, room for all of it
+[exit 2]
+
+$ brodalf-cli recover T:\ C:\w\three\new.brodalf
+looking for database copies in T:\
+  database 7fad69b2-801b-4d1e-b013-11ac9ab18098: revision 13, saved 2027-01-01 15:26 (T:/BRODALF/7fad69b2-801b-4d1e-b013-11ac9ab18098/catalog-r00000013-c652b790.brodalf)
+    5 files in Home
+  scanning C:\w\three\Home
+recovered the database to C:\w\three\new.brodalf from T:/BRODALF/7fad69b2-801b-4d1e-b013-11ac9ab18098/catalog-r00000013-c652b790.brodalf
+scanned 5 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as they are not plugged in: "Bob", "Cid". If one was backed up after 2027-01-01 15:26, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:\w\three\new.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:\w\three\new.brodalf "Ann"
+  brodalf-cli check C:\w\three\new.brodalf "Bob"
+  brodalf-cli check C:\w\three\new.brodalf "Cid"
+[exit 0]
+
+$ brodalf-cli scan C:\w\three\new.brodalf
+  scanning C:\w\three\Home
+scanned 5 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli take-in C:\w\three\new.brodalf R:\
+brought in: 1 backup with 0 versions and 1 copy on the drives. No file on this PC or on a drive was changed
+1 more drive is known now (drives lists them)
+[exit 0]
+
+$ brodalf-cli target C:\w\three\new.brodalf 3
+note: only 2 of your drives count, each on a separate disk: set up 1 drive more, on other disks, before every file can have 3 copies (brodalf-cli drive C:\w\three\new.brodalf <drive folder> <name>)
+goal: 3 copies of every file, in 3 different places
+[exit 0]
+
+$ brodalf-cli need C:\w\three\new.brodalf
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+5 of 5 files (42 bytes) have fewer than 3 copies in 3 places
+plug "Bob" in first: that settles whether its copies count
+which files: brodalf-cli at-risk C:\w\three\new.brodalf
+"Cid": its copy of the database does not know 1 copy on it, so with this PC lost that drive alone does not give it back: back up to it again
+  brodalf-cli backup C:\w\three\new.brodalf "Cid"
+[exit 2]
+
+$ brodalf-cli at-risk C:\w\three\new.brodalf
+note: plug "Bob" in once, so that BRODALF sees that it is another disk than the one that looks like it:
+its copies count from then on.
+goal: 3 copies in 3 places
+5 of 5 files are short of it (42 bytes)
+  2 copies in 2 places: Home/f0.txt (9 bytes)
+  2 copies in 2 places: Home/f1.txt (9 bytes)
+  2 copies in 2 places: Home/f2.txt (9 bytes)
+  2 copies in 2 places: Home/f3.txt (9 bytes)
+  2 copies in 2 places: Home/f9.txt (6 bytes)
+plug "Bob" in first: that settles whether its copies count
+[exit 2]
+
+DRIVES {'Ann': ('counts', '', '', '9279-2C4E', 'mbr:66002ba5/1258291200'), 'Bob': ('plug_in_once', '', '', '687B-D450', 'mbr:66002b92/1258291200'), 'Cid': ('counts', '', '', '2A7E-722D', 'mbr:66002b83/1258291200')}
+$ brodalf-cli need C:\w\three\new.brodalf
+  "Bob" is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by
+note: drive "Bob" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it:
+  brodalf-cli check C:\w\three\new.brodalf S:\
+If you keep the other disk too, make this one a drive of its own:
+  brodalf-cli drive C:\w\three\new.brodalf S:\ <another name> --new
+Do not erase the other disk before that: it may have files that this one lacks.
+5 of 5 files (42 bytes) have fewer than 3 copies in 3 places
+"Bob" would help 5 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\w\three\new.brodalf "Bob"
+which files: brodalf-cli at-risk C:\w\three\new.brodalf
+"Cid": its copy of the database does not know 1 copy on it, so with this PC lost that drive alone does not give it back: back up to it again
+  brodalf-cli backup C:\w\three\new.brodalf "Cid"
+[exit 2]
+
+DRIVES {'Ann': ('counts', '', '', '9279-2C4E', 'mbr:66002ba5/1258291200'), 'Bob': ('id_on_another_disk', '', '', 'EA83-3370', 'mbr:66002b92/1258291200'), 'Cid': ('counts', '', '', '2A7E-722D', 'mbr:66002b83/1258291200')}

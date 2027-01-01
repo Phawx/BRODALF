@@ -1,42 +1,39 @@
 from ui import *
 import lab
-files(); cli("new", db, S, P, quiet=True); cli("target", db, "2", quiet=True)
+# two drives, each at the same letter, one week after the other; the PC dies; only the older drive is at hand
+files(); cli("new", db, S, P, quiet=True); cli("target", db, "2", quiet=True); cli("scan", db, quiet=True)
+def drive(n): lab._given.clear(); d = Drive(n, fs="exfat", mb=700); print(n, d.letters); return d
+red = drive("Red"); cli("drive", db, red.root, "Red", quiet=True); cli("backup", db, red.root, quiet=True); red.unplug()
+blue = drive("Blue"); cli("drive", db, blue.root, "Blue", "--new", quiet=True); cli("backup", db, blue.root, quiet=True); blue.unplug()
+attach(red); cli("backup", db, red.root, "--scan", quiet=True); red.unplug()
+put(S/"novel.docx", "the last chapter"); put(S/"Letters"/"will.txt", "my will"); attach(blue); cli("backup", db, blue.root, "--scan"); blue.unplug()
+want = {**{"Documents\\"+k: v for k, v in tree(S).items()}, **{"Pictures\\"+k: v for k, v in tree(P).items()}}
+os.rename(W, "C:/Gone"); W.mkdir(); attach(red)
+def same(d, what):
+    g = tree(d); print(f"  COMPARE {what}: {len(g)} files, missing {[k for k in want if k not in g][:5]}, differ {[k for k in want if k in g and g[k] != want[k]][:5]}, extra {[k for k in g if k not in want][:5]}")
+@step
+def cli_():
+    cli("recover", red.root, W/"cli.brodalf"); cli("restore", W/"cli.brodalf", W/"cliback"); same(W/"cliback", "command line")
 G = {}
-def start():
-    a = G["a"] = UI(db, wait=6); a.idle(); a.newlog(); return a
-def bye(): G["a"].esc(); G["a"].close(); time.sleep(1)
-def need(): print("  NEED:", cli("need", db, quiet=True)[1][:900])
-def newdrive():
-    lab._given.clear(); d = Drive("USB DISK", fs="exfat", mb=700); print("  letter", d.letters); time.sleep(4); return d
-def plug(k): attach(G[k]); time.sleep(4)
-NEW = ("Set it up as a backup drive", "No, set it up as a new drive", "Back up now", "Yes, back up", "Set it up", "Close", "OK")
-BK = ("Back up now", "Back up", "Close", "OK")
+RB = ("Restore everything as it was backed up last", "Restore everything", "Restore to", "Restore into", "Restore it", "Restore", "Yes", "Not now", "Close", "OK")
 @step
-def s01_first_drive():
-    a = start(); G["red"] = newdrive(); flow(a, "first", NEW, "Red"); a.see("first-end"); truth(G["red"]); bye(); G["red"].unplug()
+def gui():
+    a = G["a"] = UI(None, wait=5); a.see("newpc", main=True); 
+    a.pick("Recover", quiet=True) or a.menu("File->Recover the database from a backup drive...")
+    a.idle(); 
+    for i in range(7):
+        ds = a.dialogs(); 
+        if not ds: break
+        a.see(f"recover-{i}"); sv = [(w, c) for w in ds for c in w.descendants(class_name="Edit") if c.control_id() in (1001, 1148)]
+        if sv: settext(sv[0][1], str(W/"back.brodalf")); [c.click() for c in sv[0][0].descendants(class_name="Button") if c.control_id() == 1]; time.sleep(2)
+        elif not a.pick("Recover", "Open it", "Open", "Search", "Look", "Yes", "Not now", "Close", "OK"): break
+        a.idle()
+    a.newlog(); a.see("recovered", main=True)
 @step
-def s02_second_alike():
-    a = start(); G["blue"] = newdrive(); flow(a, "second", NEW, "Blue"); a.see("second-end"); truth(G["blue"]); bye(); G["blue"].unplug(); need()
+def gui_restore():
+    a = G["a"]; (W/"b").mkdir(); a.esc(); clicktab(a, 6); a.button("Restore everything"); flow(a, "all", RB, folder=W/"b"); a.see("all-end"); same(W/"b", "window, Red only")
 @step
-def s03_red_again():
-    put(S/"novel.docx", "chapter two"); a = start(); plug("red"); flow(a, "redagain", BK); a.see("redagain-open"); a.button("Back up"); time.sleep(1); flow(a, "redagain-b", BK); a.see("redagain-end"); bye(); G["red"].unplug(); need()
-@step
-def s04_alien():
-    a = start(); G["cam"] = newdrive(); put(G["cam"].root + "DCIM/1.jpg", b"x" * 99999); a.see("alien"); flow(a, "alien", ("Not now",)); a.see("alien-end"); bye(); need()
-    a = start(); a.see("alien-before-start"); bye(); G["cam"].unplug(); need()
-@step
-def s05_blue():
-    a = start(); plug("blue"); flow(a, "blue2", BK); a.see("blue2-open"); a.keys("^b"); time.sleep(1); a.see("menu"); a.keys("{DOWN}{ENTER}"); flow(a, "blue2-b", BK); a.see("blue2-end"); bye(); truth(G["blue"]); G["blue"].unplug(); need()
-    a = start(); plug("red"); flow(a, "red3", BK); a.see("red3-end"); bye(); G["red"].unplug(); need()
-@step
-def s06_format_red():
-    attach(G["red"]); vol(G["red"], "USB DISK"); G["red"].unplug(); a = start(); plug("red"); a.see("fmt"); flow(a, "fmt", ("Set it up as a backup drive", "Red", "Yes, it was wiped", "Yes", "Set up again", "Set it up again", "Back up now", "Close", "OK"), "Red"); a.see("fmt-end"); truth(G["red"]); bye(); G["red"].unplug(); need()
-    a = start(); plug("blue"); flow(a, "fmt-blue", BK); a.see("fmt-blue-end"); clicktab(a, 3); a.see("fmt-blue-local"); bye(); G["blue"].unplug(); need()
-@step
-def s07_wrong_answer():
-    """Blue is formatted and called a new drive, Green"""
-    attach(G["blue"]); vol(G["blue"], "USB DISK"); G["blue"].unplug(); a = start(); plug("blue"); flow(a, "wrong", NEW, "Green"); a.see("wrong-end"); bye(); G["blue"].unplug(); need()
-@step
-def s08_red_after_wrong():
-    a = start(); plug("red"); flow(a, "redw", BK); a.see("redw-end"); clicktab(a, 3); a.see("redw-local"); bye(); G["red"].unplug(); need(); cli("status", db)
-    a = start(); plug("blue"); flow(a, "green", BK); a.see("green-end"); clicktab(a, 3); a.see("green-local"); bye(); G["blue"].unplug(); need()
+def blue_comes():
+    a = G["a"]; a.esc(); red.unplug(); time.sleep(3); attach(blue); time.sleep(4); a.idle(); a.see("blue", main=True); flow(a, "blue", ("Bring", "Yes", "Close", "OK")); a.see("blue-end")
+    a.button("Restore everything"); flow(a, "all2", RB, folder=W/"b"); a.see("all2-end"); same(W/"b", "window, Blue too")
+    a.esc(); a.close()

@@ -1266,12 +1266,15 @@ int bd_media_another_disk(bd_catalog *cat, const char *root, int64_t except)
     bd_disk_ident_of(&hw, &me);
     if (bd_disk_space(root, &total, &freeb) != 0) total = 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, COALESCE(m.last_root,'') FROM media m WHERE m.secondary=0 AND m.retired_ms IS NULL AND m.id<>?1"
+                           "SELECT m.id, COALESCE(m.last_root,''), m.uuid FROM media m WHERE m.secondary=0 AND m.retired_ms IS NULL AND m.id<>?1"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, except);
     while (bd_row(cat, q)) {
+        /* Plugged in, though this command did not look: it is there to be seen, and needs no telling apart. */
+        const char *at = (const char *)sqlite3_column_text(q, 1);
+        if (at && *at && bd_holds_media_id(cat, at, (const char *)sqlite3_column_text(q, 2))) continue;
         int64_t *more = realloc(ids, (size_t)(n + 1) * sizeof(*ids));
         if (more) ids = more;
         char **more_last = realloc(last, (size_t)(n + 1) * sizeof(*last));

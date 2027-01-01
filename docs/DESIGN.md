@@ -2439,10 +2439,8 @@ their place), contents by checksum.
   so. A file that is not here at all is as it is there: its name, its contents,
   or deleted. So is every file of a root whose folder no scan went through yet
   (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.
-- What was found there of a drive's disk (wiped, or that a disk may be it, wiped, with
-  the disks that look like it: `alike_disks`) holds here too, unless the drive was seen
-  here after the other copy was last in use (`wiped_take`): else a disk that was emptied
-  and set up under another name would count under both.
+- Of each thing that the two know of a drive, the newest holds
+  ([below](#the-newest-news-about-a-drive)).
 - Its alarms come along, or a change of many files there would be news of the ordinary
   kind here ([changes at once](#changes-at-once-that-nobody-was-asked-about)).
 - Files get their places last, all at once (`places_give`), as one may get the
@@ -2486,6 +2484,43 @@ a passphrase, this database gets it with its key.
 `tests/r3_m4_twopcs.c` goes through random stories of two PCs and three
 drives, in any order, and holds what comes out against the versions, copies and files
 that each of them made.
+
+### The newest news about a drive
+
+Each of two copies that parted learns things of the drives that the other does not:
+that a disk was found emptied, that the drive is well again, that it is lost, or was
+found. Taken over one way only, a drive that was emptied goes on counting, or one that
+is well stays given up; taken over each time, what was settled here comes back with
+each exchange of two PCs. So one rule joins them (`src/drivenews.c`), in whichever
+direction: of each thing what was seen or said last holds, and the drive itself,
+plugged in, ends what was supposed of its disk before.
+
+- **When.** A trigger on `media.standing` keeps when lost or broken, hit by ransomware,
+  read errors, a doubt about the disk, and moved changed last, set or ended
+  (`stood_lost:<drive>` and so on, in `settings`), whoever wrote it. Wiped has its own
+  time, and each disk that looks like the drive has the day it was first met, at the end
+  of its line in `alike_disks`. Where a database from before 0.29.1 has no time, the day
+  the drive was last seen, or given up, stands in.
+- **Look-alikes** are joined line by line, one for each disk: another one stays another
+  one, and a question does not take back what was said. One met before the drive was
+  seen, at either PC, is another disk.
+- **Set up again** (the job `wiped`) at one of the two: what the drive held before is
+  gone in the other as well, whatever its disk says of itself since, and the disk as it
+  was read then is the drive's (`set_up_again`, before rows are matched by their disks).
+- **A drive one of them did not know** when the other set up a disk: it may have been on
+  that disk. Whoever knew both asked that then; else it is asked now, by the same table as
+  for a disk plugged in ([a drive that is not where it was](#a-drive-that-is-not-where-it-was)),
+  against the last readings of the two (`drives_held`). Surely that disk: the drive is
+  wiped, also where the two volumes together are larger than the disk. It may be: its
+  copies count once it was plugged in. So too when a drive that another PC set up is
+  plugged in before anything is taken in (`connect_at`, by the day in its ID file).
+
+A backup that has no file to copy still puts a copy of the database on the drive, and
+that copy may be the only one that knows of a drive found emptied. So a copy has something
+to bring in also when it knows of no new file, but taking it in would change how a drive
+stands, or a copy was found gone or damaged there later than it was found good here
+(`bd_drives_news`, asked by `bd_catalog_copy_lacks`). `tests/r19_drive_news.py` has each
+case, with disks that tell a serial number, a dock's, or none.
 
 ### Files behind their last backup
 

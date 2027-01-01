@@ -1582,7 +1582,9 @@ soon as a drive is plugged in whose copy of the database knows backups that
 the open one does not, BRODALF says so and offers **Bring in what this drive
 knows** (`take-in <database> <drive>`): the open database then knows every
 backup, version, copy, drive and deletion that either of the two did, and the
-copies that both made are in one list. Nothing on the PC or on a drive is
+copies that both made are in one list. What either found out about a drive (it was
+emptied, set up again, is lost, or is well after all) comes along too, and the newest
+news of each drive holds. Nothing on the PC or on a drive is
 changed by that, and no drive asks about it again. The order does not matter:
 restore first and bring in the rest later, or the other way round. If the files
 are not back yet, a restore then brings each as it was last, with its last
@@ -2732,7 +2734,7 @@ on a local machine needs to pick the work up without the chat history.
 - v0.29.0 (2027-01-01): the serious faults of nine rounds of reviews after
   0.28.0, and most of the medium ones. Older databases do not open. Files of
   a cut-off backup found on the drive (unlisted.c, jobcut.c); disks that look
-  alike, wiped, moved and copied drives (drivefind.c, drivelook.c, drivesays.c,
+  alike, wiped, moved and copied drives (drivefind.c, drivenews.c, drivelook.c, drivesays.c,
   otherdisk.c, rootdisk.c); copies that are nowhere else (gone.c); what
   encryption leaves in a file (looks.c, changes.c); files read again in turns
   (reread.c). Tests: r5_* to r18_*.

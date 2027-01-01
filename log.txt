@@ -1,0 +1,424 @@
+Red ['Z']
+Blue ['Z']
+  at Z
+  at Z
+$ brodalf-cli backup C:\Me\my.brodalf Z:\ --scan
+  scanning C:\Me\Documents
+  scanning C:\Me\Pictures
+scanned 28 files in 6 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (23 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  28 of 28 files, 2.5 MB of 2.5 MB, on "Blue"; 28 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  26 of 28 files, 2.5 MB of 2.5 MB, on "Red"; 26 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Me\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+  at Z
+
+=== cli_
+$ brodalf-cli recover Z:\ C:\Me\cli.brodalf
+looking for database copies in Z:\
+  database 50fc7e6e-b166-4097-9c84-3f74ee3b282c: revision 9, saved 2027-01-01 01:47 (Z:/BRODALF/50fc7e6e-b166-4097-9c84-3f74ee3b282c/catalog-r00000009-15f100e0.brodalf)
+    27 files in Documents, Pictures
+  scanning C:\Me\Documents
+  backup root C:\Me\Documents is not reachable; skipped (nothing marked deleted)
+  scanning C:\Me\Pictures
+  backup root C:\Me\Pictures is not reachable; skipped (nothing marked deleted)
+recovered the database to C:\Me\cli.brodalf from Z:/BRODALF/50fc7e6e-b166-4097-9c84-3f74ee3b282c/catalog-r00000009-15f100e0.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:\Me\cli.brodalf "Blue"
+  brodalf-cli check C:\Me\cli.brodalf "Red"
+  Documents was at C:\Me\Documents, which is not there now
+  Pictures was at C:\Me\Pictures, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+$ brodalf-cli restore C:\Me\cli.brodalf C:\Me\cliback
+"Red" is plugged in at Z:\
+restoring into C:\Me\cliback: each backup root's files go into a folder of its name there (C:\Me\cliback\Documents, C:\Me\cliback\Pictures); --root NAME restores one root straight into it
+restore: 27 restored (2.5 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+  COMPARE command line: 27 files, missing ['Documents\\Letters\\will.txt'], differ ['Documents\\novel.docx'], extra []
+=== 1 s
+
+=== gui
+windows: [('BRODALF', 'BrodalfMain')]
+shot 01-newpc
+    107 Button False '&Scan now'
+    108 Button False '&Back up...'
+    109 Button False '&Check drive...'
+    110 Button False '&Restore...'
+    112 Button False '&Drives...'
+    111 Button False 'Settin&gs...'
+    113 Button False 'Files at ris&k...'
+    122 BrodalfHeader True ''
+    728 Button True '&Open a database...'
+    727 Button True '&New database...'
+    123 BrodalfWarnings True ''
+    0 BrodalfPage True ''
+    200 Button False 'Add backup root...'
+    201 Button False 'Star it'
+    202 Button False 'Encrypt it...'
+    205 Button False 'What to leave out...'
+    212 Button False 'More ▾'
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    124 BrodalfJob True ''
+    128 Button True 'Hide the log'
+shot 02-recover-0
+  DIALOG [#32770] 'BRODALF'
+      Button 'Recover it'
+      Button 'Cancel'
+      uia-Text 'Recover your database from the drive Red (Z:)?'
+      uia-Text 'The newest copy there is version 9, saved 1/1/2027 1:47 AM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.'
+      uia-Button 'Close'
+  -> 'Recover it'
+shot 03-recover-1
+  DIALOG [#32770] 'Choose where to keep your database on this PC'
+      ComboBox 'My backups (recovered)'
+      NamespaceTreeControl 'Namespace Tree Control'
+      SysTreeView32 'Navigation Pane'
+      SHELLDLL_DefView 'ShellView'
+      ComboBox 'BRODALF databases (*.brodalf)'
+      Button '&Save'
+      Button 'Cancel'
+      ToolbarWindow32 'Navigation buttons'
+      ToolbarWindow32 'Up band'
+      ToolbarWindow32 'Address: Documents'
+      ToolbarWindow32 'Address band'
+      uia-ToolBar 'Command Module'
+      uia-Button '&Help'
+      uia-SplitButton 'Details'
+      uia-Button 'View Slider'
+      uia-Button 'Organize'
+      uia-Button 'New folder'
+      uia-Pane 'Control Host'
+      uia-ScrollBar 'Vertical'
+      uia-Button 'Line up'
+      uia-Thumb 'Position'
+      uia-Button 'Page down'
+      uia-Button 'Line down'
+      uia-TreeItem 'Desktop'
+      uia-TreeItem 'Home'
+      uia-TreeItem 'Gallery'
+      uia-TreeItem 'Start of Quick Access - Desktop (pinned)'
+      uia-TreeItem 'Downloads (pinned)'
+      uia-TreeItem 'Documents (pinned)'
+      uia-TreeItem 'Pictures (pinned)'
+      uia-TreeItem 'Music (pinned)'
+      uia-TreeItem 'End of Quick Access - Videos (pinned)'
+      uia-TreeItem 'This PC'
+      uia-TreeItem 'Network'
+      uia-Pane 'Shell Folder View'
+      uia-List 'Items View'
+      uia-Header 'Header'
+      uia-SplitButton 'Name'
+      uia-Button 'Filter dropdown'
+      uia-SplitButton 'Date modified'
+      uia-SplitButton 'Type'
+      uia-SplitButton 'Size'
+      uia-ListItem 'Visual Studio 18'
+      uia-Text 'File name:'
+      uia-Button 'Open'
+      uia-Text 'Save as type:'
+      uia-Tree 'Save Fields'
+      uia-Tree 'Application Controls'
+      uia-Button 'Hide Folders'
+      uia-Button 'Save'
+      uia-Button 'Back (Alt + Left Arrow)'
+      uia-Button 'Forward (Alt + Right Arrow)'
+      uia-Button 'Recent locations'
+      uia-Button 'Up to "Desktop" (Alt + Up Arrow)'
+      uia-ProgressBar 'Loading'
+      uia-SplitButton 'All locations'
+      uia-SplitButton 'Documents'
+      uia-Button 'Previous Locations'
+      uia-Button 'Refresh "Documents" (F5)'
+      uia-Edit '\r'
+      uia-Button 'Search'
+      uia-MenuBar 'System'
+      uia-Button 'Close'
+shot 04-recover-2
+  DIALOG [#32770] 'BRODALF'
+      Button 'It is somewhere else: choose where...'
+      Button 'Restore it from my backup drives...'
+      Button 'Leave it for now'
+      uia-Image 'MainInstructionIcon'
+      uia-Text '"Documents" cannot be found'
+      uia-Text 'C:\\Me\\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+      uia-Button 'Close'
+  -> 'Close'
+shot 05-recover-3
+  DIALOG [#32770] 'BRODALF'
+      Button 'It is somewhere else: choose where...'
+      Button 'Restore it from my backup drives...'
+      Button 'Leave it for now'
+      uia-Image 'MainInstructionIcon'
+      uia-Text '"Pictures" cannot be found'
+      uia-Text 'C:\\Me\\Pictures was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.'
+      uia-Button 'Close'
+  -> 'Close'
+  LOG+ 1:48:31 AM   Database recovered from the drive Red (Z:), the copy saved 1/1/2027 1:47 AM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.
+1:48:31 AM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.
+1:48:31 AM   1 backup drive is plugged in.
+1:48:31 AM   Red is plugged in.
+1:48:31 AM   Scanning C:\Me\Documents
+1:48:31 AM   Backup root C:\Me\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+1:48:31 AM   Scanning C:\Me\Pictures
+1:48:31 AM   Backup root C:\Me\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+1:48:31 AM   2 backup roots could not be found; nothing in them was marked deleted.
+1:48:31 AM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+1:48:31 AM   Not looked at, as it is not plugged in: Blue. If it was backed up after 1/1/2027 1:47 AM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.
+shot 06-recovered
+    107 Button True '&Scan now'
+    108 Button True '&Back up...'
+    109 Button True '&Check drive...'
+    110 Button True '&Restore...'
+    112 Button True '&Drives...'
+    111 Button True 'Settin&gs...'
+    113 Button True 'Files at ris&k (none)...'
+    122 BrodalfHeader True ''
+    125 Button True 'Where is Documents now?...'
+    123 BrodalfWarnings True '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+    132 Button True 'Restore it...'
+    134 Button True 'Where is it now?...'
+    135 Button True 'Restore it...'
+    160 Button True '1 more warning'
+    0 BrodalfPage True ''
+    200 Button True 'Add backup root...'
+    201 Button True 'Star it'
+    202 Button True 'Encrypt it...'
+    205 Button True 'What to leave out...'
+    212 Button True 'More ▾'
+    131 Static True '3 items   ·   Not on this PC: restore it from the drives its copies are on'
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    124 BrodalfJob True ''
+    126 Button True 'Show what went wrong'
+    128 Button True 'Hide the log'
+    161 Button True 'Close'
+=== 35 s
+
+=== gui_restore
+shot 07-all-0
+  DIALOG [#32770] 'Choose where to put the restored files.'
+      Static 'Each backup root gets a folder named after it; nothing there is overwritten.'
+      NamespaceTreeControl 'Namespace Tree Control'
+      SysTreeView32 'Navigation Pane'
+      SHELLDLL_DefView 'ShellView'
+      Static 'Folder:'
+      Button 'Choose this folder'
+      Button 'Cancel'
+      ToolbarWindow32 'Navigation buttons'
+      ToolbarWindow32 'Up band'
+      ToolbarWindow32 'Address: C:\\Me'
+      ToolbarWindow32 'Address band'
+      uia-ToolBar 'Command Module'
+      uia-Button '&Help'
+      uia-SplitButton 'Details'
+      uia-Button 'View Slider'
+      uia-Button 'Organize'
+      uia-Button 'New folder'
+      uia-Pane 'Control Host'
+      uia-ScrollBar 'Vertical'
+      uia-Button 'Line up'
+      uia-Button 'Page up'
+      uia-Thumb 'Position'
+      uia-Button 'Page down'
+      uia-Button 'Line down'
+      uia-TreeItem 'Desktop'
+      uia-TreeItem 'Home'
+      uia-TreeItem 'Start of Quick Access - Desktop (pinned)'
+      uia-TreeItem 'Downloads (pinned)'
+      uia-TreeItem 'Documents (pinned)'
+      uia-TreeItem 'Pictures (pinned)'
+      uia-TreeItem 'Music (pinned)'
+      uia-TreeItem 'End of Quick Access - Videos (pinned)'
+      uia-TreeItem 'This PC'
+      uia-TreeItem 'Network'
+      uia-Pane 'Shell Folder View'
+      uia-List 'Items View'
+      uia-Header 'Header'
+      uia-SplitButton 'Name'
+      uia-Button 'Filter dropdown'
+      uia-SplitButton 'Date modified'
+      uia-SplitButton 'Type'
+      uia-SplitButton 'Size'
+      uia-ListItem 'b'
+      uia-ListItem 'cliback'
+      uia-Tree 'Application Controls'
+      uia-Button 'Back (Alt + Left Arrow)'
+      uia-Button 'Forward (Alt + Right Arrow)'
+      uia-Button 'Recent locations'
+      uia-Button 'Up to "Windows (C:)" (Alt + Up Arrow)'
+      uia-ProgressBar 'Loading'
+      uia-SplitButton 'All locations'
+      uia-SplitButton 'Windows (C:)'
+      uia-SplitButton '\u200eMe'
+      uia-Button 'Previous Locations'
+      uia-Button 'Refresh "Me" (F5)'
+      uia-Edit '\r'
+      uia-Button 'Search'
+      uia-MenuBar 'System'
+      uia-Button 'Close'
+  -> folder C:\Me\b
+  LOG+ 1:48:55 AM   Restored 27 files (2.5 MB) into C:\Me\b.
+shot 08-all-end
+  COMPARE window, Red only: 27 files, missing ['Documents\\Letters\\will.txt'], differ ['Documents\\novel.docx'], extra []
+=== 17 s
+
+=== blue_comes
+  at Z
+shot 09-blue
+  DIALOG [#32770] 'BRODALF'
+      Button 'Bring in what this drive knows'
+      Button 'Not now'
+      uia-Image 'MainInstructionIcon'
+      uia-Text 'This drive knows backups that the open database does not'
+      uia-Text 'Blue holds a copy of this database, written there 1/1/2027 1:48 AM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.\n\nThe open one does not know the last backup of 2 files (1 new, 1 changed since).'
+      uia-Button 'Close'
+    107 Button False '&Scan now'
+    108 Button False '&Back up...'
+    109 Button False '&Check drive...'
+    110 Button False '&Restore...'
+    112 Button False '&Drives...'
+    111 Button False 'Settin&gs...'
+    113 Button True 'Files at ris&k (none)...'
+    122 BrodalfHeader True ''
+    125 Button True 'Where is Documents now?...'
+    123 BrodalfWarnings True '0\tmissing:1\n1\tmissing:2\n-\trecovered\n'
+    132 Button True 'Restore it...'
+    134 Button True 'Where is it now?...'
+    135 Button True 'Restore it...'
+    160 Button True '1 more warning'
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    0 BrodalfPage True ''
+    267 Static True 'Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two.'
+    268 Button False 'Restore what is selected in Files...'
+    269 Button False 'Restore everything...'
+    270 Button False 'Restore deleted files...'
+    272 Button False 'Restore the changed files as they were...'
+    271 Button False 'Continue the restore that waits for drives'
+    274 Static True 'Files that restores left alone: none.'
+    275 Button False 'Open in Explorer'
+    276 Button False 'Show them in a window...'
+    277 Button False 'Clear this list'
+    124 BrodalfJob True ''
+    126 Button True 'Open the folder'
+    128 Button True 'Hide the log'
+    161 Button True 'Close'
+shot 10-blue-0
+  DIALOG [#32770] 'BRODALF'
+      Button 'Bring in what this drive knows'
+      Button 'Not now'
+      uia-Image 'MainInstructionIcon'
+      uia-Text 'This drive knows backups that the open database does not'
+      uia-Text 'Blue holds a copy of this database, written there 1/1/2027 1:48 AM, that was not made by the open one: it was used on another PC, say, or before the open one was recovered from an older drive.\n\nThe open one does not know the last backup of 2 files (1 new, 1 changed since).'
+      uia-Button 'Close'
+  -> 'Bring in what this drive knows'
+  LOG+ 1:49:06 AM   No backup drive is plugged in.
+1:49:10 AM   1 backup drive is plugged in.
+1:49:10 AM   Blue is plugged in.
+1:49:28 AM   1 backup drive is plugged in.
+1:49:28 AM   Blue is plugged in.
+1:49:28 AM   Scanning C:\Me\Documents
+1:49:28 AM   Backup root C:\Me\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+1:49:28 AM   Scanning C:\Me\Pictures
+1:49:28 AM   Backup root C:\Me\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.
+1:49:28 AM   2 backup roots could not be found; nothing in them was marked deleted.
+1:49:28 AM   Scan finished with 2 problems. The open database knows now what Blue knew: 1 backup and 2 versions of files more. No file on this PC or on a drive was changed. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.
+shot 11-blue-end
+shot 12-all2-0
+  DIALOG [#32770] 'Choose where to put the restored files.'
+      Static 'Each backup root gets a folder named after it; nothing there is overwritten.'
+      NamespaceTreeControl 'Namespace Tree Control'
+      SysTreeView32 'Navigation Pane'
+      SHELLDLL_DefView 'ShellView'
+      Static 'Folder:'
+      Button 'Choose this folder'
+      Button 'Cancel'
+      ToolbarWindow32 'Navigation buttons'
+      ToolbarWindow32 'Up band'
+      ToolbarWindow32 'Address: C:\\Me\\b'
+      ToolbarWindow32 'Address band'
+      uia-ToolBar 'Command Module'
+      uia-Button '&Help'
+      uia-SplitButton 'Details'
+      uia-Button 'View Slider'
+      uia-Button 'Organize'
+      uia-Button 'New folder'
+      uia-Pane 'Control Host'
+      uia-ScrollBar 'Vertical'
+      uia-Button 'Line up'
+      uia-Button 'Page up'
+      uia-Thumb 'Position'
+      uia-Button 'Page down'
+      uia-Button 'Line down'
+      uia-TreeItem 'Desktop'
+      uia-TreeItem 'Home'
+      uia-TreeItem 'Start of Quick Access - Desktop (pinned)'
+      uia-TreeItem 'Downloads (pinned)'
+      uia-TreeItem 'Documents (pinned)'
+      uia-TreeItem 'Pictures (pinned)'
+      uia-TreeItem 'Music (pinned)'
+      uia-TreeItem 'End of Quick Access - Videos (pinned)'
+      uia-TreeItem 'This PC'
+      uia-TreeItem 'Network'
+      uia-Pane 'Shell Folder View'
+      uia-List 'Items View'
+      uia-Header 'Header'
+      uia-SplitButton 'Name'
+      uia-Button 'Filter dropdown'
+      uia-SplitButton 'Date modified'
+      uia-SplitButton 'Type'
+      uia-SplitButton 'Size'
+      uia-ListItem 'Documents'
+      uia-ListItem 'Pictures'
+      uia-Tree 'Application Controls'
+      uia-Button 'Back (Alt + Left Arrow)'
+      uia-Button 'Forward (Alt + Right Arrow)'
+      uia-Button 'Recent locations'
+      uia-Button 'Up to "Me" (Alt + Up Arrow)'
+      uia-ProgressBar 'Loading'
+      uia-SplitButton 'All locations'
+      uia-SplitButton 'Windows (C:)'
+      uia-SplitButton '\u200eMe'
+      uia-SplitButton '\u200eb'
+      uia-Button 'Previous Locations'
+      uia-Button 'Refresh "b" (F5)'
+      uia-Edit '\r'
+      uia-Button 'Search'
+      uia-MenuBar 'System'
+      uia-Button 'Close'
+  -> folder C:\Me\b
+shot 13-all2-1
+  DIALOG [#32770] 'BRODALF'
+      Button 'Restore to b'
+      Button 'Choose another folder...'
+      Button "Don't restore"
+      uia-Text 'Restore into C:\\Me\\b?'
+      uia-Text 'Restoring 1 file needs these drives:\n\n    1. Blue: 1 file (7 bytes), plugged in\n\n1 other file is already where a restored file would go. BRODALF never overwrites it: unless you tick Keep both, it is left alone and listed on the Restore tab, to compare.\n\n26 files of the same size are already where they go: the restore compares each with its backup, and leaves it as it is when it is the same.\n'
+      uia-CheckBox 'Keep both: restore it beside the file there, with "(restored 2027-01-01)" added to its name'
+      uia-Button 'Close'
+  -> 'Restore to b'
+  LOG+ 1:49:49 AM   Left alone, because something else is already at C:\Me\b\Documents\novel.docx
+1:49:49 AM   Restored 1 file (7 bytes) into C:\Me\b. 26 were already there. 1 file left alone because another file was already there: nothing was overwritten.
+shot 14-all2-end
+  COMPARE window, Blue too: 28 files, missing [], differ ['Documents\\novel.docx'], extra []
+=== 54 s

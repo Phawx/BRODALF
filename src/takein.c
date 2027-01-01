@@ -374,9 +374,103 @@ static int jobs_add(bd_catalog *cat)
 
 /* ---- drives and roots -------------------------------------------------------- */
 
+/* The disk that row t of theirs.disks is: the row here that says the same of itself, or a
+ * new one. 0 when there is none. */
+static int64_t disk_here(bd_catalog *cat, int64_t t)
+{
+    sqlite3_stmt *d;
+    int64_t disk = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM theirs.disks x JOIN main.disks m ON (m.model IS x.model AND m.serial IS x.serial AND m.bytes IS x.bytes"
+                                    "  AND m.table_id IS x.table_id AND m.volume_serial IS x.volume_serial)"
+                                    "  OR (x.sure AND m.sure AND NOT x.twin AND NOT m.twin AND ((length(x.serial)>3 AND m.serial=x.serial) OR (length(x.table_id)>3 AND m.table_id=x.table_id)))"
+                                    " WHERE x.id=?1 ORDER BY m.id LIMIT 1", -1, &d, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(d, 1, t);
+        if (sqlite3_step(d) == SQLITE_ROW) disk = sqlite3_column_int64(d, 0);
+        sqlite3_finalize(d);
+    }
+    if (!disk && sqlite3_prepare_v2(cat->db, "INSERT INTO main.disks(model, serial, bytes, table_id, volume_serial, sure, twin)"
+                                             " SELECT model, serial, bytes, table_id, volume_serial, sure, twin FROM theirs.disks WHERE id=?1", -1, &d, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(d, 1, t);
+        if (sqlite3_step(d) == SQLITE_DONE && sqlite3_changes(cat->db)) disk = sqlite3_last_insert_rowid(cat->db);
+        sqlite3_finalize(d);
+    }
+    return disk;
+}
+
+/* A drive was set up again, emptied, and one of the two (into) does not know it from the
+ * other (from): what was on it before is gone there too, whatever its disk says of itself
+ * since; and that disk, as it was read then, is the drive's. A copy read back later is
+ * not of before. What "theirs" gets is in a scratch file: so that it says nothing of how
+ * the drive was before. */
+static int set_up_again(bd_catalog *cat, const char *into, const char *from)
+{
+    typedef struct { int64_t m, t, at, disk, seen; } again;
+    sqlite3_stmt *q;
+    again *v = NULL;
+    int n = 0, rc = 0, here = strcmp(into, "main") == 0;
+    char *sql = bd_sprintf("SELECT m.id, x.id, MAX(j.started_ms), COALESCE(x.disk_id,0), COALESCE(m.last_seen_ms,0) FROM %s.jobs j JOIN %s.media x ON x.id=j.media_id"
+                           " JOIN %s.media m ON m.uuid=x.uuid COLLATE NOCASE WHERE j.kind='wiped' AND x.secondary=0 AND m.secondary=0 AND j.uid NOT IN (SELECT uid FROM %s.jobs)"
+                           " GROUP BY m.id", from, from, into, into);
+    if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) {
+        free(sql);
+        return -1;
+    }
+    free(sql);
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        again *more = realloc(v, (size_t)(n + 1) * sizeof(*v));
+        if (!more) {
+            rc = -1;
+            break;
+        }
+        v = more;
+        v[n].m = sqlite3_column_int64(q, 0);
+        v[n].t = sqlite3_column_int64(q, 1);
+        v[n].at = sqlite3_column_int64(q, 2);
+        v[n].disk = sqlite3_column_int64(q, 3);
+        v[n++].seen = sqlite3_column_int64(q, 4);
+    }
+    if (sqlite3_finalize(q) != SQLITE_OK) rc = -1;
+    for (int i = 0; i < n && !rc; i++) {
+        long long m = v[i].m, t = v[i].t, at = v[i].at;
+        sql = bd_sprintf("UPDATE %s.copies SET state='missing', last_quick_check_ms=%lld WHERE media_id=%lld AND state<>'missing' AND MAX(written_ms, COALESCE(last_quick_check_ms,0), COALESCE(last_full_check_ms,0))<%lld;"
+                         " DELETE FROM %s.plain_left WHERE media_id=%lld AND NOT EXISTS(SELECT 1 FROM %s.copies c WHERE c.media_id=%lld AND c.state='ok');", into, at, m, at, into, m, into, m);
+        rc = sql ? bd_exec(cat, sql) : -1;
+        free(sql);
+        /* Seen since: its disk was read then, and what is in doubt is of that one. */
+        if (rc || v[i].seen >= v[i].at) continue;
+        sql = bd_sprintf("DELETE FROM %s.media_hardware WHERE media_id=%lld;"
+                         " INSERT INTO %s.media_hardware SELECT %lld, h.read_ms, h.vendor, h.model, h.serial, h.firmware, h.bus, h.disk_bytes, h.volume_name, h.volume_serial, h.filesystem,"
+                         "  h.smart, h.health, h.temperature_c, h.power_on_hours, h.power_cycles, h.reallocated, h.pending, h.uncorrectable, h.percent_used, h.note, h.table_id FROM %s.media_hardware h WHERE h.media_id=%lld;"
+                         " UPDATE %s.media SET standing=standing & ~%d, doubt_root=NULL, doubt_other=NULL,"
+                         "  (total_bytes, free_bytes)=(SELECT total_bytes, free_bytes FROM %s.media x WHERE x.id=%lld) WHERE id=%lld;"
+                         " DELETE FROM %s.media_catalog WHERE media_id=%lld; DELETE FROM %s.forgotten_copies WHERE media_id=%lld;"
+                         " UPDATE %s.drive_tests SET result='dropped', ended_ms=%lld WHERE media_id=%lld AND result IS NULL;",
+                         into, m, into, m, from, t, into, BD_STAND_DOUBT, from, t, m, into, m, into, m, into, at, m);
+        rc = sql ? bd_exec(cat, sql) : -1;
+        free(sql);
+        if (rc || !here) continue;
+        int64_t disk = v[i].disk ? disk_here(cat, v[i].disk) : 0;
+        char own[120];
+        snprintf(own, sizeof(own), "UPDATE main.media SET disk_id=NULLIF(%lld,0) WHERE id=%lld", (long long)disk, m);
+        rc = bd_exec(cat, own);
+    }
+    free(v);
+    return rc;
+}
+
+/* When each drive was set up, in each of the two (drives_held). */
+static const char SET_UP_AT[] = "MAX(COALESCE(%s.added_ms,0), COALESCE((SELECT MAX(j.started_ms) FROM %s.jobs j WHERE j.media_id=%s.id AND j.kind='wiped'),0))";
+
 static int media_join(taking *k)
 {
     bd_catalog *cat = k->cat;
+    char here[200], there[200], sql[900];
+    snprintf(here, sizeof(here), SET_UP_AT, "m", "main", "m");
+    snprintf(there, sizeof(there), SET_UP_AT, "x", "theirs", "x");
+    snprintf(sql, sizeof(sql), "DROP TABLE IF EXISTS temp.take_set_up; CREATE TEMP TABLE take_set_up(uuid TEXT PRIMARY KEY COLLATE NOCASE, here INTEGER, there INTEGER);"
+                               " INSERT INTO temp.take_set_up SELECT m.uuid, %s, NULL FROM main.media m WHERE m.secondary=0;"
+                               " INSERT INTO temp.take_set_up SELECT x.uuid, NULL, %s FROM theirs.media x WHERE x.secondary=0 ON CONFLICT(uuid) DO UPDATE SET there=excluded.there", here, there);
+    if (bd_exec(cat, sql) != 0 || set_up_again(cat, "main", "theirs") != 0 || set_up_again(cat, "theirs", "main") != 0) return -1;
     if (bd_exec(cat, "DROP TABLE IF EXISTS temp.take_media; CREATE TEMP TABLE take_media(t INTEGER PRIMARY KEY, m INTEGER NOT NULL, added INTEGER NOT NULL);"
                      " INSERT INTO temp.take_media SELECT x.id, m.id, 0 FROM theirs.media x JOIN main.media m ON m.uuid=x.uuid COLLATE NOCASE") != 0 ||
         bd_other_disks_join(cat, k->drive) != 0)
@@ -409,23 +503,7 @@ static int media_join(taking *k)
         }
         if (!name) rc = -1;
         /* The disk it is on: the row here that says the same of itself. */
-        sqlite3_stmt *d;
-        if (!rc && sqlite3_column_type(q, 2) != SQLITE_NULL) {
-            if (sqlite3_prepare_v2(cat->db, "SELECT m.id FROM theirs.disks x JOIN main.disks m ON (m.model IS x.model AND m.serial IS x.serial AND m.bytes IS x.bytes"
-                                            "  AND m.table_id IS x.table_id AND m.volume_serial IS x.volume_serial)"
-                                            "  OR (x.sure AND m.sure AND NOT x.twin AND NOT m.twin AND ((length(x.serial)>3 AND m.serial=x.serial) OR (length(x.table_id)>3 AND m.table_id=x.table_id)))"
-                                            " WHERE x.id=?1 ORDER BY m.id LIMIT 1", -1, &d, NULL) == SQLITE_OK) {
-                sqlite3_bind_int64(d, 1, sqlite3_column_int64(q, 2));
-                if (sqlite3_step(d) == SQLITE_ROW) disk = sqlite3_column_int64(d, 0);
-                sqlite3_finalize(d);
-            }
-            if (!disk && sqlite3_prepare_v2(cat->db, "INSERT INTO main.disks(model, serial, bytes, table_id, volume_serial, sure, twin)"
-                                                     " SELECT model, serial, bytes, table_id, volume_serial, sure, twin FROM theirs.disks WHERE id=?1", -1, &d, NULL) == SQLITE_OK) {
-                sqlite3_bind_int64(d, 1, sqlite3_column_int64(q, 2));
-                if (sqlite3_step(d) == SQLITE_DONE && sqlite3_changes(cat->db)) disk = sqlite3_last_insert_rowid(cat->db);
-                sqlite3_finalize(d);
-            }
-        }
+        if (!rc && sqlite3_column_type(q, 2) != SQLITE_NULL) disk = disk_here(cat, sqlite3_column_int64(q, 2));
         if (!rc) {
             sqlite3_bind_int64(add, 1, id);
             sqlite3_bind_text(add, 2, name, -1, SQLITE_STATIC);
@@ -480,54 +558,52 @@ static void disk_settled(taking *k)
     if (one(k->cat, sql) == 0) bd_drive_doubt_over(k->cat, k->drive);
 }
 
-/* A drive of both that is not plugged in, and was not here since the other copy was
- * last in use: what was found of its disk there holds here too. That it was wiped; that
- * a disk may be it, wiped, or is one that looks like it; and which disks those are. Only
- * the drive itself ends that, plugged in (drivefind.c): else a disk that was emptied and
- * set up under another name counts under both. */
-static int wiped_take(bd_catalog *cat)
+/* What was found of the drives, or said of them: of each thing the newest holds, in
+ * whichever of the two it is (drivenews.c). Before when they were last seen is joined. */
+static int drives_news(bd_catalog *cat)
 {
-#define NOT_HERE_SINCE "t.m NOT IN (SELECT media_id FROM temp.connected) AND COALESCE(m.last_seen_ms,0) < (SELECT MAX(COALESCE(y.last_seen_ms,0)) FROM theirs.media y)"
-    char sql[1800];
-    snprintf(sql, sizeof(sql),
-             "UPDATE main.media SET standing=(standing & ~%d)|x.bits, wiped_ms=COALESCE(media.wiped_ms, x.wiped_ms), seen_at=CASE WHEN x.bits & %d THEN x.seen_at ELSE media.seen_at END"
-             "  FROM (SELECT t.m AS id, x.seen_at, CASE WHEN x.standing & %d THEN x.wiped_ms END AS wiped_ms,"
-             "    (x.standing & %d) | CASE WHEN x.wiped_ms>COALESCE(m.last_seen_ms,0) THEN x.standing & %d ELSE 0 END AS bits"
-             "   FROM temp.take_media t JOIN theirs.media x ON x.id=t.t JOIN main.media m ON m.id=t.m WHERE NOT t.added AND " NOT_HERE_SINCE ") x"
-             "  WHERE x.id=media.id AND x.bits & ~media.standing;"
-             " INSERT INTO main.settings(key, value) SELECT 'alike_disks:'||t.m, s.value FROM temp.take_media t JOIN theirs.settings s ON s.key='alike_disks:'||t.t"
-             "   JOIN main.media m ON m.id=t.m WHERE t.added OR (" NOT_HERE_SINCE ")"
-             "  ON CONFLICT(key) DO UPDATE SET value=excluded.value||settings.value WHERE settings.value<>excluded.value;",
-             BD_STAND_MAYBE_WIPED, BD_STAND_LIKELY_WIPED, BD_STAND_WIPED, BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART, BD_STAND_WIPED);
-    return bd_exec(cat, sql);
-#undef NOT_HERE_SINCE
+    sqlite3_stmt *q;
+    int rc = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT m, t FROM temp.take_media WHERE NOT added ORDER BY m, t", -1, &q, NULL) != SQLITE_OK) return -1;
+    while (!rc && sqlite3_step(q) == SQLITE_ROW) rc = bd_drive_news_join(cat, sqlite3_column_int64(q, 0), sqlite3_column_int64(q, 1));
+    if (sqlite3_finalize(q) != SQLITE_OK) rc = -1;
+    /* A drive only they knew comes with all that they knew. */
+    return rc ? -1 : bd_exec(cat, "INSERT OR REPLACE INTO main.settings(key, value) SELECT substr(s.key,1,instr(s.key,':'))||t.m, s.value FROM temp.take_media t"
+                                  " JOIN theirs.settings s ON s.key IN ('alike_disks:'||t.t,'stood_lost:'||t.t,'stood_hit:'||t.t,'stood_read:'||t.t,'stood_doubt:'||t.t,'stood_moved:'||t.t) WHERE t.added");
+}
+
+/* A drive that one of the two did not know when the other was set up there, on a disk:
+ * it may have been on that disk. Whoever knew both, and that drive as it is now, asked
+ * that then. 10 s: one PC's
+ * ID file and database are not written in one moment. */
+static int drives_held(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    int rc = bd_drives_held(cat, "SELECT x.id AS x, y.id AS y, MAX(COALESCE(u.here,0), COALESCE(u.there,0)) AS at FROM main.media y JOIN temp.take_set_up u ON u.uuid=y.uuid JOIN main.media x"
+                                 " JOIN temp.take_set_up w ON w.uuid=x.uuid"
+                                 " WHERE NOT (w.here IS NOT NULL AND w.here+10000>=COALESCE(w.there,0) AND COALESCE(u.here,0)+10000>=COALESCE(u.there,0))"
+                                 "  AND NOT (w.there IS NOT NULL AND w.there+10000>=COALESCE(w.here,0) AND COALESCE(u.there,0)+10000>=COALESCE(u.here,0))");
+    if (rc || sqlite3_prepare_v2(cat->db, "SELECT m FROM temp.take_media WHERE added", -1, &q, NULL) != SQLITE_OK) return -1;
+    while (!rc && sqlite3_step(q) == SQLITE_ROW) rc = bd_drive_held_against_met(cat, sqlite3_column_int64(q, 0));
+    return sqlite3_finalize(q) != SQLITE_OK ? -1 : rc;
 }
 
 static int media_facts(bd_catalog *cat)
 {
-    char sql[2600];
-    snprintf(sql, sizeof(sql),
+    if (bd_exec(cat,
              "UPDATE main.media SET through_job=(SELECT MAX(j.m) FROM theirs.media x JOIN temp.take_jobs j ON j.t<=x.through_job WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id))"
              "  WHERE id IN (SELECT m FROM temp.take_media WHERE added);"
              " UPDATE main.media SET through_job=NULLIF(MAX(COALESCE(through_job,0), COALESCE((SELECT MAX(j.m) FROM theirs.media x JOIN temp.take_jobs j ON j.t<=x.through_job"
              "   WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),0)),0),"
              "  setup_ms=NULLIF(MAX(COALESCE(setup_ms,0), COALESCE((SELECT x.setup_ms FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),0)),0),"
              "  last_seen_ms=MAX(COALESCE(last_seen_ms,0), COALESCE((SELECT x.last_seen_ms FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),0)),"
+             "  added_ms=MIN(added_ms, COALESCE((SELECT x.added_ms FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)),added_ms)),"
              "  encrypted=MAX(encrypted, (SELECT x.encrypted FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id))),"
              "  hide_names=MAX(hide_names, (SELECT x.hide_names FROM theirs.media x WHERE x.id=(SELECT t FROM temp.take_media WHERE m=media.id)))"
              "  WHERE id IN (SELECT m FROM temp.take_media WHERE NOT added);"
-             /* Broken, hit by ransomware, smaller than it says, a disk whose
-              * copies no check read: whoever found that, until it was looked
-              * at here again. Lost: when it was not
-              * seen here since. */
-             " UPDATE main.media SET standing=standing|x.bits, retired_ms=CASE WHEN x.bits&3 THEN COALESCE(media.retired_ms, x.retired_ms) ELSE media.retired_ms END"
-             "  FROM (SELECT t.m AS id, x.retired_ms, x.standing & (%d | CASE WHEN x.retired_ms>COALESCE(m.last_seen_ms,0) AND t.m NOT IN (SELECT media_id FROM temp.connected) THEN 1 ELSE 0 END) AS bits"
-             "   FROM temp.take_media t JOIN theirs.media x ON x.id=t.t JOIN main.media m ON m.id=t.m WHERE NOT t.added) x WHERE x.id=media.id AND x.bits & ~media.standing;"
              " INSERT OR IGNORE INTO main.media_hardware SELECT t.m, h.read_ms, h.vendor, h.model, h.serial, h.firmware, h.bus, h.disk_bytes, h.volume_name, h.volume_serial, h.filesystem,"
              "  h.smart, h.health, h.temperature_c, h.power_on_hours, h.power_cycles, h.reallocated, h.pending, h.uncorrectable, h.percent_used, h.note, h.table_id"
-             "  FROM temp.take_media t JOIN theirs.media_hardware h ON h.media_id=t.t WHERE t.added;",
-             BD_STAND_BROKEN | BD_STAND_HIT | BD_STAND_READ_ERRORS | BD_STAND_DOUBT);
-    if (bd_exec(cat, sql) != 0) return -1;
+             "  FROM temp.take_media t JOIN theirs.media_hardware h ON h.media_id=t.t WHERE t.added") != 0) return -1;
     return bd_exec(cat,
                    " INSERT INTO main.space_log(media_id, at_ms, total_bytes, free_bytes, event) SELECT t.m, x.at_ms, x.total_bytes, x.free_bytes, x.event"
                    "  FROM temp.take_media t JOIN theirs.space_log x ON x.media_id=t.t"
@@ -2269,7 +2345,7 @@ static void files_unlisted(bd_catalog *cat, const char *copy, const uint8_t *key
 
 bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int recovery, bd_take_in_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    static const char *const TEMP[] = {"take_jobs", "take_media", "take_roots", "take_nodes", "take_versions", "take_order", "take_todo", "take_born", "take_copies", "took_saves"};
+    static const char *const TEMP[] = {"take_jobs", "take_media", "take_roots", "take_nodes", "take_versions", "take_order", "take_todo", "take_born", "take_copies", "take_set_up", "took_saves"};
     bd_take_in_stats local;
     taking k;
     bd_look l;
@@ -2351,7 +2427,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         k.drive = drive[0] ? copy_drive(cat, copy) : 0;
         /* job_as -1: what is written of the past is written here. */
         bd_history_as(cat, -1);
-        if (bd_exec(cat, "PRAGMA defer_foreign_keys=ON") != 0 || media_join(&k) != 0 || roots_join(&k) != 0 || jobs_join(&k) != 0 || jobs_add(cat) != 0 || wiped_take(cat) != 0 || media_facts(cat) != 0 ||
+        if (bd_exec(cat, "PRAGMA defer_foreign_keys=ON") != 0 || media_join(&k) != 0 || roots_join(&k) != 0 || jobs_join(&k) != 0 || jobs_add(cat) != 0 || drives_news(cat) != 0 || media_facts(cat) != 0 || drives_held(cat) != 0 ||
             media_due(&k, through ? k.drive : 0) != 0 ||
             (k.job = job_begin(cat)) <= 0)
             s = fails(&k);

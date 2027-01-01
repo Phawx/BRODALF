@@ -2571,7 +2571,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
                        root, mf.label, day, mf.label);
     }
 
-    int64_t id = bd_media_id_for_uuid(cat, mf.media_uuid);
+    int64_t id = bd_media_id_for_uuid(cat, mf.media_uuid), set_up = 0;
     if (!id) {
         /* The drive knows this catalog but the catalog lost the drive, for
          * example after restoring an older catalog backup. Re-register it,
@@ -2591,6 +2591,7 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
             bd_logf(log, log_ctx, "re-registered drive \"%s\"", mf.label);
         bd_unlisted_due_set(cat, id, 1);
         before = -1;
+        set_up = mf.created_ms > 0 && mf.created_ms < bd_now_ms() ? mf.created_ms : 0;
     }
     char *state = before >= 0 ? counting_state(cat, id) : NULL;
     /* Plugged in somewhere else too, with the same ID file there: two disks
@@ -2629,6 +2630,15 @@ static bd_status connect_at(bd_catalog *cat, const char *root, int64_t *out_medi
     if (s != BD_OK) { free(was); sqlite3_free(state); return s; }
     if (other) bd_other_disk_beside(cat, id, other, log, log_ctx);
     free(was);
+    if (set_up) {
+        /* It was set up by another copy of this database, which may not have known a
+         * drive that was on that disk before. */
+        char sql[200];
+        snprintf(sql, sizeof(sql), "UPDATE media SET added_ms=%lld WHERE id=%lld", (long long)set_up, (long long)id);
+        bd_exec(cat, sql);
+        snprintf(sql, sizeof(sql), "SELECT id AS x, %lld AS y, %lld AS at FROM media", (long long)id, (long long)set_up);
+        bd_drives_held(cat, sql);
+    }
     /* Written to since it was here last: another copy of this database may
      * have backed up to it, and been cut off. */
     if (first && free_was > 0 && apart_free(cat, id) < free_was) {

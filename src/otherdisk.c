@@ -54,7 +54,7 @@ static const struct { const char *name, *cols; } SMALL[] = {
 
 /* Settings of one drive: "<name>:<its number>". */
 static const char *const KEYS[] = {"looked", "look_due", "renamed_inside", "unlisted", "unlisted_due", "unlisted_seen", "unlisted_apart",
-                                   "older_folder", "put_back", "alike_disks"};
+                                   "older_folder", "put_back", "alike_disks", "stood_lost", "stood_hit", "stood_read", "stood_doubt", "stood_moved"};
 #define N_KEYS ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
 
 /* key: room for 40 characters. */
@@ -407,7 +407,10 @@ static int64_t set_aside(bd_catalog *cat, int64_t drive, int maybe, int not_so)
     if (!id) return 0;
     int was = number(cat, "SELECT COUNT(*) FROM temp.media_was WHERE id=?1", drive, 0) != 0;
     snprintf(sql, sizeof(sql), "UPDATE media SET (" DISK_COLS ")=(SELECT " DISK_COLS " FROM %s w WHERE w.id=?1) WHERE id=?2", was ? "temp.media_was" : "main.media");
-    if (run(cat, sql, drive, id, 0, NULL) != 0 || rows_copy(cat, drive, id) != 0) return 0;
+    cat->stand_quiet++;
+    int bad = run(cat, sql, drive, id, 0, NULL) != 0 || rows_copy(cat, drive, id) != 0;
+    cat->stand_quiet--;
+    if (bad) return 0;
     bd_drive_stand(cat, id, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART | BD_STAND_MAYBE_WIPED | not_so);
     run(cat, "UPDATE media SET last_root=(SELECT value FROM settings WHERE key='was_at:'||?2) WHERE id=?1 AND EXISTS(SELECT 1 FROM settings WHERE key='was_at:'||?2)", id, drive, 0, NULL);
     uuid_for(cat, id, drive, uuid);
@@ -450,6 +453,7 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
         run(cat, "DELETE FROM temp.connected WHERE media_id=?1", other, 0, 0, NULL);
         rc = rows_swap(cat, drive, other);
         cat->other_swaps++;
+        cat->stand_quiet++;
         static const char swap[] = "UPDATE media SET (" DISK_COLS ")=(SELECT " DISK_COLS " FROM temp.disk_was w WHERE w.for_id=media.id) WHERE id IN (?1,?2)";
         if (!rc)
             rc = bd_exec(cat, "DROP TABLE IF EXISTS temp.disk_was; CREATE TEMP TABLE disk_was AS SELECT 0 AS for_id," DISK_COLS " FROM main.media WHERE 0") != 0 ||
@@ -463,6 +467,7 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
                          run(cat, swap, drive, other, 0, NULL) != 0 || bd_exec(cat, "DROP TABLE temp.disk_was") != 0
                      ? -1
                      : 0;
+        cat->stand_quiet--;
         bd_drive_stand(cat, other, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART | BD_STAND_MAYBE_WIPED | not_so);
         uuid_for(cat, other, drive, uuid);
         if (!rc) rc = run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", other, 0, 0, uuid);
@@ -711,6 +716,7 @@ int bd_other_disk_split(bd_catalog *cat, int64_t drive, const char *root)
     }
     if (other) {
         char uuid[80];
+        cat->stand_quiet++;
         rc = rows_swap(cat, drive, other) != 0 ||
                      bd_exec(cat, "DROP TABLE IF EXISTS temp.disk_was; CREATE TEMP TABLE disk_was AS SELECT 0 AS for_id," DISK_COLS " FROM main.media WHERE 0") != 0 ||
                      run(cat, "INSERT INTO temp.disk_was SELECT CASE id WHEN ?1 THEN ?2 ELSE ?1 END," DISK_COLS " FROM main.media WHERE id IN (?1,?2)", drive, other, 0, NULL) != 0 ||
@@ -720,6 +726,7 @@ int bd_other_disk_split(bd_catalog *cat, int64_t drive, const char *root)
                      run(cat, "UPDATE temp.connected SET media_id=?1 WHERE media_id=-1", other, 0, 0, NULL) != 0 || bd_exec(cat, "DROP TABLE temp.disk_was") != 0
                  ? -1
                  : 0;
+        cat->stand_quiet--;
         if (rc) return -1;
         /* Until a check, as the drive when it turns up on another disk. */
         bd_drive_stand(cat, drive, BD_STAND_OTHER_DISK, BD_STAND_MAYBE_OTHER | BD_STAND_PARTLY);

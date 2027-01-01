@@ -10690,8 +10690,12 @@ static int take_in(bd_catalog *cat, const char *target)
         say_lacks(cat, -1);
         return -1;
     }
-    printf("brought in: %s with %s and %s on the drives. No file on this PC or on a drive was changed\n", count_of(all.jobs, "backup", "backups"), count_of(all.versions, "version", "versions"),
-           count_of(all.copies, "copy", "copies"));
+    /* No file and no copy of one: that a disk was emptied, a drive lost or found, ... */
+    if (!all.versions && !all.copies)
+        printf("brought in: what it knows of the drives (%s, no new version). No file on this PC or on a drive was changed\n", count_of(all.jobs, "backup", "backups"));
+    else
+        printf("brought in: %s with %s and %s on the drives. No file on this PC or on a drive was changed\n", count_of(all.jobs, "backup", "backups"), count_of(all.versions, "version", "versions"),
+               count_of(all.copies, "copy", "copies"));
     if (all.unlisted)
         printf(all.unlisted == 1 ? "%s on the drive was not in the list there, as after a backup that was cut off: it is among them\n"
                                  : "%s on the drive were not in the list there, as after a backup that was cut off: they are among them\n",

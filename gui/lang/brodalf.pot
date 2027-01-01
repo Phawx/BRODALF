@@ -4366,6 +4366,11 @@ msgstr[1] ""
 
 #, c-format
 msgid ""
+"The open database knows now what %.200ls knew of the drives. No file on this PC or on a drive was changed."
+msgstr ""
+
+#, c-format
+msgid ""
 "The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."
 msgstr ""
 

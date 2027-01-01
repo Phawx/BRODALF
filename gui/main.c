@@ -8168,7 +8168,9 @@ static void took_words(const job *j, const bd_take_in_stats *got, wchar_t *out, 
     }
     swprintf(a, 120, TN(got->jobs, L"%lld backup", L"%lld backups"), (long long)got->jobs);
     swprintf(b, 120, TN(got->versions, L"%lld version of a file", L"%lld versions of files"), (long long)got->versions);
-    if (got->versions)
+    if (!got->versions && !got->jobs && !got->copies)
+        swprintf(out, cap, T(L"The open database knows now what %.200ls knew of the drives. No file on this PC or on a drive was changed."), name);
+    else if (got->versions)
         swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."), name, a, b);
     else
         swprintf(out, cap, T(L"The open database knows now what %.200ls knew: %ls more. No file on this PC or on a drive was changed."), name, a);

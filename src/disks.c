@@ -884,7 +884,7 @@ int bd_drives_sql(bd_catalog *cat)
                                        standing_fn, NULL, NULL, NULL) != SQLITE_OK)
             return -1;
     /* Worked out as it is asked, and kept nowhere. */
-    return bd_exec(cat,
+    return bd_drive_times_sql(cat) != 0 ? -1 : bd_exec(cat,
                    "CREATE TEMP VIEW IF NOT EXISTS same_disk AS SELECT m.id AS media_id, s.id AS source_id FROM main.media m"
                    " JOIN main.sources s ON s.disk_id=m.disk_id WHERE s.active<>0;");
 }

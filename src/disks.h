@@ -122,6 +122,28 @@ int bd_drive_doubt(bd_catalog *cat, int64_t media_id, int bit, const char *root,
 /* A check read every copy, or it was set up again: nothing is in doubt. */
 void bd_drive_doubt_over(bd_catalog *cat, int64_t media_id);
 
+/* ---- What another copy of the database knows (drivenews.c, drivefind.c) ---- */
+
+/* When media.standing changed is kept from now on (a trigger), for the session.
+ * Not while cat->stand_quiet. 0, or -1. */
+int bd_drive_times_sql(bd_catalog *cat);
+/* Of the drive here, and as the copy attached as "theirs" has it (there its number
+ * in it), the newest news holds here from now on. 0, or -1. */
+int bd_drive_news_join(bd_catalog *cat, int64_t here, int64_t there);
+/* 1 if the copy of the database theirs, not attached, has news of a drive that this
+ * one knows; 0 none; -1. */
+int bd_drives_news(bd_catalog *cat, sqlite3 *theirs);
+/* The same for the disks that look like the drive's (setting alike_disks, theirs as it
+ * is there). seen, seen_there: when the drive itself was last seen in each; is: its
+ * disk there. 1 when one is asked about or spoken of that was not, or the other way. */
+int bd_alike_join(bd_catalog *cat, int64_t media_id, int64_t seen, const char *theirs, const bd_disk_ident *is, int64_t seen_there, int write);
+/* pairs: a query for rows (x, y, at). Drive y was set up at that time on the disk it
+ * is on, and x, not seen since, was not known where that was done: if that disk is x's,
+ * x is wiped; if it may be, its copies count once it was plugged in. 0, or -1. */
+int bd_drives_held(bd_catalog *cat, const char *pairs);
+/* The same for a drive just known, against the disks met since it was last seen. */
+int bd_drive_held_against_met(bd_catalog *cat, int64_t media_id);
+
 /* ---- The other disks of a drive (otherdisk.c) ----------------------------- */
 
 /* Before a drive is noted as plugged in: how its row is now. */

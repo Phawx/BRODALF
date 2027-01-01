@@ -137,6 +137,7 @@ add_library(brodalf_core STATIC
     src/disks.c
     src/drivelist.c
     src/drivefind.c
+    src/drivenews.c
     src/drivelook.c
     src/drivesays.c
     src/otherdisk.c
@@ -1171,6 +1172,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME r18_h1_reuse
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r18_h1_reuse.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r18-h1-reuse)
+            # Two copies of the database that parted (a lost PC, two PCs): of what each knows of
+            # a drive the newest holds, and one disk never counts under two names.
+            add_test(NAME r19_drive_news
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r19_drive_news.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r19-drive-news)
             add_test(NAME r15_e1_stories
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r15_e1_stories.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r15-e1-stories 1-8 59 63 65 79 89 112 120)

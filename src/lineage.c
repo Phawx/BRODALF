@@ -20,6 +20,7 @@
 #include "internal.h"
 
 #include "dbheader.h"
+#include "disks.h"
 #include "look.h"
 #include "pagefile.h"
 
@@ -357,7 +358,7 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
 }
 
 /* 1 when the database theirs has a job that changed a file, or recorded a
- * copy, that the open one does not know; -1 on an error. */
+ * copy, that the open one does not know, or has news of a drive; -1 on an error. */
 static int knows_more(bd_catalog *cat, sqlite3 *theirs)
 {
     sqlite3_stmt *q = NULL, *add = NULL;
@@ -384,7 +385,7 @@ static int knows_more(bd_catalog *cat, sqlite3 *theirs)
         sqlite3_step(q) == SQLITE_ROW)
         more = sqlite3_column_int(q, 0);
     sqlite3_finalize(q);
-    return more;
+    return more ? more : bd_drives_news(cat, theirs);
 }
 
 bd_status bd_catalog_copy_lacks(bd_catalog *cat, const char *path, bd_copy_lacks *out)

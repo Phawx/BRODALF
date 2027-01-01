@@ -5012,6 +5012,12 @@ msgstr[1] "%lld versiones de archivos"
 
 #, c-format
 msgid ""
+"The open database knows now what %.200ls knew of the drives. No file on this PC or on a drive was changed."
+msgstr ""
+"La base de datos abierta sabe ahora lo que %.200ls sabía de las unidades. No se cambió ningún archivo de este PC ni de ninguna unidad."
+
+#, c-format
+msgid ""
 "The open database knows now what %.200ls knew: %ls and %ls more. No file on this PC or on a drive was changed."
 msgstr ""
 "La base de datos abierta sabe ahora lo que sabía %.200ls: %ls y %ls más. No se cambió ningún archivo de este PC ni de ninguna unidad."

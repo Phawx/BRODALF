@@ -58,7 +58,7 @@ class UI(App):
             ts = self.dtexts(w)
             for want in texts:
                 for k, t, c in ts:
-                    if ("utton" in k or "Radio" in k or "Hyperlink" in k) and t.replace("&", "").startswith(want):
+                    if ("utton" in k or "Radio" in k or "Hyperlink" in k or "MenuItem" in k) and t.replace("&", "").startswith(want):
                         try:
                             if k.startswith("uia"):
                                 try: c.invoke()
@@ -116,6 +116,11 @@ def flow(a, name, prefs, label=None, folder=None, rounds=9):
                 break
         if not done and not a.pick(*prefs): break
     a.idle(60); a.newlog()
+def big(a):
+    """the big button, whatever it says"""
+    for c in a.win.descendants(class_name="Button"):
+        if c.control_id() == 125 and c.is_visible(): print("  BIG", repr(c.window_text())); c.click(); time.sleep(1); return c.window_text()
+    print("  no big button"); return ""
 def clicktab(a, n): a.keys("^%d" % n); time.sleep(1)
 def vol(d, label):
     """format it again, as Windows does"""
@@ -130,3 +135,11 @@ def truth(*ds):
     hs = [held(d) for d in ds]; n = {}
     for v in pc.values(): c = sum(v in h for h in hs); n[c] = n.get(c, 0) + 1
     print("  TRUTH files by number of these drives that hold them:", n)
+def attach(d, letter="Z"):
+    """plug the drive in, at the same letter each time, as one USB port gives it"""
+    diskpart([f'select vdisk file="{d.vhd}"', "attach vdisk"])
+    for _ in range(20):
+        r = ps(f"$p = Get-DiskImage -ImagePath '{d.vhd}' | Get-Disk | Get-Partition | Where-Object Size -gt 50MB; $p.DriveLetter")
+        if r.strip().startswith(letter): break
+        ps(f"Get-DiskImage -ImagePath '{d.vhd}' | Get-Disk | Get-Partition | Where-Object Size -gt 50MB | Set-Partition -NewDriveLetter {letter}"); time.sleep(.5)
+    print("  at", r.strip()); d._wait(True)

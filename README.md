@@ -71,7 +71,7 @@ drive in and choose **File > Recover the database from a backup drive...**.
 
 ## Status
 
-Version **0.29.0** (2026-12-31) is about getting files back. **Databases
+Version **0.29.0** (2027-01-01) is about getting files back. **Databases
 made with 0.28.0 or earlier do not open in it**: make a new one and back up
 again; the old backups on your drives stay as they are, and the version that
 made them still opens them. It fixes the serious faults that independent
@@ -2729,7 +2729,7 @@ on a local machine needs to pick the work up without the chat history.
   on Linux, 0.18.0's command line was seen scanning, checking and
   backing up a database 0.19.0 saved, and 0.19.0 then restoring every
   file as it was.
-- v0.29.0 (2026-12-31): the serious faults of nine rounds of reviews after
+- v0.29.0 (2027-01-01): the serious faults of nine rounds of reviews after
   0.28.0, and most of the medium ones. Older databases do not open. Files of
   a cut-off backup found on the drive (unlisted.c, jobcut.c); disks that look
   alike, wiped, moved and copied drives (drivefind.c, drivelook.c, drivesays.c,

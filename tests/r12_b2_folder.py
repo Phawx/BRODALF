@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A drive set up in a folder of its disk, in a drawer, and another disk that
-looks like it, plugged in: once that one is a drive of its own, the first counts
-again, as one set up at the top of its disk does. And that disk is asked about
-before it is made a new drive.
+looks like it, plugged in: once that one is a drive of its own, the first is not
+said to be wiped any more and counts again when it was plugged in once, as one set
+up at the top of its disk does. And that disk is asked about before it is made a
+new drive.
 
 Run as  r12_b2_folder.py <brodalf-cli-hw> <empty work folder> [name of a case]..."""
 import os
@@ -50,6 +51,26 @@ def maybe(w, is_so, when):
     w.cli("need", w.db, code=2 if is_so else 0)
 
 
+def once(w, when):
+    """That disk was answered for. No number says that the answer is right, so Blue
+    counts from when it was plugged in itself; nothing calls its copies gone."""
+    d = w.drives()["Blue"]
+    want(not d["maybe_wiped"] and d["uncounted_why"] == "plug_in_once", "%s: it is not said to plug Blue in once" % when, w)
+    out = w.cli("need", w.db, code=2)
+    want('plug "Blue" in once' in out and "wiped" not in out and "gone" not in out, "%s: that is not said calmly" % when, w)
+
+
+def seen(w, twin):
+    """Blue itself is plugged in: settled for good, whichever of them is away."""
+    w.plug("blue", "B")
+    maybe(w, False, "Blue plugged in")
+    w.unplug("blue")
+    maybe(w, False, "Blue away again")
+    w.unplug(twin) if twin else None
+    w.plug("twin", "D")
+    maybe(w, False, "the other one alone")
+
+
 def new_drive(w, folder):
     setup(w, folder)
     # Asked first, and nothing is done.
@@ -57,13 +78,12 @@ def new_drive(w, folder):
     want(w.code != 0 and "Blue" in out and "--new" in out, "it is not asked whether that disk is Blue", w)
     maybe(w, True, "asked")
     w.cli("drive", w.db, w.p("mnt/D"), "Third", "--new", code=0)
-    maybe(w, False, "that disk is another drive")
+    once(w, "that disk is another drive")
     w.unplug("twin")
-    maybe(w, False, "that drive unplugged")
+    once(w, "that drive unplugged")
     w.plug("twin", "E")
-    maybe(w, False, "and at another letter")
-    w.plug("blue", "B")
-    maybe(w, False, "both plugged in")
+    once(w, "and at another letter")
+    seen(w, "twin")
 
 
 def new_elsewhere(w, folder):
@@ -82,9 +102,10 @@ def new_elsewhere(w, folder):
     w.unplug("twin")
     w.plug("twin", "E")
     w.cli("drive", w.db, w.p("mnt/E"), "Third", "--new", code=0)
-    maybe(w, False, "that disk is another drive")
+    once(w, "that disk is another drive")
     w.unplug("twin")
-    maybe(w, False, "that drive unplugged")
+    once(w, "that drive unplugged")
+    seen(w, None)
 
 
 @case

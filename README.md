@@ -71,8 +71,13 @@ drive in and choose **File > Recover the database from a backup drive...**.
 
 ## Status
 
-Version **0.29.0** (2027-01-01) is about getting files back. **Databases
-made with 0.28.0 or earlier do not open in it**: make a new one and back up
+Version **0.29.1** (2027-01-01) fixes two serious and four medium faults that a
+review of 0.29.0 found. They show after a lost PC, or with one database on two
+PCs: a drive that was emptied could count as if it were full, and one disk under two
+names. Databases made with 0.29.0 open in it.
+
+0.29.0 (2027-01-01) is about getting files back. **Databases
+made with 0.28.0 or earlier do not open in it, nor in 0.29.1**: make a new one and back up
 again; the old backups on your drives stay as they are, and the version that
 made them still opens them. It fixes the serious faults that independent
 reviews of 0.28.0, and then of each round of fixes, found: files copied by a
@@ -2738,6 +2743,10 @@ on a local machine needs to pick the work up without the chat history.
   otherdisk.c, rootdisk.c); copies that are nowhere else (gone.c); what
   encryption leaves in a file (looks.c, changes.c); files read again in turns
   (reread.c). Tests: r5_* to r18_*.
+- v0.29.1 (2027-01-01): what two copies of a database know of a drive is joined by one
+  rule, the newest news holds (drivenews.c): an emptied drive, or one disk under two
+  names, no longer counts twice after a lost PC or with two PCs. 0.29.0's databases
+  open. Tests: r19_drive_news.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 

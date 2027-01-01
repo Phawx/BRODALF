@@ -1,0 +1,119 @@
+===== same_letter
+$ brodalf-cli new C:/turns/t.brodalf C:\turns\Docs
+will back up C:\turns\Docs
+created C:/turns/t.brodalf (database c8991808-adf7-4b51-93ee-ca1c80943873)
+scan it next:  brodalf-cli scan C:/turns/t.brodalf
+[exit 0]
+
+
+root there True
+$ brodalf-cli drive C:/turns/t.brodalf R:\ Old --new
+set up R:\ as "Old"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/turns/t.brodalf R:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/turns/t.brodalf Old --scan
+  scanning C:\turns\Docs
+scanned 20 files in 1 folder: 20 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 20 copied (130 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "Old"; 20 written, not read back yet
+backup 2: [....................]   0%  0 of 20 files, 0 bytes of 130 bytes
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "Old" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+root there True
+$ brodalf-cli drive C:/turns/t.brodalf R:\ New --new
+set up R:\ as "New"
+so "Old" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/turns/t.brodalf R:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/turns/t.brodalf New --scan
+  scanning C:\turns\Docs
+scanned 20 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 20 copied (130 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "New"; 20 written, not read back yet
+backup 2: [....................]   0%  0 of 20 files, 0 bytes of 130 bytes
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "New" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+root there True
+$ brodalf-cli backup C:/turns/t.brodalf Old --scan
+  scanning C:\turns\Docs
+scanned 20 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "Old"; 20 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "New"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "Old" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+root there True
+$ brodalf-cli backup C:/turns/t.brodalf New --scan
+  scanning C:\turns\Docs
+scanned 21 files in 1 folder: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (22 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  21 of 21 files, 146 bytes of 146 bytes, on "New"; 21 written, not read back yet
+backup 2: [++++++++++++++++....]  84%  19 of 21 files, 124 bytes of 146 bytes, on "Old"; 19 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "New" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+$ brodalf-cli recover R:\ C:/turns/r.brodalf
+looking for database copies in R:\
+  database c8991808-adf7-4b51-93ee-ca1c80943873: revision 9, saved 2027-01-01 05:15 (R:/BRODALF/c8991808-adf7-4b51-93ee-ca1c80943873/catalog-r00000009-066edd26.brodalf)
+    20 files in Docs
+  scanning C:\turns\Docs
+  backup root C:\turns\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:/turns/r.brodalf from R:/BRODALF/c8991808-adf7-4b51-93ee-ca1c80943873/catalog-r00000009-066edd26.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "New". If it was backed up after 2027-01-01 05:15, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:/turns/r.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:/turns/r.brodalf "New"
+  brodalf-cli check C:/turns/r.brodalf "Old"
+  Docs was at C:\turns\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+RECOVER NAMES NEW: True
+$ brodalf-cli restore C:/turns/r.brodalf C:/turns/o1
+"Old" is plugged in at R:\
+restoring into C:/turns/o1 (the files go straight in, in their folders)
+restore: 20 restored (130 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+This database was recovered from a drive, and another one was not plugged in since: "New". What was backed up
+there last may be newer than what came back, or missing from it. Plug it in, bring in what it knows, and
+restore again:  brodalf-cli take-in C:/turns/r.brodalf <drive>
+[exit 0]
+
+RESTORE NAMES NEW: True
+
+$ brodalf-cli take-in C:/turns/r.brodalf R:\
+brought in: 1 backup with 2 versions and 2 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+$ brodalf-cli restore C:/turns/r.brodalf C:/turns/o2
+"New" is plugged in at R:/
+restoring into C:/turns/o2 (the files go straight in, in their folders)
+restore: 21 restored (146 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+ALL BACK: True

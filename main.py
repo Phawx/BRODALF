@@ -71,4 +71,4 @@ def from_0290():
         r = subprocess.run([o, *map(str, a)], capture_output=True, text=True); print("0.29.0", a[0], r.returncode, r.stdout[-200:], r.stderr[-200:])
     c, _ = cli("status", t); (s / "p3.txt").write_text("edited since"); cli("backup", t, "Prev", "--scan"); cli("check", t, "Prev"); cli("restore", t, "C:/prev/out")
     print("0.29.0 DATABASE OPENS, RESTORE SAME:", c == 0, tree(s) == tree("C:/prev/out")); d.unplug()
-for f in (same_letter,): step(f)
+for f in (from_0290,): step(f)

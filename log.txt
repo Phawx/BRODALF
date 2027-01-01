@@ -1,0 +1,62 @@
+===== from_0290
+0.29.0 --version 0 brodalf-cli 0.29.0 (b477339)
+ 
+0.29.0 new 0 will back up C:\prev\Docs
+created C:/prev/p.brodalf (database 7bf49d15-1c29-4cba-9274-5e0c882bde9a)
+scan it next:  brodalf-cli scan C:/prev/p.brodalf
+ 
+0.29.0 scan 0   scanning C:\prev\Docs
+scanned 30 files in 1 folder: 30 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+ 
+0.29.0 drive 0 set up Z:\ as "Prev"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/prev/p.brodalf Z:\ write
+ 
+0.29.0 backup 0 ytes of 200 bytes
+  # read back from the drive, + written but not read back yet: verify C:/prev/p.brodalf "Prev" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+ 
+$ brodalf-cli status C:/prev/p.brodalf
+Prev  [plugged in at Z:\]
+  up to date:    30 files (200 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2027-01-01 18:59: 30 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2027-01-01 18:59
+  database copy: revision 5, written 2027-01-01 18:59
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 30 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  30 of 30 files, 200 bytes of 200 bytes, on "Prev"; 30 written, not read back yet
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 200 bytes
+  # read back from the drive, + written but not read back yet: verify C:/prev/p.brodalf "Prev" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:/prev/p.brodalf Prev --scan
+  scanning C:\prev\Docs
+scanned 30 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (12 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  30 of 30 files, 206 bytes of 206 bytes, on "Prev"; 30 written, not read back yet
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 206 bytes
+  # read back from the drive, + written but not read back yet: verify C:/prev/p.brodalf "Prev" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli check C:/prev/p.brodalf Prev
+check: 31 copies: 31 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:/prev/p.brodalf C:/prev/out
+"Prev" is plugged in at Z:\
+restoring into C:/prev/out (the files go straight in, in their folders)
+restore: 30 restored (206 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+0.29.0 DATABASE OPENS, RESTORE SAME: True True

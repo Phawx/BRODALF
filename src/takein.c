@@ -480,6 +480,29 @@ static void disk_settled(taking *k)
     if (one(k->cat, sql) == 0) bd_drive_doubt_over(k->cat, k->drive);
 }
 
+/* A drive of both that is not plugged in, and was not here since the other copy was
+ * last in use: what was found of its disk there holds here too. That it was wiped; that
+ * a disk may be it, wiped, or is one that looks like it; and which disks those are. Only
+ * the drive itself ends that, plugged in (drivefind.c): else a disk that was emptied and
+ * set up under another name counts under both. */
+static int wiped_take(bd_catalog *cat)
+{
+#define NOT_HERE_SINCE "t.m NOT IN (SELECT media_id FROM temp.connected) AND COALESCE(m.last_seen_ms,0) < (SELECT MAX(COALESCE(y.last_seen_ms,0)) FROM theirs.media y)"
+    char sql[1800];
+    snprintf(sql, sizeof(sql),
+             "UPDATE main.media SET standing=(standing & ~%d)|x.bits, wiped_ms=COALESCE(media.wiped_ms, x.wiped_ms), seen_at=CASE WHEN x.bits & %d THEN x.seen_at ELSE media.seen_at END"
+             "  FROM (SELECT t.m AS id, x.seen_at, CASE WHEN x.standing & %d THEN x.wiped_ms END AS wiped_ms,"
+             "    (x.standing & %d) | CASE WHEN x.wiped_ms>COALESCE(m.last_seen_ms,0) THEN x.standing & %d ELSE 0 END AS bits"
+             "   FROM temp.take_media t JOIN theirs.media x ON x.id=t.t JOIN main.media m ON m.id=t.m WHERE NOT t.added AND " NOT_HERE_SINCE ") x"
+             "  WHERE x.id=media.id AND x.bits & ~media.standing;"
+             " INSERT INTO main.settings(key, value) SELECT 'alike_disks:'||t.m, s.value FROM temp.take_media t JOIN theirs.settings s ON s.key='alike_disks:'||t.t"
+             "   JOIN main.media m ON m.id=t.m WHERE t.added OR (" NOT_HERE_SINCE ")"
+             "  ON CONFLICT(key) DO UPDATE SET value=excluded.value||settings.value WHERE settings.value<>excluded.value;",
+             BD_STAND_MAYBE_WIPED, BD_STAND_LIKELY_WIPED, BD_STAND_WIPED, BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART, BD_STAND_WIPED);
+    return bd_exec(cat, sql);
+#undef NOT_HERE_SINCE
+}
+
 static int media_facts(bd_catalog *cat)
 {
     char sql[2600];
@@ -2328,7 +2351,7 @@ bd_status bd_take_in(bd_catalog *cat, const char *copy, const char *secret, int 
         k.drive = drive[0] ? copy_drive(cat, copy) : 0;
         /* job_as -1: what is written of the past is written here. */
         bd_history_as(cat, -1);
-        if (bd_exec(cat, "PRAGMA defer_foreign_keys=ON") != 0 || media_join(&k) != 0 || roots_join(&k) != 0 || jobs_join(&k) != 0 || jobs_add(cat) != 0 || media_facts(cat) != 0 ||
+        if (bd_exec(cat, "PRAGMA defer_foreign_keys=ON") != 0 || media_join(&k) != 0 || roots_join(&k) != 0 || jobs_join(&k) != 0 || jobs_add(cat) != 0 || wiped_take(cat) != 0 || media_facts(cat) != 0 ||
             media_due(&k, through ? k.drive : 0) != 0 ||
             (k.job = job_begin(cat)) <= 0)
             s = fails(&k);

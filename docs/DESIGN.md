@@ -2439,6 +2439,10 @@ their place), contents by checksum.
   so. A file that is not here at all is as it is there: its name, its contents,
   or deleted. So is every file of a root whose folder no scan went through yet
   (`catch_up.<root>`, below): nothing is known of it here, so nothing is said.
+- What was found there of a drive's disk (wiped, or that a disk may be it, wiped, with
+  the disks that look like it: `alike_disks`) holds here too, unless the drive was seen
+  here after the other copy was last in use (`wiped_take`): else a disk that was emptied
+  and set up under another name would count under both.
 - Its alarms come along, or a change of many files there would be news of the ordinary
   kind here ([changes at once](#changes-at-once-that-nobody-was-asked-about)).
 - Files get their places last, all at once (`places_give`), as one may get the

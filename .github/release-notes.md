@@ -4,7 +4,7 @@
 
 **Windows SmartScreen** will warn that the app is from an unknown publisher, because it is not code-signed. Click **More info**, then **Run anyway**.
 
-**How it was tested:** on Linux and on GitHub's Windows machines, with virtual disks that were pulled out, filled up and cut off mid-write, and with thousands of made-up histories compared file by file. Independent reviewers looked at each round of fixes except the last one, for the last two faults they found, which has tests of its own. It has not been tried on real USB drives, so keep a second backup.
+**How it was tested:** on Linux and on GitHub's Windows machines, with virtual disks that were pulled out, filled up and cut off mid-write, and with thousands of made-up histories compared file by file. Independent reviewers looked at each round of fixes. What the last of them found most serious is fixed too, and has tests of its own. It has not been tried on real USB drives, so keep a second backup.
 
 This version is about getting your files back. It fixes the serious faults that reviews of 0.28.0 and of these fixes found.
 
@@ -20,6 +20,7 @@ This version is about getting your files back. It fixes the serious faults that 
 - A drive that was wiped, or whose BRODALF folder was deleted or moved, is noticed under any drive letter and stops counting. If the folder was only moved, BRODALF says where it is and where to put it back.
 - Before each backup, the names and sizes on the drive are compared with the database, so files that are gone are copied again.
 - Two alike disks used one after the other, such as sticks of one make or disks in one dock, are told apart. Where BRODALF cannot tell, it asks, and it does not count copies that it is not sure of.
+- A disk that was emptied and set up under another name never counts twice, also after a lost PC.
 - If you copy a drive to a new one, BRODALF remembers the old one and says which files only it has.
 - A drive with read errors is called that, not hit by ransomware.
 
@@ -36,6 +37,8 @@ This version is about getting your files back. It fixes the serious faults that 
 - When one drive is lost, a restore asks for it, but does not say that another drive has an older version of the file.
 - After a lost PC, a drive that you had marked lost can count again until you back up to its replacement.
 - On a new PC, a restore to an earlier date into the old folder is undone if you then use **Bring them up to date**.
+- On a new PC, a newer drive that the older one does not know, and whose BRODALF folder was moved, is called no backup drive. Use `recover` on it before you set it up as new.
+- After a lost PC, two disks in a dock that gives both one serial number may be called one disk until each was plugged in again, or both at once.
 - A file that you edit directly on the backup drive is called damaged. It stays there.
 - One or two files that ransomware hit before a backup can come back encrypted without being named. The good versions stay on the drive.
 - On a FAT or exFAT disk, a changed file that keeps its size and date is found only when its turn to be read comes, or by `scan --bitrot`.

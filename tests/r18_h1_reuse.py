@@ -169,6 +169,43 @@ def older_of_two(w):
 
 
 @case
+def emptied_before_the_loss(w):
+    """A drive was emptied and set up under another name; then a new PC, with an older
+    drive first. What take-in brings says so of the old name too: one disk never counts
+    under both."""
+    top = w.t
+    for serial, table, anew in (("own", None, True), ("dock", None, True), ("dock", "", False), ("none", None, True), ("none", "", False)):
+        shutil.rmtree(top)
+        w = Desk(CLI, top)
+        w.start()
+        w.cli("target", w.db, "4", code=0)
+        for n in ("blue", "green", "red"):
+            w.stick(n, table, **({"own": {"serial": "WD-" + n, "model": "Stick"}, "dock": DOCK, "none": {"model": "Stick"}}[serial]))
+            w.setup(n, n.capitalize(), n.capitalize(), "--new")
+        w.round("blue", "green", "red")
+        w.format("green")
+        w.setup("green", "Gold", "Gold", "--new")
+        w.round("red")
+        w.swap(None)
+        os.remove(w.db)
+        w.swap("blue")
+        w.cli("recover", w.p("mnt", "D"), w.db)
+        for n, label in (("red", "Red"), ("green", "Gold"), ("blue", "Blue"), ("red", "Red"), ("green", "Gold")):
+            w.swap(n)
+            w.cli("take-in", w.db, w.p("mnt", "D"))
+            w.cli("backup", w.db, label, "--scan")
+        w.swap(None)
+        what = "serial %s, table %r" % (serial, table)
+        w.check(what)
+        w.cli("target", w.db, "2", code=0)
+        for n in ("Red", "Blue"):
+            w.cli("drive-lost", w.db, n, "lost", "--yes", code=0)
+        want(w.js("need", w.db)["files_at_risk"] == 4, what + ": one disk counts as two places", w)
+        want("looks wiped" in w.cli("drives", w.db) or w.drives()["Green"]["uncounted_why"] in ("plug_in_once", "maybe_wiped", "wiped"),
+             what + ": Green stands as if it were there", w)
+
+
+@case
 def both_at_hand(w):
     """Nothing is said with both there, nor of a drive marked lost."""
     w.start()

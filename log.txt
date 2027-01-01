@@ -1,0 +1,114 @@
+
+=== old_version
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot 01-selected
+['v3 (current)', '1/1/2027 1:50 AM', 'Red', 'Good, plugged in; not checked yet', '', '13 bytes', '.versions/Documents/novel.v3.docx', 'v2', '1/1/2027 1:50 AM', 'Red', 'Good, plugged in; not checked yet', '', '11 bytes', '.versions/Documents/novel.v2.docx', 'v1', '1/1/2027 1:50 AM', 'Red', 'Good, plugged in; not checked yet', '', '11 bytes', 'Documents/novel.docx']
+shot 02-ver-0
+  DIALOG [#32768] ''
+      uia-MenuItem 'Restore this version...'
+      uia-MenuItem 'Open in Explorer (on its drive)'
+  -> 'Restore this version...'
+shot 03-ver-1
+  DIALOG [#32770] 'Choose the folder to put this version in.'
+      NamespaceTreeControl 'Namespace Tree Control'
+      SysTreeView32 'Navigation Pane'
+      SHELLDLL_DefView 'ShellView'
+      Static "It keeps the file's own name; nothing there is overwritten."
+      Static 'Folder:'
+      Button 'Choose this folder'
+      Button 'Cancel'
+      ToolbarWindow32 'Navigation buttons'
+      ToolbarWindow32 'Up band'
+      ToolbarWindow32 'Address: Documents'
+      ToolbarWindow32 'Address band'
+      uia-ToolBar 'Command Module'
+      uia-Button '&Help'
+      uia-SplitButton 'Details'
+      uia-Button 'View Slider'
+      uia-Button 'Organize'
+      uia-Button 'New folder'
+      uia-Pane 'Control Host'
+      uia-ScrollBar 'Vertical'
+      uia-Button 'Line up'
+      uia-Thumb 'Position'
+      uia-Button 'Page down'
+      uia-Button 'Line down'
+      uia-TreeItem 'Desktop'
+      uia-TreeItem 'Home'
+      uia-TreeItem 'Start of Quick Access - Desktop (pinned)'
+      uia-TreeItem 'Downloads (pinned)'
+      uia-TreeItem 'Documents (pinned)'
+      uia-TreeItem 'Pictures (pinned)'
+      uia-TreeItem 'Music (pinned)'
+      uia-TreeItem 'End of Quick Access - Videos (pinned)'
+      uia-TreeItem 'This PC'
+      uia-TreeItem 'Network'
+      uia-Pane 'Shell Folder View'
+      uia-List 'Items View'
+      uia-Header 'Header'
+      uia-SplitButton 'Name'
+      uia-Button 'Filter dropdown'
+      uia-SplitButton 'Date modified'
+      uia-SplitButton 'Type'
+      uia-SplitButton 'Size'
+      uia-ListItem 'Visual Studio 18'
+      uia-Tree 'Application Controls'
+      uia-Button 'Back (Alt + Left Arrow)'
+      uia-Button 'Forward (Alt + Right Arrow)'
+      uia-Button 'Recent locations'
+      uia-Button 'Up to "Desktop" (Alt + Up Arrow)'
+      uia-ProgressBar 'Loading'
+      uia-SplitButton 'All locations'
+      uia-SplitButton 'Documents'
+      uia-Button 'Previous Locations'
+      uia-Button 'Refresh "Documents" (F5)'
+      uia-Edit '\r'
+      uia-Button 'Search'
+      uia-MenuBar 'System'
+      uia-Button 'Close'
+  -> folder C:\Me\back\ver
+  LOG+ 1:50:11 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+1:50:11 AM   1 backup drive is plugged in.
+1:50:11 AM   Red is plugged in.
+1:50:11 AM   Scanning C:\Me\Documents
+1:50:11 AM   Scanning C:\Me\Pictures
+1:50:11 AM   Scan done: 21 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 6 deleted; 0 bytes read.
+1:50:38 AM   Restored 1 file (11 bytes) into C:\Me\back\ver.
+shot 04-ver-end
+  GOT {'novel.docx': b'chapter one'}
+=== 40 s
+
+=== deleted_in_place
+shot 05-del-0
+  DIALOG [#32770] 'Deleted files'
+      Static '6 files deleted from your backup roots, most recently deleted first. 6 are new. Restore all of them, or select some (Ctrl+A for every one listed) to restore, mark as seen (they stay restorable) or forget (BRODALF stops tracking them; nothing on the drives is deleted).'
+      Button 'Restore all...'
+      Button 'Restore their folders...'
+      Button 'Mark all new as seen'
+      Button 'Forget selected...'
+      Button 'Close'
+  -> 'Restore all...'
+shot 06-del-1
+  DIALOG [#32770] 'BRODALF'
+      Button 'Put them back where they were'
+      Button 'Choose another folder...'
+      Button 'Cancel'
+      uia-Text 'Where should the 6 deleted files go?'
+      uia-Button 'Close'
+  -> 'Put them back where they were'
+  LOG+ 1:51:00 AM   Putting deleted files back where they were.
+1:51:00 AM   Put 6 files (234 KB) back where they were.
+1:51:00 AM   Scanning C:\Me\Documents
+1:51:00 AM   Scanning C:\Me\Pictures
+1:51:00 AM   Scan done: 27 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 234 KB read. 6 deleted files are back as they were.
+shot 07-del-end
+  PUT BACK SAME: True
+  LOG+ 1:51:09 AM   Scanning C:\Me\Documents
+1:51:09 AM   Scanning C:\Me\Pictures
+1:51:09 AM   Scan done: 27 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+shot 08-scan-after
+$ brodalf-cli need C:\Me\my.brodalf
+0 of 27 files (0 bytes) have no copy yet
+[exit 0]
+
+=== 26 s

@@ -8,7 +8,7 @@ def bye(): G["a"].esc(); G["a"].close(); time.sleep(1)
 def need(): print("  NEED:", cli("need", db, quiet=True)[1][:900])
 def newdrive():
     lab._given.clear(); d = Drive("USB DISK", fs="exfat", mb=700); print("  letter", d.letters); time.sleep(4); return d
-def plug(k): G[k].plug(); time.sleep(4)
+def plug(k): attach(G[k]); time.sleep(4)
 NEW = ("Set it up as a backup drive", "No, set it up as a new drive", "Back up now", "Yes, back up", "Set it up", "Close", "OK")
 BK = ("Back up now", "Back up", "Close", "OK")
 @step
@@ -30,12 +30,12 @@ def s05_blue():
     a = start(); plug("red"); flow(a, "red3", BK); a.see("red3-end"); bye(); G["red"].unplug(); need()
 @step
 def s06_format_red():
-    G["red"].plug(); vol(G["red"], "USB DISK"); G["red"].unplug(); a = start(); plug("red"); a.see("fmt"); flow(a, "fmt", ("Set it up as a backup drive", "Red", "Yes, it was wiped", "Yes", "Set up again", "Set it up again", "Back up now", "Close", "OK"), "Red"); a.see("fmt-end"); truth(G["red"]); bye(); G["red"].unplug(); need()
+    attach(G["red"]); vol(G["red"], "USB DISK"); G["red"].unplug(); a = start(); plug("red"); a.see("fmt"); flow(a, "fmt", ("Set it up as a backup drive", "Red", "Yes, it was wiped", "Yes", "Set up again", "Set it up again", "Back up now", "Close", "OK"), "Red"); a.see("fmt-end"); truth(G["red"]); bye(); G["red"].unplug(); need()
     a = start(); plug("blue"); flow(a, "fmt-blue", BK); a.see("fmt-blue-end"); clicktab(a, 3); a.see("fmt-blue-local"); bye(); G["blue"].unplug(); need()
 @step
 def s07_wrong_answer():
     """Blue is formatted and called a new drive, Green"""
-    G["blue"].plug(); vol(G["blue"], "USB DISK"); G["blue"].unplug(); a = start(); plug("blue"); flow(a, "wrong", NEW, "Green"); a.see("wrong-end"); bye(); G["blue"].unplug(); need()
+    attach(G["blue"]); vol(G["blue"], "USB DISK"); G["blue"].unplug(); a = start(); plug("blue"); flow(a, "wrong", NEW, "Green"); a.see("wrong-end"); bye(); G["blue"].unplug(); need()
 @step
 def s08_red_after_wrong():
     a = start(); plug("red"); flow(a, "redw", BK); a.see("redw-end"); clicktab(a, 3); a.see("redw-local"); bye(); G["red"].unplug(); need(); cli("status", db)

@@ -82,7 +82,7 @@ def lock_first():
     other saved."""
     b, db = setup("lock", drives=())
     slow = subprocess.Popen([CLI, "skip", db, "--add", "AAA"], cwd=WORK, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            env=dict(ENV, LD_PRELOAD=FAIL, SLOW_AT_OPEN="c.brodalf.lock", SLOW_MS="1500"))
+                            env=dict(ENV, LD_PRELOAD=FAIL, SLOW_AT_OPEN="c.brodalf.lock", SLOW_MS="5000"))
     time.sleep(0.5)
     expect(0, ["skip", db, "--add", "BBB"])
     if slow.wait(60) != 0:
@@ -92,7 +92,7 @@ def lock_first():
     new = b + "/n.brodalf"
     slow = subprocess.Popen([CLI, "new", new, b + "/Home"], cwd=WORK, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL,
-                            env=dict(ENV, LD_PRELOAD=FAIL, SLOW_AT_OPEN="n.brodalf.lock", SLOW_MS="1500"))
+                            env=dict(ENV, LD_PRELOAD=FAIL, SLOW_AT_OPEN="n.brodalf.lock", SLOW_MS="5000"))
     time.sleep(0.5)
     write(b + "/Other/x.txt", "x")
     expect(0, ["new", new, b + "/Other"])

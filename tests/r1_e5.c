@@ -49,6 +49,7 @@ static int disks(const char *root, bd_drive_hw *hw)
     snprintf(hw->model, sizeof(hw->model), "Disk");
     if (no_serial) snprintf(hw->disk_id, sizeof(hw->disk_id), "TABLE-%c", of);
     else snprintf(hw->serial, sizeof(hw->serial), "SERIAL-%c", of);
+    snprintf(hw->volume_serial, sizeof(hw->volume_serial), "VOLUME-%c", of); /* one number alone would not be sure */
     hw->disk_bytes = 1000000000;
     snprintf(hw->disk_now, sizeof(hw->disk_now), "%c", of);
     hw->temperature_c = -1;
@@ -242,17 +243,18 @@ int main(void)
     CHECK(bs[0].files_copied == 12);
     CHECK(says(cat, "2 drives stopped answering or were unplugged", "Beta, Gamma"));
 
-    /* A disk that says no serial number, wiped: the look and the question
-     * for a new disk at that place know it as the same drive, not as "not
-     * one of your drives". With its folder renamed, it is not wiped. */
+    /* A disk that says no serial number, wiped: its table's ID and its volume are
+     * those of any disk that the same image was written to, so it may be the drive,
+     * and that is asked. With its folder renamed, it is not wiped. */
     no_serial = 1;
     int64_t delta, is = 0;
     bd_mkdirs(at("drive-D"));
     bd_mkdirs(at("drive-E"));
     REQUIRE_OK(bd_media_init(cat, at("drive-D"), "Delta", 0, &delta), cat);
     empty(cat, "drive-D");
-    CHECK(bd_media_look_all(cat) == 1 && drive(cat, delta).wiped == 1);
-    CHECK(bd_media_match_disk(cat, at("drive-D"), &is) == BD_OK && is == delta);
+    CHECK(bd_media_look_all(cat) == 1 && drive(cat, delta).wiped == 0 && bd_media_look(cat, delta) == BD_DRIVE_MAYBE_WIPED);
+    CHECK(bd_media_match_disk(cat, at("drive-D"), &is) == BD_ERR_NOT_FOUND && is == 0);
+    CHECK(bd_media_maybe_erased(cat, at("drive-D"), NULL, &is, 1) == 1 && is == delta);
     is = 0;
     CHECK(bd_media_match_disk(cat, at("drive-E"), &is) == BD_ERR_NOT_FOUND && is == 0);
     CHECK(bd_rename_noreplace(at("aside-D"), at("drive-D/BRODALF")) == 0);

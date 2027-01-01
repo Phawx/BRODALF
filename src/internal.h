@@ -601,6 +601,7 @@ void bd_note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_
  * it is another disk, or it is the volume of another drive or a backup root.
  * bd_media_disk_elsewhere: the same for a disk that is somewhere else. */
 int bd_wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root);
+int bd_volume_of_its_own(bd_catalog *cat, int64_t media_id, const char *root);
 /* The folder path, on the volume whose top is top: malloc'd, or NULL when it is a
  * volume's top itself. */
 char *bd_same_place_on(const char *path, const char *top);
@@ -608,8 +609,11 @@ char *bd_same_place_on(const char *path, const char *top);
  * disk is there, or one that may be it (wherever it is plugged in). */
 int bd_wiped_disk_there(bd_catalog *cat, int64_t media_id, const char *root);
 int bd_media_disk_elsewhere(bd_catalog *cat, int64_t media_id, const char *root);
-/* The drive is plugged in with its ID file, on a volume with this serial number. */
-void bd_media_found_there(bd_catalog *cat, int64_t media_id, const char *volume);
+/* The drive is plugged in with its ID file, on the disk that hw was read of. */
+void bd_media_found_there(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw);
+/* The drive was just set up at root: every disk that looks like one of the drives and was
+ * seen without copies is not it either. */
+void bd_media_told_begin(bd_catalog *cat, int64_t media_id, const char *root);
 /* The database was recovered from copy: the drive that is on is where the copy
  * is, in whatever folder that is; or, where it cannot be used like that, it
  * stands as moved. */

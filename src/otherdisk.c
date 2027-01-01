@@ -54,7 +54,7 @@ static const struct { const char *name, *cols; } SMALL[] = {
 
 /* Settings of one drive: "<name>:<its number>". */
 static const char *const KEYS[] = {"looked", "look_due", "renamed_inside", "unlisted", "unlisted_due", "unlisted_seen", "unlisted_apart",
-                                   "older_folder", "put_back", "likely_its_disk", "taken_for_it", "not_its_disk"};
+                                   "older_folder", "put_back", "alike_disks"};
 #define N_KEYS ((int)(sizeof(KEYS) / sizeof(KEYS[0])))
 
 /* key: room for 40 characters. */
@@ -408,7 +408,7 @@ static int64_t set_aside(bd_catalog *cat, int64_t drive, int maybe, int not_so)
     int was = number(cat, "SELECT COUNT(*) FROM temp.media_was WHERE id=?1", drive, 0) != 0;
     snprintf(sql, sizeof(sql), "UPDATE media SET (" DISK_COLS ")=(SELECT " DISK_COLS " FROM %s w WHERE w.id=?1) WHERE id=?2", was ? "temp.media_was" : "main.media");
     if (run(cat, sql, drive, id, 0, NULL) != 0 || rows_copy(cat, drive, id) != 0) return 0;
-    bd_drive_stand(cat, id, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED | not_so);
+    bd_drive_stand(cat, id, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART | BD_STAND_MAYBE_WIPED | not_so);
     run(cat, "UPDATE media SET last_root=(SELECT value FROM settings WHERE key='was_at:'||?2) WHERE id=?1 AND EXISTS(SELECT 1 FROM settings WHERE key='was_at:'||?2)", id, drive, 0, NULL);
     uuid_for(cat, id, drive, uuid);
     if (run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", id, 0, 0, uuid) != 0) return 0;
@@ -458,12 +458,12 @@ int bd_other_disk_keep(bd_catalog *cat, int64_t drive, const char *root, const b
                                       : "INSERT INTO temp.disk_was SELECT ?2," DISK_COLS " FROM main.media WHERE id=?1", drive, other, 0, NULL) != 0 ||
                          /* Where it is now, and how much is free there, was read just now. */
                          run(cat, "INSERT INTO temp.disk_was SELECT ?2,m.last_root,m.total_bytes,m.free_bytes,m.last_seen_ms,o.disk_id,"
-                                  "(o.standing & ~(1|2|4|8|256|2048|4096|" BD_STR(BD_STAND_MAYBE_OTHER_NO) ")) | (m.standing & (1|2|8)),m.retired_ms,m.doubt_root,m.doubt_other,"
+                                  "(o.standing & ~(1|2|4|8|256|2048|4096|32768|" BD_STR(BD_STAND_MAYBE_OTHER_NO) ")) | (m.standing & (1|2|8)),m.retired_ms,m.doubt_root,m.doubt_other,"
                                   "NULL,o.write_refused,o.write_refused_ms,o.setup_ms,o.through_job,0,o.gone_looked,o.strays FROM main.media m, main.media o WHERE m.id=?2 AND o.id=?1", other, drive, 0, NULL) != 0 ||
                          run(cat, swap, drive, other, 0, NULL) != 0 || bd_exec(cat, "DROP TABLE temp.disk_was") != 0
                      ? -1
                      : 0;
-        bd_drive_stand(cat, other, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_MAYBE_WIPED | not_so);
+        bd_drive_stand(cat, other, maybe ? BD_STAND_MAYBE_OTHER : 0, BD_STAND_TWICE | BD_STAND_MOVED | BD_STAND_LIKELY_WIPED | BD_STAND_TOLD_APART | BD_STAND_MAYBE_WIPED | not_so);
         uuid_for(cat, other, drive, uuid);
         if (!rc) rc = run(cat, "UPDATE media SET uuid=?4 WHERE id=?1", other, 0, 0, uuid);
     } else {
@@ -628,7 +628,7 @@ int64_t bd_other_disk_beside(bd_catalog *cat, int64_t drive, const char *root, b
     if (ok) {
         /* Marked lost, and here it is. */
         run(cat, "UPDATE media SET retired_ms=NULL, standing=standing & ~3 WHERE id=?1 AND retired_ms IS NOT NULL", other, 0, 0, NULL);
-        bd_media_found_there(cat, other, hw.volume_serial);
+        bd_media_found_there(cat, other, &hw);
         if (read) {
             bd_hw_keep(cat, other, &hw);
             bd_disk_resolve(cat, other, 0, root, &hw, 1, NULL);

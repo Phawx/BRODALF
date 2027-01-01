@@ -320,6 +320,8 @@ typedef struct {
     const char *a, *b;   /* what the two say; the device is of when both are plugged in */
     int alone, said;     /* never plugged in together: one disk or two? what is said? */
     int together;        /* the truth, that their devices tell */
+    int alike;           /* the second one may be the first, wiped: said to be a new drive, it leaves the
+                          * first one's copies uncounted until that one was plugged in once */
 } pair;
 
 /* Alone, the first is unplugged as the second is set up. In doubt they are
@@ -329,40 +331,40 @@ static const pair PAIRS[] = {
     /* Serial numbers. */
     {"two serial numbers", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-B002|" TB "|VOL-B|blk:8:16|gpt:b/" TB, TWO, NOTHING, TWO},
     {"two partitions, one serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0@8:1|gpt:a/" TB, "D|SER-A001|" TB "|VOL-B|blk:8:0@8:2|gpt:a/" TB, ONE,
-     SAME_DISK, ONE},
-    {"one serial number in other letters", "D |ser-a001|" TB "|VOL-A|blk:8:0@8:1|", "d| SER-A001|" TB "|VOL-B|blk:8:0@8:2|", ONE, SAME_DISK, ONE},
+     SAME_DISK, ONE, 1},
+    {"one serial number in other letters", "D |ser-a001|" TB "|VOL-A|blk:8:0@8:1|", "d| SER-A001|" TB "|VOL-B|blk:8:0@8:2|", ONE, SAME_DISK, ONE, 1},
     /* USB cases that give every disk in them one serial number. Two disks of
      * one size, one after the other in one case, read as one disk where they
      * say no more: counted once until both are plugged in. With a partition
      * table's ID each, the second is another disk once it is set up as one. */
     {"one case number, two disks of a size", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|", "Case|0123456789AB|" TB "|VOL-B|blk:8:16|", ONE, SAME_DISK,
-     TWO},
+     TWO, 1},
     {"one case number, two table IDs", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|0123456789AB|" TB "|VOL-B|blk:8:16|gpt:b/" TB, TWO,
-     NOTHING, TWO},
+     NOTHING, TWO, 1},
     {"one case number, two sizes", "Case|0123456789AB|" TB "|VOL-A|blk:8:0|", "Case|0123456789AB|4000787030016|VOL-B|blk:8:16|", TWO, NOTHING, TWO},
-    {"one number, two models", "CaseX|0123456789AB|" TB "|VOL-A|blk:8:0|", "CaseY|0123456789AB|" TB "|VOL-B|blk:8:16|", TWO, NOTHING, TWO},
+    {"one number, two models", "CaseX|0123456789AB|" TB "|VOL-A|blk:8:0|", "CaseY|0123456789AB|" TB "|VOL-B|blk:8:16|", TWO, NOTHING, TWO, 1},
     /* Serial numbers that are none. */
-    {"zeros are no serial number", "D|00000000|" TB "|VOL-A|blk:8:0|", "D|00000000|" TB "|VOL-B|blk:8:16|", TWO, UNTOLD, TWO},
-    {"three letters are no serial number", "D|ABC|" TB "|VOL-A|blk:8:0|", "D|ABC|" TB "|VOL-B|blk:8:16|", TWO, UNTOLD, TWO},
+    {"zeros are no serial number", "D|00000000|" TB "|VOL-A|blk:8:0|", "D|00000000|" TB "|VOL-B|blk:8:16|", TWO, UNTOLD, TWO, 1},
+    {"three letters are no serial number", "D|ABC|" TB "|VOL-A|blk:8:0|", "D|ABC|" TB "|VOL-B|blk:8:16|", TWO, UNTOLD, TWO, 1},
     /* No serial number, a partition table's ID. */
-    {"two partitions, one table ID", "||" TB "|VOL-A|blk:8:0@8:1|gpt:a/" TB, "||" TB "|VOL-B|blk:8:0@8:2|gpt:a/" TB, ONE, SAME_DISK, ONE},
+    {"two partitions, one table ID", "||" TB "|VOL-A|blk:8:0@8:1|gpt:a/" TB, "||" TB "|VOL-B|blk:8:0@8:2|gpt:a/" TB, ONE, SAME_DISK, ONE, 1},
     {"two table IDs", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-B|blk:8:16|mbr:b/" TB, TWO, NOTHING, TWO},
     /* A sector copy of a partitioned disk: one until both are seen. */
-    {"sector copy, table ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-A|blk:8:16|gpt:a/" TB, ONE, SAME_DISK, TWO},
+    {"sector copy, table ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-A|blk:8:16|gpt:a/" TB, ONE, SAME_DISK, TWO, 1},
     {"sector copy to a bigger disk", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||4000787030016|VOL-A|blk:8:16|gpt:a/4000787030016", TWO, NOTHING, TWO},
     {"one table, its size rounded by a case", "||" TB "|VOL-A|blk:8:0@8:1|gpt:a/" TB, "||1000204140544|VOL-B|blk:8:0@8:2|gpt:a/1000204140544", ONE,
-     SAME_DISK, ONE},
+     SAME_DISK, ONE, 1},
     /* The table's ID is one, the serial number is not: one disk in two USB
      * cases, or a sector copy made a drive of its own, which is counted: two,
      * and said until both are plugged in. */
-    {"one table ID, two serial numbers", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "E|SER-B002|" TB "|VOL-B|blk:8:16|gpt:a/" TB, TWO, MAYBE, TWO},
+    {"one table ID, two serial numbers", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "E|SER-B002|" TB "|VOL-B|blk:8:16|gpt:a/" TB, TWO, MAYBE, TWO, 1},
     {"one table ID, one says a serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0@8:1|gpt:a/" TB, "||" TB "|VOL-B|blk:8:0@8:2|gpt:a/" TB, ONE,
-     SAME_DISK, ONE},
+     SAME_DISK, ONE, 1},
     /* A volume's serial number alone: two folders of a volume, or a sector
      * copy: one, and said as what it is. */
-    {"two folders of a volume", "||" TB "|1A2B-3C4D|blk:8:0@8:1|", "||" TB "|1A2B-3C4D|blk:8:0@8:1|", ONE, SAME_VOLUME, ONE},
-    {"sector copy, volume number", "||" TB "|1A2B-3C4D|blk:8:0|", "||" TB "|1A2B-3C4D|blk:8:16|", ONE, SAME_VOLUME, TWO},
-    {"volume number, one says a serial number", "D|SER-A001|" TB "|1A2B-3C4D|blk:8:0|", "||" TB "|1A2B-3C4D|blk:8:16|", ONE, SAME_VOLUME, TWO},
+    {"two folders of a volume", "||" TB "|1A2B-3C4D|blk:8:0@8:1|", "||" TB "|1A2B-3C4D|blk:8:0@8:1|", ONE, SAME_VOLUME, ONE, 1},
+    {"sector copy, volume number", "||" TB "|1A2B-3C4D|blk:8:0|", "||" TB "|1A2B-3C4D|blk:8:16|", ONE, SAME_VOLUME, TWO, 1},
+    {"volume number, one says a serial number", "D|SER-A001|" TB "|1A2B-3C4D|blk:8:0|", "||" TB "|1A2B-3C4D|blk:8:16|", ONE, SAME_VOLUME, TWO, 1},
     {"volume number, two sizes", "||" TB "|1A2B-3C4D|blk:8:0|", "||64000000000|1A2B-3C4D|blk:8:16|", TWO, UNTOLD, TWO},
     {"volume number, two serial numbers", "D|SER-A001|" TB "|1A2B-3C4D|blk:8:0|", "D|SER-B002|" TB "|1A2B-3C4D|blk:8:16|", TWO, NOTHING, TWO},
     /* Too little: two, and drives says that it cannot be told. */
@@ -373,28 +375,16 @@ static const pair PAIRS[] = {
     {"one says a serial number, one nothing", "D|SER-A001|" TB "|VOL-A|blk:8:0|", "||||blk:8:16|", TWO, UNTOLD, TWO},
 };
 
-/* The two disks say one volume number. */
-static int one_volume(const pair *p)
-{
-    char v[2][64];
-    for (int k = 0; k < 2; k++) {
-        const char *says = k ? p->b : p->a;
-        for (int i = 0; i < 4; i++) field(&says, v[k], sizeof(v[k]));
-    }
-    return v[0][0] && !strcmp(v[0], v[1]);
-}
-
-/* The volume of the first drive is there, as far as it says, and nothing at
- * the drive's place: likely wiped, so it does not count while that is so. */
-static int g_emptied;
+/* The first one looked like the second and was not plugged in since. */
+static int g_told;
 
 static void expect_pair(bd_catalog *cat, int64_t first, int64_t second, const char *first_name, int want, int said)
 {
     says a = of(cat, first), b = of(cat, second);
     int one = a.disk > 0 && a.disk == b.disk;
     if (want >= 0) CHECK(one == want);
-    CHECK(places(cat) == (one ? 1 : 2));
-    CHECK(a.counts == !g_emptied && a.maybe_wiped == (g_emptied ? 2 : 0) && b.counts && !a.suspect && !b.suspect);
+    CHECK(places(cat) == (one || g_told ? 1 : 2));
+    CHECK(a.counts == !g_told && a.maybe_wiped == (g_told ? 3 : 0) && b.counts && !a.suspect && !b.suspect);
     CHECK((b.same_id == first && !strcmp(b.same, first_name)) == one);
     int got = one ? (b.volume_only ? SAME_VOLUME : SAME_DISK) : b.maybe[0] ? MAYBE : a.untold || b.untold ? UNTOLD : NOTHING;
     if (said >= 0 && got != said) {
@@ -427,9 +417,7 @@ static void test_pairs(void)
             CHECK(want < 0 || (before == one) == (want == ONE));
             /* Together a clone is known for one, and nothing is in doubt. */
             int said = !both ? p->said : want == ONE ? SAME_DISK : p->said == UNTOLD ? UNTOLD : -1;
-            /* The top of the volume is the first one's place, and the second is
-             * in a folder of it. (At one place, the person says which it is.) */
-            g_emptied = g_folder && swapped && want == ONE && one_volume(p);
+            g_told = !both && p->alike;
             expect_pair(cat, one, two, n1, want, said);
             if (both) CHECK(!of(cat, two).maybe[0] && !of(cat, two).volume_only);
             /* The next command, each plugged in alone: as learnt. */
@@ -437,7 +425,7 @@ static void test_pairs(void)
             if (both) unplug(cat, one, n1);
             plug(cat, n2, NULL);
             expect_pair(cat, one, two, n1, want, said);
-            g_emptied = 0;
+            g_told = 0;
             unplug(cat, two, n2);
             plug(cat, n1, NULL);
             expect_pair(cat, one, two, n1, want, said);
@@ -621,8 +609,8 @@ static void test_more(void)
     bd_catalog_close(cat);
 
     /* A clone of a clone: the first two are told apart, and their number
-     * tells no third one. It is not taken for either, and said to be in doubt
-     * until it is seen beside the one it may be. */
+     * tells no third one. It is not taken for either, and each of them counts
+     * again once it was there. */
     snprintf(g_case, sizeof(g_case), "a third disk with a number two have");
     cat = begin(PC);
     a = set_up(cat, "A", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB);
@@ -631,9 +619,12 @@ static void test_more(void)
     unplug(cat, a, "A");
     unplug(cat, b, "B");
     int64_t c = set_up(cat, "C", "||" TB "|VOL-A|blk:8:32|gpt:a/" TB);
-    CHECK(of(cat, c).disk != of(cat, a).disk && of(cat, c).disk != of(cat, b).disk && !strcmp(of(cat, c).maybe, "A"));
+    CHECK(of(cat, c).disk != of(cat, a).disk && of(cat, c).disk != of(cat, b).disk);
+    CHECK(of(cat, a).maybe_wiped == 3 && of(cat, b).maybe_wiped == 3 && places(cat) == 1); /* said to be a drive of its own: they are to be seen */
     plug(cat, "A", NULL);
-    CHECK(!of(cat, c).maybe[0] && places(cat) == 3);
+    CHECK(!of(cat, c).maybe[0] && places(cat) == 2); /* C may be B, wiped, as well: B was not there since */
+    plug(cat, "B", NULL);
+    CHECK(places(cat) == 3);
     whole(cat);
     bd_catalog_close(cat);
 
@@ -785,8 +776,11 @@ static void test_wiped(void)
     static const struct { const char *name, *was, *now; int wiped, maybe; } HOW[] = {
         {"formatted, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:a/" TB, 1, 0},
         {"re-partitioned, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-A001|" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 2}, /* or another disk in one dock */
-        {"formatted in another case", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|CASE-77|" TB "|VOL-N|blk:8:16|gpt:a/" TB, 1, 0},
-        {"formatted, table's ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:a/" TB, 1, 0},
+        {"formatted in another case", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Case|CASE-77|" TB "|VOL-N|blk:8:16|gpt:a/" TB, 0, 2}, /* or another one written from the same image */
+        {"formatted, table's ID", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:a/" TB, 0, 2},
+        {"emptied, table's ID and volume number", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, 0, 2},
+        {"emptied, serial number", "D|SER-A001|" TB "|VOL-A|blk:8:0|", "D|SER-A001|" TB "|VOL-A|blk:8:0|", 1, 0},
+        {"one image on two disks", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB, "D|SER-B002|" TB "|VOL-A|blk:8:16|gpt:a/" TB, 0, 2},
         /* The one number it had is gone, or another: it may be any disk. */
         {"re-partitioned, no serial number", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 2},
         {"formatted, no number", "||" TB "|VOL-A|blk:8:0|", "||" TB "|VOL-N|blk:8:0|", 0, 2},
@@ -795,7 +789,7 @@ static void test_wiped(void)
         {"another make", "||" TB "|VOL-A|blk:8:0|gpt:a/" TB, "Other||" TB "|VOL-N|blk:8:0|gpt:n/" TB, 0, 0},
         /* Another partition got its letter: it is not gone from its own. */
         {"several partitions", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB "|2", "D|SER-A001|" TB "|VOL-A|blk:8:0|gpt:a/" TB "|2", 1, 0},
-        {"emptied, volume number", "||" TB "|V-AAAA|blk:8:0|", "||" TB "|V-AAAA|blk:8:0|", 1, 0},
+        {"emptied, volume number", "||" TB "|V-AAAA|blk:8:0|", "||" TB "|V-AAAA|blk:8:0|", 0, 2},
         {"another disk", "D|SER-A001|" TB "|VOL-A|blk:8:0|", "D|SER-B002|" TB "|VOL-B|blk:8:16|", 0, 0},
     };
     for (size_t i = 0; i < sizeof(HOW) / sizeof(HOW[0]); i++) {
@@ -897,7 +891,7 @@ static void test_elsewhere(void)
         cat = again(cat);
         bd_mkdirs(at(in("M")));
         bd_media_note_wiped(cat);
-        CHECK(places(cat) == (HOW[i].is != 2 && !(HOW[i].is && strstr(HOW[i].now, "VOL-A")) && !(HOW[i].is && strstr(HOW[i].now, "V-AAAA"))));
+        CHECK(places(cat) == !(HOW[i].is && (strstr(HOW[i].now, "VOL-A") || strstr(HOW[i].now, "V-AAAA")) && !strstr(HOW[i].now, "CASE-77")));
         whole(cat);
         bd_catalog_close(cat);
     }
@@ -909,6 +903,11 @@ static void test_elsewhere(void)
     int64_t a = set_up(cat, "A", "Stick||" TB "|VOL-A|blk:8:0|gpt:a/" TB), b;
     unplug(cat, a, "A");
     b = set_up(cat, "B", "Stick||" TB "|VOL-B|blk:8:16|gpt:b/" TB);
+    bd_media_note_wiped(cat);
+    CHECK(places(cat) == 1 && of(cat, a).maybe_wiped == 3); /* B may be A, whatever was said, until A was there */
+    plug(cat, "A", NULL);
+    CHECK(places(cat) == 2 && !of(cat, a).maybe_wiped);
+    unplug(cat, a, "A");
     bd_media_note_wiped(cat);
     CHECK(places(cat) == 2 && !of(cat, a).maybe_wiped);
     /* Nor when it is emptied: that one is the other drive. */

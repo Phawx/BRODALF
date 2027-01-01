@@ -867,10 +867,10 @@ volume, so two of its partitions count once also when they were never
 plugged in together, and a drive on the same disk as your files does not
 count for them. In doubt two are taken for one, as a copy too few is safer
 than one too many: a disk and its sector-by-sector copy count once until both
-are plugged in at once. Two disks used one after the other in a dock or USB case
-that gives every disk in it the same number are asked about (below), and are two
-once you said that the second is a new drive, if their partition tables differ,
-as they do unless one is a copy of the other. A disk with the same
+are plugged in at once. Two disks used one after the other that look alike (one
+dock or USB case gives every disk in it the same number, sticks written from one
+image have the same partition table ID) are asked about (below), and are two once
+you said that the second is a new drive and the first was plugged in again. A disk with the same
 partition table ID but another serial number (one disk in two USB cases, or
 a disk and its clone) counts as another one, and the window's headline,
 `need`, `at-risk`, `status` and `drives` say that the two may be one
@@ -964,10 +964,11 @@ with none of its copies left on the disk as they were written, only
 and its copies are not counted again. In the window app the wiped question
 comes before the name, and says that the old copies went with the wipe. Its
 default is the drive that the disk is by its own numbers. Where nothing but its
-make and size, or a number that a dock gives every disk in it, speaks for one of
-your drives, **No, set it up as a new drive** comes first and is the default. Of several such
-disks used in turn, the answer for one says nothing of the others: until each is answered for,
-or the drive itself is plugged in, its copies do not count. A drive plugged in while
+make and size, or one number that other disks can have as well, speaks for one of
+your drives, **No, set it up as a new drive** comes first and is the default, then **No, it is
+another disk, not for backups**. Whatever you answer, the copies on the other drives that it may
+be count again once each was plugged in: that alone shows that it is another disk, so a wrong
+answer never has a file counted twice. A drive plugged in while
 BitLocker keeps it locked is not taken for a wiped one, nor for a new disk:
 nothing on it can be read, so the window says "Blue WD is locked by
 BitLocker: unlock it in Explorer", watches for the unlock while that
@@ -1104,9 +1105,9 @@ wiped or reformatted drive) says which drive that was and gives the
 `drive ... --wiped "NAME"` command, and so does the refusal of a name that
 another drive has, and a drive named by its name whose last folder is
 there with no drive ID of this database.
-A drive whose own disk is found so, by its serial number, its partition
-table's ID, or its size with its volume's serial number, with nothing on it that
-says it is another one, without its BRODALF folder or with the folder and none of its copies in it, **looks
+A drive whose own disk is found so, by two numbers that do not come from one
+another (its own serial number, and its partition table's ID or its volume's
+serial number), with none that speaks against it, without its BRODALF folder or with the folder and none of its copies in it, **looks
 wiped**:
 its copies stop counting, the window offers **Set it up again...**, and
 `need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
@@ -1121,13 +1122,19 @@ It makes no difference at which letter or folder the disk turns up, whether
 the drive was set up in a folder that is gone now, or whether another drive's
 BRODALF folder was copied over its own. When the disk looks like the drive's
 but does not say for sure that it is, it may be the drive, wiped, or another
-disk: one of the same make and size that says no serial number, or one with the
+disk: one of the same make and size that says no serial number, one with the
 same serial number and another partition table, as a second disk in the same dock,
-USB case or card reader has. The drive then **may be wiped**: its copies do not
-count for now, and both ways on are said, `drive ... <name> --new` for another
-disk and `drive ... --wiped NAME` for the drive itself (**Set that disk up...** in
-the window asks which). Once you said that it is a new drive, the two are two disks,
-and the first counts again as before; so it does when it is plugged in. Where the disk there says nothing at
+USB case or card reader has, or one with the same partition table ID alone, as
+sticks written from one image have. The drive then **may be wiped**: its copies do not
+count for now, which does not mean that they are gone. If the drive is at hand, plug it
+in: that settles it for good, and its copies count again. Else say what that disk is
+(**Say what that disk is...** in the window): another disk, as a new drive (`drive ...
+<name> --new`) or not for backups (`drive ... --not-for-backups`, or **Never ask about
+this drive** in the window), or the drive itself, wiped (`drive ... --wiped NAME`). Told
+that it is another disk, BRODALF does not ask again; the drive's copies count from when it
+was plugged in once, and until then `need`, `drives` and the window say **Plug it in
+once**. If it never turns up because that disk was it after all, mark it lost: its copies
+did not count meanwhile. Where the disk there says nothing at
 all of itself, such as a folder nothing is mounted at, BRODALF only asks, and
 the copies count. A drive that turns up again with its
 BRODALF folder counts again, as it did before.
@@ -1817,6 +1824,7 @@ brodalf-cli restore family.brodalf D:\restored --changed  # only the files chang
 brodalf-cli restore family.brodalf D:\restored --before-change   # everything: what that change hit as before it, all else newest
 brodalf-cli restore family.brodalf D:\newer --before-change --before "2026-12-01 14:30" --not-sure   # ... the newer versions of those of which it cannot be told
 brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as the last scan before then found it, under the name it had
+brodalf-cli drive family.brodalf E:\ --not-for-backups   # another disk than the drive it looks like: not asked about again
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there
@@ -3287,11 +3295,11 @@ limits of the new work:
   one, and so has a volume copied with its serial number: they count once
   until both are plugged in at once, and from then on apart. Two disks used
   in turn in a dock or USB case that gives each the same serial number are two
-  once the second was set up as a new drive and its partition table's ID is
-  another; where no such ID is read, they count once until both are plugged in at
-  once. A drive that was partitioned anew looks the same as a second disk there:
-  set up as a new drive, what was on it goes on counting until you mark the old
-  drive lost. A disk with no partition table (most "superfloppy"
+  once the second was set up as a new drive, its partition table's ID is another,
+  and the first was plugged in again; where no such ID is read, they count once
+  until both are plugged in at once. Disks written from one image and used in one
+  such dock look like one disk that was formatted: the first is said to look wiped
+  until it is plugged in again. A disk with no partition table (most "superfloppy"
   sticks) and no serial number is told only while plugged in with another
   drive, as `drives` says. Windows reads the partition table without
   administrator rights; on Linux it comes from udev's database

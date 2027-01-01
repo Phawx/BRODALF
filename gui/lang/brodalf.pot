@@ -5796,11 +5796,11 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
 
 msgid ""
-"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
 
 msgid "only on a drive that does not count"
@@ -6037,6 +6037,9 @@ msgid ""
 msgstr ""
 
 msgid "Drive may be wiped: does not count until it is plugged in"
+msgstr ""
+
+msgid "Good, counts once the drive was plugged in"
 msgstr ""
 
 msgid ""
@@ -6356,12 +6359,16 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or another disk. Plug this drive in, or plug that disk in and say which it is."
+"Its copies do not count for now, as it is not sure that it has them: a disk that was at %ls looked like it and had none of them. Plug this drive in: that settles it. Or plug that disk in and say what it is."
 msgstr ""
 
 #, c-format
 msgid ""
-"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."
+"Its copies do not count for now, as it is not sure that it has them: the disk at %ls looks like it and has none of them. Plug this drive in: that settles it. Or say what that disk is: this drive, wiped, or another one."
+msgstr ""
+
+msgid ""
+"Plug it in once, so that BRODALF sees that it is another disk than the one that looks like it. Its copies count from then on."
 msgstr ""
 
 msgid ""
@@ -8052,7 +8059,7 @@ msgstr ""
 msgid " (location: "
 msgstr ""
 
-msgid "Set that disk up..."
+msgid "Say what that disk is..."
 msgstr ""
 
 msgid "Set up another drive..."
@@ -8234,7 +8241,11 @@ msgstr ""
 
 #, c-format
 msgid ""
-"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"
+"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or it is said what that disk is"
+msgstr ""
+
+msgid ""
+"plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on"
 msgstr ""
 
 #, c-format
@@ -9565,7 +9576,7 @@ msgstr ""
 
 #, c-format
 msgid ""
-"If %ls was wiped or is gone for good, mark it lost in Drives...: until then its copies keep counting."
+"By its own numbers the disk at %ls is %ls. If it is another disk all the same, plug %ls in once: BRODALF sees it then."
 msgstr ""
 
 #, c-format
@@ -10866,7 +10877,16 @@ msgstr[1] ""
 
 msgid ""
 "No, set it up as a new drive\n"
-"The drives below are other disks, then: their copies count as before."
+"The drive below is another disk, then. Plug it in once, so that BRODALF sees it: its copies count from then on."
+msgid_plural ""
+"No, set it up as a new drive\n"
+"The drives below are other disks, then. Plug each in once, so that BRODALF sees it: their copies count from then on."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"No, it is another disk, not for backups\n"
+"BRODALF does not ask about it again. Settings... can ask again."
 msgstr ""
 
 msgid ""
@@ -10879,9 +10899,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.\n"
+"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make, or in one dock, can look the same.\n"
 "\n"
-"Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
+"Is such a drive at hand? Choose Cancel and plug it in: that settles it. Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
 msgstr ""
 
 #, c-format
@@ -15040,6 +15060,9 @@ msgstr ""
 msgid "Its folder was moved"
 msgstr ""
 
+msgid "Plug it in once"
+msgstr ""
+
 msgid "May be wiped"
 msgstr ""
 
@@ -15191,6 +15214,10 @@ msgstr ""
 
 #, c-format
 msgid "%ls may be wiped"
+msgstr ""
+
+#, c-format
+msgid "plug in %ls once"
 msgstr ""
 
 #, c-format

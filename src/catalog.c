@@ -153,7 +153,7 @@ static const char *SCHEMA_SQL =
     "  wiped_ms INTEGER,"                /* when it was found wiped */
     /* Its folder was found under another name or place (BD_STAND_MOVED): what was
      * moved, and where it belongs; or the disk that may be it, wiped
-     * (BD_STAND_LIKELY_WIPED), in seen_at alone. */
+     * (BD_STAND_LIKELY_WIPED): in belongs_at too while it is plugged in. */
     "  seen_at TEXT, belongs_at TEXT,"
     "  secondary INTEGER NOT NULL DEFAULT 0," /* 1: an extra place for starred files (Dropbox folder, share): not one of the N copies; 2: another disk
                                                * with the ID of a drive, its uuid that one's, '~' and what tells the disk (otherdisk.c) */

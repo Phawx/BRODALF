@@ -640,7 +640,7 @@ static bd_status plugged_in(bd_catalog *cat, int64_t media_id, const char *root,
     bd_other_disk_before(cat, media_id);
     bd_status s = bd_media_record_connected(cat, media_id, root);
     if (s == BD_OK) {
-        bd_media_found_there(cat, media_id, hw.volume_serial);
+        bd_media_found_there(cat, media_id, &hw);
         keep_hardware(cat, media_id, root, read, &hw, log, log_ctx);
     }
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "record connected drive");
@@ -912,10 +912,14 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
                            root, mf.label);
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
     }
+    /* A drive of its own: it is none of those that it looks like. */
+    if (!secondary) bd_media_another_disk(cat, root, id);
     bd_status s = plugged_in(cat, id, root, NULL, NULL);
-    if (s == BD_OK && !secondary) disk_of_its_own(cat, id, root);
+    if (s == BD_OK && !secondary) {
+        bd_media_told_begin(cat, id, root);
+        disk_of_its_own(cat, id, root);
+    }
     if (bd_txn_end(cat, txn, s == BD_OK) != 0 && s == BD_OK) s = bd_fail_db(cat, "add drive");
-    /* Set up as a new drive: it is no other one that it only looked like. */
     if (s == BD_OK && !secondary) bd_media_note_wiped(cat);
     if (s == BD_OK && out_media_id) *out_media_id = id;
     /* Every drive gets the latest catalog as soon as it is added. A copy
@@ -1079,6 +1083,8 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
         const char *serial = (const char *)sqlite3_column_text(q, 5);
         if (tells && serial && bd_serial_tells(serial) && !bd_same_serial(serial, me.serial)) continue;
         if (!bd_disk_sizes_fit(sqlite3_column_int64(q, 7), me.bytes)) continue;
+        /* Said to be another disk before, or known to be: not asked again. */
+        if (bd_told_apart(cat, sqlite3_column_int64(q, 0), &me)) continue;
         const char *seen = (const char *)sqlite3_column_text(q, 6); /* found there as one that may be it (BD_STAND_LIKELY_WIPED) */
         int looks = seen && *seen && bd_one_volume(seen, root); /* or in a folder of it */
         if (!(here || looks || (named && sized) || (away && (named || sized)))) continue;
@@ -1442,6 +1448,8 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
     /* Another serial number, but its own partition table: the same disk in
      * another USB case. */
     int other_case = bd_disk_compare(&was, &me, 1) == BD_DISK_CASE;
+    /* Formatted there, its volume is new too: as unsure as it is said to be. */
+    if (wiped && !other_case) other_case = bd_wiped_disk_is(cat, media_id, root) || bd_media_disk_elsewhere(cat, media_id, root);
     if (!other_case && bd_serial_tells(was_serial) && bd_serial_tells(hw.serial) && !bd_same_serial(was_serial, hw.serial)) {
         snprintf(why, cap, "the disk at %s says serial number %s, and \"%s\" was on a disk with serial number %s%s%s", root, hw.serial,
                  label, was_serial, was_model[0] ? ", " : "", was_model);
@@ -1882,6 +1890,7 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
      * nor are the copies of the database it held there now (critique
      * 0.23.0, U16), nor is the old disk's reading: the disk as it is now is
      * read below, not compared with the one it was (U153). */
+    bd_media_another_disk(cat, root, media_id); /* and it is none of the others that it looks like */
     bd_drive_doubt_over(cat, media_id);
     if (rc == SQLITE_DONE &&
         sqlite3_prepare_v2(cat->db, "DELETE FROM media_catalog WHERE media_id=?1", -1, &u, NULL) == SQLITE_OK) {
@@ -1933,7 +1942,9 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies stay marked missing", root);
     }
     free(path);
-    return plugged_in(cat, media_id, root, NULL, NULL);
+    s = plugged_in(cat, media_id, root, NULL, NULL);
+    if (s == BD_OK) bd_media_told_begin(cat, media_id, root);
+    return s;
 }
 
 bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *root)
@@ -2332,7 +2343,8 @@ static char *counting_state(bd_catalog *cat, int64_t media_id)
                            "||quote(health)||quote(table_id) FROM media_hardware WHERE media_id=?1),'')||'|'||"
                            "COALESCE((SELECT quote(standing)||quote(doubt_root)||quote(doubt_other)||quote(disk_id)||"
                            "COALESCE((SELECT quote(sure)||quote(twin)||quote(maybe) FROM disks WHERE id=disk_id),'')"
-                           " FROM media WHERE id=?1),'')",
+                           " FROM media WHERE id=?1),'')||"
+                           "COALESCE((SELECT value FROM settings WHERE key='alike_disks:'||?1),'')", /* told from others for good (drivefind.c) */
                            -1, &q, NULL) != SQLITE_OK)
         return NULL;
     sqlite3_bind_int64(q, 1, media_id);
@@ -2457,7 +2469,7 @@ static int other_folder_back(bd_catalog *cat, const char *root, const bd_media_f
     int older = bd_media_id_stale_since(cat, mf, &setup);
     if (!older && !(setup && mf->created_ms > setup && bd_setting_get(cat, key, v, sizeof(v)))) return 0;
     if (bd_drive_stands(cat, id, BD_STAND_LOST | BD_STAND_BROKEN | BD_STAND_HIT)) return 0;
-    if (older && bd_wiped_disk_is(cat, id, root) != 2) return 0;
+    if (older && !bd_volume_of_its_own(cat, id, root)) return 0;
     char *at = older ? bd_media_find_any(cat, id, root) : NULL, *now = bd_connected_root(cat, id);
     int there = at != NULL || (now && !bd_same_root(now, root) && media_there(cat, id));
     free(at);
@@ -2886,6 +2898,7 @@ bd_status bd_media_split(bd_catalog *cat, const char *root, const char *label, i
     free(at);
     s = plugged_in(cat, id, root, NULL, NULL);
     if (s == BD_OK && older) {
+        bd_media_told_begin(cat, id, root);
         disk_of_its_own(cat, id, root);
         bd_unlisted_look(cat, id, NULL, NULL);
         if (copies) *copies = good_copies(cat, id);

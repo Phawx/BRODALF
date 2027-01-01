@@ -1304,9 +1304,12 @@ typedef struct {
  * most: that of the drive media_id, or (0) in root alone, that of any drive the
  * disk may be. 1 and where it is, or 0. */
 int bd_media_moved_folder(bd_catalog *cat, const char *root, int64_t media_id, bd_moved_folder *out);
-/* The person says that the disk at root is not the drive's, though it looks
- * like it: it is not taken for it again. */
-void bd_media_not_its_disk(bd_catalog *cat, int64_t media_id, const char *root);
+/* The person says that the disk at root is none of the drives that are not plugged
+ * in, though it may be by what it says of itself (another disk, a new drive or not
+ * for backups; or it is the drive except, wiped). It is not asked about for them
+ * again; the copies on each of them count once that drive itself was plugged in.
+ * Of how many drives that is news. bd_media_init and bd_media_erased do it too. */
+int bd_media_another_disk(bd_catalog *cat, const char *root, int64_t except);
 /* What was found on a disk of the copies recorded on a drive: some by name
  * and size, a few small ones read through. */
 typedef struct {
@@ -3400,11 +3403,13 @@ typedef struct {
      * and the disk there says nothing that tells whether it is this drive,
      * wiped, or another one, or none (a folder a disk is mounted at). Its
      * copies still count. As bd_media_note_wiped last looked.
-     * 2: a disk that may well be it is, or was, at maybe_at without its
-     * copies, of its make and size, and says too little to be sure: they do
-     * not count (uncounted 8). */
-    int maybe_wiped;
-    const char *maybe_at; /* "" when maybe_wiped is 0 */
+     * 2: a disk that may well be it is (maybe_there 1), or was, at maybe_at
+     * without its copies, and says too little to be sure: they do not count
+     * (uncounted 8).
+     * 3: the person said of each such disk that it is another one: they count
+     * once the drive itself was plugged in (uncounted 10). */
+    int maybe_wiped, maybe_there;
+    const char *maybe_at; /* "" when maybe_wiped is 0 or 3 */
     /* 1: its BRODALF folder was found on its disk as moved_from (uncounted
      * 7): moved back to moved_to, the drive is known again, and its copies
      * count. */
@@ -3413,8 +3418,7 @@ typedef struct {
     /* 1: found wiped (uncounted 5, or 2 or 4 when that is said first), until
      * it is set up again or turns up. wiped_place_of: another drive of
      * yours at the folder it was found wiped at, there since ("" none), so
-     * it cannot be set up again there (with maybe_wiped 2: plugged in at
-     * maybe_at, where the disk that may be it was); wiped_set_up_new 1: that is its own
+     * it cannot be set up again there; wiped_set_up_new 1: that is its own
      * disk, set up as a new drive, so this one is gone for good: mark it
      * lost. */
     int wiped;

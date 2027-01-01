@@ -6690,14 +6690,14 @@ msgstr ""
 "Ha cambiado desde su última copia de seguridad: ninguna unidad tiene sus archivos como están ahora. Solo hay copias de versiones anteriores."
 
 msgid ""
-"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
-"Aún no está a salvo: sus copias solo están en unidades que no cuentan. Haz una copia en otra unidad."
+"Aún no está a salvo: sus copias solo están en unidades que no cuentan. En \"Copias de seguridad locales\" ves por qué, y qué hacer."
 
 msgid ""
-"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."
+"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."
 msgstr ""
-"Aún no está a salvo: las copias de sus archivos solo están en unidades que no cuentan. Haz una copia en otra unidad."
+"Aún no está a salvo: las copias de sus archivos solo están en unidades que no cuentan. En \"Copias de seguridad locales\" ves por qué, y qué hacer."
 
 msgid "only on a drive that does not count"
 msgstr "solo en una unidad que no cuenta"
@@ -6947,6 +6947,9 @@ msgstr ""
 
 msgid "Drive may be wiped: does not count until it is plugged in"
 msgstr "Puede que la unidad se haya borrado: no cuenta hasta que se conecte"
+
+msgid "Good, counts once the drive was plugged in"
+msgstr "Buena, cuenta en cuanto se haya conectado la unidad"
 
 msgid ""
 "Drive looks hit by ransomware: does not count until every copy on it is checked"
@@ -7305,14 +7308,20 @@ msgstr ""
 
 #, c-format
 msgid ""
-"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or another disk. Plug this drive in, or plug that disk in and say which it is."
-msgstr "Sus copias no cuentan por ahora: un disco que estaba en %ls se parecía a esta unidad y no tenía ninguna. Es esta unidad, borrada, u otro disco. Conecta esta unidad, o conecta ese disco y di cuál es."
+"Its copies do not count for now, as it is not sure that it has them: a disk that was at %ls looked like it and had none of them. Plug this drive in: that settles it. Or plug that disk in and say what it is."
+msgstr ""
+"Sus copias no cuentan por ahora, porque no es seguro que las tenga: un disco que estuvo en %ls se parecía a ella y no tenía ninguna. Conecta esta unidad y quedará claro. O conecta aquel disco y di qué es."
 
 #, c-format
 msgid ""
-"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."
+"Its copies do not count for now, as it is not sure that it has them: the disk at %ls looks like it and has none of them. Plug this drive in: that settles it. Or say what that disk is: this drive, wiped, or another one."
 msgstr ""
-"Sus copias no cuentan por ahora: el disco en %ls se parece a esta unidad y no tiene ninguna. Es esta unidad, borrada, u otro disco: una base de conexión da a todos los discos el mismo número. Configura ese disco y di cuál es, o conecta esta unidad."
+"Sus copias no cuentan por ahora, porque no es seguro que las tenga: el disco en %ls se parece a ella y no tiene ninguna. Conecta esta unidad y quedará claro. O di qué es ese disco: esta unidad, borrada, u otro."
+
+msgid ""
+"Plug it in once, so that BRODALF sees that it is another disk than the one that looks like it. Its copies count from then on."
+msgstr ""
+"Conéctala una vez, para que BRODALF vea que es otro disco que el que se le parece. Desde entonces cuentan sus copias."
 
 msgid ""
 "Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written to it. Nothing more is backed up to it until it passes the test again."
@@ -9193,8 +9202,8 @@ msgstr "(sin indicar)"
 msgid " (location: "
 msgstr " (ubicación: "
 
-msgid "Set that disk up..."
-msgstr "Configurar ese disco..."
+msgid "Say what that disk is..."
+msgstr "Decir qué es ese disco..."
 
 msgid "Set up another drive..."
 msgstr "Configurar otra unidad..."
@@ -9397,9 +9406,14 @@ msgstr ""
 
 #, c-format
 msgid ""
-"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"
+"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or it is said what that disk is"
 msgstr ""
-"un disco que se le parece estaba en %ls sin sus copias: esta unidad, borrada, u otro. No cuentan hasta que se conecte o se configure ese disco"
+"un disco que se le parece estuvo en %ls sin sus copias: esta unidad, borrada, u otro. No cuentan hasta que se conecte, o hasta que se diga qué es ese disco"
+
+msgid ""
+"plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on"
+msgstr ""
+"conéctala una vez, para que BRODALF vea que es otro disco que el que se le parece: desde entonces cuentan sus copias"
 
 #, c-format
 msgid "it may be on the same disk as %ls: plug both in at once to tell"
@@ -10972,9 +10986,9 @@ msgstr ""
 
 #, c-format
 msgid ""
-"If %ls was wiped or is gone for good, mark it lost in Drives...: until then its copies keep counting."
+"By its own numbers the disk at %ls is %ls. If it is another disk all the same, plug %ls in once: BRODALF sees it then."
 msgstr ""
-"Si %ls se borró o se ha perdido para siempre, márcala como perdida en \"Unidades...\": hasta entonces sus copias siguen contando."
+"Por sus propios números, el disco en %ls es %ls. Si aun así es otro disco, conecta %ls una vez: entonces BRODALF lo ve."
 
 #, c-format
 msgid ""
@@ -12550,10 +12564,23 @@ msgstr[1] ""
 
 msgid ""
 "No, set it up as a new drive\n"
-"The drives below are other disks, then: their copies count as before."
-msgstr ""
+"The drive below is another disk, then. Plug it in once, so that BRODALF sees it: its copies count from then on."
+msgid_plural ""
+"No, set it up as a new drive\n"
+"The drives below are other disks, then. Plug each in once, so that BRODALF sees it: their copies count from then on."
+msgstr[0] ""
 "No, configurarla como unidad nueva\n"
-"Las unidades de abajo son entonces otros discos: sus copias cuentan como antes."
+"La unidad de abajo es entonces otro disco. Conéctala una vez, para que BRODALF la vea: desde entonces cuentan sus copias."
+msgstr[1] ""
+"No, configurarla como unidad nueva\n"
+"Las unidades de abajo son entonces otros discos. Conecta cada una una vez, para que BRODALF la vea: desde entonces cuentan sus copias."
+
+msgid ""
+"No, it is another disk, not for backups\n"
+"BRODALF does not ask about it again. Settings... can ask again."
+msgstr ""
+"No, es otro disco, no para copias de seguridad\n"
+"BRODALF no vuelve a preguntar por él. Desde \"Configuración...\" puedes volver a activar la pregunta."
 
 msgid ""
 "No, set it up as a new drive\n"
@@ -12567,13 +12594,13 @@ msgstr "No, configurarla como unidad nueva"
 
 #, c-format
 msgid ""
-"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make look alike, and a dock or USB case gives every disk in it one number.\n"
+"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one make, or in one dock, can look the same.\n"
 "\n"
-"Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
+"Is such a drive at hand? Choose Cancel and plug it in: that settles it. Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up to again. Nothing else on the disk is touched."
 msgstr ""
-"El disco en %ls no tiene carpeta de BRODALF. Lo que dice de sí mismo no aclara si es una de tus unidades: los discos de una misma marca se parecen, y una base de conexión o una caja USB da a todos sus discos el mismo número.\n"
+"El disco en %ls no tiene carpeta de BRODALF. Lo que dice de sí mismo no aclara si es una de tus unidades: los discos de una misma marca, o en una misma base de conexión, pueden parecer iguales.\n"
 "\n"
-"Elige una unidad de abajo solo si sabes que este disco es esa unidad, formateada o borrada: entonces las copias que BRODALF registró en ella ya no están, y se vuelve a copiar en ella. No se toca nada más del disco."
+"¿Tienes a mano una unidad así? Elige \"Cancelar\" y conéctala: quedará claro. Elige una unidad de abajo solo si sabes que este disco es esa unidad, formateada o borrada: entonces las copias que BRODALF registró en ella ya no están, y se vuelve a copiar en ella. No se toca nada más del disco."
 
 #, c-format
 msgid ""
@@ -17571,6 +17598,9 @@ msgstr "Parece borrada"
 msgid "Its folder was moved"
 msgstr "Su carpeta se movió"
 
+msgid "Plug it in once"
+msgstr "Conectar una vez"
+
 msgid "May be wiped"
 msgstr "Quizá borrada"
 
@@ -17739,6 +17769,10 @@ msgstr "la carpeta de BRODALF en %ls se movió"
 #, c-format
 msgid "%ls may be wiped"
 msgstr "puede que %ls se haya borrado"
+
+#, c-format
+msgid "plug in %ls once"
+msgstr "conecta %ls una vez"
 
 #, c-format
 msgid "%lld file could not be read"

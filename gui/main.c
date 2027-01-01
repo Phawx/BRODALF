@@ -10606,8 +10606,8 @@ static const state_says *says_of(bd_node_state s)
         [BD_STATE_CHANGED] = {N_(L"Changed since the last backup: no drive has it as it is now. Only an older version has a copy."),
                               N_(L"Changed since its last backup: no drive has its files as they are now. Only older versions have copies."),
                               N_(L"changed since backup"), N_(L"Changed since backup"), N_(L"Changed since backup"), TONE_WARN, 3},
-        [BD_STATE_NOT_COUNTED] = {N_(L"Not safe yet: its copies are only on drives that do not count. Back it up to another drive."),
-                                  N_(L"Not safe yet: its files' copies are only on drives that do not count. Back it up to another drive."),
+        [BD_STATE_NOT_COUNTED] = {N_(L"Not safe yet: its copies are only on drives that do not count. Under Local backups you see why, and what to do."),
+                                  N_(L"Not safe yet: its files' copies are only on drives that do not count. Under Local backups you see why, and what to do."),
                                   N_(L"only on a drive that does not count"), N_(L"Copy does not count"), N_(L"Copy does not count"), TONE_WARN, 2},
         [BD_STATE_SAME] = {N_(L"Not backed up under this name yet. Another file with the same contents has a copy, and a restore takes it from there."),
                            NULL, N_(L"not backed up"), N_(L"Not backed up"), N_(L"Not backed up"), TONE_WARN, 2},
@@ -11828,6 +11828,7 @@ static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size
     else if (c->uncounted == 9) w = c->connected ? T(L"Good, plugged in, on the drive's other disk: does not count") : T(L"Good, on the drive's other disk: does not count");
     else if (c->uncounted == 7) w = T(L"BRODALF's folder on the drive was moved: does not count until it is back");
     else if (c->uncounted == 8) w = T(L"Drive may be wiped: does not count until it is plugged in");
+    else if (c->uncounted == 10) w = T(L"Good, counts once the drive was plugged in");
     else if (c->uncounted == 6) w = T(L"Drive looks hit by ransomware: does not count until every copy on it is checked");
     else if (c->test_failed || c->uncounted == 4) w = T(L"Drive failed the drive test: does not count");
     else if (c->uncounted == 3) w = T(L"Does not count until every copy on the drive is checked");
@@ -11924,6 +11925,7 @@ typedef struct {
     char same_disk_lost[256]; /* a drive marked lost or broken on its disk, it not marked (critique 0.25.0, W2); "" none */
     char maybe_same_disk[256]; /* a drive it may share a disk with, told once it is plugged in (fix check 0.26.0, 4); "" none */
     int maybe_wiped;      /* 1 its place is there without its copies, on a disk that does not say which it is; 2 a disk that looks like it is, or was, at maybe_at without them: they do not count */
+    int maybe_there;      /* with 2: that disk is plugged in now */
     char maybe_at[1024];
     char moved_from[1024], moved_to[1024]; /* with uncounted 7: where its BRODALF folder is, and where it belongs */
     char wiped_place[256]; /* found wiped: another drive of yours at that place now, so it cannot be set up again there; "" none */
@@ -11991,6 +11993,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     snprintf(d->same_disk_lost, sizeof(d->same_disk_lost), "%s", m->same_disk_lost_as ? m->same_disk_lost_as : "");
     snprintf(d->maybe_same_disk, sizeof(d->maybe_same_disk), "%s", m->maybe_same_disk_as ? m->maybe_same_disk_as : "");
     d->maybe_wiped = m->maybe_wiped;
+    d->maybe_there = m->maybe_there;
     snprintf(d->maybe_at, sizeof(d->maybe_at), "%s", m->maybe_at ? m->maybe_at : "");
     snprintf(d->moved_from, sizeof(d->moved_from), "%s", m->moved_from ? m->moved_from : "");
     snprintf(d->moved_to, sizeof(d->moved_to), "%s", m->moved_to ? m->moved_to : "");
@@ -13094,15 +13097,17 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     }
     if (d->uncounted == 8) {
         wchar_t *at = widen(d->maybe_at);
-        if (*d->wiped_place) /* another drive is there now */
-            swprintf(buf, n, T(L"Its copies do not count for now: a disk that was at %ls looked like it and had none of them. It is this drive, wiped, or "
-                               L"another disk. Plug this drive in, or plug that disk in and say which it is."), at ? at : L"");
+        if (!d->maybe_there)
+            swprintf(buf, n, T(L"Its copies do not count for now, as it is not sure that it has them: a disk that was at %ls looked like it and had none of them. Plug this drive in: "
+                               L"that settles it. Or plug that disk in and say what it is."), at ? at : L"");
         else
-            swprintf(buf, n, T(L"Its copies do not count for now: the disk at %ls looks like it and has none of them. It is this drive, wiped, or another "
-                           L"disk: one dock gives every disk the same number. Set that disk up and say which, or plug this drive in."), at ? at : L"");
+            swprintf(buf, n, T(L"Its copies do not count for now, as it is not sure that it has them: the disk at %ls looks like it and has none of them. Plug this drive in: that "
+                               L"settles it. Or say what that disk is: this drive, wiped, or another one."), at ? at : L"");
         free(at);
         return buf;
     }
+    if (d->uncounted == 10)
+        return T(L"Plug it in once, so that BRODALF sees that it is another disk than the one that looks like it. Its copies count from then on.");
     if (d->uncounted == 4)
         return T(L"Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written "
                  L"to it. Nothing more is backed up to it until it passes the test again.");
@@ -13660,6 +13665,7 @@ static const char *wiped_at(const drive_snap *d)
 static int wiped_here(const drive_snap *d)
 {
     if (d->lost_ms || d->secondary || (d->uncounted != 5 && d->uncounted != 8) || *d->wiped_place || !*wiped_at(d)) return 0;
+    if (d->uncounted == 8 && !d->maybe_there) return 0;
     wchar_t *at = widen(wiped_at(d));
     /* The folder it was set up in may be gone, and is made again. */
     if (at && wcslen(at) > 3 && at[1] == L':' && attributes_of(at) == INVALID_FILE_ATTRIBUTES) at[3] = 0;
@@ -15967,7 +15973,7 @@ static void risk_button(HWND dlg)
     int row = lv_index(help, ListView_GetNextItem(help, -1, LVNI_SELECTED));
     wchar_t text[120];
     if (g_risk_add) {
-        SetWindowTextW(b, g_risk_wiped[0] ? (g_risk_unsure ? T(L"Set that disk up...") : T(L"Set it up again...")) : T(L"Set up another drive..."));
+        SetWindowTextW(b, g_risk_wiped[0] ? (g_risk_unsure ? T(L"Say what that disk is...") : T(L"Set it up again...")) : T(L"Set up another drive..."));
         EnableWindow(b, !g_risk_readonly);
         return;
     }
@@ -16117,7 +16123,7 @@ static void risk_fill(HWND dlg)
                 w = d;
                 break;
             }
-            if (d->secondary || d->lost_ms || (d->uncounted != 5 && d->uncounted != 8) || d->hit || *d->wiped_place) continue;
+            if (d->secondary || d->lost_ms || (d->uncounted != 5 && d->uncounted != 8 && d->uncounted != 10) || d->hit || *d->wiped_place) continue;
             if (wiped_here(d)) {
                 w = d;
                 snprintf(g_risk_wiped, sizeof(g_risk_wiped), "%s", wiped_at(d));
@@ -16132,7 +16138,7 @@ static void risk_fill(HWND dlg)
                 g_risk_wiped[0] = 0;
                 moved_note(w, note, 600);
                 swprintf(wiped, 700, L"%ls: %ls", l ? l : L"", note);
-            } else if (w->uncounted == 8) {
+            } else if (w->uncounted == 8 || w->uncounted == 10) {
                 count_note(w, note, 600);
                 swprintf(wiped, 700, L"%ls: %ls", l ? l : L"", note);
             } else swprintf(wiped, 700,
@@ -16432,9 +16438,10 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
     if (d->uncounted == 8) {
         wchar_t buf[500], at[180];
         short_path(d->maybe_at, at, 180);
-        swprintf(buf, 500, T(L"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or that disk is set up"), at);
+        swprintf(buf, 500, T(L"a disk that looks like it was at %ls without its copies: this one, wiped, or another. They do not count until it is plugged in, or it is said what that disk is"), at);
         problem_add(out, cap, buf);
     }
+    if (d->uncounted == 10) problem_add(out, cap, T(L"plug it in once, so that BRODALF sees that it is another disk than the one that looks like it: its copies count from then on"));
     if (*d->maybe_same_disk) {
         wchar_t buf[400], *w = widen(d->maybe_same_disk);
         swprintf(buf, 400, T(L"it may be on the same disk as %ls: plug both in at once to tell"), w ? w : L"");
@@ -19908,6 +19915,20 @@ static void disk_ignore(const wchar_t *serial)
     RegCloseKey(k);
 }
 
+/* The disk at root is not asked about again, and is none of the drives that it looks
+ * like: what is said of those is said anew. */
+static void not_for_backups(const wchar_t *root)
+{
+    wchar_t serial[16];
+    char *root8 = narrow(root);
+    if (disk_serial(root, serial, 16)) disk_ignore(serial);
+    if (g_cat && root8 && bd_media_another_disk(g_cat, root8, 0)) {
+        bd_catalog_save(g_cat);
+        enqueue(new_job(JOB_DRIVES));
+    }
+    free(root8);
+}
+
 static int recover_copy(const char *path, int exact);
 
 /* Drive letters seen locked by BitLocker. When BRODALF is switched back
@@ -20239,12 +20260,10 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     if (FAILED(shown)) return 1;
     if (pressed == 661) {
         g_not_wiped_id = id;
-        bd_media_not_its_disk(g_cat, id, root8);
-        if (o.info.uncounted != 5 && o.info.uncounted != 8) { /* found wiped: they do not count any more */
-            wchar_t line[900];
-            swprintf(line, 900, T(L"If %ls was wiped or is gone for good, mark it lost in Drives...: until then its copies keep counting."), name);
-            log_append(line);
-        }
+        bd_media_another_disk(g_cat, root8, 0);
+        wchar_t line[1400];
+        swprintf(line, 1400, T(L"By its own numbers the disk at %ls is %ls. If it is another disk all the same, plug %ls in once: BRODALF sees it then."), root, name, name);
+        log_append(line);
         return 0;
     }
     if (pressed != 660) return 1;
@@ -20385,8 +20404,13 @@ static void offer_new_disk(const wchar_t *root)
 {
     wchar_t serial[16] = L"", windir[MAX_PATH] = L"";
     if (GetWindowsDirectoryW(windir, MAX_PATH) && towupper(windir[0]) == towupper(root[0])) return; /* the system disk */
-    if (disk_serial(root, serial, 16) && disk_ignored(serial)) return;
     char *root8 = narrow(root);
+    if (disk_serial(root, serial, 16) && disk_ignored(serial)) {
+        /* Not for backups: it is none of the drives that it looks like, those set up since too. */
+        if (root8 && !has_db_folder(root8)) bd_media_another_disk(g_cat, root8, 0);
+        free(root8);
+        return;
+    }
     /* The disk that holds your files, plugged back in, is not offered as a
      * backup drive: copies there would not count (critique 0.23.0, U190;
      * owner's answer 57 offers each new removable disk but this one). */
@@ -20462,7 +20486,7 @@ static void offer_new_disk(const wchar_t *root)
     tc.nDefaultButton = 641;
     int pressed = 641;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
-    if (pressed == 642) disk_ignore(serial);
+    if (pressed == 642) not_for_backups(root);
     else if (pressed == 640) {
         if (too_small) swprintf(g_small_told, MAX_PATH, L"%ls", root);
         add_disk_at(narrow(root));
@@ -23621,12 +23645,12 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     int unsure = !hw_id && strlen(root8) <= 3;
     media_one o[3];
     wchar_t name[3][600], text[3][1400], *w = widen(root8);
-    TASKDIALOG_BUTTON b[4];
-    int nb = unsure, def = 4209, counting = 0;
+    TASKDIALOG_BUTTON b[5];
+    int nb = 2 * unsure, def = 4209, counting = 0;
     for (int i = 0; i < n; i++) {
         media_get(ids[i], 1, &o[i]);
         if (!o[i].found) continue;
-        if (o[i].info.uncounted != 5 && o[i].info.uncounted != 8) counting = 1;
+        if (o[i].info.uncounted != 5 && o[i].info.uncounted != 8 && o[i].info.uncounted != 10) counting = 1;
         /* The drive last seen at this very folder, or with this disk's
          * own model, serial number and size, is most likely the one. */
         if (def == 4209 && !unsure && (ids[i] == hw_id || (o[i].last_root[0] && same_root8(o[i].last_root, root8)))) def = 4206 + i;
@@ -23646,10 +23670,13 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
         b[nb].pszButtonText = text[i];
         nb++;
     }
-    if (nb == unsure) { free(w); return 0; }
+    if (nb == 2 * unsure) { free(w); return 0; }
     if (unsure) {
         b[0].nButtonID = 4209;
-        b[0].pszButtonText = T(L"No, set it up as a new drive\nThe drives below are other disks, then: their copies count as before.");
+        b[0].pszButtonText = TN(nb - 2, L"No, set it up as a new drive\nThe drive below is another disk, then. Plug it in once, so that BRODALF sees it: its copies count from then on.",
+                                L"No, set it up as a new drive\nThe drives below are other disks, then. Plug each in once, so that BRODALF sees it: their copies count from then on.");
+        b[1].nButtonID = 4205;
+        b[1].pszButtonText = T(L"No, it is another disk, not for backups\nBRODALF does not ask about it again. Settings... can ask again.");
     } else {
         b[nb].nButtonID = 4209;
         /* Found wiped, their copies do not count any more (fix check 0.26.0, 20). */
@@ -23665,9 +23692,9 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     }
     swprintf(content, cap,
              unsure ? T(L"The disk at %ls has no BRODALF folder. What it says of itself does not tell whether it is one of your drives: disks of one "
-                        L"make look alike, and a dock or USB case gives every disk in it one number.\n\nChoose a drive below only if you know "
-                        L"that this disk is that drive, reformatted or erased: the copies BRODALF recorded on it are gone then, and it is backed up "
-                        L"to again. Nothing else on the disk is touched.")
+                        L"make, or in one dock, can look the same.\n\nIs such a drive at hand? Choose Cancel and plug it in: that settles it. "
+                        L"Choose a drive below only if you know that this disk is that drive, reformatted or erased: the copies BRODALF recorded on "
+                        L"it are gone then, and it is backed up to again. Nothing else on the disk is touched.")
              : !counting ? T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
                            L"BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and "
                            L"backs up to it again. Nothing else on the disk is touched.")
@@ -23686,7 +23713,7 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainIcon = TD_WARNING_ICON;
-    tc.pszMainInstruction = TN(nb - 1, L"Is this disk your drive below, wiped?", L"Is this disk one of your drives below, wiped?");
+    tc.pszMainInstruction = TN(nb - 1 - unsure, L"Is this disk your drive below, wiped?", L"Is this disk one of your drives below, wiped?");
     tc.pszContent = content;
     tc.cButtons = (UINT)nb;
     tc.pButtons = b;
@@ -23697,9 +23724,14 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     if (FAILED(shown) || pressed == IDCANCEL) return -1;
     if (pressed == 4209) {
         /* None of them, whatever the disk looks like: not taken for one again. */
-        for (int i = 0; i < n; i++)
-            if (o[i].found) bd_media_not_its_disk(g_cat, ids[i], root8);
+        bd_media_another_disk(g_cat, root8, 0);
         return 0;
+    }
+    if (pressed == 4205) {
+        wchar_t *at = widen(root8);
+        if (at) not_for_backups(at);
+        free(at);
+        return -1;
     }
     int k = pressed - 4206;
     if (k < 0 || k >= n || !o[k].found) return -1;
@@ -34103,10 +34135,10 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         swprintf(c->chip, 120, L"%ls", T(L"Looks wiped"));
         return;
     }
-    if (d->uncounted == 7 || d->uncounted == 8) {
+    if (d->uncounted == 7 || d->uncounted == 8 || d->uncounted == 10) {
         c->tone = TONE_WARN;
         c->uncounted = 1;
-        swprintf(c->chip, 120, L"%ls", d->uncounted == 7 ? T(L"Its folder was moved") : T(L"May be wiped"));
+        swprintf(c->chip, 120, L"%ls", d->uncounted == 7 ? T(L"Its folder was moved") : d->uncounted == 10 ? T(L"Plug it in once") : T(L"May be wiped"));
         return;
     }
     if (d->uncounted == 1) c->uncounted = 1;
@@ -34464,7 +34496,7 @@ static void next_root(const figures *f, int64_t id, wchar_t btn[200])
     g_next_kind = NEXT_SCAN;
 }
 
-/* wiped_how: 5 it looks wiped, 7 its folder was moved, 8 it may be wiped. */
+/* wiped_how: 5 it looks wiped, 7 its folder was moved, 8 it may be wiped, 10 it is to be plugged in once. */
 static void verdict_also(const figures *f, int said, const wchar_t *hit, const wchar_t *wiped, int wiped_how, const wchar_t *doubt, const wchar_t *doubt_other)
 {
     wchar_t list[600] = L"", p[400];
@@ -34476,7 +34508,7 @@ static void verdict_also(const figures *f, int said, const wchar_t *hit, const w
         also_piece(list, 600, p);
     }
     if (!(said & ALSO_WIPED) && wiped[0]) {
-        swprintf(p, 400, wiped_how == 7 ? T(L"BRODALF's folder on %ls was moved") : wiped_how == 8 ? T(L"%ls may be wiped") : T(L"%ls looks wiped"), wiped);
+        swprintf(p, 400, wiped_how == 7 ? T(L"BRODALF's folder on %ls was moved") : wiped_how == 8 ? T(L"%ls may be wiped") : wiped_how == 10 ? T(L"plug in %ls once") : T(L"%ls looks wiped"), wiped);
         also_piece(list, 600, p);
     }
     if (!(said & ALSO_UNREAD) && unread > 0) {
@@ -34516,7 +34548,7 @@ static void verdict_also(const figures *f, int said, const wchar_t *hit, const w
 
 static int wiped_rank(int uncounted)
 {
-    return uncounted == 7 ? 3 : uncounted == 5 ? 2 : uncounted == 8 ? 1 : 0;
+    return uncounted == 7 ? 4 : uncounted == 5 ? 3 : uncounted == 8 ? 2 : uncounted == 10 ? 1 : 0;
 }
 
 static void header_refresh(void)
@@ -34549,6 +34581,8 @@ static void header_refresh(void)
      * be wiped after them: which wiped_id and wiped_any are (uncounted). */
     int wiped_kind = 0, wiped_how = 0;
     const drive_snap *wiped_drive = NULL;
+    /* One that counts, or is known, once it was plugged in: before any other drive is set up. */
+    const drive_snap *once_drive = NULL;
     /* A drive that looks hit by ransomware; hit_drive when its disk is there. */
     const drive_snap *hit_drive = NULL;
     wchar_t hit_any[128] = L"", errors_name[128] = L""; /* errors_name: one that gives read errors */
@@ -34603,6 +34637,7 @@ static void header_refresh(void)
                         swprintf(wiped_any, 128, L"%ls", w ? w : L"");
                         free(w);
                     }
+                    if (!d->lost_ms && !d->hit && (d->uncounted == 8 || d->uncounted == 10) && (!once_drive || once_drive->uncounted < d->uncounted)) once_drive = d;
                     if (!d->hit && (wiped_here(d) || (d->uncounted == 7 && !d->lost_ms)) && wiped_rank(d->uncounted) > wiped_rank(wiped_kind)) {
                         wchar_t *w = widen(d->label);
                         wiped_kind = d->uncounted;
@@ -35103,12 +35138,12 @@ static void header_refresh(void)
         int64_t n = f->risk.files_at_risk, none = f->risk.files_no_copy, only = f->risk.files_uncounted_only;
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
-        /* Copied only to a drive that does not count, such as a folder on
+        /* Some copied only to a drive that does not count, such as a folder on
          * the disk the files are on (UX review 5): not "no copy yet", which
          * reads as wrong right after a backup to it. */
         wchar_t cn[COUNT_CAP];
         count_str(n, cn);
-        if (none >= n && only >= n)
+        if (none >= n && only > 0)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy that counts", L"%ls files have no copy that counts"), cn);
         else if (none >= n && f->risk.files_older_only > 0 && only == 0)
             /* An older version of them is on a drive: not "no copy" at all
@@ -35254,7 +35289,7 @@ static void header_refresh(void)
                          T(L"%ls looks wiped: its disk is there, but its copies are gone from it, so they do not count. Set it up "
                            L"again to back up to it."),
                          wiped_name);
-                swprintf(btn, 200, L"%ls", wiped_kind == 7 ? T(L"Put it back...") : wiped_kind == 8 ? T(L"Set that disk up...") : T(L"Set it up again..."));
+                swprintf(btn, 200, L"%ls", wiped_kind == 7 ? T(L"Put it back...") : wiped_kind == 8 ? T(L"Say what that disk is...") : T(L"Set it up again..."));
                 g_next_kind = NEXT_WIPED;
                 g_next_id = wiped_id;
                 goto verdict_sub_done;
@@ -35300,6 +35335,14 @@ static void header_refresh(void)
                     g_next_kind = f->held_check ? NEXT_CHECK : NEXT_BACKUP;
                     g_next_id = hd->id;
                 }
+                goto verdict_sub_done;
+            }
+            if (once_drive) {
+                wchar_t note[560], *w = widen(once_drive->label);
+                said |= ALSO_WIPED;
+                count_note(once_drive, note, 560);
+                swprintf(g_verdict_sub, 600, L"%.80ls: %.500ls", w ? w : L"", once_drive->uncounted == 10 ? T(L"Plug it in once, so that BRODALF sees that it is another disk than the one that looks like it. Its copies count from then on.") : note);
+                free(w);
                 goto verdict_sub_done;
             }
             const drive_fig *full_fig = full_id ? fig_of(full_id) : NULL;

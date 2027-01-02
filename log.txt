@@ -1,0 +1,316 @@
+===== download
+SHA .zip 77135af906941f769ee406e41b1799d678e330e5ecf3fa63a236fb94930e06ae 4977211
+SHA -setup.exe 968f836f55752208a561bf0238c597c252de6abb4a829a1514939cbbb8f9f3cc 2847130
+['README.md', 'THIRD-PARTY-NOTICES.txt', 'brodalf-cli.exe', 'brodalf.exe']
+===== install
+setup exit 0
+
+
+DisplayName     : BRODALF
+DisplayVersion  : 0.29.1
+InstallLocation : C:\Users\runneradmin\AppData\Local\Programs\BRODALF
+UninstallString : "C:\Users\runneradmin\AppData\Local\Programs\BRODALF\uninstall.exe"
+
+
+
+
+
+FullName                                                                    Length 
+--------                                                                    ------ 
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF                                
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\brodalf-cli.exe         4540416
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\brodalf.exe             7916032
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\THIRD-PARTY-NOTICES.txt 30814  
+C:\Users\runneradmin\AppData\Local\Programs\BRODALF\uninstall.exe           151789 
+
+
+
+
+HKEY_CURRENT_USER\Software\Classes\.brodalf
+BRODALF.Database
+HKEY_CURRENT_USER\Software\Classes\BRODALF.Database
+BRODALF database
+
+same as zip: brodalf.exe True
+same as zip: brodalf-cli.exe True
+$ brodalf-cli --version
+brodalf-cli 0.29.1 (e6809d9)
+[exit 0]
+
+===== story
+$ brodalf-cli new C:\story\f.brodalf C:\story\Docs
+will back up C:\story\Docs
+created C:\story\f.brodalf (database 49582e92-2665-453d-a642-8f1302b04401)
+scan it next:  brodalf-cli scan C:\story\f.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\story\f.brodalf Z:\ Red --yes
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\story\f.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\story\f.brodalf Y:\ Blue --yes
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\story\f.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\story\f.brodalf Red Blue --scan
+  scanning C:\story\Docs
+scanned 300 files in 8 folders: 300 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Red: 300 copied (9.9 MB), 0 already there, 0 failed
+Blue: 300 copied (9.9 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  300 of 300 files, 9.9 MB of 9.9 MB, on "Red"; 300 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  300 of 300 files, 9.9 MB of 9.9 MB, on "Blue"; 300 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\story\f.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli at-risk C:\story\f.brodalf
+goal: 2 copies in 2 places
+0 of 300 files are short of it (0 bytes)
+[exit 0]
+
+$ brodalf-cli check C:\story\f.brodalf Red
+check: 300 copies: 300 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:\story\f.brodalf Blue
+check: 300 copies: 300 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:\story\f.brodalf C:/story/out
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:/story/out (the files go straight in, in their folders)
+restore: 300 restored (9.9 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORE SAME: True
+$ brodalf-cli recover Y:\ C:/story/rec.brodalf
+looking for database copies in Y:\
+  database 49582e92-2665-453d-a642-8f1302b04401: revision 7, saved 2027-01-02 00:23 (Y:/BRODALF/49582e92-2665-453d-a642-8f1302b04401/catalog-r00000007-7f78414d.brodalf)
+    300 files in Docs
+  scanning C:\story\Docs
+recovered the database to C:/story/rec.brodalf from Y:/BRODALF/49582e92-2665-453d-a642-8f1302b04401/catalog-r00000007-7f78414d.brodalf
+scanned 300 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+A check of copies done after the last backup is in no copy of the database (a check writes none to
+the drive): copies it found damaged count as good again. A check of each drive finds them again:
+  brodalf-cli check C:/story/rec.brodalf "Blue"
+  brodalf-cli check C:/story/rec.brodalf "Red"
+[exit 0]
+
+$ brodalf-cli restore C:/story/rec.brodalf C:/story/out2
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:/story/out2 (the files go straight in, in their folders)
+restore: 300 restored (9.9 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+RESTORE AFTER RECOVER SAME: True
+===== window
+windows: [('f.brodalf - BRODALF', 'BrodalfMain')]
+shot window
+f.brodalf - BRODALF
+alive False
+===== double_click
+
+
+Path            : C:\Users\runneradmin\AppData\Local\Programs\BRODALF\brodalf.exe
+MainWindowTitle : f.brodalf - BRODALF
+
+
+
+
+===== same_letter
+$ brodalf-cli new C:/turns/t.brodalf C:\turns\Docs
+will back up C:\turns\Docs
+created C:/turns/t.brodalf (database 54efe5ae-5c73-4e19-ac09-ea0b92d5367c)
+scan it next:  brodalf-cli scan C:/turns/t.brodalf
+[exit 0]
+
+
+root there True
+$ brodalf-cli drive C:/turns/t.brodalf R:\ Old --new
+set up R:\ as "Old"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/turns/t.brodalf R:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/turns/t.brodalf Old --scan
+  scanning C:\turns\Docs
+scanned 20 files in 1 folder: 20 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 20 copied (130 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "Old"; 20 written, not read back yet
+backup 2: [....................]   0%  0 of 20 files, 0 bytes of 130 bytes
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "Old" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+root there True
+$ brodalf-cli drive C:/turns/t.brodalf R:\ New --new
+set up R:\ as "New"
+so "Old" is another disk: plug it in once, so that BRODALF sees it. Its copies count from then on
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/turns/t.brodalf R:\ write
+[exit 0]
+
+$ brodalf-cli backup C:/turns/t.brodalf New --scan
+  scanning C:\turns\Docs
+scanned 20 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 20 copied (130 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "New"; 20 written, not read back yet
+backup 2: [....................]   0%  0 of 20 files, 0 bytes of 130 bytes
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "New" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+root there True
+$ brodalf-cli backup C:/turns/t.brodalf Old --scan
+  scanning C:\turns\Docs
+scanned 20 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: nothing new to back up: a copy of every file is on record there (brodalf-cli check reads the copies)
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "Old"; 20 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  20 of 20 files, 130 bytes of 130 bytes, on "New"; 20 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "Old" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+root there True
+$ brodalf-cli backup C:/turns/t.brodalf New --scan
+  scanning C:\turns\Docs
+scanned 21 files in 1 folder: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 2 copied (22 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  21 of 21 files, 146 bytes of 146 bytes, on "New"; 21 written, not read back yet
+backup 2: [++++++++++++++++....]  84%  19 of 21 files, 124 bytes of 146 bytes, on "Old"; 19 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/turns/t.brodalf "New" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+$ brodalf-cli recover R:\ C:/turns/r.brodalf
+looking for database copies in R:\
+  database 54efe5ae-5c73-4e19-ac09-ea0b92d5367c: revision 9, saved 2027-01-02 00:23 (R:/BRODALF/54efe5ae-5c73-4e19-ac09-ea0b92d5367c/catalog-r00000009-47093dfe.brodalf)
+    20 files in Docs
+  scanning C:\turns\Docs
+  backup root C:\turns\Docs is not reachable; skipped (nothing marked deleted)
+recovered the database to C:/turns/r.brodalf from R:/BRODALF/54efe5ae-5c73-4e19-ac09-ea0b92d5367c/catalog-r00000009-47093dfe.brodalf
+scanned 0 files: since that copy was saved 0 new, 0 changed, 0 moved or renamed, 0 deleted
+Not looked at, as it is not plugged in: "New". If it was backed up after 2027-01-02 00:23, it holds a newer
+copy of the database: plug it in, and bring in what that knows:  brodalf-cli take-in C:/turns/r.brodalf <drive>
+Checks of copies done after it was saved are not in it either: copies found damaged since count as
+good again. A check of each drive finds them again:
+  brodalf-cli check C:/turns/r.brodalf "New"
+  brodalf-cli check C:/turns/r.brodalf "Old"
+  Docs was at C:\turns\Docs, which is not there now
+point those at where they are now with root-move, or restore them from the drives
+[exit 0]
+
+RECOVER NAMES NEW: True
+$ brodalf-cli restore C:/turns/r.brodalf C:/turns/o1
+"Old" is plugged in at R:\
+restoring into C:/turns/o1 (the files go straight in, in their folders)
+restore: 20 restored (130 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+This database was recovered from a drive, and another one was not plugged in since: "New". What was backed up
+there last may be newer than what came back, or missing from it. Plug it in, bring in what it knows, and
+restore again:  brodalf-cli take-in C:/turns/r.brodalf <drive>
+[exit 0]
+
+RESTORE NAMES NEW: True
+
+$ brodalf-cli take-in C:/turns/r.brodalf R:\
+brought in: 1 backup with 2 versions and 2 copies on the drives. No file on this PC or on a drive was changed
+[exit 0]
+
+$ brodalf-cli restore C:/turns/r.brodalf C:/turns/o2
+"New" is plugged in at R:/
+restoring into C:/turns/o2 (the files go straight in, in their folders)
+restore: 21 restored (146 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+ALL BACK: True
+===== older
+will back up C:/story/Docs
+created C:/old/o.brodalf (database 58edbb87-e2bc-4c66-ad48-353c873f34e1)
+scan it next:  brodalf-cli scan C:/old/o.brodalf
+
+$ brodalf-cli status C:/old/o.brodalf
+brodalf: C:/old/o.brodalf was made by another version of BRODALF, and this one cannot open it. The file was left as it is: open it with that version, or make a new database. The copies on your drives stay as they are
+[exit 1]
+
+OLD FILE UNTOUCHED: True
+===== from_0290
+0.29.0 --version 0 brodalf-cli 0.29.0 (b477339)
+ 
+0.29.0 new 0 will back up C:\prev\Docs
+created C:/prev/p.brodalf (database a616abe8-fa4b-4568-a492-2601f84f3e1c)
+scan it next:  brodalf-cli scan C:/prev/p.brodalf
+ 
+0.29.0 scan 0   scanning C:\prev\Docs
+scanned 30 files in 1 folder: 30 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+ 
+0.29.0 drive 0 set up V:\ as "Prev"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/prev/p.brodalf V:\ write
+ 
+0.29.0 backup 0 ytes of 200 bytes
+  # read back from the drive, + written but not read back yet: verify C:/prev/p.brodalf "Prev" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+ 
+$ brodalf-cli status C:/prev/p.brodalf
+Prev  [plugged in at V:\]
+  up to date:    30 files (200 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2027-01-02 00:24: 30 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2027-01-02 00:24
+  database copy: revision 5, written 2027-01-02 00:24
+  database:      2 copies of the database (29 KB; the newest 15 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 30 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  30 of 30 files, 200 bytes of 200 bytes, on "Prev"; 30 written, not read back yet
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 200 bytes
+  # read back from the drive, + written but not read back yet: verify C:/prev/p.brodalf "Prev" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:/prev/p.brodalf Prev --scan
+  scanning C:\prev\Docs
+scanned 30 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+backup: 1 copied (12 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  30 of 30 files, 206 bytes of 206 bytes, on "Prev"; 30 written, not read back yet
+backup 2: [....................]   0%  0 of 30 files, 0 bytes of 206 bytes
+  # read back from the drive, + written but not read back yet: verify C:/prev/p.brodalf "Prev" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli check C:/prev/p.brodalf Prev
+check: 31 copies: 31 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli restore C:/prev/p.brodalf C:/prev/out
+"Prev" is plugged in at V:\
+restoring into C:/prev/out (the files go straight in, in their folders)
+restore: 30 restored (206 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+0.29.0 DATABASE OPENS, RESTORE SAME: True True
